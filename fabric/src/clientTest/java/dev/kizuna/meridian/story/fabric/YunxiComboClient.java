@@ -128,7 +128,9 @@ public final class YunxiComboClient implements ClientModInitializer {
         if (frame == Frame.SETUP) {
             client.gui.setScreen(null);
             // 背后视角压低俯角，越过攻方头顶同时看到对面和身后的人；打击只认水平朝向。
-            client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            CameraType camera = "first".equals(System.getProperty("meridian.story.camera"))
+                    ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK;
+            client.options.setCameraType(camera);
             client.player.setXRot(VIEW_PITCH);
             if (!client.gui.hud.isHidden()) {
                 client.gui.hud.toggle();

@@ -4,6 +4,11 @@ import dev.kizuna.meridian.human.server.HumanStamina;
 import dev.kizuna.meridian.protocol.BodyProtobuf;
 import dev.kizuna.meridian.protocol.pb.ActivityMessages.BodyActivity;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.meridian.technique.fabric.world.TechniqueHitFeel;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.HitFeel;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.HitTier;
+import com.google.protobuf.InvalidProtocolBufferException;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.EndActiveRequest;
 import java.util.ArrayList;
 import java.util.List;
@@ -139,13 +144,14 @@ public final class YunxiComboTest {
                 .thenExecuteAfter(1, () -> {
                     try (attackerSeat; defenderSeat) {
                         fees.afterFinal = settled(defender);
-                        check(test, plan, expect, fees, new Pair(attacker, defender));
+                        check(test, plan, expect, fees, new Pair(attackerSeat, defenderSeat, attacker, defender));
                     }
                 });
         sequence.thenSucceed();
     }
 
-    private record Pair(ServerPlayer attacker, ServerPlayer defender) { }
+    private record Pair(StoryPlayer attackerSeat, StoryPlayer defenderSeat,
+                        ServerPlayer attacker, ServerPlayer defender) { }
 
     private static final class Fees {
         private double beforeFirst;
@@ -190,6 +196,9 @@ public final class YunxiComboTest {
         if (drained) {
             test.assertTrue(sustained.getExhausted() && !guarding(defender), "加倍命中费未在同笔打破持守");
             test.assertTrue(progress(defender).containsGuardBreakEnds(GUARD), "破架没有写禁守期");
+            List<HitFeel> breakFeels = hitFeels(pair.attackerSeat());
+            test.assertTrue(breakFeels.stream().filter(hit -> hit.getTier() == HitTier.BREAK).count() == 1,
+                    "破架手感消息应恰好一条，实际 " + breakFeels);
             return;
         }
         test.assertTrue(guarding(defender), "余力尚足却被打破");
@@ -264,6 +273,21 @@ public final class YunxiComboTest {
 
     private static boolean guarding(ServerPlayer player) {
         return TechniqueFabric.service().activeGuard(player.getUUID()).isPresent();
+    }
+
+    private static List<HitFeel> hitFeels(StoryPlayer seat) {
+        return seat.packets()
+                .filter(payload -> payload.type().equals(TechniqueHitFeel.CHANNEL.type()))
+                .map(YunxiComboTest::parseHitFeel)
+                .toList();
+    }
+
+    private static HitFeel parseHitFeel(CustomPacketPayload payload) {
+        try {
+            return HitFeel.parseFrom(((dev.kizuna.meridian.fabric.ProtobufChannel.Payload) payload).bytes());
+        } catch (InvalidProtocolBufferException failure) {
+            throw new IllegalStateException("破架手感消息无法解码", failure);
+        }
     }
 
     private static void near(GameTestHelper test, double actual, double expected, String name) {

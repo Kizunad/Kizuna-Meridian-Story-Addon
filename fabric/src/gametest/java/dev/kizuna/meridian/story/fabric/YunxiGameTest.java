@@ -63,6 +63,20 @@ public final class YunxiGameTest {
     private enum Encounter { FRONT, PAIR, MISS }
 
     @GameTest
+    public void formsKeepTheirAnimationBesideTheirCue(GameTestHelper test) {
+        // 起手的声音和动画表现同在 0 毫秒、各占一个效果；写进同一块时同属 oneof，后写的声音会顶掉动画。
+        var registry = TechniqueFabric.service().registry();
+        for (var form : List.of(YunxiForms.THRUST, YunxiForms.LIFT, YunxiForms.PARRY, YunxiForms.CLEAVE)) {
+            String animation = PREFIX + "yunxi_" + form.substring(PREFIX.length());
+            var definition = registry.findLatest(form).orElseThrow();
+            boolean animated = definition.getEffectsList().stream()
+                    .anyMatch(effect -> effect.hasPresentation() && effect.getPresentation().getId().equals(animation));
+            test.assertTrue(animated, form + " 没有动画表现 " + animation);
+        }
+        test.succeed();
+    }
+
+    @GameTest
     public void yunxiThrustMain(GameTestHelper test) {
         strike(test, Form.THRUST, InteractionHand.MAIN_HAND, Encounter.FRONT);
     }

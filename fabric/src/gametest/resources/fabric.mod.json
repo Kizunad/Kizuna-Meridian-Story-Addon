@@ -5,6 +5,7 @@
   "name": "剧情 GameTest",
   "environment": "*",
   "entrypoints": {
+    "main": ["dev.kizuna.meridian.story.fabric.QuietTestWorld"],
     "fabric-gametest": [
       "dev.kizuna.meridian.story.fabric.StoryGameTest",
       "dev.kizuna.meridian.story.fabric.ChatChoiceTest",

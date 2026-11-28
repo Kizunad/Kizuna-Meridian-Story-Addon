@@ -1,0 +1,14 @@
+{
+  "yunxi_ready": {
+    "sounds": ["meridian_story:yunxi_ready"]
+  },
+  "yunxi_hit": {
+    "sounds": ["meridian_story:yunxi_hit"]
+  },
+  "yunxi_blocked": {
+    "sounds": ["meridian_story:yunxi_block"]
+  },
+  "yunxi_break": {
+    "sounds": ["meridian_story:yunxi_break"]
+  }
+}

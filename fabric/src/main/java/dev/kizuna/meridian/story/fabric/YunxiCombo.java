@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.protocol.BodyProtobuf;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.meridian.technique.fabric.world.TechniqueHitFeel;
 import dev.kizuna.meridian.technique.fabric.world.TechniqueStrikeScope;
 import dev.kizuna.meridian.technique.fabric.world.TechniqueStrikeScope.Strike;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.EffectIntent;
@@ -154,6 +155,9 @@ public final class YunxiCombo {
         }
         Opening opening = chain.opening();
         boolean broken = exhausted(event, opening.guardCastId());
+        if (broken) {
+            TechniqueHitFeel.breakFeel(event.attacker(), event.target());
+        }
         COMPLETED.invoker().completed(new Outcome(attacker, opening.defender(), opening.liftCastId(),
                 chain.castId(), opening.guardCastId(), broken));
     }

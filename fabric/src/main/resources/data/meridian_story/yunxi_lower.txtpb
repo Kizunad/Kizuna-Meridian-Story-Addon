@@ -47,6 +47,13 @@ definitions {
     presentation { id: "meridian_story:yunxi_cloud_cleaver" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 0
+    sound {
+      sound_id: "meridian_story:yunxi_ready"
+      anchor: CASTER
+    }
+  }
+  effects {
     at_millis: 450
     weapon_strike {
       shape: SECTOR
@@ -69,10 +76,24 @@ definitions {
       off_hand_damage_type_id: "meridian_story:cloud_cleaver_off_hand"
     }
   }
+  effects {
+    at_millis: 450
+    sound {
+      sound_id: "meridian_story:yunxi_hit"
+      anchor: TARGET
+    }
+  }
   presentation {
     icon_id: "meridian_story:cloud_cleaver"
     display_name: "裁云斜劈"
     description: "展臂自高处斜劈一人。方才架开来剑，这一劈便少绕半圈。"
+    feel {
+      hit_pause_ticks: 3
+      shake_strength: 1.3
+      view_punch_ratio: 0.14
+      sound_group: "meridian_story:yunxi"
+      trail_color: 14678271
+    }
   }
 }
 

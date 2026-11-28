@@ -79,6 +79,13 @@ definitions {
     presentation { id: "meridian_story:yunxi_wind_thrust" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 0
+    sound {
+      sound_id: "meridian_story:yunxi_ready"
+      anchor: CASTER
+    }
+  }
+  effects {
     at_millis: 250
     weapon_strike {
       shape: SECTOR
@@ -101,10 +108,24 @@ definitions {
       off_hand_damage_type_id: "meridian_story:wind_thrust_off_hand"
     }
   }
+  effects {
+    at_millis: 250
+    sound {
+      sound_id: "meridian_story:yunxi_hit"
+      anchor: TARGET
+    }
+  }
   presentation {
     icon_id: "meridian_story:wind_thrust"
     display_name: "追风直刺"
     description: "剑尖平平向前送去。对方往旁一让，这一刺就落了空。"
+    feel {
+      hit_pause_ticks: 2
+      shake_strength: 1
+      view_punch_ratio: 0.12
+      sound_group: "meridian_story:yunxi"
+      trail_color: 14678271
+    }
   }
 }
 
@@ -144,6 +165,13 @@ definitions {
     presentation { id: "meridian_story:yunxi_moon_lift" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 0
+    sound {
+      sound_id: "meridian_story:yunxi_ready"
+      anchor: CASTER
+    }
+  }
+  effects {
     at_millis: 200
     weapon_strike {
       shape: SECTOR
@@ -166,10 +194,24 @@ definitions {
       off_hand_damage_type_id: "meridian_story:moon_lift_off_hand"
     }
   }
+  effects {
+    at_millis: 200
+    sound {
+      sound_id: "meridian_story:yunxi_hit"
+      anchor: TARGET
+    }
+  }
   presentation {
     icon_id: "meridian_story:moon_lift"
     display_name: "月弧轻撩"
     description: "剑尖从低处撩起，在并肩两人身前划过一道短弧。"
+    feel {
+      hit_pause_ticks: 2
+      shake_strength: 0.8
+      view_punch_ratio: 0.08
+      sound_group: "meridian_story:yunxi"
+      trail_color: 14678271
+    }
   }
 }
 
@@ -221,6 +263,13 @@ definitions {
     }
   }
   effects {
+    at_millis: 0
+    sound {
+      sound_id: "meridian_story:yunxi_ready"
+      anchor: CASTER
+    }
+  }
+  effects {
     at_millis: 400
     guard {
       maximum_hold_millis: 300
@@ -249,5 +298,12 @@ definitions {
     icon_id: "meridian_story:flash_parry"
     display_name: "瞬息格剑"
     description: "横剑护住额前。架开来剑，收剑便能顺势斜劈。"
+    feel {
+      hit_pause_ticks: 2
+      shake_strength: 0.8
+      view_punch_ratio: 0.08
+      sound_group: "meridian_story:yunxi"
+      trail_color: 14678271
+    }
   }
 }
