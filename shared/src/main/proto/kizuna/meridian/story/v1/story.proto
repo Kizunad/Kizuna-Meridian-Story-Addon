@@ -16,8 +16,8 @@ message Progress {
   WuxiaJourney wuxia = 10;
 }
 
-// 江湖路首段：本人的开局取向、资质、品德账与江湖榜席次，随身体保存。
-// 第 2 项正式入档沿用本消息与字段号：booked 的「案号/行为」原样转为案号账，recent 仍是人物页的最近三笔。
+// 江湖路：本人的开局取向、资质、品德账与江湖榜席次，随身体保存。
+// 第 2 项起品德正式入档到 ledger；首段旧档只有 booked，读写时一次性迁入，字段号都不动。
 message WuxiaJourney {
   // sword 问剑、kin 寻亲、debt 讨债；空串表示还没在村钟选过。
   string path = 1;
@@ -27,7 +27,7 @@ message WuxiaJourney {
   int32 morality = 3;
   // 最近三笔缘由，旧的在前。
   repeated WuxiaDeed recent = 4;
-  // 已入账的「案号/行为」；同一键只入一次，重登、重点和旁观都沿用。
+  // 首段旧档的「案号/行为」。迁入 ledger 后清空，只为读老档保留。
   repeated string booked = 5;
   // 本取向的首站当事人已经接待过。
   bool introduced = 6;
@@ -35,12 +35,29 @@ message WuxiaJourney {
   int32 seat = 7;
   // 每位榜上高手与本人的最近一场擂约，键是高手的人物键。
   map<string, WuxiaMatch> matches = 8;
+  // 正式品德账：键是「案号/行为」，同一键只入一次，重登、重点和旁观都沿用。
+  map<string, WuxiaEntry> ledger = 9;
+  // 同类路遇的善行、恶行各自上次计分的本人在线刻：三个在线日内同类只计一案。
+  map<string, int64> streaks = 10;
 }
 
 message WuxiaDeed {
   // 「案号/行为」。
   string deed = 1;
   int32 delta = 2;
+  // 缘由的语言键后缀，例如 fallen.rescued；旧档迁移时由 deed 补上。
+  string reason = 3;
+  // 入账时的本人在线刻。
+  int64 at = 4;
+}
+
+// 一笔已入账的品德变动；delta 为 0 的也记，说明这一案已经按分值表结算过。
+message WuxiaEntry {
+  int32 delta = 1;
+  string reason = 2;
+  int64 at = 3;
+  // 这一笔原本应计的分值；同类三日内只计一案时 delta 记 0，这里留原值备查。
+  int32 nominal = 4;
 }
 
 message WuxiaMatch {
@@ -196,6 +213,7 @@ message RoadsideCase {
   string banner = 47;
   bool escort_favor = 48;
   Bequest bequest = 49;
+  RoadInn inn = 50;
 }
 
 // 每人每庙每夜一案。货款以案号派生的 Currency 订单为准。
@@ -228,4 +246,26 @@ message Bequest {
   bytes funding_digest = 8;
   bool studied = 9;
   bool witnessed_note = 10;
+}
+
+// 黑店一案：店址、锁定的路线、昏睡与夜访时刻、本次核到的可失栈、藏点与地窖的领取、桌位出手者和见证者。
+// 失物和奖货都在 Currency 的案级托管匣里，操作号由玩家、案号和步骤派生，这里只记已确认的步骤。
+message RoadInn {
+  int64 inn = 1;
+  string route = 2;
+  int64 sleep_until = 3;
+  int64 night_at = 4;
+  repeated string at_risk = 5;
+  int64 cache = 6;
+  bool stolen = 7;
+  bool claimed = 8;
+  string attacker = 9;
+  repeated string witnesses = 10;
+  bool rescued = 11;
+  int32 thanks = 12;
+  int32 packs_claimed = 13;
+  string fight = 14;
+  bool gossiped = 15;
+  bool table_tipped = 16;
+  repeated string fallen = 17;
 }

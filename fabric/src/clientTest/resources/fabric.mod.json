@@ -18,6 +18,7 @@
       "dev.kizuna.meridian.story.fabric.GraveClientTest",
       "dev.kizuna.meridian.story.fabric.RoadClientTest",
       "dev.kizuna.meridian.story.fabric.FallenClientTest",
+      "dev.kizuna.meridian.story.fabric.RoadInnClientTest",
       "dev.kizuna.meridian.story.fabric.MarketRoadClientTest",
       "dev.kizuna.meridian.story.fabric.MidnightClientTest",
       "dev.kizuna.meridian.story.fabric.BequestClientTest",
@@ -28,6 +29,7 @@
       "dev.kizuna.meridian.story.fabric.RivalClient",
       "dev.kizuna.meridian.story.fabric.YunxiFeelClient",
       "dev.kizuna.meridian.story.fabric.WuxiaClient",
+      "dev.kizuna.meridian.story.fabric.WuxiaSheetClient",
       "dev.kizuna.meridian.story.fabric.client.PhysiqueClientTest",
       "dev.kizuna.meridian.ui.client.YunxiClientTest"
     ]

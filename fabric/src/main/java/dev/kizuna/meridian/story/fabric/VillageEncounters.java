@@ -295,7 +295,8 @@ final class VillageEncounters {
                 next.setInquiryAt(view.facts().ticks() + 1);
                 next.setInquiryParty(party);
             }
-            return progress.toBuilder().setRoadside(next).build();
+            var settledProgress = progress.toBuilder().setRoadside(next).build();
+            return WuxiaDeeds.closed(settledProgress, settled, ending, view.facts().ticks());
         });
         if (closed) {
             var level = player.level().getServer().overworld();

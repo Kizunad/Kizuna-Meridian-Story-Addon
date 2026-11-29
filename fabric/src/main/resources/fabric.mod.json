@@ -21,6 +21,7 @@
       "data/meridian_story/technique_catalog.txtpb",
       "data/meridian_story/yunxi_lower.txtpb",
       "data/meridian_story/xunxi.txtpb",
+      "data/meridian_story/weijian.txtpb",
       "data/meridian_story/rival.txtpb"
     ]
   },
@@ -31,6 +32,9 @@
     ],
     "client": [
       "dev.kizuna.meridian.story.fabric.client.StoryClient"
+    ],
+    "meridian_ui_surface_notes": [
+      "dev.kizuna.meridian.story.fabric.client.StorySheet"
     ]
   },
   "depends": {

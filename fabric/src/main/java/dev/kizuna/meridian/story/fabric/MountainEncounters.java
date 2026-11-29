@@ -47,6 +47,7 @@ final class MountainEncounters {
     final HerbHarvest herb;
     final EscortCart cart;
     final VillageRing ring;
+    final BlackInn inn;
     private final Map<String, RoadShow> shows;
 
     MountainEncounters(StoryStore store) {
@@ -56,6 +57,7 @@ final class MountainEncounters {
         herb = new HerbHarvest(this);
         cart = new EscortCart(this);
         ring = new VillageRing(this);
+        inn = new BlackInn(this);
         shows = Map.of(cart.kind, cart, ring.kind, ring);
     }
 
@@ -64,6 +66,7 @@ final class MountainEncounters {
         RoadVenue.register();
         bequest.register();
         herb.register();
+        inn.register();
         registerActors();
         registerCombat();
     }
@@ -193,7 +196,7 @@ final class MountainEncounters {
     Optional<RoadsideCase> current(ServerPlayer player) {
         return store.read(player).map(v -> v.progress().getRoadside().getCurrent())
                 .filter(c -> c.getKind().equals(FathersDebt.KIND) || c.getKind().equals(HerbHarvest.KIND)
-                        || c.hasBequest() || shows.containsKey(c.getKind()));
+                        || c.hasBequest() || c.hasInn() || shows.containsKey(c.getKind()));
     }
 
     static Optional<Mob> actor(ServerPlayer player, String id) {
@@ -306,6 +309,10 @@ final class MountainEncounters {
     }
 
     void offer(ServerPlayer player, RoadsideCase c) {
+        if (c.hasInn()) {
+            inn.offer(player, c);
+            return;
+        }
         var show = shows.get(c.getKind());
         if (show != null) {
             show.offer(player, c);
@@ -330,6 +337,9 @@ final class MountainEncounters {
                 .flatMap(c -> {
                     if (c.hasBequest()) {
                         return bequest.choose(player, c, click.option());
+                    }
+                    if (c.hasInn()) {
+                        return inn.choose(player, c, click.option());
                     }
                     var show = shows.get(c.getKind());
                     if (show != null) {
@@ -358,6 +368,9 @@ final class MountainEncounters {
         if (c.hasBequest()) {
             return bequest.tick(player, c);
         }
+        if (c.hasInn()) {
+            return inn.tick(player, c);
+        }
         if (show == null && !c.getKind().equals(FathersDebt.KIND) && !c.getKind().equals(HerbHarvest.KIND)) {
             return false;
         }
@@ -377,6 +390,10 @@ final class MountainEncounters {
     private void leave(ServerPlayer player, RoadsideCase c) {
         if (c.hasBequest()) {
             bequest.tick(player, c);
+            return;
+        }
+        if (c.hasInn()) {
+            inn.died(player, c);
             return;
         }
         var show = shows.get(c.getKind());
@@ -423,6 +440,8 @@ final class MountainEncounters {
         long rest = HerbHarvest.REST;
         if (c.hasBequest()) {
             rest = LastRequest.REST;
+        } else if (c.hasInn()) {
+            rest = BlackInn.REST;
         } else if (c.getKind().equals(FathersDebt.KIND)) {
             rest = FathersDebt.REST;
         } else if (shows.containsKey(c.getKind())) {
@@ -434,9 +453,19 @@ final class MountainEncounters {
                 .putMountainHistory(c.getActor(), closed)
                 .putRestByKind(c.getKind(), now + rest)
                 .build();
-        if (save(player, road, next)) {
+        // 收场和品德入账同一次写档：这一案按分值表记一笔，重试也只成一次。
+        boolean saved = store.change(player, v -> {
+            if (!v.progress().getRoadside().equals(road)) {
+                return v.progress();
+            }
+            var settled = v.progress().toBuilder().setRoadside(next).build();
+            return WuxiaDeeds.closed(settled, closed, ending, v.facts().ticks());
+        });
+        if (saved) {
             if (c.hasBequest()) {
                 bequest.close(player, closed);
+            } else if (c.hasInn()) {
+                inn.close(player, closed);
             } else {
                 release(player, c);
             }

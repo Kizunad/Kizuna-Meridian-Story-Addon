@@ -227,7 +227,8 @@ final class FallenCultivator {
         if (!step.followed(previous.put(player.getUUID(), step))) {
             return;
         }
-        if (!mountain.bequest.approach(player, view) && Math.floorMod(level.getOverworldClockTime(), DAY) < DUSK) {
+        if (!mountain.bequest.approach(player, view) && !mountain.inn.approach(player, view)
+                && Math.floorMod(level.getOverworldClockTime(), DAY) < DUSK) {
             drawAt(player, view, roadside);
         }
     }
@@ -684,10 +685,18 @@ final class FallenCultivator {
     private boolean close(ServerPlayer player, RoadsideCase current, String ending,
                           UnaryOperator<Roadside.Builder> also, Optional<Mob> actor) {
         // 收场即开始本人同类冷却；仍在场的伤者恢复行动，片刻后自行离开。
-        boolean closed = change(player, current, view -> also.apply(view.progress().getRoadside().toBuilder()
-                .clearCurrent()
-                .setLastEnding(ending)
-                .setRestUntil(view.facts().ticks() + REST)));
+        boolean closed = store.change(player, view -> {
+            var roadside = view.progress().getRoadside();
+            if (!roadside.getCurrent().equals(current)) {
+                return view.progress();
+            }
+            var next = also.apply(roadside.toBuilder()
+                    .clearCurrent()
+                    .setLastEnding(ending)
+                    .setRestUntil(view.facts().ticks() + REST));
+            var settled = view.progress().toBuilder().setRoadside(next).build();
+            return WuxiaDeeds.closed(settled, current, ending, view.facts().ticks());
+        });
         if (closed) {
             sessions.remove(player.getUUID());
             deaths.remove(UUID.fromString(current.getActor()));

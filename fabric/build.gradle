@@ -45,6 +45,8 @@ dependencies {
             kizunaWorkspace.artifact('vanilla-damage', 'server', false))
     // 陈恪的玩家骨架经 PA 的字节入口登记，只编译它的公开入口与实体动画协议。
     compileOnly files(kizunaWorkspace.artifact('players-animation', '', false))
+    // 新版体表窗的江湖几行走 Meridian UI 的脚注入口；只在客户端由界面读取，不进服务端依赖。
+    compileOnly files(kizunaWorkspace.artifact('ui', 'client', false))
     testImplementation libs.junit4
 }
 
@@ -166,7 +168,7 @@ loom {
             vmArg "-Dmeridian.story.scene=${providers.gradleProperty('storyScene').getOrElse('dialogue')}"
             vmArg "-Dmeridian.story.shots=${clientShots}"
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
-            if (providers.gradleProperty('storyScene').getOrElse('') in ['yunxi-anim', 'npc-poses', 'weapon-reach', 'grave-terrain']) {
+            if (providers.gradleProperty('storyScene').getOrElse('') in ['yunxi-anim', 'weijian-anim', 'npc-poses', 'weapon-reach', 'grave-terrain']) {
                 // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'
                 vmArg '-Dfabric.client.gametest.modid=meridian_story_client_test'
@@ -225,7 +227,7 @@ afterEvaluate {
             options.get().asFile.text = 'version:4903\nlang:zh_cn\nonboardAccessibility:false\n'
             if (providers.gradleProperty('storyScene').getOrElse('') in
                     ['seller', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest',
-                     'grave-terrain', 'wuxia']) {
+                     'grave-terrain', 'wuxia', 'road_inn', 'wuxia_sheet']) {
                 options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
             }
             if (providers.gradleProperty('storyScene').getOrElse('') == 'physique') {

@@ -11,11 +11,14 @@ import dev.kizuna.meridian.story.server.WuxiaRules.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.ChatFormatting;
@@ -41,12 +44,18 @@ final class WuxiaRoad {
     private static final int LIFETIME = 600;
     private static final String CHALLENGE = "challenge";
     private final Map<UUID, Offer> offers = new HashMap<>();
+    // 选完出身卡、等身体和剧情进度读得到再问取向的人。
+    private final Set<UUID> pendingPath = new HashSet<>();
+    private static final int SECOND = 20;
     final WuxiaRecord records;
     final WuxiaBout bouts;
 
     private enum Page { PATH, APTITUDE, TALK }
 
-    /** 一张邀请：在哪口钟或对着谁、列了哪些选项；钟前的资质页还带着刚选的取向。 */
+    /**
+     * 一张邀请：在哪口钟或对着谁、列了哪些选项；钟前的资质页还带着刚选的取向。
+     * 选完出身卡后给的那一张不在钟前，village 为空，只核期限和本人进度。
+     */
     private record Offer(String nonce, Page page, WuxiaVillage village, Contact contact, Path path,
                          List<String> options, long expires) { }
 
@@ -57,6 +66,19 @@ final class WuxiaRoad {
 
     void register() {
         bouts.register();
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % SECOND != 0 || pendingPath.isEmpty()) {
+                return;
+            }
+            for (UUID id : List.copyOf(pendingPath)) {
+                var player = server.getPlayerList().getPlayer(id);
+                if (player == null) {
+                    pendingPath.remove(id);
+                } else {
+                    offerPath(player);
+                }
+            }
+        });
         MeridianCommands.register(MeridianCommands.Branch.PROGRESSION, NODE, MeridianCommands.PLAYER,
                 (node, context) -> MeridianCommands.optionalPlayers(node, (parent, targets) ->
                         parent.executes(command -> status(command.getSource(), targets.resolve(command)))));
@@ -81,6 +103,7 @@ final class WuxiaRoad {
     }
 
     void leave(ServerPlayer player) {
+        pendingPath.remove(player.getUUID());
         offers.remove(player.getUUID());
         bouts.leave(player);
     }
@@ -112,11 +135,7 @@ final class WuxiaRoad {
         var journey = snapshot.get().journey();
         if (journey.getPath().isEmpty()) {
             narrate(player, "ask.path");
-            var options = new ArrayList<String>();
-            for (Path path : Path.values()) {
-                options.add(path.key);
-            }
-            show(player, new Offer(nonce(), Page.PATH, village, null, null, options, expiry(player)));
+            show(player, new Offer(nonce(), Page.PATH, village, null, null, pathKeys(), expiry(player)));
             return true;
         }
         report(player, player, journey);
@@ -217,6 +236,34 @@ final class WuxiaRoad {
         return true;
     }
 
+    /** 选完出身卡后给一次取向入口：不用到村钟，选定后照首站指路；已选过取向的不再问，旧角色仍在村钟补选。 */
+    void chosen(ServerPlayer player) {
+        pendingPath.add(player.getUUID());
+        offerPath(player);
+    }
+
+    private void offerPath(ServerPlayer player) {
+        // 选卡那一刻身体和剧情进度可能还读不到，读到以前每秒再试一次。
+        var snapshot = records.snapshot(player);
+        if (snapshot.isEmpty()) {
+            return;
+        }
+        pendingPath.remove(player.getUUID());
+        if (!snapshot.get().journey().getPath().isEmpty()) {
+            return;
+        }
+        narrate(player, "ask.path.origin");
+        show(player, new Offer(nonce(), Page.PATH, null, null, null, pathKeys(), expiry(player)));
+    }
+
+    private static List<String> pathKeys() {
+        var keys = new ArrayList<String>();
+        for (Path path : Path.values()) {
+            keys.add(path.key);
+        }
+        return keys;
+    }
+
     private void show(ServerPlayer player, Offer offer) {
         offers.put(player.getUUID(), offer);
         var row = Component.empty();
@@ -273,7 +320,8 @@ final class WuxiaRoad {
         }
         offers.remove(player.getUUID());
         var level = player.level();
-        if (level.getGameTime() >= offer.expires() || !offer.village().present(level)) {
+        boolean atBell = offer.village() != null;
+        if (level.getGameTime() >= offer.expires() || atBell && !offer.village().present(level)) {
             return Optional.empty();
         }
         int option = click.option();
@@ -285,7 +333,7 @@ final class WuxiaRoad {
                     .filter(actor -> near(player, actor.blockPosition()))
                     .flatMap(actor -> answer(player, actor, offer, option));
         }
-        if (!near(player, offer.village().bell())) {
+        if (atBell && !near(player, offer.village().bell())) {
             return Optional.empty();
         }
         if (option == StoryChat.LATER) {
@@ -304,8 +352,10 @@ final class WuxiaRoad {
         if (!records.change(player, (journey, day) -> WuxiaRules.start(journey, path, aptitude))) {
             return Optional.empty();
         }
-        offer.village().actor(level, path.first).ifPresent(actor ->
-                speak(actor, player, Component.translatable(PREFIX + "invite." + path.key)));
+        if (atBell) {
+            offer.village().actor(level, path.first).ifPresent(actor ->
+                    speak(actor, player, Component.translatable(PREFIX + "invite." + path.key)));
+        }
         narrate(player, "seek." + path.key);
         return Optional.of(text("started", text("path." + path.key), aptitude));
     }
@@ -369,21 +419,14 @@ final class WuxiaRoad {
         lines.add(text("status.values", signed(morality), text("band." + Band.of(morality).key),
                 journey.getAptitude(), text("seat." + journey.getSeat())));
         lines.add(text("status.recent"));
-        for (var deed : journey.getRecentList()) {
-            lines.add(text("deed." + deed.getDeed().replace('/', '.'), signed(deed.getDelta())));
+        for (var deed : WuxiaRules.migrate(journey).getRecentList()) {
+            lines.add(text("deed." + deed.getReason(), signed(deed.getDelta())));
         }
         return lines;
     }
 
-    /** 品德带正负号：正数写加号，负数用全角减号，零不带号。 */
     static String signed(int value) {
-        if (value > 0) {
-            return "+" + value;
-        }
-        if (value < 0) {
-            return "−" + -value;
-        }
-        return "0";
+        return WuxiaRules.signed(value);
     }
 
     private static void speak(Mob actor, ServerPlayer player, Component line) {

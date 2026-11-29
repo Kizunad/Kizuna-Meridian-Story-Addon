@@ -67,7 +67,10 @@ public final class StoryFabric implements ModInitializer {
         StoryChat.market = market;
         StoryChat.register(dialogue, forge, roadside, fate, rival);
         registerResources();
-        Origins.CHOSEN.register((player, origin) -> ready(player, origin.id().toString()));
+        Origins.CHOSEN.register((player, origin) -> {
+            ready(player, origin.id().toString());
+            StoryChat.wuxia.chosen(player);
+        });
         Origins.READY.register((player, origin) ->
                 ready(player, origin.map(value -> value.id().toString()).orElse("")));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {

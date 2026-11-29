@@ -57,7 +57,7 @@ final class YunxiFrames {
         if (playback != null) {
             for (var clip : playback.active(PlayerPlayback.now(1))) {
                 String id = clip.entry().id();
-                if (id.startsWith("yunxi_")) {
+                if (id.startsWith("yunxi_") || id.startsWith("taiji_")) {
                     seen.add(id);
                 }
                 clips.add(String.format(Locale.ROOT, "%s@%.3f/%.3f", id, clip.time(), clip.weight()));

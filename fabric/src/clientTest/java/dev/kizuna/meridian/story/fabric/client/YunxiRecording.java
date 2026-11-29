@@ -36,6 +36,15 @@ public final class YunxiRecording implements FabricClientGameTest {
     private static final int LIFT_TICKS = 12;
     private static final int RETURN_TICKS = 15;
     private static final int TWIN_TICKS = 24;
+    private static final String REED_THRUST = "meridian_story:reed_thrust";
+    private static final String REED_CLEAVE = "meridian_story:reed_cleave";
+    private static final String POST_COIL = "meridian_story:post_coil";
+    private static final String REED_PROBE = "meridian_story:reed_probe";
+    private static final String LEVEL_OFFER = "meridian_story:level_offer";
+    private static final int PROBE_TO_OFFER = 21;
+    private static final int OFFER_SKIP_MILLIS = 250;
+    private static final int OFFER_HIT_MILLIS = 750;
+    private static final int OFFER_RECOVERY_TICKS = 8;
     private static final int TAIL = 10;
     private static final int CONTACT_TICK = WARMUP + 3;
     private static final int COOLDOWN = 100;
@@ -62,11 +71,17 @@ public final class YunxiRecording implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         // 同一客户端 GameTest 模组里还有日常姿态录像；按场景各录各的。
-        if (!"yunxi-anim".equals(System.getProperty("meridian.story.scene"))) {
+        String scene = System.getProperty("meridian.story.scene");
+        if (!"yunxi-anim".equals(scene) && !"weijian-anim".equals(scene)) {
             return;
         }
         try (var world = context.worldBuilder().create()) {
             prepare(context, world);
+            if ("weijian-anim".equals(scene)) {
+                weijian(context, world);
+                Files.writeString(Path.of("../clienttest-results.txt"), "success=true\n");
+                return;
+            }
             attack(context, world, THRUST, THRUST_TICKS, InteractionHand.MAIN_HAND);
             attack(context, world, LIFT, LIFT_TICKS, InteractionHand.MAIN_HAND);
             attack(context, world, CLEAVE, ORDINARY_HIT * 2, InteractionHand.MAIN_HAND);
@@ -85,6 +100,36 @@ public final class YunxiRecording implements FabricClientGameTest {
         } finally {
             camera = null;
         }
+    }
+
+    /** 《苇间剑谱》：每卷录一式，再录一组连招（探苇问路接捧剑平送，后一式从剪辑 250 毫秒处起播）。 */
+    private void weijian(ClientGameTestContext context, TestSingleplayerContext world) throws IOException {
+        world.getServer().runOnServer(server -> {
+            var player = player(server);
+            for (String form : List.of(REED_THRUST, REED_CLEAVE, POST_COIL, REED_PROBE, LEVEL_OFFER)) {
+                TechniqueFabric.service().learn(player.getUUID(), form);
+            }
+        });
+        single(context, world, REED_THRUST, "taiji_huangfeng_rudong", 18);
+        single(context, world, REED_CLEAVE, "taiji_fenghuang_zhanchi", 23);
+        single(context, world, POST_COIL, "taiji_wulong_jiaozhu", 24);
+        var frames = stage(context, world, "weijian-combo", InteractionHand.MAIN_HAND, RIGHT);
+        frames.advance(LEAD);
+        start(world, REED_PROBE, 0);
+        // 探苇问路第 16 刻到位、收势 9 刻；承接窗口从收势后半段开，第 21 刻已在窗口里。
+        frames.advance(PROBE_TO_OFFER);
+        start(world, LEVEL_OFFER, OFFER_SKIP_MILLIS);
+        frames.advance((OFFER_HIT_MILLIS - OFFER_SKIP_MILLIS) / 50 + OFFER_RECOVERY_TICKS + TAIL);
+        frames.finish("taiji_qinglong_tanzhao", "taiji_baiyuan_xianguo");
+    }
+
+    private void single(ClientGameTestContext context, TestSingleplayerContext world, String form, String clip,
+                        int duration) throws IOException {
+        var frames = stage(context, world, clip, InteractionHand.MAIN_HAND, RIGHT);
+        frames.advance(LEAD);
+        start(world, form, 0);
+        frames.advance(duration + TAIL);
+        frames.finish(clip);
     }
 
     private static void prepare(ClientGameTestContext context, TestSingleplayerContext world) {

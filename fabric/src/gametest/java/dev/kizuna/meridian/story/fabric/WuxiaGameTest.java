@@ -209,7 +209,7 @@ public final class WuxiaGameTest {
             v.expect(!keep, "同案重登后又记了一笔扣证钱");
             var journey = v.journey();
             v.expect(journey.getMorality() == WuxiaRules.FARE && journey.getRecentCount() == 2
-                    && journey.getBookedList().equals(List.of("opening/sword", "ferry_fare/refund")),
+                    && journey.getLedgerMap().keySet().equals(java.util.Set.of("opening/sword", "ferry_fare/refund")),
                     "重登后的品德账 " + journey);
             v.scene.talk(Contact.WITNESS);
             var witness = v.scene.actor(Contact.WITNESS);

@@ -245,7 +245,8 @@ final class BequestPromise {
                 return v.progress();
             }
             var next = road.toBuilder().putMountainHistory(before.getActor(), after).build();
-            return v.progress().toBuilder().setRoadside(next).build();
+            var saved = v.progress().toBuilder().setRoadside(next).build();
+            return WuxiaDeeds.delivered(saved, before, after, v.facts().ticks());
         });
     }
 }

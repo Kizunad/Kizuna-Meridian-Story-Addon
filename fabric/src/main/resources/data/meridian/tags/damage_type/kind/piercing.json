@@ -1,6 +1,22 @@
 {
   "values": [
     "meridian_story:wind_thrust_main_hand",
-    "meridian_story:wind_thrust_off_hand"
+    "meridian_story:wind_thrust_off_hand",
+    "meridian_story:reed_thrust_main_hand",
+    "meridian_story:reed_thrust_off_hand",
+    "meridian_story:wave_lunge_main_hand",
+    "meridian_story:wave_lunge_off_hand",
+    "meridian_story:duckweed_point_main_hand",
+    "meridian_story:duckweed_point_off_hand",
+    "meridian_story:reed_probe_main_hand",
+    "meridian_story:reed_probe_off_hand",
+    "meridian_story:root_stab_main_hand",
+    "meridian_story:root_stab_off_hand",
+    "meridian_story:level_offer_main_hand",
+    "meridian_story:level_offer_off_hand",
+    "meridian_story:pole_point_main_hand",
+    "meridian_story:pole_point_off_hand",
+    "meridian_story:turn_point_main_hand",
+    "meridian_story:turn_point_off_hand"
   ]
 }

@@ -2,6 +2,9 @@
   "values": [
     "meridian_story:yunxi_upper_scroll",
     "meridian_story:yunxi_lower_scroll",
-    "meridian_story:xunxi_full_scroll"
+    "meridian_story:xunxi_full_scroll",
+    "meridian_story:weijian_upper_scroll",
+    "meridian_story:weijian_middle_scroll",
+    "meridian_story:weijian_lower_scroll"
   ]
 }

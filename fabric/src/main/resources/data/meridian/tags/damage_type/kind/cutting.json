@@ -11,6 +11,22 @@
     "meridian_story:held_thrust_main_hand",
     "meridian_story:held_thrust_off_hand",
     "meridian_story:back_lift_main_hand",
-    "meridian_story:back_lift_off_hand"
+    "meridian_story:back_lift_off_hand",
+    "meridian_story:reed_cleave_main_hand",
+    "meridian_story:reed_cleave_off_hand",
+    "meridian_story:leaf_lift_main_hand",
+    "meridian_story:leaf_lift_off_hand",
+    "meridian_story:water_skim_main_hand",
+    "meridian_story:water_skim_off_hand",
+    "meridian_story:wind_sweep_main_hand",
+    "meridian_story:wind_sweep_off_hand",
+    "meridian_story:tail_cut_main_hand",
+    "meridian_story:tail_cut_off_hand",
+    "meridian_story:shuttle_wipe_main_hand",
+    "meridian_story:shuttle_wipe_off_hand",
+    "meridian_story:wave_draw_main_hand",
+    "meridian_story:wave_draw_off_hand",
+    "meridian_story:post_coil_main_hand",
+    "meridian_story:post_coil_off_hand"
   ]
 }
