@@ -18,6 +18,9 @@ import net.minecraft.world.phys.Vec3;
 
 /** 黑店测试现场：在超平坦远处放一座客栈，把玩家领进前厅，选项、出手和取物都走正式入口。 */
 final class InnScene {
+    /** 掌柜、柴房里被绑的旅人、邻座客人三处人位。 */
+    private static final java.util.List<BlockPos> POSTS = java.util.List.of(RoadInns.KEEPER, RoadInns.CAPTIVE,
+            RoadInns.WITNESS);
     final ServerPlayer player;
     final StoryStore store = new StoryStore();
     final MountainEncounters events = new MountainEncounters(store);
@@ -55,6 +58,44 @@ final class InnScene {
         return events.inn.approach(player, view());
     }
 
+    /**
+     * 店里三处人位的区块都在跑实体：刚传进来要等几刻，正式逻辑在这之前不开场。夹具自己判，不借正式逻辑的那一份，
+     * 这样改坏正式判断时用例仍能认出「还没载好」的情形。
+     */
+    boolean loaded() {
+        var level = player.level();
+        return POSTS.stream().allMatch(post -> level.isPositionEntityTicking(site.at(post)));
+    }
+
+    /**
+     * 把店里三处人位和座位所在的区块强制载入。GameTest 服务端的模拟距离是 0，只有玩家脚下那一块跑实体，柴房那一处落在
+     * 隔壁区块就一直不跑；真服和客户端的模拟距离都有好几块，人站在前厅里三处人位都在跑。只给 GameTest 用，同批次跑完由
+     * GameTest 收回。
+     */
+    void holdSite() {
+        var level = player.level();
+        for (var post : java.util.List.of(RoadInns.KEEPER, RoadInns.CAPTIVE, RoadInns.WITNESS, RoadInns.SEAT)) {
+            var chunk = net.minecraft.world.level.ChunkPos.containing(site.at(post));
+            level.setChunkForced(chunk.x(), chunk.z(), true /* forced */);
+        }
+    }
+
+    /** 没载好时说清楚是哪一处：各人位相对玩家所在区块的偏移，区块载没载、实体跑没跑。 */
+    String posts() {
+        var level = player.level();
+        var here = net.minecraft.world.level.ChunkPos.containing(player.blockPosition());
+        var out = new StringBuilder("模拟距离 ").append(level.getServer().getPlayerList().getSimulationDistance())
+                .append(" 玩家区块 ").append(here);
+        for (var post : POSTS) {
+            var pos = site.at(post);
+            var chunk = net.minecraft.world.level.ChunkPos.containing(pos);
+            out.append("；").append(pos.toShortString()).append(" 偏移 ").append(chunk.x() - here.x()).append(',')
+                    .append(chunk.z() - here.z()).append(" 区块 ").append(level.hasChunkAt(pos))
+                    .append(" 在跑 ").append(level.isPositionEntityTicking(pos));
+        }
+        return out.toString();
+    }
+
     void move(BlockPos pos) {
         var feet = Vec3.atBottomCenterOf(pos);
         player.teleportTo(feet.x, feet.y, feet.z);
@@ -76,6 +117,10 @@ final class InnScene {
 
     void roll(int signature) {
         var c = current();
+        if (c.getRoll() == signature) {
+            // 抽到的恰好就是要的那一支：改了也是原样，写档会当没改报失败（约百分之一的用例因此偶发挂）。
+            return;
+        }
         if (!events.update(player, c, c.toBuilder().setRoll(signature).build())) {
             throw new IllegalStateException("未能固定分支签");
         }

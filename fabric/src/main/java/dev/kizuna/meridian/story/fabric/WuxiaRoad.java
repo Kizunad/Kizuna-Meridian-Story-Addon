@@ -6,6 +6,7 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
+import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fare;
 import dev.kizuna.meridian.story.server.WuxiaRules.Path;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -31,10 +33,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 
 /**
  * 村外一擂、一名证人：在村钟选取向与资质，钟边三位当事人按取向先后接待，贺灯草的擂约和渡口旧案的那笔证钱。
+ * 渡口旧案往下查：向船娘问渡、由她引见贺灯草、同去清江渡认船钉、补认抄件，第五席可在清江渡石阶约她第四席。
  * 选项都走原版聊天；点击只认本人最近一张邀请，服务端重核距离、期限和本人进度后才入档。
  */
 final class WuxiaRoad {
@@ -43,12 +47,21 @@ final class WuxiaRoad {
     static final String NODE = "jianghu";
     private static final int LIFETIME = 600;
     private static final String CHALLENGE = "challenge";
+    private static final String FERRY_CHALLENGE = "ferry_challenge";
+    private static final String ASK = "ask_ferry";
+    private static final String INTRODUCE = "introduce";
+    private static final String NAILS = "nails";
+    private static final String RECLAIM = "reclaim";
+    /** 离开岗位这么远、又不在任何场次里，下次点钟时送回岗位：重启后丢了场次的人不会一直站在旧渡。 */
+    private static final double STRAY = 8;
     private final Map<UUID, Offer> offers = new HashMap<>();
     // 选完出身卡、等身体和剧情进度读得到再问取向的人。
     private final Set<UUID> pendingPath = new HashSet<>();
     private static final int SECOND = 20;
     final WuxiaRecord records;
     final WuxiaBout bouts;
+    final WuxiaFerryVisits visits;
+    final WuxiaFerryBout ferryBouts;
 
     private enum Page { PATH, APTITUDE, TALK }
 
@@ -62,10 +75,28 @@ final class WuxiaRoad {
     WuxiaRoad(StoryStore store) {
         records = new WuxiaRecord(store);
         bouts = new WuxiaBout(records);
+        visits = new WuxiaFerryVisits(records);
+        ferryBouts = new WuxiaFerryBout(records, visits);
     }
 
     void register() {
         bouts.register();
+        visits.register(ferryBouts);
+        ferryBouts.register();
+        QingjiangFerry.registerCommand();
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            // 开局就近找水岸放下清江渡；有人在线时才推进，放完以后每刻只是一次判断。
+            if (!server.getPlayerList().getPlayers().isEmpty()) {
+                QingjiangFerry.get(server.overworld()).advance(server.overworld());
+            }
+        });
+        UseItemCallback.EVENT.register((user, level, hand) -> {
+            // 翻读抄件照常打开书页；服务端顺带核一下这份抄件能不能和已确认的案情对上。
+            if (user instanceof ServerPlayer player) {
+                read(player, player.getItemInHand(hand));
+            }
+            return InteractionResult.PASS;
+        });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (server.getTickCount() % SECOND != 0 || pendingPath.isEmpty()) {
                 return;
@@ -106,6 +137,8 @@ final class WuxiaRoad {
         pendingPath.remove(player.getUUID());
         offers.remove(player.getUUID());
         bouts.leave(player);
+        ferryBouts.leave(player);
+        visits.leave(player);
     }
 
     private static boolean available(ServerPlayer player) {
@@ -128,10 +161,11 @@ final class WuxiaRoad {
             narrate(player, "not_ready");
             return true;
         }
-        if (!village.assemble(level)) {
+        if (!village.assemble(level, visits::away)) {
             narrate(player, "no_room");
             return true;
         }
+        regroup(village, level);
         var journey = snapshot.get().journey();
         if (journey.getPath().isEmpty()) {
             narrate(player, "ask.path");
@@ -139,8 +173,22 @@ final class WuxiaRoad {
             return true;
         }
         report(player, player, journey);
-        narrate(player, next(journey));
+        ahead(player, journey);
         return true;
+    }
+
+    /** 钟边的人离岗太远又不在任何场次里，送回岗位。 */
+    private void regroup(WuxiaVillage village, net.minecraft.server.level.ServerLevel level) {
+        for (Contact contact : Contact.values()) {
+            village.actor(level, contact).filter(actor -> !busy(actor)).ifPresent(actor ->
+                    village.post(level, contact).filter(feet -> !feet.closerToCenterThan(actor.position(), STRAY))
+                            .ifPresent(feet -> WuxiaBout.place(actor, feet)));
+        }
+    }
+
+    private boolean busy(Mob actor) {
+        UUID id = actor.getUUID();
+        return bouts.engaged(id) || ferryBouts.engaged(id) || visits.away(id);
     }
 
     private static String next(WuxiaJourney journey) {
@@ -154,7 +202,32 @@ final class WuxiaRoad {
         if (journey.getSeat() == 0) {
             return "next.ring";
         }
-        return "next.done";
+        if (journey.getSeat() == WuxiaRules.FIFTH_SEAT) {
+            return "next.ferry";
+        }
+        // 第四席往上、旧案往后都还没做：案情对齐了就收口，没对齐就指回抄件。
+        return WuxiaRules.caseRested(journey) ? "next.rest" : "next.case";
+    }
+
+    /** 下一步该找谁；走到已做内容的尽头时，另起一行（未完待续）。 */
+    static void ahead(ServerPlayer player, WuxiaJourney journey) {
+        String key = next(journey);
+        narrate(player, key);
+        if (key.equals("next.rest")) {
+            narrate(player, "to_be_continued");
+        }
+    }
+
+    static boolean rested(WuxiaRecord records, ServerPlayer player) {
+        return records.read(player).map(WuxiaRules::caseRested).orElse(true);
+    }
+
+    /** 记下一件案情以后：三件事头一回都对上，旁白说一句此事尚未了结，再起一行（未完待续）。 */
+    static void rest(WuxiaRecord records, ServerPlayer player, boolean before) {
+        if (!before && rested(records, player)) {
+            narrate(player, "case.rest");
+            narrate(player, "to_be_continued");
+        }
     }
 
     /** 潜行右键钟边的当事人：没见首站时指路，见过以后各说各知道的事，再给能办的选项。 */
@@ -164,7 +237,15 @@ final class WuxiaRoad {
             return;
         }
         var contact = seat.get().contact();
-        if (contact == Contact.FIGHTER && bouts.active(player.getUUID())) {
+        if (contact == Contact.FIGHTER && bouts.active(player.getUUID())
+                || contact == Contact.WITNESS && ferryBouts.active(player.getUUID())) {
+            return;
+        }
+        var errand = visits.errand(player.getUUID()).filter(ignored -> contact == Contact.WITNESS);
+        if (errand.isPresent()) {
+            // 约下她的人在清江渡找她说话：只提醒该去哪儿。
+            speak(actor, player, Component.translatable(PREFIX + (errand.get() == WuxiaFerryVisits.Errand.NAILS
+                    ? "nails.point" : "ferry.point")));
             return;
         }
         var snapshot = records.snapshot(player);
@@ -210,10 +291,17 @@ final class WuxiaRoad {
                 narrate(player, "terms.duel");
             }
         }
+        if (contact == Contact.WITNESS && WuxiaRules.challengeable(journey, contact, now.day())) {
+            options.add(FERRY_CHALLENGE);
+            narrate(player, "terms.ferry");
+        }
         if (!decided) {
             options.add(Fare.REFUND.act);
             options.add(Fare.KEEP.act);
             narrate(player, "fare." + contact.key);
+        }
+        if (contact == Contact.WITNESS) {
+            options.addAll(ferryOptions(player, journey));
         }
         if (!options.isEmpty()) {
             show(player, new Offer(nonce(), Page.TALK, seat.village(), contact, null, options, expiry(player)));
@@ -222,10 +310,33 @@ final class WuxiaRoad {
         }
     }
 
+    /** 船娘那边能办的渡口旧案：问渡、引见贺灯草、同去认船钉、补认抄件。 */
+    private static List<String> ferryOptions(ServerPlayer player, WuxiaJourney journey) {
+        var options = new ArrayList<String>();
+        var ferry = journey.getFerry();
+        if (!ferry.getAsked()) {
+            options.add(ASK);
+        }
+        if (WuxiaRules.introductionsLeft(journey) > 0) {
+            options.add(INTRODUCE);
+        }
+        if (ferry.getAsked() && !WuxiaRules.knows(journey, Fact.LEAK)) {
+            options.add(NAILS);
+        }
+        if (ferry.getAsked() && WuxiaCopy.carried(player, ferry.getCopySerial()) == 0) {
+            options.add(RECLAIM);
+        }
+        return options;
+    }
+
     private static boolean recall(ServerPlayer player, Mob actor, WuxiaJourney journey) {
         // 打过一场再来，他先说上回是怎么分的胜负；占了席就说往上还有谁。
-        if (journey.getSeat() != 0) {
+        if (journey.getSeat() == WuxiaRules.FIFTH_SEAT) {
             speak(actor, player, Component.translatable(PREFIX + "seated"));
+            return true;
+        }
+        if (journey.getSeat() != 0) {
+            speak(actor, player, Component.translatable(PREFIX + "seated.above"));
             return true;
         }
         var last = WuxiaRules.lastMatch(journey, Contact.FIGHTER);
@@ -306,7 +417,7 @@ final class WuxiaRoad {
         if (offer.page() == Page.APTITUDE && Integer.parseInt(option) == offer.path().aptitude) {
             return ChatFormatting.GREEN;
         }
-        if (offer.page() == Page.TALK && !option.equals(CHALLENGE)) {
+        if (offer.page() == Page.TALK && !option.equals(CHALLENGE) && !option.equals(FERRY_CHALLENGE)) {
             return ChatFormatting.GOLD;
         }
         return ChatFormatting.AQUA;
@@ -365,14 +476,157 @@ final class WuxiaRoad {
             return Optional.of(text("reply.later"));
         }
         String picked = offer.options().get(option);
-        if (picked.equals(CHALLENGE)) {
-            var refusal = bouts.open(player, actor, offer.village());
-            if (refusal.isPresent()) {
-                return Optional.of(text("refuse." + refusal.get()));
+        var village = offer.village();
+        switch (picked) {
+            case CHALLENGE -> {
+                var refusal = bouts.open(player, actor, village);
+                if (refusal.isPresent()) {
+                    return Optional.of(text("refuse." + refusal.get()));
+                }
+                speak(actor, player, Component.translatable(PREFIX + "bout.begin"));
+                return Optional.of(text("begin"));
             }
-            speak(actor, player, Component.translatable(PREFIX + "bout.begin"));
-            return Optional.of(text("begin"));
+            case FERRY_CHALLENGE -> {
+                var refusal = ferryBouts.open(player, actor, village);
+                if (refusal.isPresent()) {
+                    return Optional.of(text("refuse." + refusal.get()));
+                }
+                return Optional.of(text("ferry.booked", whereFerry(player, village)));
+            }
+            case ASK -> {
+                return ask(player, actor, village);
+            }
+            case INTRODUCE -> {
+                return introduce(player, actor, village);
+            }
+            case NAILS -> {
+                if (ferryBouts.engaged(actor.getUUID())) {
+                    return Optional.of(text("refuse.nails.busy"));
+                }
+                var refusal = visits.open(player, actor, village, WuxiaFerryVisits.Errand.NAILS);
+                if (refusal.isPresent()) {
+                    return Optional.of(text("refuse." + refusal.get()));
+                }
+                return Optional.of(text("nails.go", whereFerry(player, village)));
+            }
+            case RECLAIM -> {
+                return reclaim(player, actor);
+            }
+            default -> {
+                return settleFare(player, picked);
+            }
         }
+    }
+
+    /** 问渡：只问一次；她讲清江渡和那条沉船，交出当年摊赔时发给船户的口供抄件，并说清江渡在哪。 */
+    private Optional<Component> ask(ServerPlayer player, Mob actor, WuxiaVillage village) {
+        if (!records.change(player, (journey, day) -> WuxiaRules.askFerry(journey).flatMap(WuxiaRules::issueCopy))) {
+            return Optional.empty();
+        }
+        speak(actor, player, Component.translatable(PREFIX + "ferry.asked"));
+        handCopy(player);
+        if (QingjiangFerry.get(player.level()).site().isPresent()) {
+            narrate(player, "ferry.where", whereFerry(player, village));
+        } else {
+            narrate(player, "ferry.unbuilt");
+        }
+        return Optional.of(text("reply.asked"));
+    }
+
+    /** 清江渡在这口钟的哪个方向、多远；还没修好时说一声。 */
+    private static Component whereFerry(ServerPlayer player, WuxiaVillage village) {
+        return QingjiangFerry.get(player.level()).site()
+                .map(site -> where(village.bell(), site.at(QingjiangFerry.TOP)))
+                .orElseGet(() -> text("side.unknown"));
+    }
+
+    /** 由船娘引见贺灯草：他当面指给你看那只伤手；擂上已经听过就只说一句，事件 8 的那一回他再提那少年的父亲。 */
+    private Optional<Component> introduce(ServerPlayer player, Mob actor, WuxiaVillage village) {
+        var level = player.level();
+        var fighter = village.actor(level, Contact.FIGHTER).filter(mob -> !busy(mob));
+        if (fighter.isEmpty()) {
+            return Optional.of(text("refuse.intro_busy"));
+        }
+        var before = records.read(player);
+        if (before.isEmpty() || !records.change(player, (journey, day) -> WuxiaRules.introduceFighter(journey))) {
+            return Optional.empty();
+        }
+        var after = records.read(player).orElseThrow();
+        boolean fresh = !WuxiaRules.knows(before.get(), Fact.SIGNER_HAND);
+        boolean wasRested = WuxiaRules.caseRested(before.get());
+        speak(actor, player, Component.translatable(PREFIX + "intro.lead"));
+        speak(fighter.get(), player, Component.translatable(PREFIX + (fresh ? "intro.hand" : "intro.again")));
+        if (!before.get().getFerry().getFatherHeard() && after.getFerry().getFatherHeard()) {
+            speak(fighter.get(), player, Component.translatable(PREFIX + "intro.father"));
+        }
+        rest(records, player, wasRested);
+        return Optional.of(text("reply.introduced"));
+    }
+
+    /** 抄件丢了凭原案补认：她照当年那份再抄一份，旧的那份作废。身上还带着有效的那份就不补。 */
+    private Optional<Component> reclaim(ServerPlayer player, Mob actor) {
+        var journey = records.read(player);
+        if (journey.isEmpty() || WuxiaCopy.carried(player, journey.get().getFerry().getCopySerial()) > 0) {
+            return Optional.of(text("reply.has_copy"));
+        }
+        if (!records.change(player, (current, day) -> WuxiaRules.issueCopy(current))) {
+            return Optional.empty();
+        }
+        handCopy(player);
+        speak(actor, player, Component.translatable(PREFIX + "copy.reissued"));
+        return Optional.of(text("reply.reissued"));
+    }
+
+    private void handCopy(ServerPlayer player) {
+        records.read(player).ifPresent(journey -> {
+            var copy = WuxiaCopy.create(player, journey.getFerry().getCopySerial());
+            if (!player.getInventory().add(copy)) {
+                player.drop(copy, false /* throwRandomly */);
+            }
+        });
+    }
+
+    /** 翻读抄件：作废的旧抄件说一声；有效的那份在确认过船何时漏以后，看得出哪一行被调换过。 */
+    void read(ServerPlayer player, ItemStack stack) {
+        int serial = WuxiaCopy.serial(stack, player.getUUID());
+        if (serial == 0) {
+            return;
+        }
+        var journey = records.read(player);
+        if (journey.isEmpty()) {
+            return;
+        }
+        if (!WuxiaRules.validCopy(journey.get(), serial)) {
+            narrate(player, "copy.void");
+            return;
+        }
+        boolean wasRested = WuxiaRules.caseRested(journey.get());
+        if (records.change(player, (current, day) -> WuxiaRules.readCopy(current, serial))) {
+            narrate(player, "copy.altered");
+            rest(records, player, wasRested);
+        }
+    }
+
+    /** 事件 8 的少年谈完父亲，提一句父亲曾向船娘问案：船娘多引见一回贺灯草。只记一次，记下了返回真。 */
+    boolean referDebt(ServerPlayer player) {
+        return records.change(player, (journey, day) -> WuxiaRules.referDebt(journey));
+    }
+
+    /** target 在村钟的哪个方向、多远。 */
+    private static Component where(BlockPos bell, BlockPos target) {
+        int dx = target.getX() - bell.getX();
+        int dz = target.getZ() - bell.getZ();
+        String side;
+        if (Math.abs(dx) >= Math.abs(dz)) {
+            side = dx >= 0 ? "east" : "west";
+        } else {
+            side = dz >= 0 ? "south" : "north";
+        }
+        int distance = (int) Math.round(Math.sqrt((double) dx * dx + (double) dz * dz));
+        return text("side." + side, distance);
+    }
+
+    private Optional<Component> settleFare(ServerPlayer player, String picked) {
         var fare = Fare.REFUND;
         if (picked.equals(Fare.KEEP.act)) {
             fare = Fare.KEEP;

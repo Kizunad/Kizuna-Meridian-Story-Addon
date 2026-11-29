@@ -5,6 +5,7 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.server.WuxiaRules.Deed;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
+import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fare;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.story.server.WuxiaRules.Path;
@@ -147,5 +148,93 @@ public final class WuxiaRulesTest {
         assertTrue("问剑开局记 0 也是主线选择，该入账", journey.containsLedger("opening/sword"));
         var plain = new Deed("roadside/9", "won", 0, "village_ring.won", "village_ring", true /* quiet */);
         assertTrue("按表无分的路遇收场入了账", WuxiaRules.record(journey, plain, NOW).isEmpty());
+    }
+
+    private static WuxiaJourney seated(int seat) {
+        return met(Path.SWORD, Path.SWORD.aptitude).toBuilder().setSeat(seat).build();
+    }
+
+    @Test
+    public void fourthSeatOnlyOpensToTheFifthSeat() {
+        assertFalse("没占第五席就能约第四席", WuxiaRules.challengeable(seated(0), Contact.WITNESS, TODAY));
+        var fifth = seated(WuxiaRules.FIFTH_SEAT);
+        assertTrue("第五席约不到第四席", WuxiaRules.challengeable(fifth, Contact.WITNESS, TODAY));
+        assertFalse("占了第五席还能再约贺灯草", WuxiaRules.challengeable(fifth, Contact.FIGHTER, TODAY));
+        assertFalse("账房也能约战", WuxiaRules.challengeable(fifth, Contact.CLERK, TODAY));
+        var won = WuxiaRules.finish(fifth, Contact.WITNESS, Outcome.WON, TODAY);
+        assertEquals(WuxiaRules.FOURTH_SEAT, won.getSeat());
+        assertFalse("占了第四席还能再约她", WuxiaRules.challengeable(won, Contact.WITNESS, TODAY + 1));
+        var lost = WuxiaRules.finish(fifth, Contact.WITNESS, Outcome.STRUCK, TODAY);
+        assertEquals("输了也挪了席", WuxiaRules.FIFTH_SEAT, lost.getSeat());
+        assertFalse("同日又能约", WuxiaRules.challengeable(lost, Contact.WITNESS, TODAY));
+        assertTrue("次日不能再约", WuxiaRules.challengeable(lost, Contact.WITNESS, TODAY + 1));
+        var skipped = WuxiaRules.finish(seated(0), Contact.WITNESS, Outcome.WON, TODAY);
+        assertEquals("越级的胜场占了第四席", 0, skipped.getSeat());
+    }
+
+    @Test
+    public void ferryIntroductionsComeFromAskingAndTheYouth() {
+        var journey = met(Path.DEBT, Path.DEBT.aptitude);
+        assertEquals(0, WuxiaRules.introductionsLeft(journey));
+        assertTrue("没问渡也没提过就能引见", WuxiaRules.introduceFighter(journey).isEmpty());
+        var asked = WuxiaRules.askFerry(journey).orElseThrow();
+        assertTrue("问了两次渡", WuxiaRules.askFerry(asked).isEmpty());
+        assertEquals(1, WuxiaRules.introductionsLeft(asked));
+        var referred = WuxiaRules.referDebt(asked).orElseThrow();
+        assertTrue("少年的提及记了两次", WuxiaRules.referDebt(referred).isEmpty());
+        assertEquals("事件 8 没有多给一回引见", 2, WuxiaRules.introductionsLeft(referred));
+        var once = WuxiaRules.introduceFighter(referred).orElseThrow();
+        assertTrue(WuxiaRules.knows(once, Fact.SIGNER_HAND));
+        assertTrue("有了少年的提及，引见时没提他父亲", once.getFerry().getFatherHeard());
+        assertFalse("没有提及也提了父亲", WuxiaRules.introduceFighter(asked).orElseThrow().getFerry().getFatherHeard());
+        var twice = WuxiaRules.introduceFighter(once).orElseThrow();
+        assertEquals("第二回引见又推进了一次画押的手", 1, twice.getFerry().getFactsCount());
+        assertTrue("引见用完还能再用", WuxiaRules.introduceFighter(twice).isEmpty());
+        var onlyYouth = WuxiaRules.referDebt(journey).orElseThrow();
+        assertEquals("只遇过事件 8 也该有一回引见", 1, WuxiaRules.introductionsLeft(onlyYouth));
+    }
+
+    @Test
+    public void sameFactFromRingAndVillageAdvancesOnce() {
+        var journey = WuxiaRules.askFerry(met(Path.KIN, Path.KIN.aptitude)).orElseThrow();
+        var ring = WuxiaRules.learn(journey, Fact.SIGNER_HAND).orElseThrow();
+        assertTrue("擂上听过，村口再听又推进", WuxiaRules.learn(ring, Fact.SIGNER_HAND).isEmpty());
+        var village = WuxiaRules.introduceFighter(ring).orElseThrow();
+        assertEquals(1, village.getFerry().getFactsCount());
+        assertEquals("引见没有用掉", 1, village.getFerry().getIntroduced());
+        var leak = WuxiaRules.learn(village, Fact.LEAK).orElseThrow();
+        assertTrue("认过船钉，石阶上再听又推进", WuxiaRules.learn(leak, Fact.LEAK).isEmpty());
+        assertEquals(java.util.List.of(Fact.SIGNER_HAND.key, Fact.LEAK.key), leak.getFerry().getFactsList());
+    }
+
+    @Test
+    public void caseRestsOnlyWhenAllThreeFactsLineUp() {
+        var journey = WuxiaRules.issueCopy(WuxiaRules.askFerry(met(Path.SWORD, Path.SWORD.aptitude)).orElseThrow())
+                .orElseThrow();
+        var leak = WuxiaRules.learn(journey, Fact.LEAK).orElseThrow();
+        var altered = WuxiaRules.readCopy(leak, 1).orElseThrow();
+        assertTrue("只对上船何时漏和改过的行就收口", !WuxiaRules.caseRested(altered));
+        var hand = WuxiaRules.learn(journey, Fact.SIGNER_HAND).orElseThrow();
+        assertTrue("只知道那只手就收口", !WuxiaRules.caseRested(hand));
+        assertTrue("三件齐了没收口", WuxiaRules.caseRested(WuxiaRules.learn(altered, Fact.SIGNER_HAND).orElseThrow()));
+    }
+
+    @Test
+    public void copyLineNeedsTheLeakAndTheCurrentCopy() {
+        var journey = met(Path.SWORD, Path.SWORD.aptitude);
+        assertTrue("没问渡就发了抄件", WuxiaRules.issueCopy(journey).isEmpty());
+        var first = WuxiaRules.issueCopy(WuxiaRules.askFerry(journey).orElseThrow()).orElseThrow();
+        assertEquals(1, first.getFerry().getCopySerial());
+        assertTrue("不知道船何时漏就看出了改过的行", WuxiaRules.readCopy(first, 1).isEmpty());
+        var leak = WuxiaRules.learn(first, Fact.LEAK).orElseThrow();
+        assertTrue("别的序号也算数", WuxiaRules.readCopy(leak, 2).isEmpty());
+        var reissued = WuxiaRules.issueCopy(leak).orElseThrow();
+        assertEquals(2, reissued.getFerry().getCopySerial());
+        assertFalse("补认以后旧抄件还算数", WuxiaRules.validCopy(reissued, 1));
+        assertTrue("作废的旧抄件推进了案情", WuxiaRules.readCopy(reissued, 1).isEmpty());
+        var altered = WuxiaRules.readCopy(reissued, 2).orElseThrow();
+        assertTrue(WuxiaRules.knows(altered, Fact.ALTERED_LINE));
+        assertTrue("同一行认了两次", WuxiaRules.readCopy(altered, 2).isEmpty());
+        assertEquals("补认改了已确认的案情", leak.getFerry().getFactsCount() + 1, altered.getFerry().getFactsCount());
     }
 }

@@ -18,6 +18,10 @@ public final class WuxiaRules {
     public static final int RECENT = 3;
     public static final List<Integer> APTITUDES = List.of(40, 45, 50, 55, 60);
     public static final int FIFTH_SEAT = 5;
+    public static final int FOURTH_SEAT = 4;
+    public static final int UNRANKED = 0;
+    /** 不在榜上约战的当事人：要求的前一席取这个值，永远约不到。 */
+    private static final int NO_BOUT = -1;
     /** 开局取向入账用的案号；行为是取向键。 */
     public static final String OPENING = "opening";
     /** 渡口旧案里账房多付的那笔证钱：退还或扣下，两者只能择一。 */
@@ -67,13 +71,35 @@ public final class WuxiaRules {
         }
     }
 
-    /** 同在村口的三位当事人；键是存档与实体身份，改名不改键。 */
+    /** 同在村口的三位当事人；键是存档与实体身份，改名不改键。胜了谁占哪一席、约他之前要先坐到哪一席。 */
     public enum Contact {
-        FIGHTER("he_dengcao"), WITNESS("ye_tingjiang"), CLERK("ferry_clerk");
+        FIGHTER("he_dengcao", FIFTH_SEAT, UNRANKED),
+        WITNESS("ye_tingjiang", FOURTH_SEAT, FIFTH_SEAT),
+        CLERK("ferry_clerk", UNRANKED, NO_BOUT);
+
+        public final String key;
+        public final int seat;
+        public final int requires;
+
+        Contact(String key, int seat, int requires) {
+            this.key = key;
+            this.seat = seat;
+            this.requires = requires;
+        }
+    }
+
+    /** 渡口旧案里能确认的几件事；两条查法查到同一件，只记一次。 */
+    public enum Fact {
+        /** 谁替假口供认的押：左手缺指的人扶着贺灯草的伤手画的押。 */
+        SIGNER_HAND("signer_hand"),
+        /** 船在离岸前就已进水。 */
+        LEAK("leak_before_launch"),
+        /** 抄件里被改过的那一行。 */
+        ALTERED_LINE("altered_line");
 
         public final String key;
 
-        Contact(String key) {
+        Fact(String key) {
             this.key = key;
         }
     }
@@ -285,24 +311,112 @@ public final class WuxiaRules {
         return Optional.ofNullable(journey.getMatchesMap().get(opponent.key));
     }
 
-    /** 能不能约这位：见过首站、还没占到他的席位，且本在线日没和他打过一场。 */
+    /** 能不能约这位：见过首站、正坐在他下面一席，且本在线日没和他打过一场。只能约紧邻的上一席。 */
     public static boolean challengeable(WuxiaJourney journey, Contact opponent, long day) {
-        if (!journey.getIntroduced() || journey.getSeat() != 0) {
+        if (!journey.getIntroduced() || journey.getSeat() != opponent.requires) {
             return false;
         }
         return lastMatch(journey, opponent).filter(match -> match.getDay() >= day).isEmpty();
     }
 
-    /** 一场收场：胜者占第五席；不论胜负都记下日子与缘由，下次见面他照这一场说话。 */
+    /** 一场收场：胜者占他那一席；不论胜负都记下日子与缘由，下次见面他照这一场说话。 */
     public static WuxiaJourney finish(WuxiaJourney journey, Contact opponent, Outcome outcome, long day) {
         var match = WuxiaMatch.newBuilder()
                 .setDay(day)
                 .setOutcome(outcome.key)
                 .build();
         var next = journey.toBuilder().putMatches(opponent.key, match);
-        if (outcome == Outcome.WON && journey.getSeat() == 0) {
-            next.setSeat(FIFTH_SEAT);
+        if (outcome == Outcome.WON && journey.getSeat() == opponent.requires) {
+            next.setSeat(opponent.seat);
         }
         return next.build();
+    }
+
+    // ---- 渡口旧案：一份抄件，两条查法 ----
+
+    public static boolean knows(WuxiaJourney journey, Fact fact) {
+        return journey.getFerry().getFactsList().contains(fact.key);
+    }
+
+    /** 第 4 项查得到的案情都对上了：指印、离岸前就漏、抄件改过的那一行。谁做的留到以后的项目。 */
+    public static boolean caseRested(WuxiaJourney journey) {
+        for (Fact fact : Fact.values()) {
+            if (!knows(journey, fact)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 确认一件案情：已经知道的不再推进，擂台和村口各听一遍也只记一次。 */
+    public static Optional<WuxiaJourney> learn(WuxiaJourney journey, Fact fact) {
+        if (knows(journey, fact)) {
+            return Optional.empty();
+        }
+        var ferry = journey.getFerry().toBuilder().addFacts(fact.key);
+        return Optional.of(journey.toBuilder().setFerry(ferry).build());
+    }
+
+    /** 在旧渡问船娘：只问一次，问过以后她肯引见贺灯草一回，并交出抄件。 */
+    public static Optional<WuxiaJourney> askFerry(WuxiaJourney journey) {
+        if (journey.getFerry().getAsked()) {
+            return Optional.empty();
+        }
+        var ferry = journey.getFerry().toBuilder().setAsked(true /* asked */);
+        return Optional.of(journey.toBuilder().setFerry(ferry).build());
+    }
+
+    /** 事件 8 的少年提过父亲曾向船娘问案：船娘多引见贺灯草一回。只记一次。 */
+    public static Optional<WuxiaJourney> referDebt(WuxiaJourney journey) {
+        if (journey.getFerry().getDebtReferral()) {
+            return Optional.empty();
+        }
+        var ferry = journey.getFerry().toBuilder().setDebtReferral(true /* referred */);
+        return Optional.of(journey.toBuilder().setFerry(ferry).build());
+    }
+
+    /** 船娘还肯引见几回：问渡一回，事件 8 的提及再一回，减去已经引见过的。 */
+    public static int introductionsLeft(WuxiaJourney journey) {
+        var ferry = journey.getFerry();
+        int granted = (ferry.getAsked() ? 1 : 0) + (ferry.getDebtReferral() ? 1 : 0);
+        return Math.max(0, granted - ferry.getIntroduced());
+    }
+
+    /**
+     * 用掉一回船娘的引见：贺灯草当面指给你看那只伤手，确认是谁扶着他替假口供画的押；擂上听过的不再推进。
+     * 有事件 8 的提及时，这一回他顺带说起那少年的父亲，只说一次。
+     */
+    public static Optional<WuxiaJourney> introduceFighter(WuxiaJourney journey) {
+        if (introductionsLeft(journey) == 0) {
+            return Optional.empty();
+        }
+        var ferry = journey.getFerry().toBuilder().setIntroduced(journey.getFerry().getIntroduced() + 1);
+        if (ferry.getDebtReferral()) {
+            ferry.setFatherHeard(true /* heard */);
+        }
+        var used = journey.toBuilder().setFerry(ferry).build();
+        return Optional.of(learn(used, Fact.SIGNER_HAND).orElse(used));
+    }
+
+    /** 发一份新抄件：抄件在船娘手里，问过渡才给；丢了凭原案补认时再给，旧序号的作废。 */
+    public static Optional<WuxiaJourney> issueCopy(WuxiaJourney journey) {
+        if (!journey.getFerry().getAsked()) {
+            return Optional.empty();
+        }
+        var ferry = journey.getFerry().toBuilder().setCopySerial(journey.getFerry().getCopySerial() + 1);
+        return Optional.of(journey.toBuilder().setFerry(ferry).build());
+    }
+
+    /** 手里这份抄件还算不算数：只认最近补认的那一份。 */
+    public static boolean validCopy(WuxiaJourney journey, int serial) {
+        return serial > 0 && serial == journey.getFerry().getCopySerial();
+    }
+
+    /** 对着抄件核那一行：先确认过船在离岸前就进水，才看得出哪一行被改过。 */
+    public static Optional<WuxiaJourney> readCopy(WuxiaJourney journey, int serial) {
+        if (!validCopy(journey, serial) || !knows(journey, Fact.LEAK)) {
+            return Optional.empty();
+        }
+        return learn(journey, Fact.ALTERED_LINE);
     }
 }

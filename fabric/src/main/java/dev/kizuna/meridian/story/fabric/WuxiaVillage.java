@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -59,21 +60,52 @@ record WuxiaVillage(BlockPos bell) {
         return FateSites.feet(level, bell.relative(side(contact), STANDOFF));
     }
 
-    /** 补齐不在场的当事人；有一位找不到落脚处就算没站齐。 */
-    boolean assemble(ServerLevel level) {
+    /** 补齐不在场的当事人；去了清江渡的人不在钟边补；有一位找不到落脚处就算没站齐。 */
+    boolean assemble(ServerLevel level, Predicate<UUID> away) {
         for (Contact contact : Contact.values()) {
-            if (actor(level, contact).isPresent()) {
+            if (away.test(identity(contact))) {
                 continue;
             }
-            var name = Component.translatable(WuxiaRoad.PREFIX + "name." + contact.key);
-            var arrived = post(level, contact).flatMap(feet ->
-                    HumanoidVisitors.arrive(level, feet, identity(contact), name));
-            if (arrived.isEmpty()) {
+            var present = actor(level, contact);
+            if (present.isPresent()) {
+                // 旧档里已经站着的人也补上专属皮肤。
+                StorySkins.dress(present.get(), contact.key);
+                continue;
+            }
+            if (post(level, contact).flatMap(feet -> appear(level, contact, feet)).isEmpty()) {
                 return false;
             }
-            arrived.get().addTag(SITE_TAG + bell.asLong() + SEPARATOR + contact.key);
         }
         return true;
+    }
+
+    /**
+     * 让这位当事人在 feet 现身：还在场就走过去（两处都已载入），已经离场就以同一身份重新到场，身体还是那一副。
+     * 刚离场的那一个还没清走时先不现身，下一刻再试。
+     */
+    Optional<Mob> appear(ServerLevel level, Contact contact, BlockPos feet) {
+        var present = level.getEntity(identity(contact));
+        if (present instanceof Mob mob && mob.isAlive() && !mob.isRemoved()) {
+            WuxiaBout.place(mob, feet);
+            // 旧档里已经站着的人也补上专属皮肤。
+            StorySkins.dress(mob, contact.key);
+            return Optional.of(mob);
+        }
+        if (present != null) {
+            return Optional.empty();
+        }
+        var name = Component.translatable(WuxiaRoad.PREFIX + "name." + contact.key);
+        var arrived = HumanoidVisitors.arrive(level, feet, identity(contact), name);
+        arrived.ifPresent(mob -> {
+            mob.addTag(SITE_TAG + bell.asLong() + SEPARATOR + contact.key);
+            StorySkins.dress(mob, contact.key);
+        });
+        return arrived.map(mob -> mob);
+    }
+
+    /** 离开钟边：去清江渡前先从钟边走开，别处的人在这期间见不到她。 */
+    void leave(ServerLevel level, Contact contact) {
+        HumanoidVisitors.depart(level, identity(contact));
     }
 
     static Optional<Seat> seat(Mob actor) {

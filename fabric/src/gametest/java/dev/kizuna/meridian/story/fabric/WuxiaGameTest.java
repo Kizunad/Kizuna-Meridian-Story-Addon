@@ -19,10 +19,16 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 村外一擂、一名证人：三种取向的首站、证钱只入账一次、重登与同村两人各记各的；
@@ -42,7 +48,7 @@ public final class WuxiaGameTest {
     private static final int LATER = 1;
     private static final String P = WuxiaRoad.PREFIX;
 
-    private static final class Visit {
+    static final class Visit {
         final GameTestHelper test;
         final UUID id;
         StoryPlayer person;
@@ -65,7 +71,8 @@ public final class WuxiaGameTest {
         GameTestSequence arrive(int lane) {
             return PhysiqueGameTest.choose(test, person, PhysiqueScene.ORDINARY)
                     .thenExecute(() -> scene = new WuxiaScene(person.player(), REGION.east(lane * LANE)))
-                    .thenWaitUntil(() -> expect(scene.ready(), "等待村钟登记和剧情进度"));
+                    .thenWaitUntil(() -> expect(scene.ready(), "等待村钟登记和剧情进度"))
+                    .thenWaitUntil(() -> expect(scene.loaded(), "等待钟边的实体分区载入"));
         }
 
         WuxiaJourney journey() {
@@ -93,7 +100,7 @@ public final class WuxiaGameTest {
         /** 潜行点钟，选取向，再选资质 50。 */
         void start(Path path) {
             scene.ringBell();
-            expect(scene.assembled(), "钟边三人没有站齐");
+            expect(scene.assembled(), "钟边三人没有站齐：" + scene.roll() + "，钟边说没地方 " + replied(person, "no_room"));
             var paths = latest();
             expect(labels(paths).equals(List.of(P + "path.sword", P + "path.kin", P + "path.debt", P + "later")),
                     "村钟没列出三种取向 " + labels(paths));
@@ -139,19 +146,19 @@ public final class WuxiaGameTest {
         }
     }
 
-    private static List<String> labels(StoryPlayer.Invitation invitation) {
+    static List<String> labels(StoryPlayer.Invitation invitation) {
         return invitation.buttons().stream()
                 .map(button -> button.getSiblings().getFirst().getContents())
                 .map(contents -> ((TranslatableContents) contents).getKey())
                 .toList();
     }
 
-    private static boolean said(StoryPlayer person, Mob actor, Component line) {
+    static boolean said(StoryPlayer person, Mob actor, Component line) {
         return person.packets().filter(BubblePayload.class::isInstance).map(BubblePayload.class::cast)
                 .anyMatch(bubble -> bubble.entityId() == actor.getId() && bubble.line().equals(line));
     }
 
-    private static boolean replied(StoryPlayer person, String key) {
+    static boolean replied(StoryPlayer person, String key) {
         return person.chat().stream().anyMatch(message -> message.getContents() instanceof TranslatableContents text
                 && text.getKey().equals(P + key));
     }
@@ -165,6 +172,9 @@ public final class WuxiaGameTest {
             if (path.first == Contact.FIGHTER) {
                 v.expect(offered.equals(List.of(P + "challenge", P + Fare.REFUND.act, P + Fare.KEEP.act, P + "later")),
                         "贺灯草的选项 " + offered);
+            } else if (path.first == Contact.WITNESS) {
+                var asking = List.of(P + Fare.REFUND.act, P + Fare.KEEP.act, P + "ask_ferry", P + "later");
+                v.expect(offered.equals(asking), "船娘的选项 " + offered);
             } else {
                 v.expect(offered.equals(fare), "首站当事人的选项 " + offered);
             }
@@ -373,6 +383,48 @@ public final class WuxiaGameTest {
             v.expect(v.lastMatch().map(WuxiaMatch::getOutcome).equals(Optional.of(Outcome.LEFT.key)),
                     "下台没算退出 " + v.lastMatch());
             v.expect(v.journey().getSeat() == 0, "下台后的一下也占了席");
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void bellContactsWearTheirSkins(GameTestHelper test) {
+        // 钟边三人各穿自己的皮肤，存档读回不丢；旧档里没穿的补上；旁边的普通村民不受影响，不认识的人物 ID 不收。
+        var v = new Visit(test);
+        v.arrive(10).thenExecute(() -> {
+            var level = v.person.player().level();
+            var bystander = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+            var spot = Vec3.atBottomCenterOf(v.scene.village.bell().east(2));
+            bystander.snapTo(spot.x, spot.y, spot.z, 0, 0);
+            level.addFreshEntity(bystander);
+            v.scene.ringBell();
+            v.expect(v.scene.assembled(), "钟边三人没有站齐");
+            for (Contact contact : Contact.values()) {
+                String worn = v.scene.actor(contact).getAttached(StorySkins.SKIN);
+                v.expect(contact.key.equals(worn), contact.key + " 穿的是 " + worn);
+            }
+            v.expect(!bystander.hasAttached(StorySkins.SKIN), "普通村民也穿上了剧情皮肤");
+
+            var saved = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+            v.scene.actor(Contact.CLERK).saveWithoutId(saved);
+            var copy = EntityTypes.VILLAGER.create(level, EntitySpawnReason.COMMAND);
+            copy.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), saved.buildResult()));
+            v.expect(Contact.CLERK.key.equals(copy.getAttached(StorySkins.SKIN)), "存档读回后皮肤丢了");
+
+            var witness = v.scene.actor(Contact.WITNESS);
+            witness.removeAttached(StorySkins.SKIN);
+            v.expect(v.scene.village.assemble(level, id -> false), "钟边三人没有重新站齐");
+            v.expect(Contact.WITNESS.key.equals(witness.getAttached(StorySkins.SKIN)), "旧档里的当事人没补上皮肤");
+            v.expect(!bystander.hasAttached(StorySkins.SKIN), "补皮肤时连普通村民也穿上了");
+
+            boolean rejected = false;
+            try {
+                StorySkins.dress(bystander, "nobody");
+            } catch (IllegalArgumentException expected) {
+                rejected = true;
+            }
+            v.expect(rejected && !bystander.hasAttached(StorySkins.SKIN), "不认识的人物 ID 也穿上了");
+            bystander.discard();
             v.person.close();
         }).thenSucceed();
     }

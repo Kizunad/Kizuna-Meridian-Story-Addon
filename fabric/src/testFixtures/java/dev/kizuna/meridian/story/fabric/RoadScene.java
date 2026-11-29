@@ -6,14 +6,16 @@ import dev.kizuna.meridian.humanoid.protocol.pb.CrisisMessages.CrisisRecord;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.LineState;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import java.util.UUID;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -117,13 +119,23 @@ record RoadScene(ServerPlayer player) {
                 "meridian opening complete " + player.getScoreboardName() + " left_lung_meridian");
     }
 
-    void camp() {
+    /** 本人亲手在身边放下一堆篝火，认作宿地。 */
+    InteractionResult camp() {
         var pos = player.blockPosition().east();
         var level = player.level();
         level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
-        level.setBlockAndUpdate(pos, Blocks.CAMPFIRE.defaultBlockState());
-        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false /* inside */);
-        UseBlockCallback.EVENT.invoker().interact(player, level, InteractionHand.MAIN_HAND, hit);
+        level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
+        return use(new ItemStack(Items.CAMPFIRE), pos.below());
+    }
+
+    /** 手里拿着这一件，右键这一格的顶面，走原版服务端的用物品入口（放方块、点篝火都从这里进）。 */
+    InteractionResult use(ItemStack stack, BlockPos block) {
+        var held = player.getMainHandItem().copy();
+        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        var hit = new BlockHitResult(Vec3.atCenterOf(block).add(0, 0.5, 0), Direction.UP, block, false /* inside */);
+        var result = player.gameMode.useItemOn(player, player.level(), stack, InteractionHand.MAIN_HAND, hit);
+        player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        return result;
     }
 
     Villager visitor() {

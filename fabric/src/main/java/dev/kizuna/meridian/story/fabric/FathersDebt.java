@@ -121,6 +121,10 @@ final class FathersDebt {
             name = Component.literal(father.getName());
         }
         player.sendSystemMessage(Component.translatable(KEY + "opening", name));
+        if (StoryChat.wuxia != null && StoryChat.wuxia.referDebt(player)) {
+            // 他谈完自己的父亲，顺口提起父亲生前去旧渡问过船娘；只记一次，死者、先手和亲子归属一概不动。
+            player.sendSystemMessage(Component.translatable(KEY + "ferry"));
+        }
         var cost = Component.translatable(KEY + "pay.cost", CurrencyMod.catalog().format(COMPENSATION));
         var row = Component.empty().append(MountainEncounters.button(c, KEY + "pay", PAY, cost));
         row.append("  ").append(Component.translatable(KEY + "fight"));

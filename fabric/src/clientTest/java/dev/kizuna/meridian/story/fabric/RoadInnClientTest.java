@@ -60,7 +60,8 @@ public final class RoadInnClientTest implements ClientModInitializer {
     // 黄昏从座位看碗和桌，掌柜在桌后，后墙窗外是柴房门。
     private static final Vec3 DUSK_LOOK = new Vec3(8.5, 5.4, 11.5);
     private static final int TOOLTIP_FRAMES = 10;
-    private enum Stage { START, BARE, RISKY, HOVER, HOVERED, STALE, DRINK, CLICK, SLEEP, CELLAR, NIGHT, DONE }
+    private enum Stage { START, ENTER, BARE, REOPEN, RISKY, HOVER, HOVERED, STALE, DRINK, CLICK, SLEEP, CELLAR, NIGHT,
+        DONE }
 
     private final ChatChoices choices = new ChatChoices();
     private Stage stage = Stage.START;
@@ -103,15 +104,17 @@ public final class RoadInnClientTest implements ClientModInitializer {
             var id = client.player.getUUID();
             switch (stage) {
                 case START -> stage = server.submit(() -> start(server.getPlayerList().getPlayer(id))).join();
+                case ENTER -> stage = server.submit(() -> enter(server.getPlayerList().getPlayer(id))).join();
                 case BARE -> {
                     if (offers > seen) {
                         seen = offers;
                         if (hasDrink(offer)) {
                             throw new IllegalStateException("只有穿戴和信物时仍报了喝酒");
                         }
-                        stage = server.submit(() -> risky(server.getPlayerList().getPlayer(id))).join();
+                        stage = Stage.REOPEN;
                     }
                 }
+                case REOPEN -> stage = server.submit(() -> risky(server.getPlayerList().getPlayer(id))).join();
                 case RISKY -> {
                     if (offers > seen) {
                         seen = offers;
@@ -201,6 +204,14 @@ public final class RoadInnClientTest implements ClientModInitializer {
                 + " meridian_story:ordinary");
         player.setGameMode(GameType.SURVIVAL);
         scene = new InnScene(player, COLUMN);
+        return Stage.ENTER;
+    }
+
+    private Stage enter(ServerPlayer player) {
+        // 远传进来的同一刻店里人位的区块还没跑实体，正式逻辑不开场；像真人一样在前厅站到区块载好。
+        if (!scene.loaded()) {
+            return Stage.ENTER;
+        }
         carry(player, new ItemStack(Items.IRON_SWORD), new ItemStack(Items.LEATHER_HELMET), token());
         if (!scene.meet()) {
             throw new IllegalStateException("黄昏进前厅没有开场");
@@ -209,7 +220,10 @@ public final class RoadInnClientTest implements ClientModInitializer {
     }
 
     private Stage risky(ServerPlayer player) {
-        // 这一桌离开前厅收场，再过冷却，带上一钱两食重进前厅。
+        // 这一桌离开前厅收场，再过冷却，带上一钱两食重进前厅。机器吃紧时柴房那块区块可能还没载好，等它好了再走这一趟。
+        if (!scene.loaded()) {
+            return Stage.REOPEN;
+        }
         scene.move(scene.site.at(RoadInns.ENTRANCE_STEP).south(4));
         scene.tick();
         StoryRaidFixture.roadClock(player, scene.view().facts().ticks() + BlackInn.REST);
@@ -262,8 +276,12 @@ public final class RoadInnClientTest implements ClientModInitializer {
 
     private Stage cellar(ServerPlayer player) {
         // 第二桌：装醉到深夜反击，店家逃出后门，掀开地窖取一包；夜里从院子西侧高处取景。
-        StoryRaidFixture.roadClock(player, scene.view().facts().ticks() + BlackInn.REST);
+        // 刚从藏货处回到座位，等店里人位的区块都在跑实体再开场。
         scene.move(scene.site.at(RoadInns.SEAT));
+        if (!scene.loaded()) {
+            return Stage.CELLAR;
+        }
+        StoryRaidFixture.roadClock(player, scene.view().facts().ticks() + BlackInn.REST);
         if (!scene.meet()) {
             throw new IllegalStateException("第二桌没有开场");
         }

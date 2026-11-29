@@ -7,16 +7,15 @@ import dev.kizuna.meridian.story.server.StoryLine;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.phys.Vec3;
 
 final class LoneStarRoad {
@@ -37,26 +36,59 @@ final class LoneStarRoad {
     private static final int PERCENT = 100;
     private static final long DRAW_SALT = 0x9E3779B97F4A7C15L;
     private static final long FOOTMAN_SALT = ~DRAW_SALT;
+    /** 蹲在篝火旁多久算坐下烤火。 */
+    static final int SIT = 3 * SECOND;
+    /** 篝火离脚下几格之内算「在火旁」，上下各一格。 */
+    private static final int FIRESIDE = 2;
+    private static final int FIRESIDE_HEIGHT = 1;
     private final Map<UUID, Step> previous = new HashMap<>();
+    private final Map<UUID, Sitting> sitting = new HashMap<>();
     private final StoryStore store;
 
     LoneStarRoad(StoryStore store) {
         this.store = store;
     }
 
-    void registerCamp() {
-        // 玩家亲自认下的营火、原版出生点和床分别划定安全范围。
-        UseBlockCallback.EVENT.register((actor, level, hand, hit) -> {
-            if (actor instanceof ServerPlayer player && hand == InteractionHand.MAIN_HAND
-                    && level.dimension() == Level.OVERWORLD && level.getBlockState(hit.getBlockPos())
-                    .is(BlockTags.CAMPFIRES)) {
-                camp(player, hit.getBlockPos());
-            }
-            return InteractionResult.PASS;
-        });
+    private record Sitting(BlockPos fire, long since) { }
+
+    /** 本人亲手放下的篝火认作宿地。右键篝火不认，留给原版烤东西。 */
+    void placed(ServerPlayer player, BlockPos pos) {
+        if (campable(player)) {
+            camp(player, pos);
+        }
+    }
+
+    /**
+     * 在点着的篝火旁蹲着（潜行）满三秒算坐下烤火，认下这一堆。营地、村子里现成的、别人放的都算。
+     * 每秒看一次：起身、走开或换了一堆火就从头算。
+     */
+    void fireside(ServerPlayer player) {
+        Optional<BlockPos> fire = Optional.empty();
+        if (campable(player) && player.isShiftKeyDown()) {
+            fire = BlockPos.findClosestMatch(player.blockPosition(), FIRESIDE, FIRESIDE_HEIGHT,
+                    pos -> CampfireBlock.isLitCampfire(player.level().getBlockState(pos)));
+        }
+        if (fire.isEmpty()) {
+            sitting.remove(player.getUUID());
+            return;
+        }
+        long now = player.level().getGameTime();
+        var seat = sitting.get(player.getUUID());
+        if (seat == null || !seat.fire().equals(fire.get())) {
+            sitting.put(player.getUUID(), new Sitting(fire.get().immutable(), now));
+        } else if (now - seat.since() >= SIT) {
+            camp(player, seat.fire());
+        }
+    }
+
+    private static boolean campable(ServerPlayer player) {
+        // 宿地只在主世界认；创造、旁观不认。
+        return player.level().dimension() == Level.OVERWORLD && player.isAlive()
+                && !player.isCreative() && !player.isSpectator();
     }
 
     private void camp(ServerPlayer player, BlockPos pos) {
+        // 同一堆火再认一次进度不变，不报；只有宿地真的换了一处才说一句。
         boolean changed = store.change(player, view -> {
             var camp = view.progress().getRoad().toBuilder().setCamp(pos.asLong()).build();
             return view.progress().toBuilder().setRoad(camp).build();
@@ -68,6 +100,7 @@ final class LoneStarRoad {
 
     void leave(ServerPlayer player) {
         previous.remove(player.getUUID());
+        sitting.remove(player.getUUID());
         RoadFootman.leave(player);
     }
 
@@ -99,6 +132,7 @@ final class LoneStarRoad {
             }
             return;
         }
+        fireside(player);
         RoadFootman.tick(player, view);
         var road = view.progress().getRoad();
         long last = Math.max(view.crisis().getRoadSettledAt(), view.crisis().getSettledAt());

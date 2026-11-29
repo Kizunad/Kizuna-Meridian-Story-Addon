@@ -45,6 +45,7 @@ public final class StoryFabric implements ModInitializer {
         GrittedCounter.initialize();
         YunxiCombo.register();
         RivalSwordsman.register();
+        StorySkins.register();
         RivalDuel.register();
         store = new StoryStore();
         StoryChat.wuxia = new WuxiaRoad(store);
@@ -53,7 +54,7 @@ public final class StoryFabric implements ModInitializer {
         rival.registerCommand();
         graves = new GraveVisits(store, rival);
         road = new LoneStarRoad(store);
-        road.registerCamp();
+        RoadCamps.road = road;
         RoadFootman.register();
         roadside = new FallenCultivator(store);
         roadside.register();

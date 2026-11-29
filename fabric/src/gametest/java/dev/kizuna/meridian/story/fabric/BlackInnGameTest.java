@@ -21,6 +21,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.gossip.GossipType;
+import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -28,6 +29,7 @@ import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public final class BlackInnGameTest {
@@ -43,6 +45,12 @@ public final class BlackInnGameTest {
     private static final int APPLES = 2;
     private static final int BEEF = 3;
     private static final double LETHAL = 10_000;
+    /** 新用例单用一条道，和前面九条错开。 */
+    private static final int FRESH_LANE = 9;
+    private static final int STAFFED = 3;
+    private static final double VISITOR_RANGE = 32;
+    /** HumanoidVisitors 给来客打的标记（包内常量，这里照抄）；撤走往外走的人也还带着。 */
+    private static final String VISITOR = "meridian_humanoid.visitor";
     private static final Identifier COPPER = Identifier.parse("meridian_currency:copper_cash");
 
     private interface Check {
@@ -396,6 +404,35 @@ public final class BlackInnGameTest {
         })).thenSucceed();
     }
 
+    // ---- 人位载好才开场 ----
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void opensOnlyOnceAllPostsAreLoadedAndLeavesNobodyBehind(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var scene = new InnScene[1];
+        test.startSequence()
+                .thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等身体"))
+                .thenExecute(() -> guard(test, () -> {
+                    // 远处刚盖好客栈、人刚传进前厅：柴房那一处在隔壁区块，还没跑实体（区块已载入，旧逻辑照样放人）。
+                    // 这时不开场，也不在店里放半套人。
+                    var s = scene[0] = new InnScene(owner.player(), REGION.east(FRESH_LANE * SPACING));
+                    test.assertTrue(!s.loaded(), "人位区块已全在跑实体，测不到没载好的情形：" + s.posts());
+                    test.assertTrue(!s.meet(), "人位区块还没跑实体就开了场：" + s.posts());
+                    var road = s.view().progress().getRoadside();
+                    test.assertTrue(!road.hasCurrent() && road.getCases() == 0, "没开场却记了案：" + road.getCases());
+                    s.holdSite();
+                }))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].loaded(), "等客栈三处人位载入：" + scene[0].posts()))
+                .thenExecute(() -> guard(test, () -> {
+                    var s = scene[0];
+                    test.assertTrue(visitors(s).isEmpty(), "没开场却在店里留了人：" + visitors(s));
+                    test.assertTrue(s.meet(), "人位载好后没有开场");
+                    test.assertTrue(visitors(s).size() == STAFFED, "开场没有站齐三人：" + visitors(s));
+                    owner.close();
+                }))
+                .thenSucceed();
+    }
+
     // ---- 小工具 ----
 
     private static GameTestSequence ready(GameTestHelper test, StoryPlayer owner, int lane, InnScene[] scene,
@@ -408,8 +445,19 @@ public final class BlackInnGameTest {
                         test.assertTrue(CrisisEncounters.current(other.player()).isPresent(), "等外人身体");
                     }
                 })
-                .thenExecute(() -> guard(test, () -> scene[0] = new InnScene(owner.player(),
-                        REGION.east(lane * SPACING))));
+                .thenExecute(() -> guard(test, () -> {
+                    scene[0] = new InnScene(owner.player(), REGION.east(lane * SPACING));
+                    scene[0].holdSite();
+                }))
+                // 人位区块跑起实体之前正式逻辑不开场；远传进来的同一刻还没跑，等几刻再进门。
+                .thenWaitUntil(() -> test.assertTrue(scene[0].loaded(), "等客栈三处人位载入：" + scene[0].posts()));
+    }
+
+    /** 客栈一带的来客（含已撤走、正往外走的）。 */
+    private static List<Villager> visitors(InnScene s) {
+        var box = new AABB(s.site.origin()).inflate(VISITOR_RANGE);
+        return s.player.level().getEntitiesOfClass(Villager.class, box,
+                mob -> mob.entityTags().contains(VISITOR));
     }
 
     private static void night(GameTestHelper test, InnScene s, int roll) {

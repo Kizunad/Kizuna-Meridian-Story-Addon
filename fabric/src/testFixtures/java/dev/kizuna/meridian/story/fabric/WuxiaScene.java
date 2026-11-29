@@ -5,15 +5,18 @@ import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.EndActiveRequest;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.commands.arguments.EntityAnchorArgument.Anchor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
@@ -64,6 +67,35 @@ final class WuxiaScene {
         move(village.bell().west());
     }
 
+    /** 测试世界里共用的一处清江渡：在各条车道北边，江面在 y −42，岸上朝南；同一服务端只放一次。 */
+    static final BlockPos TEST_SHORE = new BlockPos(22_400, -42, 20_880);
+
+    static QingjiangFerry.Site testFerry(ServerLevel level) {
+        var want = QingjiangFerry.aligned(TEST_SHORE, TEST_SHORE.getY(), Rotation.NONE);
+        var ferry = QingjiangFerry.get(level);
+        if (ferry.site().filter(want::equals).isEmpty()) {
+            ferry.placeNow(level, want);
+        }
+        return want;
+    }
+
+    QingjiangFerry.Site ferry() {
+        return testFerry(player.level());
+    }
+
+    /** 当面打叶停桨一下原版近战。 */
+    void strikeWitness() {
+        var witness = actor(Contact.WITNESS);
+        player.lookAt(Anchor.EYES, witness.getEyePosition());
+        player.attack(witness);
+    }
+
+    /** 翻读手里这本：走原版用物品的回调，和右键打开书页同一入口。 */
+    void read(ItemStack book) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, book);
+        UseItemCallback.EVENT.invoker().interact(player, player.level(), InteractionHand.MAIN_HAND);
+    }
+
     /** 同一口钟换一名玩家来：重登后的本人，或同村的另一个人。 */
     WuxiaScene with(ServerPlayer other) {
         return new WuxiaScene(other, village, ring);
@@ -90,6 +122,34 @@ final class WuxiaScene {
     }
 
     /** 钟边三人都已载入；重登后区块和实体要过几刻才回来。 */
+    /** 钟边三个岗位的实体分区都能用了：方块先载入、实体分区后载入，测试刻跑得快时要等这一步，否则补来的人查不到。 */
+    boolean loaded() {
+        var level = player.level();
+        for (Contact contact : Contact.values()) {
+            if (!village.post(level, contact).map(level::isPositionEntityTicking).orElse(false)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** 钟边谁没站齐、各在哪：断言失败时带上，查她们为什么不在。 */
+    String roll() {
+        var level = player.level();
+        var parts = new java.util.ArrayList<String>();
+        for (Contact contact : Contact.values()) {
+            if (village.actor(level, contact).isPresent()) {
+                continue;
+            }
+            var entity = level.getEntity(village.identity(contact));
+            String where = entity == null ? "不在已载入的世界里" : entity.isRemoved() ? "已移除 " + entity.getRemovalReason()
+                    : "在 " + entity.blockPosition() + " 标签 " + entity.entityTags();
+            parts.add(contact.key + " " + where + "，岗位 " + village.post(level, contact) + " 实体可用 "
+                    + village.post(level, contact).map(level::isPositionEntityTicking));
+        }
+        return String.join("；", parts);
+    }
+
     boolean assembled() {
         for (Contact contact : Contact.values()) {
             if (village.actor(player.level(), contact).isEmpty()) {

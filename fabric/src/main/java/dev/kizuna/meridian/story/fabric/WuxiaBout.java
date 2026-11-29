@@ -4,6 +4,7 @@ import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
+import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.BlockedAttackSource;
 import dev.kizuna.meridian.vanilla.fabric.BlockedAttackBridge.BlockedAttackEvent;
@@ -245,9 +246,14 @@ final class WuxiaBout implements LethalHitVeto {
         // 先摘掉场次再落档、送他回钟边，监听方不会再看到这一场。
         matches.remove(match.challenger);
         var level = match.server.overworld();
+        boolean wasRested = player == null || WuxiaRoad.rested(records, player);
         if (player != null) {
             records.change(player, (journey, day) ->
                     Optional.of(WuxiaRules.finish(journey, Contact.FIGHTER, outcome, day)));
+            if (outcome == Outcome.WON) {
+                // 胜后他亲口说出扶他画押的那只手；由船娘引见时听过的，这里不再推进。
+                records.change(player, (journey, day) -> WuxiaRules.learn(journey, Fact.SIGNER_HAND));
+            }
         }
         var fighter = fighter(match);
         if (fighter != null) {
@@ -258,6 +264,10 @@ final class WuxiaBout implements LethalHitVeto {
                 var line = Component.translatable(WuxiaRoad.PREFIX + "bout." + outcome.key);
                 HumanoidSpeech.SPOKE.invoker().spoke(fighter, player, line);
             }
+        }
+        if (player != null && player.isAlive()) {
+            // 先走完村口那条线（认船钉、读抄件）再上擂的人，这一手正好补齐三件事。
+            WuxiaRoad.rest(records, player, wasRested);
         }
         RoadVenue.get(level).release(level, match.ring, VillageRing.KIND, owner(match.challenger));
         ENDED.invoker().ended(new Ended(match.challenger, Optional.ofNullable(player), outcome));

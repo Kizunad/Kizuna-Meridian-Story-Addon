@@ -81,6 +81,8 @@ final class BlackInn {
     private static final double LOSS = 0.3;
     private static final double DOOR_REACH = 1.6;
     private static final Identifier COPPER = Identifier.parse("meridian_currency:copper_cash");
+    /** 开场要同时放下的三处人位：柜后的掌柜、柴房里被绑的旅人、邻座的客人。 */
+    private static final List<BlockPos> POSTS = List.of(RoadInns.KEEPER, RoadInns.CAPTIVE, RoadInns.WITNESS);
     private final MountainEncounters events;
 
     BlackInn(MountainEncounters events) {
@@ -155,10 +157,20 @@ final class BlackInn {
             return false;
         }
         var site = nearby.get();
-        if (!site.caseId().isEmpty() || site.version() != RoadInns.VERSION || !site.inFrontRoom(feet)) {
+        if (!site.caseId().isEmpty() || site.version() != RoadInns.VERSION || !site.inFrontRoom(feet)
+                || !staffable(level, site)) {
             return false;
         }
         return open(player, view, site);
+    }
+
+    /**
+     * 三处人位所在的区块都在跑实体才开场。柴房常落在隔壁区块：刚到、服务器吃紧时它可能还没载好，这一步就不开、
+     * 一个人也不放，人还在前厅里，下一步再看。只看「已载入」不够：放进还不能访问的实体分区的人 getEntity 找不到，
+     * 开场失败撤不回、收场时也领不走，玩家眼前也还空着就先开了口。
+     */
+    private static boolean staffable(ServerLevel level, RoadInns.Site site) {
+        return POSTS.stream().allMatch(post -> level.isPositionEntityTicking(site.at(post)));
     }
 
     boolean open(ServerPlayer player, StoryStore.View view, RoadInns.Site site) {

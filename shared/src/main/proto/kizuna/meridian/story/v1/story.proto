@@ -39,6 +39,24 @@ message WuxiaJourney {
   map<string, WuxiaEntry> ledger = 9;
   // 同类路遇的善行、恶行各自上次计分的本人在线刻：三个在线日内同类只计一案。
   map<string, int64> streaks = 10;
+  // 渡口旧案的查访：问渡、船娘引见、事件 8 的提及、已确认的案情和抄件序号。
+  WuxiaFerry ferry = 11;
+}
+
+// 一份抄件、两条查法：同一事实从擂台和村口各听一遍，只在 facts 里记一次。
+message WuxiaFerry {
+  // 在旧渡问过船娘。
+  bool asked = 1;
+  // 船娘已经引见贺灯草的次数；问渡给一次，事件 8 少年提过父亲问案再给一次。
+  int32 introduced = 2;
+  // 事件 8 的少年谈完父亲时，提过父亲曾向船娘问案。
+  bool debt_referral = 3;
+  // 已确认的案情，按确认先后：signer_hand、leak_before_launch、altered_line。
+  repeated string facts = 4;
+  // 当前有效的抄件序号；0 为没拿过，补认一次加一，旧序号的抄件作废。
+  int32 copy_serial = 5;
+  // 贺灯草已在引见时提过那少年的父亲；只提一次。
+  bool father_heard = 6;
 }
 
 message WuxiaDeed {

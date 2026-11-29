@@ -197,6 +197,39 @@ public final class MountainGameTest {
         run(test, 9, MountainScene.Terrain.TRAIL, MountainScene.Lot.BAD, r -> truth(r, MountainScene.Lot.BAD));
     }
 
+    @GameTest(maxTicks = TIMEOUT)
+    public void youthMentionsTheBoatwomanOnceAndKeepsTheCase(GameTestHelper test) {
+        // 少年谈完父亲，顺口提起父亲生前去旧渡问过船娘：只说一次、只记一次，船娘多一回引见；
+        // 真实死者、父亲先手的证据和亲子归属一概不动，实情按钮照旧。
+        run(test, 12, MountainScene.Terrain.TRAIL, MountainScene.Lot.GOOD, r -> {
+            var player = r.player();
+            var father = r.scene.father();
+            var hit = new VanillaDamageFabric.DirectDamage(player, player.damageSources().mobAttack(father),
+                    "left_forearm", FIRST_BLOW);
+            r.test.assertTrue(VanillaDamageFabric.damageDirect(hit).isPresent(), "父亲首击没有提交");
+            father.die(player.damageSources().playerAttack(player));
+            var slain = CrisisEncounters.current(player).orElseThrow().getSlainAdultsList();
+            var c = r.enter(FathersDebt.KIND);
+            r.test.assertTrue(mentions(r) == 1, "少年没提父亲问过船娘");
+            var ferry = StoryChat.wuxia.records.read(player).orElseThrow();
+            r.test.assertTrue(ferry.getFerry().getDebtReferral()
+                    && dev.kizuna.meridian.story.server.WuxiaRules.introductionsLeft(ferry) == 1, "船娘没多一回引见");
+            r.test.assertTrue(c.getVictim().equals(father.getStringUUID()), "死者换了人");
+            r.test.assertTrue(CrisisEncounters.current(player).orElseThrow().getSlainAdultsList().equals(slain),
+                    "死亡记录、先手或归属被改了");
+            r.test.assertTrue(r.owner.offers().getLast().buttons().size() == 2, "提了船娘以后实情按钮没了");
+            r.scene.events.offer(player, r.scene.current());
+            r.test.assertTrue(mentions(r) == 1, "再给一次选项时少年又提了一遍");
+            r.test.assertTrue(!StoryChat.wuxia.referDebt(player), "少年的提及记了两次");
+        });
+    }
+
+    private static long mentions(Run r) {
+        return r.owner.chat().stream().filter(message -> message.getContents()
+                instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                && text.getKey().equals(FathersDebt.KEY + "ferry")).count();
+    }
+
     private static void truth(Run r, MountainScene.Lot lot) {
         var player = r.player();
         var father = r.scene.father();
