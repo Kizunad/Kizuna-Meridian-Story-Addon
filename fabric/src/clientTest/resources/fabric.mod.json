@@ -8,7 +8,9 @@
   "entrypoints": {
     "fabric-client-gametest": [
       "dev.kizuna.meridian.story.fabric.client.YunxiRecording",
-      "dev.kizuna.meridian.story.fabric.NpcPoseRecording"
+      "dev.kizuna.meridian.story.fabric.NpcPoseRecording",
+      "dev.kizuna.meridian.story.fabric.WeaponReachRecording",
+      "dev.kizuna.meridian.story.fabric.GraveTerrainRecording"
     ],
     "client": [
       "dev.kizuna.meridian.story.fabric.client.DialogueClientTest",
@@ -25,6 +27,7 @@
       "dev.kizuna.meridian.story.fabric.FateClientTest",
       "dev.kizuna.meridian.story.fabric.RivalClient",
       "dev.kizuna.meridian.story.fabric.YunxiFeelClient",
+      "dev.kizuna.meridian.story.fabric.WuxiaClient",
       "dev.kizuna.meridian.story.fabric.client.PhysiqueClientTest",
       "dev.kizuna.meridian.ui.client.YunxiClientTest"
     ]

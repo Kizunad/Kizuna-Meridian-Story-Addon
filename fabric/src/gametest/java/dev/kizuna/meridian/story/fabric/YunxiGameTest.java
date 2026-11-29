@@ -3,6 +3,7 @@ package dev.kizuna.meridian.story.fabric;
 import dev.kizuna.meridian.human.fabric.YunxiWorkReceipts;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.fabric.TechniqueScrollItems;
+import dev.kizuna.meridian.technique.fabric.world.TechniqueAimAssist;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastRequest;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueReference;
 import java.util.List;
@@ -41,6 +42,8 @@ public final class YunxiGameTest {
     private static final double OUTSIDE = 1.40;
     private static final double NEAR_FORWARD = 0.48;
     private static final double DISTANT_SIDE = 0.95;
+    /** 远处侧敌离 3.34 米、偏 16.5°：在追风直刺 3.9 米以内但出了它的半角 12°，在弦月撩的扇形里但过了它的 2.8 米。 */
+    private static final double DISTANT_FORWARD = 3.2;
     private static final double SECOND_FORWARD = 2.85;
     private static final double THIRD_NEAR = 1.72;
     private static final int IRON_SWORD_DAMAGE = 6;
@@ -161,6 +164,10 @@ public final class YunxiGameTest {
         try {
             prepare(test, player);
             player.setItemInHand(hand, new ItemStack(Items.IRON_SWORD));
+            if (encounter == Encounter.MISS) {
+                // 扇外不中按目录几何（含剑长）验；辅助瞄准会把扇外的人吸进来，这一组关掉，它本身由功法库的用例验。
+                TechniqueAimAssist.prefer(player.getUUID(), TechniqueAimAssist.Preference.OFF);
+            }
             var targets = targets(test, player, encounter);
             int previous = YunxiWorkReceipts.read(player).size();
             YunxiMortal.requireMortal(player);
@@ -287,7 +294,7 @@ public final class YunxiGameTest {
                     target(test, origin.add(0, 0, THIRD_NEAR), 0, "近扇内第三人"),
                     target(test, origin.add(OUTSIDE, 0, NEAR_FORWARD), 0, "宽扇外"));
         }
-        return List.of(target(test, origin.add(DISTANT_SIDE, 0, FAR), 0, "远处侧敌"),
+        return List.of(target(test, origin.add(DISTANT_SIDE, 0, DISTANT_FORWARD), 0, "远处侧敌"),
                 target(test, origin.add(OUTSIDE, 0, NEAR_FORWARD), 0, "近处扇外"));
     }
 

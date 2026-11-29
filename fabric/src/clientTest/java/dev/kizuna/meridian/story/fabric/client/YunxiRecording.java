@@ -32,8 +32,10 @@ public final class YunxiRecording implements FabricClientGameTest {
     private static final String THRUST = "meridian_story:wind_thrust";
     private static final String LIFT = "meridian_story:moon_lift";
     private static final int LEAD = 8;
-    private static final int THRUST_TICKS = 11;
+    private static final int THRUST_TICKS = 9;
     private static final int LIFT_TICKS = 12;
+    private static final int RETURN_TICKS = 15;
+    private static final int TWIN_TICKS = 24;
     private static final int TAIL = 10;
     private static final int CONTACT_TICK = WARMUP + 3;
     private static final int COOLDOWN = 100;
@@ -68,6 +70,11 @@ public final class YunxiRecording implements FabricClientGameTest {
             attack(context, world, THRUST, THRUST_TICKS, InteractionHand.MAIN_HAND);
             attack(context, world, LIFT, LIFT_TICKS, InteractionHand.MAIN_HAND);
             attack(context, world, CLEAVE, ORDINARY_HIT * 2, InteractionHand.MAIN_HAND);
+            // 连珠冷却 6 秒，比两段录制之间的等待长：正副手两次连珠之间隔一段回剑。
+            attack(context, world, RETURN, RETURN_TICKS, InteractionHand.MAIN_HAND);
+            attack(context, world, TWIN, TWIN_TICKS, InteractionHand.MAIN_HAND);
+            attack(context, world, RETURN, RETURN_TICKS, InteractionHand.OFF_HAND);
+            attack(context, world, TWIN, TWIN_TICKS, InteractionHand.OFF_HAND);
             counter(context, world);
             walking(context, world);
             attack(context, world, THRUST, THRUST_TICKS, InteractionHand.OFF_HAND);
@@ -94,7 +101,7 @@ public final class YunxiRecording implements FabricClientGameTest {
             player.setGameMode(GameType.SURVIVAL);
             player.getInventory().clearContent();
             YunxiPracticeBody.practitioner(player);
-            for (String form : List.of(THRUST, LIFT, PARRY, CLEAVE)) {
+            for (String form : List.of(THRUST, LIFT, PARRY, CLEAVE, RETURN, TWIN)) {
                 TechniqueFabric.service().learn(player.getUUID(), form);
             }
         });

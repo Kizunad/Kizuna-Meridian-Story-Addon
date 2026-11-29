@@ -23,6 +23,7 @@ public final class StoryChat {
     private static FateScenes fate;
     private static RivalVisit rival;
     static MidnightMarket market;
+    static WuxiaRoad wuxia;
 
     private StoryChat() { }
 
@@ -61,11 +62,15 @@ public final class StoryChat {
         boolean forgeClick = GraveForge.ACTION.equals(packet.id());
         boolean fateClick = FateScenes.ACTION.equals(packet.id());
         boolean marketClick = MidnightMarket.ACTION.equals(packet.id());
-        if (!marketClick && !forgeClick && !fateClick && !ACTION.equals(packet.id())) {
+        boolean wuxiaClick = WuxiaRoad.ACTION.equals(packet.id());
+        if (!wuxiaClick && !marketClick && !forgeClick && !fateClick && !ACTION.equals(packet.id())) {
             return false;
         }
         Component reply = Selection.read(packet.payload())
                 .flatMap(selection -> {
+                    if (wuxiaClick) {
+                        return wuxia.choose(player, selection);
+                    }
                     if (marketClick) {
                         return market.choose(player, selection);
                     }

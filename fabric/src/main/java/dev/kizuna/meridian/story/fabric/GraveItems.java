@@ -116,13 +116,15 @@ final class GraveItems {
         @Override
         public InteractionResult use(Level level, Player reader, InteractionHand hand) {
             if (reader instanceof ServerPlayer player) {
-                var pos = GraveSite.get(player.level()).anchor();
-                var message = pos.<Component>map(p -> Component.translatable("story.meridian_story.tomb.directions",
-                        p.getX(), p.getY(), p.getZ())).orElseGet(() -> Component.translatable(
-                                "story.meridian_story.tomb.wait"));
-                player.sendSystemMessage(message);
+                player.sendSystemMessage(directions(GraveSite.get(player.level())));
             }
             return InteractionResult.SUCCESS;
         }
+    }
+
+    static Component directions(GraveSite site) {
+        return site.anchor().<Component>map(p -> Component.translatable("story.meridian_story.tomb.directions",
+                p.getX(), p.getY(), p.getZ())).orElseGet(() -> Component.translatable(
+                        "story.meridian_story.tomb.wait"));
     }
 }

@@ -47,6 +47,8 @@ public final class StoryFabric implements ModInitializer {
         RivalSwordsman.register();
         RivalDuel.register();
         store = new StoryStore();
+        StoryChat.wuxia = new WuxiaRoad(store);
+        StoryChat.wuxia.register();
         rival = new RivalVisit(store);
         rival.registerCommand();
         graves = new GraveVisits(store, rival);
@@ -70,6 +72,7 @@ public final class StoryFabric implements ModInitializer {
                 ready(player, origin.map(value -> value.id().toString()).orElse("")));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer player) {
+                StoryChat.wuxia.leave(player);
                 rival.leave(player);
                 graves.leave(player);
                 road.leave(player);
@@ -79,6 +82,7 @@ public final class StoryFabric implements ModInitializer {
         var departure = Identifier.parse("meridian_story:before_encounter_departure");
         ServerPlayerEvents.LEAVE.addPhaseOrdering(departure, Event.DEFAULT_PHASE);
         ServerPlayerEvents.LEAVE.register(departure, player -> {
+            StoryChat.wuxia.leave(player);
             shown.remove(player.getUUID());
             market.leave(player);
             forge.leave(player);

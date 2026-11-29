@@ -143,8 +143,11 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
     }
 
     static boolean onStage(Entity e, RoadsideCase c) {
+        return onStage(e, site(c));
+    }
+
+    static boolean onStage(Entity e, BlockPos base) {
         var p = e.blockPosition();
-        var base = site(c);
         return Math.abs(p.getX() - base.getX()) <= RoadVenue.PLATFORM
                 && Math.abs(p.getZ() - base.getZ()) <= RoadVenue.PLATFORM && p.getY() > base.getY();
     }

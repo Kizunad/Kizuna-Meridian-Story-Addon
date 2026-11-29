@@ -1,0 +1,379 @@
+package dev.kizuna.meridian.story.fabric;
+
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
+import dev.kizuna.meridian.story.server.WuxiaRules;
+import dev.kizuna.meridian.story.server.WuxiaRules.Band;
+import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
+import dev.kizuna.meridian.story.server.WuxiaRules.Fare;
+import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
+import dev.kizuna.meridian.story.server.WuxiaRules.Path;
+import dev.kizuna.meridian.taunts.fabric.BubblePayload;
+import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+/**
+ * 村外一擂、一名证人：三种取向的首站、证钱只入账一次、重登与同村两人各记各的；
+ * 擂约只认格住来拳之后的亲手还击，打实算输、下擂与搅场作罢，输了要到下一个在线日才能再约。
+ */
+public final class WuxiaGameTest {
+    private static final int LIMIT = 900;
+    private static final BlockPos REGION = new BlockPos(21_000, 0, 21_000);
+    private static final int LANE = 96;
+    private static final int RELOG = 8;
+    private static final int SETTLE = 2;
+    /** 抢攻那一下的受击无敌要过去，第二下才打得进。 */
+    private static final int HURT_COOLDOWN = 12;
+    /** 收架后的收势与受击僵直都过去，挥击才放行；仍在他第二拳之前。 */
+    private static final int LOWERED = 8;
+    private static final int APTITUDE_50 = 2;
+    private static final int LATER = 1;
+    private static final String P = WuxiaRoad.PREFIX;
+
+    private static final class Visit {
+        final GameTestHelper test;
+        final UUID id;
+        StoryPlayer person;
+        WuxiaScene scene;
+
+        Visit(GameTestHelper test) {
+            this.test = test;
+            id = StoryPlayer.offered(test, PhysiqueScene.ORDINARY);
+            person = StoryPlayer.join(test, id);
+        }
+
+        /** 同一口钟前的另一名玩家，出身已经选好。 */
+        Visit(GameTestHelper test, StoryPlayer person, WuxiaScene scene) {
+            this.test = test;
+            this.person = person;
+            this.scene = scene;
+            id = person.player().getUUID();
+        }
+
+        GameTestSequence arrive(int lane) {
+            return PhysiqueGameTest.choose(test, person, PhysiqueScene.ORDINARY)
+                    .thenExecute(() -> scene = new WuxiaScene(person.player(), REGION.east(lane * LANE)))
+                    .thenWaitUntil(() -> expect(scene.ready(), "等待村钟登记和剧情进度"));
+        }
+
+        WuxiaJourney journey() {
+            return StoryChat.wuxia.records.read(person.player()).orElseThrow();
+        }
+
+        void expect(boolean ok, String why) {
+            test.assertTrue(ok, why);
+        }
+
+        StoryPlayer.Invitation latest() {
+            var offers = person.offers(WuxiaRoad.ACTION);
+            expect(!offers.isEmpty(), "聊天里没有江湖路的选项");
+            return offers.getLast();
+        }
+
+        /** 重登回到同一口钟：换上新的玩家对象，等钟边三人重新载入。 */
+        GameTestSequence rejoin(GameTestSequence sequence) {
+            return sequence.thenExecuteAfter(RELOG, () -> person = StoryPlayer.join(test, id))
+                    .thenWaitUntil(() -> expect(StoryChat.wuxia.records.read(person.player()).isPresent(), "等待重登"))
+                    .thenExecute(() -> scene = scene.with(person.player()))
+                    .thenWaitUntil(() -> expect(scene.assembled(), "等待钟边三人重新载入"));
+        }
+
+        /** 潜行点钟，选取向，再选资质 50。 */
+        void start(Path path) {
+            scene.ringBell();
+            expect(scene.assembled(), "钟边三人没有站齐");
+            var paths = latest();
+            expect(labels(paths).equals(List.of(P + "path.sword", P + "path.kin", P + "path.debt", P + "later")),
+                    "村钟没列出三种取向 " + labels(paths));
+            person.choose(paths, path.ordinal());
+            var aptitudes = latest();
+            expect(labels(aptitudes).size() == WuxiaRules.APTITUDES.size() + LATER, "资质没有五档可选");
+            person.choose(aptitudes, APTITUDE_50);
+            var journey = journey();
+            expect(journey.getPath().equals(path.key) && journey.getAptitude() == WuxiaRules.APTITUDES.get(APTITUDE_50),
+                    "开局没有存下取向与资质 " + journey);
+            expect(journey.getMorality() == path.morality, "起始品德 " + journey.getMorality());
+            expect(said(person, scene.actor(path.first), Component.translatable(P + "invite." + path.key)),
+                    "首站当事人没有先开口邀请");
+        }
+
+        /** 先找错的人只得指路，再找本取向的首站当事人。 */
+        void meet(Path path) {
+            start(path);
+            var other = Contact.FIGHTER;
+            if (path == Path.SWORD) {
+                other = Contact.CLERK;
+            }
+            scene.talk(other);
+            expect(!journey().getIntroduced(), "别的当事人抢先接待了");
+            expect(said(person, scene.actor(other), Component.translatable(P + "redirect." + path.key)),
+                    "找错人时没有指路");
+            scene.talk(path.first);
+            expect(journey().getIntroduced(), "首站当事人没有接待");
+            expect(said(person, scene.actor(path.first), Component.translatable(P + "meet." + path.key)),
+                    "首站当事人没有说出他知道的事");
+        }
+
+        void challenge() {
+            scene.talk(Contact.FIGHTER);
+            var terms = latest();
+            expect(labels(terms).getFirst().equals(P + "challenge"), "贺灯草没有给上擂选项 " + labels(terms));
+            person.choose(terms, 0);
+            expect(StoryChat.wuxia.bouts.active(id), "擂约没有开场");
+        }
+
+        Optional<WuxiaMatch> lastMatch() {
+            return WuxiaRules.lastMatch(journey(), Contact.FIGHTER);
+        }
+    }
+
+    private static List<String> labels(StoryPlayer.Invitation invitation) {
+        return invitation.buttons().stream()
+                .map(button -> button.getSiblings().getFirst().getContents())
+                .map(contents -> ((TranslatableContents) contents).getKey())
+                .toList();
+    }
+
+    private static boolean said(StoryPlayer person, Mob actor, Component line) {
+        return person.packets().filter(BubblePayload.class::isInstance).map(BubblePayload.class::cast)
+                .anyMatch(bubble -> bubble.entityId() == actor.getId() && bubble.line().equals(line));
+    }
+
+    private static boolean replied(StoryPlayer person, String key) {
+        return person.chat().stream().anyMatch(message -> message.getContents() instanceof TranslatableContents text
+                && text.getKey().equals(P + key));
+    }
+
+    private static void route(GameTestHelper test, Path path) {
+        var v = new Visit(test);
+        v.arrive(path.ordinal()).thenExecute(() -> {
+            v.meet(path);
+            var offered = labels(v.latest());
+            var fare = List.of(P + Fare.REFUND.act, P + Fare.KEEP.act, P + "later");
+            if (path.first == Contact.FIGHTER) {
+                v.expect(offered.equals(List.of(P + "challenge", P + Fare.REFUND.act, P + Fare.KEEP.act, P + "later")),
+                        "贺灯草的选项 " + offered);
+            } else {
+                v.expect(offered.equals(fare), "首站当事人的选项 " + offered);
+            }
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void swordMeetsFighterFirst(GameTestHelper test) {
+        route(test, Path.SWORD);
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void kinMeetsBoatwomanFirst(GameTestHelper test) {
+        route(test, Path.KIN);
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void debtMeetsClerkFirst(GameTestHelper test) {
+        route(test, Path.DEBT);
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void fareBooksOnceAcrossClicksAndRelog(GameTestHelper test) {
+        // 同一张邀请点两下、重登后再点旧邀请、绕过聊天直接再记一笔，都只认第一次退款。
+        var v = new Visit(test);
+        var saved = new StoryPlayer.Invitation[1];
+        var sequence = v.arrive(3).thenExecute(() -> {
+            v.meet(Path.SWORD);
+            saved[0] = v.latest();
+            v.person.choose(saved[0], 1);
+            v.person.choose(saved[0], 1);
+            v.expect(v.journey().getMorality() == WuxiaRules.FARE, "同一张邀请入了两次账 " + v.journey());
+            v.expect(replied(v.person, "paid.refund"), "退款没有回话");
+            v.person.close();
+        });
+        v.rejoin(sequence).thenExecute(() -> {
+            v.person.choose(saved[0], 2);
+            var records = StoryChat.wuxia.records;
+            var keep = records.change(v.person.player(), (journey, day) ->
+                    WuxiaRules.settle(journey, Fare.KEEP));
+            v.expect(!keep, "同案重登后又记了一笔扣证钱");
+            var journey = v.journey();
+            v.expect(journey.getMorality() == WuxiaRules.FARE && journey.getRecentCount() == 2
+                    && journey.getBookedList().equals(List.of("opening/sword", "ferry_fare/refund")),
+                    "重登后的品德账 " + journey);
+            v.scene.talk(Contact.WITNESS);
+            var witness = v.scene.actor(Contact.WITNESS);
+            var band = Component.translatable(P + "band." + Band.NEUTRAL.key);
+            var clue = Component.translatable(P + "clue." + Contact.WITNESS.key, v.person.player().getName(),
+                    "+8", band);
+            v.expect(said(v.person, witness, clue), "再问船娘时没读出姓名、品德和假押线索");
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void twoPlayersAtOneBellKeepTheirOwnBooks(GameTestHelper test) {
+        // 同一口钟、同一组当事人：寻亲的人退款，讨债的人扣钱，各记各的；前一人在擂上时后一人只能旁观。
+        var v = new Visit(test);
+        var other = new StoryPlayer[1];
+        var second = new WuxiaScene[1];
+        v.arrive(4).thenExecute(() -> {
+            other[0] = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+            other[0].chooseOrigin(PhysiqueScene.ORDINARY);
+        }).thenWaitUntil(() -> v.expect(StoryChat.wuxia.records.read(other[0].player()).isPresent(), "等待第二人"))
+                .thenExecute(() -> {
+                    v.meet(Path.KIN);
+                    v.person.choose(v.latest(), 0);
+                    var them = new Visit(test, other[0], v.scene.with(other[0].player()));
+                    second[0] = them.scene;
+                    them.meet(Path.DEBT);
+                    v.expect(them.scene.actor(Contact.CLERK) == v.scene.actor(Contact.CLERK), "两人见到的不是同一位账房");
+                    them.person.choose(them.latest(), 1);
+                    v.expect(v.journey().getMorality() == Path.KIN.morality + WuxiaRules.FARE, "寻亲者的品德串了");
+                    v.expect(them.journey().getMorality() == Path.DEBT.morality - WuxiaRules.FARE, "讨债者的品德串了");
+                    v.expect(Band.of(them.journey().getMorality()) == Band.CROOKED, "扣钱后没进偏邪");
+                    v.challenge();
+                    them.scene.talk(Contact.FIGHTER);
+                    them.person.choose(them.latest(), 0);
+                    v.expect(replied(them.person, "refuse.busy"), "后来者没被告知已有人应约");
+                    v.expect(!StoryChat.wuxia.bouts.active(them.id), "后来者也开了场");
+                    v.person.close();
+                })
+                .thenWaitUntil(() -> v.expect(!StoryChat.wuxia.bouts.active(v.id), "离线没有收场"))
+                .thenExecute(() -> {
+                    var journey = StoryChat.wuxia.records.read(second[0].player).orElseThrow();
+                    v.expect(journey.getMatchesCount() == 0, "前一人的擂约记到了后一人身上");
+                    other[0].close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void shieldCatchThenCounterTakesFifthSeat(GameTestHelper test) {
+        // 先手抢攻不算；举原版盾挡下他一拳，再收盾还手才占第五席，重登后席位还在，他不再约这一场。
+        var v = new Visit(test);
+        var sequence = v.arrive(5).thenExecute(() -> {
+            v.meet(Path.SWORD);
+            v.challenge();
+        }).thenExecuteAfter(SETTLE, () -> {
+            v.scene.counter();
+            var fighter = v.scene.actor(Contact.FIGHTER);
+            v.expect(fighter.getLastHurtByMob() == v.person.player(), "抢攻那一下没有打中他");
+        }).thenExecuteAfter(HURT_COOLDOWN, () -> {
+            v.expect(StoryChat.wuxia.bouts.active(v.id) && v.journey().getSeat() == 0, "没格住先还手竟然赢了");
+            v.scene.raiseShield();
+            v.scene.punch();
+            v.scene.counter();
+        }).thenWaitUntil(() -> v.expect(v.journey().getSeat() == WuxiaRules.FIFTH_SEAT, "盾挡后还手没占第五席"))
+                .thenExecute(() -> {
+                    v.expect(v.lastMatch().orElseThrow().getOutcome().equals(Outcome.WON.key), "胜场没记下");
+                    var fighter = v.scene.actor(Contact.FIGHTER);
+                    v.expect(said(v.person, fighter, Component.translatable(P + "bout.won")), "胜后没说出画押的手");
+                    v.person.close();
+                });
+        v.rejoin(sequence).thenExecute(() -> {
+            v.expect(v.journey().getSeat() == WuxiaRules.FIFTH_SEAT, "重登后席位没了");
+            v.scene.talk(Contact.FIGHTER);
+            var offered = labels(v.latest());
+            v.expect(!offered.contains(P + "challenge"), "占了席还约同一场 " + offered);
+            v.expect(said(v.person, v.scene.actor(Contact.FIGHTER), Component.translatable(P + "seated")),
+                    "占席后他没提往上的席位");
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void guardCatchThenCounterTakesFifthSeat(GameTestHelper test) {
+        // 凡人持普通铁剑起通用守式，接住他一拳再还手，同样算赢。
+        var v = new Visit(test);
+        v.arrive(6).thenExecute(() -> {
+            v.meet(Path.KIN);
+            v.person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+            v.challenge();
+            var guard = YunxiForms.cast(v.person.player(), YunxiForms.GUARD);
+            v.expect(guard.hasBinding(), "通用守式没受理 " + guard);
+        }).thenWaitUntil(() -> v.expect(TechniqueFabric.service().activeGuard(v.id).isPresent(), "等待守式成架"))
+                .thenExecute(() -> {
+                    // 守式只护得住它覆盖的部位：这一拳固定打正面胸口，免得抽到腿上算打实。
+                    YunxiForms.incoming(v.person.player(), v.scene.actor(Contact.FIGHTER));
+                    v.scene.lowerGuard();
+                }).thenExecuteAfter(LOWERED, () -> v.scene.counter())
+                .thenWaitUntil(() -> v.expect(v.journey().getSeat() == WuxiaRules.FIFTH_SEAT, "守式接拳后还手没占第五席"))
+                .thenExecute(v.person::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void cleanHitLosesAndRematchWaitsForNextDay(GameTestHelper test) {
+        // 不设防站着，他头一拳打实即输；同日他不再应约，他记得上回怎么输的，到下一个在线日才给上擂选项。
+        var v = new Visit(test);
+        v.arrive(7).thenExecute(() -> {
+            v.meet(Path.DEBT);
+            v.challenge();
+        }).thenWaitUntil(() -> v.expect(v.lastMatch().isPresent(), "等待他出拳"))
+                .thenExecute(() -> {
+                    v.expect(v.lastMatch().orElseThrow().getOutcome().equals(Outcome.STRUCK.key), "打实没有判输");
+                    v.expect(v.journey().getSeat() == 0, "输了也占了席");
+                    var fighter = v.scene.actor(Contact.FIGHTER);
+                    v.expect(said(v.person, fighter, Component.translatable(P + "bout.struck")), "输后没说明怎么输的");
+                    var refusal = StoryChat.wuxia.bouts.open(v.person.player(), fighter, v.scene.village);
+                    v.expect(refusal.equals(Optional.of("tomorrow")), "同一在线日又能开场 " + refusal);
+                    v.scene.talk(Contact.FIGHTER);
+                    v.expect(said(v.person, fighter, Component.translatable(P + "recall.struck")), "再见面没提上回怎么输的");
+                    v.expect(!labels(v.latest()).contains(P + "challenge"), "同日又给了上擂选项");
+                    // 只把本人这场的日子往前挪一天，同服用例共用的时钟照常走。
+                    StoryChat.wuxia.records.change(v.person.player(), (journey, day) -> {
+                        var moved = journey.getMatchesOrThrow(Contact.FIGHTER.key).toBuilder().setDay(day - 1).build();
+                        return Optional.of(journey.toBuilder().putMatches(Contact.FIGHTER.key, moved).build());
+                    });
+                    v.challenge();
+                    v.expect(replied(v.person, "begin"), "次日不能再约");
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void outsideHitInterruptsWithoutSeat(GameTestHelper test) {
+        // 擂上有旁的伤害落到贺灯草身上，这场作罢，不占席，记作搅场。
+        var v = new Visit(test);
+        v.arrive(8).thenExecute(() -> {
+            v.meet(Path.SWORD);
+            v.challenge();
+            var fighter = v.scene.actor(Contact.FIGHTER);
+            var level = v.person.player().level();
+            fighter.hurtServer(level, level.damageSources().magic(), 1.0F);
+        }).thenWaitUntil(() -> v.expect(v.lastMatch().isPresent(), "搅场没有收场"))
+                .thenExecute(() -> {
+                    v.expect(v.lastMatch().orElseThrow().getOutcome().equals(Outcome.INTERRUPTED.key), "没记作搅场");
+                    v.expect(v.journey().getSeat() == 0, "搅场也占了席");
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void steppingOffTheRingYields(GameTestHelper test) {
+        // 擂上格住了他一拳，却先跳下台：算自己退出，下台以后再打他也不算还手。
+        var v = new Visit(test);
+        v.arrive(9).thenExecute(() -> {
+            v.meet(Path.SWORD);
+            v.challenge();
+            v.scene.raiseShield();
+            v.scene.punch();
+            v.scene.move(v.scene.village.bell().west());
+        }).thenExecuteAfter(SETTLE, () -> {
+            v.scene.counter();
+            v.expect(v.lastMatch().map(WuxiaMatch::getOutcome).equals(Optional.of(Outcome.LEFT.key)),
+                    "下台没算退出 " + v.lastMatch());
+            v.expect(v.journey().getSeat() == 0, "下台后的一下也占了席");
+            v.person.close();
+        }).thenSucceed();
+    }
+}

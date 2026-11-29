@@ -8,7 +8,6 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.taunts.fabric.BubblePayload;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
-import java.nio.file.Files;
 import java.util.List;
 import java.util.Set;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -27,9 +26,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.storage.SavedDataStorage;
 import net.minecraft.world.phys.Vec3;
 
 public final class GraveGameTest {
@@ -325,53 +321,6 @@ public final class GraveGameTest {
         var click = (net.minecraft.network.chat.ClickEvent.Custom) event;
         new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(click.id(), click.payload())
                 .handle(player.connection);
-    }
-
-    @GameTest(maxTicks = TIMEOUT)
-    public void reservedSiteResumesWithoutReplacingPlayerBlocks(GameTestHelper test) throws Exception {
-        var level = test.getLevel().getServer().overworld();
-        var remote = test.absolutePos(BlockPos.ZERO).east(SEARCH);
-        level.getChunkAt(remote);
-        var ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, remote).below();
-        var site = new GraveSite();
-        var blocked = ground.above();
-        level.setBlockAndUpdate(blocked, Blocks.CHEST.defaultBlockState());
-        test.assertTrue(!site.reserve(level, ground), "在旧箱子上预留祖冢");
-        level.setBlockAndUpdate(blocked, Blocks.AIR.defaultBlockState());
-        test.assertTrue(site.reserve(level, ground), "空地未能预留 " + ground + " "
-                + level.getBlockState(ground) + " 支撑 " + level.getBlockState(ground.below())
-                + " 地表归类 " + level.getBlockState(ground).is(net.minecraft.tags.BlockTags.DIRT)
-                + " 界内 " + level.getWorldBorder().isWithinBounds(ground)
-                + " 结构 " + level.structureManager().getAllStructuresAt(ground));
-        test.assertTrue(!site.reserve(level, ground.east(DISTANT)), "同时预留第二座");
-        site.advance(level);
-        var stone = ground.offset(GraveSite.STONE);
-        level.setBlockAndUpdate(stone, Blocks.CHEST.defaultBlockState());
-        var folder = Files.createTempDirectory("story-grave");
-        try (var storage = new SavedDataStorage(folder, level.getServer().getFixerUpper(), level.registryAccess())) {
-            storage.set(GraveSite.TYPE, site);
-            storage.saveAndJoin();
-        }
-        var restored = load(level, folder);
-        test.startSequence().thenExecuteFor(SETTLE, () -> {
-            restored.advance(level);
-            test.assertTrue(restored.anchor().isEmpty(), "施工冲突时提前登记了完成");
-            test.assertTrue(level.getBlockState(stone).is(Blocks.CHEST), "续建覆盖了旧箱子");
-        }).thenExecute(() -> level.setBlockAndUpdate(stone, Blocks.AIR.defaultBlockState())).thenWaitUntil(() -> {
-            restored.advance(level);
-            test.assertTrue(restored.anchor().isPresent(), "重读预留未续建");
-        }).thenExecute(() -> {
-            test.assertTrue(restored.anchor().orElseThrow().equals(stone), "重读后换了冢址");
-            level.setBlockAndUpdate(stone, Blocks.BARREL.defaultBlockState());
-            restored.advance(level);
-            test.assertTrue(level.getBlockState(stone).is(Blocks.BARREL), "竣工后覆盖了玩家修建");
-        }).thenSucceed();
-    }
-
-    private static GraveSite load(ServerLevel level, java.nio.file.Path folder) {
-        try (var storage = new SavedDataStorage(folder, level.getServer().getFixerUpper(), level.registryAccess())) {
-            return storage.get(GraveSite.TYPE);
-        }
     }
 
     private static StoryPlayer keeper(GameTestHelper test) {

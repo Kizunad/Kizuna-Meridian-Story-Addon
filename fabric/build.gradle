@@ -166,8 +166,8 @@ loom {
             vmArg "-Dmeridian.story.scene=${providers.gradleProperty('storyScene').getOrElse('dialogue')}"
             vmArg "-Dmeridian.story.shots=${clientShots}"
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
-            if (providers.gradleProperty('storyScene').getOrElse('') in ['yunxi-anim', 'npc-poses']) {
-                // 逐刻录制由客户端 GameTest 驱动，渲染和磁盘读回期间两端都不自行走时。
+            if (providers.gradleProperty('storyScene').getOrElse('') in ['yunxi-anim', 'npc-poses', 'weapon-reach', 'grave-terrain']) {
+                // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'
                 vmArg '-Dfabric.client.gametest.modid=meridian_story_client_test'
             } else {
@@ -224,7 +224,8 @@ afterEvaluate {
             options.get().asFile.parentFile.mkdirs()
             options.get().asFile.text = 'version:4903\nlang:zh_cn\nonboardAccessibility:false\n'
             if (providers.gradleProperty('storyScene').getOrElse('') in
-                    ['seller', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest']) {
+                    ['seller', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest',
+                     'grave-terrain', 'wuxia']) {
                 options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
             }
             if (providers.gradleProperty('storyScene').getOrElse('') == 'physique') {

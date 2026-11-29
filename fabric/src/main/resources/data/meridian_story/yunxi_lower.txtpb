@@ -120,6 +120,10 @@ definitions {
   phases { warmup_millis: 350 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
   cooldown_millis: 4000
   effects {
+    at_millis: 0
+    presentation { id: "meridian_story:yunxi_shadow_return" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
     at_millis: 350
     weapon_strike {
       shape: SECTOR
@@ -171,6 +175,10 @@ definitions {
   }
   phases { warmup_millis: 300 active_millis: 350 recovery_millis: 550 interruptible_by_damage: true }
   cooldown_millis: 6000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:yunxi_twin_pearls" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
   effects {
     at_millis: 300
     weapon_strike {

@@ -13,6 +13,41 @@ message Progress {
   RoadTravel footman_road = 7;
   map<string, MarketVisit> market_visits = 8;
   int64 market_rest_until = 9;
+  WuxiaJourney wuxia = 10;
+}
+
+// 江湖路首段：本人的开局取向、资质、品德账与江湖榜席次，随身体保存。
+// 第 2 项正式入档沿用本消息与字段号：booked 的「案号/行为」原样转为案号账，recent 仍是人物页的最近三笔。
+message WuxiaJourney {
+  // sword 问剑、kin 寻亲、debt 讨债；空串表示还没在村钟选过。
+  string path = 1;
+  // 开局时在 40、45、50、55、60 中自选一次。
+  int32 aptitude = 2;
+  // −100 至 +100。
+  int32 morality = 3;
+  // 最近三笔缘由，旧的在前。
+  repeated WuxiaDeed recent = 4;
+  // 已入账的「案号/行为」；同一键只入一次，重登、重点和旁观都沿用。
+  repeated string booked = 5;
+  // 本取向的首站当事人已经接待过。
+  bool introduced = 6;
+  // 江湖榜个人席次，0 为未入榜。
+  int32 seat = 7;
+  // 每位榜上高手与本人的最近一场擂约，键是高手的人物键。
+  map<string, WuxiaMatch> matches = 8;
+}
+
+message WuxiaDeed {
+  // 「案号/行为」。
+  string deed = 1;
+  int32 delta = 2;
+}
+
+message WuxiaMatch {
+  // 本人在线日序：在线 tick 除以 24,000。
+  int64 day = 1;
+  // won、struck、left、interrupted。
+  string outcome = 2;
 }
 
 // 命格事件的演员一经派出便沿用原 UUID，等待区块加载时不会另派一人。

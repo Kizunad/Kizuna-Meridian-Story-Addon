@@ -72,7 +72,7 @@ definitions {
       duration { value: 0.20 unit: SECOND }
     }
   }
-  phases { warmup_millis: 250 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  phases { warmup_millis: 200 active_millis: 0 recovery_millis: 250 interruptible_by_damage: true }
   cooldown_millis: 2000
   effects {
     at_millis: 0
@@ -86,7 +86,7 @@ definitions {
     }
   }
   effects {
-    at_millis: 250
+    at_millis: 200
     weapon_strike {
       shape: SECTOR
       distance { value: 2.9 unit: METER }
@@ -109,7 +109,7 @@ definitions {
     }
   }
   effects {
-    at_millis: 250
+    at_millis: 200
     sound {
       sound_id: "meridian_story:yunxi_hit"
       anchor: TARGET

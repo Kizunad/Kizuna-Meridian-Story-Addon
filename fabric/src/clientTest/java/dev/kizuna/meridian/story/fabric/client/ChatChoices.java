@@ -66,6 +66,11 @@ public final class ChatChoices {
         return messages.contains(expected);
     }
 
+    /** 到目前为止收到的全部聊天，旧的在前。 */
+    public List<Component> messages() {
+        return List.copyOf(messages);
+    }
+
     public boolean locate(Minecraft client) {
         if (first == null) {
             return false;
@@ -91,7 +96,8 @@ public final class ChatChoices {
         return false;
     }
 
-    void hover(Minecraft client) {
+    /** 把鼠标停在已定位的那一项上，截图里带出悬停说明。 */
+    public void hover(Minecraft client) {
         long window = client.getWindow().handle();
         double scale = client.getWindow().getGuiScale();
         var callback = GLFW.glfwSetCursorPosCallback(window, null);
