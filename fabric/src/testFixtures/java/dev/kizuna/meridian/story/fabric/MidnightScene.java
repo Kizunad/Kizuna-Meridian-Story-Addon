@@ -12,9 +12,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 final class MidnightScene {
-    private static final int TEMPLE_OFFSET = 42;
+    // 第一版破庙只在测试资源里留着，用来测老档已登记的庙照旧开市。
+    static final net.minecraft.resources.Identifier LEGACY_TEMPLE =
+            net.minecraft.resources.Identifier.parse("meridian_story:deserted_temple_v1");
     private static final int MARGIN = 12;
     private static final int LIFT = 2;
+    private static final int TEMPLE_REACH = 36;
     private final ServerPlayer player;
     final StoryStore store = new StoryStore();
     private final MidnightMarket tracker = new MidnightMarket(store);
@@ -23,6 +26,7 @@ final class MidnightScene {
 
     enum Source { REGISTERED, LEGACY }
     private static final int HALF_TEMPLE = 6;
+    private static final int LEGACY_OFFSET = 42;
 
     MidnightScene(ServerPlayer player, BlockPos column) {
         this(player, column, Source.REGISTERED);
@@ -35,20 +39,21 @@ final class MidnightScene {
         ground.ground(column);
         var level = player.level();
         var origin = player.blockPosition();
-        var target = origin.east(TEMPLE_OFFSET).above(LIFT);
-        for (var feet : BlockPos.betweenClosed(target.offset(-MARGIN, 0, -MARGIN),
-                target.offset(MARGIN, 0, MARGIN * 2))) {
-            level.getChunkAt(feet);
-            level.setBlockAndUpdate(feet.below(), Blocks.GRASS_BLOCK.defaultBlockState());
-        }
         if (source == Source.LEGACY) {
+            var target = origin.east(LEGACY_OFFSET).above(LIFT);
+            for (var feet : BlockPos.betweenClosed(target.offset(-MARGIN, 0, -MARGIN),
+                    target.offset(MARGIN, 0, MARGIN * 2))) {
+                level.getChunkAt(feet);
+                level.setBlockAndUpdate(feet.below(), Blocks.GRASS_BLOCK.defaultBlockState());
+            }
             var base = target.offset(-HALF_TEMPLE, 0, -HALF_TEMPLE);
             altar = legacy(base);
-            site = new Site(TempleMarkets.Layout.fromAltar(altar), Long.MIN_VALUE,
+            site = new Site(TempleMarkets.Layout.fromAltar(altar, TempleMarkets.LEGACY), Long.MIN_VALUE,
                     TempleMarkets.Phase.CLOSED, java.util.List.of(), java.util.List.of());
         } else {
-            altar = FateSites.placeTemple(player, base -> TempleMarkets.room(player, base))
-                    .orElseThrow(() -> new IllegalStateException("测试前庭未能放庙 " + origin));
+            loadTempleGround(player);
+            altar = FateSites.placeTemple(player)
+                    .orElseThrow(() -> new IllegalStateException("测试场地未能放庙 " + origin));
             site = TempleMarkets.get(level).site(altar);
         }
         move(site.yard());
@@ -57,17 +62,27 @@ final class MidnightScene {
 
     private BlockPos legacy(BlockPos base) {
         var level = player.level();
-        var template = level.getStructureManager().get(FateSites.TEMPLE).orElseThrow();
+        var template = level.getStructureManager().get(LEGACY_TEMPLE).orElseThrow();
         var accessor = (dev.kizuna.meridian.story.fabric.mixin.GraveTemplateAccessor) template;
         for (var cell : accessor.meridianStory$palettes().getFirst().blocks()) {
             level.setBlockAndUpdate(base.offset(cell.pos()), cell.state());
         }
-        var old = base.offset(FateSites.ALTAR);
+        var old = base.offset(FateSites.LEGACY_ALTAR);
         store.change(player, view -> {
             var fate = view.progress().getFate().toBuilder().setTemple(old.asLong()).build();
             return view.progress().toBuilder().setFate(fate).build();
         });
         return old;
+    }
+
+    /** 新庙连坡脚半宽约 30：把玩家东边候选那片区块载上，像真玩家视距里那样；放庙只量已载入的地。 */
+    static void loadTempleGround(ServerPlayer player) {
+        var center = player.blockPosition().east(FateSites.TEMPLE_DISTANCE);
+        for (int x = (center.getX() - TEMPLE_REACH) >> 4; x <= (center.getX() + TEMPLE_REACH) >> 4; x++) {
+            for (int z = (center.getZ() - TEMPLE_REACH) >> 4; z <= (center.getZ() + TEMPLE_REACH) >> 4; z++) {
+                player.level().getChunk(x, z);
+            }
+        }
     }
 
     void move(BlockPos pos) {
@@ -113,7 +128,7 @@ final class MidnightScene {
     }
 
     void approach(Stall stall) {
-        move(site.stall(stall).north(3));
+        move(site.front(stall));
     }
 
     MarketVisit record() {

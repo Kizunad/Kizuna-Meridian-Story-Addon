@@ -152,7 +152,7 @@ final class MidnightMarket {
             long tile = FallenCultivator.tile(feet);
             if (RoadsideRules.opens(level.getSeed(), tile) && Math.floorMod(view.facts().ticks() / LoneStarRoad.SECOND,
                     SEARCH_INTERVAL) == 0) {
-                FateSites.placeTemple(player, base -> TempleMarkets.room(player, base));
+                FateSites.placeTemple(player);
             }
             return;
         }

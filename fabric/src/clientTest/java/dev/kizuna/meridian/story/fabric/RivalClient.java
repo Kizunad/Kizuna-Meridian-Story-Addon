@@ -300,11 +300,17 @@ public final class RivalClient implements ClientModInitializer {
         if (!bodies.write(player, body, progress.toBuilder().setGrave(swept).build())) {
             throw new IllegalStateException("首次祭扫未写入");
         }
-        teleport(Vec3.atBottomCenterOf(GraveSite.get(player.level()).guest().south(AWAY_DISTANCE)), FACE_NORTH);
+        teleport(Vec3.atBottomCenterOf(surface(GraveSite.get(player.level()).guest().south(AWAY_DISTANCE))), FACE_NORTH);
     }
 
     private void comeBack() {
-        teleport(Vec3.atBottomCenterOf(GraveSite.get(player.level()).guest().south(WATCH_DISTANCE)), FACE_NORTH);
+        teleport(Vec3.atBottomCenterOf(surface(GraveSite.get(player.level()).guest().south(WATCH_DISTANCE))), FACE_NORTH);
+    }
+
+    private net.minecraft.core.BlockPos surface(net.minecraft.core.BlockPos pos) {
+        // 剑冢在山腰：按那一列地表落脚。
+        player.level().getChunkAt(pos);
+        return player.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos);
     }
 
     private void squareUp() {

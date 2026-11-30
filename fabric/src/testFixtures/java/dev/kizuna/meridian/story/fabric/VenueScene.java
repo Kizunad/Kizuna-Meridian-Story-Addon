@@ -24,10 +24,19 @@ final class VenueScene {
     final BlockPos center;
 
     VenueScene(ServerPlayer player, BlockPos column, int desiredRoll) {
-        this.player = player;
-        store.ready(player, "");
-        center = prepareGround(column);
+        this(player, ground(player, column), desiredRoll, column);
         move(center.south(RoadVenue.APPROACH));
+    }
+
+    /** 场地已经在世界里（比如论剑观武台的石台）：不垫地、不挪人，只备好本人的签号。 */
+    static VenueScene onSite(ServerPlayer player, BlockPos site, int desiredRoll) {
+        return new VenueScene(player, site, desiredRoll, site);
+    }
+
+    private VenueScene(ServerPlayer player, BlockPos center, int desiredRoll, BlockPos column) {
+        this.player = player;
+        this.center = center;
+        store.ready(player, "");
         long number = 1;
         long seed = FallenCultivator.seed(player);
         while (RoadsideRules.roll(seed, number) != desiredRoll) {
@@ -41,6 +50,10 @@ final class VenueScene {
     }
 
     BlockPos prepareGround(BlockPos column) {
+        return ground(player, column);
+    }
+
+    private static BlockPos ground(ServerPlayer player, BlockPos column) {
         var level = player.level();
         level.getChunkAt(column);
         var base = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column).above(LIFT);
@@ -55,8 +68,13 @@ final class VenueScene {
     }
 
     boolean enterRoad() {
+        return enterRoad(FallenCultivator.tile(player.blockPosition()));
+    }
+
+    /** 按指定的路肩签号走一次开场，用例可以挑一个开场签。 */
+    boolean enterRoad(long tile) {
         var view = store.read(player).orElseThrow();
-        return events.encounter(player, view, FallenCultivator.tile(player.blockPosition()));
+        return events.encounter(player, view, tile);
     }
 
     void move(BlockPos pos) {
@@ -66,13 +84,18 @@ final class VenueScene {
     }
 
     RoadsideCase open(String kind) {
+        return open(kind, center);
+    }
+
+    /** 在指定的场地坐标开场；论剑观武台的场地坐标是台心。 */
+    RoadsideCase open(String kind, BlockPos site) {
         var view = store.read(player).orElseThrow();
         RoadShow show = events.cart;
         if (kind.equals(VillageRing.KIND)) {
             show = events.ring;
         }
-        if (!show.open(player, view.progress().getRoadside(), center)) {
-            throw new IllegalStateException("实景未开场 " + kind + " " + center);
+        if (!show.open(player, view.progress().getRoadside(), site)) {
+            throw new IllegalStateException("实景未开场 " + kind + " " + site);
         }
         return current();
     }

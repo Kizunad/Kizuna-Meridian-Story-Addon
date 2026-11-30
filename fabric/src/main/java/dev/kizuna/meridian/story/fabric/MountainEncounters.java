@@ -281,7 +281,12 @@ final class MountainEncounters {
         var venue = RoadVenue.get(level);
         BlockPos center;
         RoadShow show;
-        if (ring.nearVillage(player, approach, feet)) {
+        var arena = LeitaiSites.get(level).stageAround(feet);
+        if (arena.isPresent()) {
+            // 人已经走进论剑观武台：擂台开在石台上，不看附近有没有村民，也不另搭木擂。
+            show = ring;
+            center = arena.get().center();
+        } else if (ring.nearVillage(player, approach, feet)) {
             show = ring;
             center = venue.nearbyRing(approach).orElse(approach);
         } else if (FathersDebt.trail(player).isPresent()) {
@@ -487,7 +492,7 @@ final class MountainEncounters {
     }
 
     static void narrate(ServerPlayer player, RoadsideCase c, String ending) {
-        StoryChat.narrate(player, PREFIX + c.getKind() + "." + ending);
+        StoryChat.narrate(player, PREFIX + c.getKind() + "." + VillageRing.line(player.level(), c, ending));
     }
 
     static void fight(ServerPlayer player, Mob actor) {

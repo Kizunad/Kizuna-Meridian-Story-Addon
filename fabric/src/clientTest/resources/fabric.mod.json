@@ -11,7 +11,8 @@
       "dev.kizuna.meridian.story.fabric.NpcPoseRecording",
       "dev.kizuna.meridian.story.fabric.NpcSkinRecording",
       "dev.kizuna.meridian.story.fabric.WeaponReachRecording",
-      "dev.kizuna.meridian.story.fabric.GraveTerrainRecording"
+      "dev.kizuna.meridian.story.fabric.GraveTerrainRecording",
+      "dev.kizuna.meridian.story.fabric.LeitaiTerrainRecording"
     ],
     "client": [
       "dev.kizuna.meridian.story.fabric.client.DialogueClientTest",

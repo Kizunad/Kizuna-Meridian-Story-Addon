@@ -37,6 +37,12 @@ public final class VenueGameTest {
             expect(scene.click(c, VillageRing.ENTER), "不能从发赏人处上台");
         }
 
+        /** 木擂上照旧说木擂原句，不串到石台版。 */
+        void woodenLine(String line) {
+            String key = "story.meridian_story.village_ring.";
+            expect(owner.heard(key + line) && !owner.heard(key + "stone." + line), "木擂上的「" + line + "」旁白不对");
+        }
+
         void wager() {
             scene.move(scene.role(c, "house").blockPosition().south());
             expect(scene.click(c, VillageRing.BET), "两边足额却无法受注");
@@ -151,6 +157,7 @@ public final class VenueGameTest {
             var purse = new ScenePurse(r.scene.player, r.c);
             r.expect(purse.paid("award"), "未实付赏银");
             r.expect(!CrisisEncounters.ringVictory(r.scene.player, r.c.getNumber()), "同一轮重复传名");
+            r.woodenLine("won");
         });
     }
 
@@ -308,6 +315,7 @@ public final class VenueGameTest {
             var purse = new ScenePurse(r.scene.player, r.c);
             r.expect(r.scene.history(r.c).getEnding().equals("exposed") && purse.paid("return_deposit")
                     && purse.paid("thanks") && !purse.paid("pay_stake"), "揭庄未按实退钱");
+            r.woodenLine("exposed");
         });
     }
 
@@ -319,6 +327,7 @@ public final class VenueGameTest {
             r.scene.tick();
             r.expect(r.scene.history(r.c).getEnding().equals("left")
                     && !new ScenePurse(r.scene.player, r.c).paid("award"), "自己下台仍领赏");
+            r.woodenLine("left");
         });
     }
 }

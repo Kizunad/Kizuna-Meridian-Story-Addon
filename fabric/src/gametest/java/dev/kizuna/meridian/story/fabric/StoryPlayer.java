@@ -120,6 +120,12 @@ record StoryPlayer(ServerPlayer player, RecordingConnection connection) implemen
                 .map(packet -> ((ClientboundCustomPayloadPacket) packet).payload());
     }
 
+    /** 收到过以这个键为整句的系统消息（旁白、台词都是整句一个键）。 */
+    boolean heard(String key) {
+        return chat().stream().anyMatch(line -> line.getContents()
+                instanceof net.minecraft.network.chat.contents.TranslatableContents text && text.getKey().equals(key));
+    }
+
     List<Component> chat() {
         return connection.packets().stream()
                 .filter(ClientboundSystemChatPacket.class::isInstance)

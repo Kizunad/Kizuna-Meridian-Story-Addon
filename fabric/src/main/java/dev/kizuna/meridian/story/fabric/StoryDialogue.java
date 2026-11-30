@@ -303,7 +303,8 @@ final class StoryDialogue {
             return false;
         }
         return BlockPos.findClosestMatch(actor.blockPosition(), BELL_RADIUS, BELL_RADIUS,
-                pos -> level.isLoaded(pos) && level.getBlockState(pos).is(Blocks.BELL) && level.isVillage(pos))
+                pos -> level.isLoaded(pos) && level.getBlockState(pos).is(Blocks.BELL) && level.isVillage(pos)
+                        && !LeitaiSites.get(level).covers(pos))
                 .isPresent();
     }
 

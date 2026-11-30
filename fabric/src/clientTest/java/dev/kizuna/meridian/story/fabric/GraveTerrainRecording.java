@@ -29,7 +29,8 @@ public final class GraveTerrainRecording implements FabricClientGameTest {
     private static final int RING = 192;
     private static final int STEP = 32;
     private static final int PROBE_Y = 80;
-    private static final int BUILD_TIMEOUT = 2400;
+    // 新冢选址逐轮放宽削填上限（8、12、16、20 格），每轮 16 块、一块一步（20 刻），真实地形可能要量到第四轮。
+    private static final int BUILD_TIMEOUT = 7200;
     private static final int SETTLE = 60;
     private static final int RELIEF = 40;
     private static final int NORTH = 180;
@@ -38,9 +39,10 @@ public final class GraveTerrainRecording implements FabricClientGameTest {
     private record View(String name, int dx, int dy, int dz, int yaw, int pitch) { }
 
     private static final View[] VIEWS = {
-            new View("aerial", 0, 30, 36, NORTH, 38),
-            new View("entrance", 0, 4, 18, NORTH, 8),
-            new View("flank", -34, 18, 0, EAST, 24)
+            // 新冢墓碑朝西：远景从西边高处看整座山，墓前从碑西八格看碑和蜡烛，侧景从南边看山体接地。
+            new View("aerial", -46, 30, 0, EAST, 30),
+            new View("entrance", -8, 2, 0, EAST, 8),
+            new View("flank", 0, 18, 40, NORTH, 22)
     };
 
     @Override

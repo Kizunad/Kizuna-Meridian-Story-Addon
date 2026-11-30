@@ -80,5 +80,6 @@ record FateScene(ServerPlayer player) {
     void fallSite(String reward) {
         var claim = FateRoad.state(progress()).getClaimsOrThrow(reward);
         player.setPos(claim.getX(), claim.getY(), claim.getZ());
+        MidnightScene.loadTempleGround(player);
     }
 }

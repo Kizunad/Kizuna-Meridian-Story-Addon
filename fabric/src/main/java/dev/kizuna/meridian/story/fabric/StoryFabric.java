@@ -40,6 +40,7 @@ public final class StoryFabric implements ModInitializer {
     @Override
     public void onInitialize() {
         GraveSite.registerCommand();
+        LeitaiSites.registerCommand();
         GraveItems.initialize();
         GraveMood.initialize();
         GrittedCounter.initialize();
@@ -102,6 +103,7 @@ public final class StoryFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, roadPhase);
         ServerTickEvents.END_SERVER_TICK.register(roadPhase, server -> {
             server.getPlayerList().getPlayers().forEach(graves::trackPosition);
+            LeitaiSites.get(server.overworld()).tick(server.overworld());
             if (server.getTickCount() % INTERVAL == 0) {
                 TempleMarkets.get(server.overworld()).tick(server.overworld());
                 server.getPlayerList().getPlayers().forEach(this::tick);
@@ -134,6 +136,7 @@ public final class StoryFabric implements ModInitializer {
 
     private void load(MinecraftServer server) {
         lines = StoryDefinitions.load(server);
+        LeitaiSites.configure(LeitaiSettings.load(server));
         dialogue.clear();
         fate.definitions(lines.get(FateRoad.LINE));
         server.getPlayerList().getPlayers().forEach(this::tick);

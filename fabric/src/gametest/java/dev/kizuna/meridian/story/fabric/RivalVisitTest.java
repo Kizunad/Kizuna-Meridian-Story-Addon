@@ -22,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 import static dev.kizuna.meridian.story.fabric.YunxiForms.*;
@@ -215,6 +216,10 @@ public final class RivalVisitTest {
     }
 
     static void move(StoryPlayer owner, BlockPos pos) {
-        owner.player().setPos(Vec3.atBottomCenterOf(pos));
+        // 剑冢在山腰石台上：离开石台的点按那一列地表落脚，免得悬空摔伤或埋进山石。
+        var level = owner.player().level();
+        level.getChunkAt(pos);
+        owner.player().setPos(Vec3.atBottomCenterOf(
+                level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos)));
     }
 }

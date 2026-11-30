@@ -6,6 +6,7 @@ import dev.kizuna.meridian.human.fabric.YunxiWorkReceipts;
 import dev.kizuna.meridian.story.fabric.YunxiGameTest.ObservedCow;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.fabric.TechniqueScrollItems;
+import dev.kizuna.meridian.technique.fabric.world.TechniqueAimAssist;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastOutcome;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastRequest;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.HorizontalDirection;
@@ -30,6 +31,8 @@ import static dev.kizuna.meridian.story.fabric.YunxiForms.*;
 public final class XunxiGameTest {
     private static final int TIMEOUT = 60;
     private static final int STEP_TICK = 4;
+    /** 错步第二刻横挪（撤步回撩仍是第四刻退步）。 */
+    private static final int SIDE_STEP_TICK = 2;
     private static final int THRUST_HIT = 10;
     private static final int LIFT_HIT = 9;
     private static final int MID_WARMUP = 5;
@@ -54,12 +57,22 @@ public final class XunxiGameTest {
     private static final double EPSILON = 0.0001;
     private static final float IRON_THRUST = 6.3f;
     private static final float IRON_LIFT = 5.1f;
+    private static final int NOVICE = 1;
+    private static final int MASTER = 5;
+    /** 五级倍率照规划写成字面值：表若被改动，用例要红。 */
+    private static final double MASTER_POWER = 1.22;
+    private static final double LANDING_REACH = 1.2;
+    /** 只在起步处够得着的目标离起步处 2.4 格：回撩剑路 1.8 格加铁剑长 1.0 是 2.8 格，离落脚处 3.2 格就够不着。 */
+    private static final double START_ONLY = 2.4;
     private static final BlockPos FEET = new BlockPos(3, 2, 3);
     private static final Identifier SCROLL = Identifier.parse("meridian_story:xunxi_full_scroll");
 
     private enum Input { NONE, RIGHT }
 
     private enum Ground { OPEN, WALL_LEFT, WALL_BOTH, LEDGE_LEFT }
+
+    /** 撤步回撩的目标站位：离落脚处一臂之内，或只在起步处够得着。 */
+    private enum Reach { FROM_LANDING, ONLY_FROM_START }
 
     @GameTest(maxTicks = TIMEOUT)
     public void sideStepDefaultsLeftAndPaysLegsOnly(GameTestHelper test) {
@@ -87,7 +100,7 @@ public final class XunxiGameTest {
     }
 
     private static void sideStep(GameTestHelper test, Input input, Ground ground, double leftward) {
-        // 凡人零真元持剑施放；第四刻按能站住的距离给一次横向初速度，面朝南时左手是正东。
+        // 凡人零真元持剑施放；第二刻按能站住的距离给一次横向初速度，面朝南时左手是正东。
         floor(test);
         shape(test, ground);
         var actor = mortal(test);
@@ -96,9 +109,9 @@ public final class XunxiGameTest {
         accepted(test, request(player, SIDE_STEP, input));
         checkLegWork(test, player, previous);
         test.startSequence()
-                .thenExecuteAfter(STEP_TICK - 1, () -> {
+                .thenExecuteAfter(SIDE_STEP_TICK - 1, () -> {
                     TechniqueFabric.service().tick();
-                    test.assertTrue(player.getDeltaMovement().horizontalDistance() < EPSILON, "第三刻提前横移");
+                    test.assertTrue(player.getDeltaMovement().horizontalDistance() < EPSILON, "第一刻提前横移");
                 })
                 .thenExecuteAfter(1, () -> {
                     try (actor) {
@@ -112,18 +125,34 @@ public final class XunxiGameTest {
 
     @GameTest(maxTicks = TIMEOUT)
     public void heldThrustHitsPinnedTargetThatStays(GameTestHelper test) {
-        heldThrust(test, SMALL_DRIFT, 1);
+        heldThrust(test, SMALL_DRIFT, 1, NOVICE);
     }
 
     @GameTest(maxTicks = TIMEOUT)
     public void heldThrustMissesPinnedTargetThatMoved(GameTestHelper test) {
-        heldThrust(test, LARGE_DRIFT, 0);
+        heldThrust(test, LARGE_DRIFT, 0, NOVICE);
     }
 
-    private static void heldThrust(GameTestHelper test, double drift, int expected) {
+    @GameTest(maxTicks = TIMEOUT)
+    public void masterHeldThrustStillChecksPinnedTargetAtTickTen(GameTestHelper test) {
+        heldThrust(test, SMALL_DRIFT, 1, MASTER);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void masterHeldThrustStillMissesPinnedTargetThatMoved(GameTestHelper test) {
+        heldThrust(test, LARGE_DRIFT, 0, MASTER);
+    }
+
+    private static void heldThrust(GameTestHelper test, double drift, int expected, int level) {
         // 起手钉住身前的人；他沿剑路挪开一段后仍在扇区和距离内，只有离原位太远才刺空。
+        // 练到五级只把剂量乘 1.22：仍在第十刻出剑，仍只查钉住的原目标和原位。
         floor(test);
-        var actor = swordsman(test);
+        var actor = swordsman(test, level);
+        double power = 1;
+        if (level == MASTER) {
+            power = MASTER_POWER;
+        }
+        double dose = IRON_THRUST * power;
         var player = actor.player();
         var target = enemy(test, player, TARGET);
         double before = lumen(player);
@@ -142,7 +171,8 @@ public final class XunxiGameTest {
                     try (actor) {
                         TechniqueFabric.service().tick();
                         test.assertTrue(target.hits == expected, "原目标受击次数错误 " + target.hits);
-                        test.assertTrue(expected == 0 || target.damage == IRON_THRUST, "顿剑倍率错误 " + target.damage);
+                        boolean dosed = expected == 0 || Math.abs(target.damage - dose) < EPSILON;
+                        test.assertTrue(dosed, "顿剑倍率错误 " + target.damage);
                         test.assertTrue(player.getMainHandItem().getDamageValue() == 1, "末击未磨剑一点");
                     }
                 }).thenSucceed();
@@ -201,6 +231,54 @@ public final class XunxiGameTest {
     @GameTest(maxTicks = TIMEOUT)
     public void backLiftBlockedBehindCancelsStrike(GameTestHelper test) {
         backLift(test, Ground.WALL_BOTH, 0, 0);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void masterBackLiftStrikesFromLandingAtTickNine(GameTestHelper test) {
+        landedBackLift(test, Reach.FROM_LANDING, 1);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void masterBackLiftCannotReachWhatOnlyTheStartCould(GameTestHelper test) {
+        landedBackLift(test, Reach.ONLY_FROM_START, 0);
+    }
+
+    private static void landedBackLift(GameTestHelper test, Reach reach, int expected) {
+        // 五级撤步回撩：第四刻退步后人落在后方 0.8 格（测试玩家没有客户端走位，按落脚处挪过去），第九刻从落脚处出剑。
+        // 目标离落脚处 1.2 格照中，剂量乘 1.22；只在起步处够得着的目标（离落脚处 3.2 格，剑路连剑长 2.8 格）不中。
+        floor(test);
+        var actor = swordsman(test, MASTER);
+        var player = actor.player();
+        // 够不够得着按目录几何（含剑长）验；辅助瞄准会把剑路外的人吸进来，这里关掉，它本身由功法库的用例验。
+        TechniqueAimAssist.prefer(player.getUUID(), TechniqueAimAssist.Preference.OFF);
+        Vec3 start = player.position();
+        Vec3 landing = start.add(0, 0, -BACK_REACH);
+        double forward = START_ONLY;
+        if (reach == Reach.FROM_LANDING) {
+            forward = LANDING_REACH - BACK_REACH;
+        }
+        var target = enemy(test, player, forward);
+        double dose = IRON_LIFT * MASTER_POWER;
+        accepted(test, request(player, BACK_LIFT, Input.NONE));
+        test.startSequence()
+                .thenExecuteAfter(STEP_TICK, () -> {
+                    TechniqueFabric.service().tick();
+                    near(test, player.getDeltaMovement().z, -BACK_REACH * GROUND_LOSS, "五级后撤初速度");
+                    player.snapTo(landing.x, landing.y, landing.z, 0, 0);
+                })
+                .thenExecuteAfter(LIFT_HIT - STEP_TICK - 1, () -> {
+                    TechniqueFabric.service().tick();
+                    test.assertTrue(target.hits == 0, "五级第八刻提前出剑");
+                })
+                .thenExecuteAfter(1, () -> {
+                    try (actor) {
+                        TechniqueFabric.service().tick();
+                        test.assertTrue(player.position().distanceTo(landing) < EPSILON, "出剑时不在落脚处");
+                        test.assertTrue(target.hits == expected, "五级回撩受击次数错误 " + target.hits);
+                        boolean dosed = expected == 0 || Math.abs(target.damage - dose) < EPSILON;
+                        test.assertTrue(dosed, "五级回撩剂量错误 " + target.damage);
+                    }
+                }).thenSucceed();
     }
 
     private static void backLift(GameTestHelper test, Ground ground, double retreat, int expected) {
@@ -285,11 +363,18 @@ public final class XunxiGameTest {
     }
 
     private static StoryPlayer swordsman(GameTestHelper test) {
+        return swordsman(test, NOVICE);
+    }
+
+    private static StoryPlayer swordsman(GameTestHelper test, int level) {
+        // 后两式按档案给定的等级起步，一级不动经验。
         var actor = mortal(test);
         var player = actor.player();
         YunxiPracticeBody.practitioner(player);
         TechniqueFabric.service().learn(player.getUUID(), HELD_THRUST);
         TechniqueFabric.service().learn(player.getUUID(), BACK_LIFT);
+        TechniqueFabric.service().setPractice(player.getUUID(), HELD_THRUST, level);
+        TechniqueFabric.service().setPractice(player.getUUID(), BACK_LIFT, level);
         return actor;
     }
 

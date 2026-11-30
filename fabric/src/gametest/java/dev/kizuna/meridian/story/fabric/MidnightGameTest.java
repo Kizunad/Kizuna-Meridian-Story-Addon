@@ -157,7 +157,7 @@ public final class MidnightGameTest {
             var s = r.scene();
             var p = r.owner().player();
             s.approach(Stall.PARCELS);
-            var counter = s.site.stall(Stall.PARCELS).north();
+            var counter = s.site.yard(); // 玩家在前庭石板路上砌了一块金块
             p.level().setBlockAndUpdate(counter, Blocks.GOLD_BLOCK.defaultBlockState());
             s.clock(s.site.dawn());
             p.getInventory().add(VenueScene.coins("copper_cash", MarketOrders.RELIC_PRICE));
@@ -167,7 +167,7 @@ public final class MidnightGameTest {
             r.expect(!s.click(MarketOrders.SELL, s.site.dawn()) && !s.record().getSold(), "黎明仍按旧报价收货");
             TempleMarkets.get(p.level()).tick(p.level());
             r.expect(p.level().getBlockState(counter).is(Blocks.GOLD_BLOCK), "撤摊拆了玩家改建");
-            r.expect(!TempleMarkets.room(p, s.site.layout().origin()), "被占前庭仍判为双摊可用");
+            r.expect(!TempleMarkets.room(p, s.site), "被占前庭仍判为双摊可用");
         });
     }
 

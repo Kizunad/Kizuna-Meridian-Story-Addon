@@ -35,22 +35,55 @@ final class RoadVenue extends SavedData {
     private static final int CLEARANCE = 3;
     private static final int REUSE_RADIUS = 14;
     private static final String VACANT = "";
+    private static final String ARENA_TABLE = "leitai_table";
+    private static final String PLACED = "placed";
 
     static void register() {
         UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-            if (level instanceof ServerLevel server && get(server).reserved(hit.getBlockPos())) {
+            if (level instanceof ServerLevel server && get(server).reserved(server, hit.getBlockPos())) {
                 return InteractionResult.SUCCESS;
             }
             return InteractionResult.PASS;
         });
         PlayerBlockBreakEvents.BEFORE.register((level, player, pos, state, be) ->
-                !(level instanceof ServerLevel server) || !get(server).reserved(pos));
+                !(level instanceof ServerLevel server) || !get(server).reserved(server, pos));
     }
 
-    private boolean reserved(BlockPos pos) {
+    private boolean reserved(ServerLevel level, BlockPos pos) {
         String cart = claims.get(key(pos.subtract(CRATE), EscortCart.KIND));
         String ring = claims.get(key(pos.subtract(TABLE), VillageRing.KIND));
-        return cart != null && !cart.isEmpty() || ring != null && !ring.isEmpty();
+        // 论剑观武台借出期间，台下那张签桌同样不许旁人翻动。
+        String arena = LeitaiSites.get(level).stageWithTable(pos)
+                .map(stage -> claims.get(key(stage.center(), VillageRing.KIND)))
+                .orElse(null);
+        return cart != null && !cart.isEmpty() || ring != null && !ring.isEmpty()
+                || arena != null && !arena.isEmpty();
+    }
+
+    /** center 是论剑观武台的台心时，擂台就是那座石台，不另搭木擂。 */
+    private static Optional<LeitaiStage> arena(ServerLevel level, BlockPos center, String kind) {
+        if (!kind.equals(VillageRing.KIND)) {
+            return Optional.empty();
+        }
+        return LeitaiSites.get(level).stageAt(center);
+    }
+
+    /** 庄家签桌的位置：木擂在擂台东侧，论剑观武台在看台前。 */
+    static BlockPos table(ServerLevel level, BlockPos site) {
+        return LeitaiSites.get(level).stageAt(site).map(LeitaiStage::table).orElseGet(() -> site.offset(TABLE));
+    }
+
+    /** 论剑观武台平时没有签桌：擂台事件开场时摆出一张，记下是这里摆的，归还场地时只收自己摆的。 */
+    void setTable(ServerLevel level, BlockPos site) {
+        var arena = arena(level, site, VillageRing.KIND);
+        if (arena.isPresent() && arena.get().setTable(level)) {
+            claims.put(tableKey(site), PLACED);
+            setDirty();
+        }
+    }
+
+    private static String tableKey(BlockPos center) {
+        return ARENA_TABLE + "/" + center.asLong();
     }
     private static final Codec<RoadVenue> CODEC = Codec.unboundedMap(Codec.STRING, Codec.STRING)
             .xmap(RoadVenue::new, venue -> venue.claims);
@@ -90,6 +123,10 @@ final class RoadVenue extends SavedData {
     boolean available(ServerLevel level, BlockPos center, String kind) {
         var start = corner(center, kind);
         String owner = claims.get(key(center, kind));
+        var arena = arena(level, center, kind);
+        if (arena.isPresent()) {
+            return (owner == null || owner.isEmpty()) && arena.get().usable(level);
+        }
         if (owner != null) {
             return owner.isEmpty() && kind.equals(VillageRing.KIND) && cells(level, kind).stream().allMatch(cell -> {
                 var pos = start.offset(cell.pos());
@@ -122,7 +159,7 @@ final class RoadVenue extends SavedData {
             return false;
         }
         var key = key(center, kind);
-        if (!claims.containsKey(key)) {
+        if (!claims.containsKey(key) && arena(level, center, kind).isEmpty()) {
             var start = corner(center, kind);
             for (var cell : cells(level, kind)) {
                 level.setBlock(start.offset(cell.pos()), cell.state(), Block.UPDATE_CLIENTS);
@@ -140,6 +177,9 @@ final class RoadVenue extends SavedData {
         }
         if (kind.equals(VillageRing.KIND)) {
             claims.put(key, VACANT);
+            if (claims.remove(tableKey(center)) != null) {
+                arena(level, center, kind).ifPresent(stage -> stage.clearTable(level));
+            }
         } else {
             var start = corner(center, kind);
             for (var cell : cells(level, kind)) {

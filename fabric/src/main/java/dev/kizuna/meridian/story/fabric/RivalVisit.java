@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -160,7 +161,10 @@ final class RivalVisit {
         return UUID.nameUUIDFromBytes(id.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** 在落脚点请来陈恪（已在场则沿用），学会他的守架并让他持剑。 */
+    /** 陈恪的已学式按档案四级起步；他口授的寻隙三式自己没学，只有守架。 */
+    private static final int PRACTICE_LEVEL = 4;
+
+    /** 在落脚点请来陈恪（已在场则沿用），学会他的守架、按档案定等级并让他持剑。 */
     static Optional<RivalSwordsman> arrive(ServerLevel level, BlockPos feet, UUID visit) {
         var name = Component.translatable(PREFIX + "name");
         var rival = HumanoidVisitors.arrive(level, feet, visit, name, RivalSwordsman.type());
@@ -176,6 +180,11 @@ final class RivalVisit {
         if (!known) {
             service.learn(rival.getUUID(), RivalDuel.GUARD);
         }
+        // 已经练得更高的不降，重来时再补一遍也不改写。
+        List<String> forms = service.known(rival.getUUID()).stream()
+                .map(entry -> entry.technique().getId())
+                .toList();
+        service.raisePractice(rival.getUUID(), forms, PRACTICE_LEVEL);
         if (!rival.getMainHandItem().is(Items.IRON_SWORD)) {
             rival.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
         }

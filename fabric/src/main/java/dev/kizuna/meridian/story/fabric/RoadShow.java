@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
@@ -48,7 +49,7 @@ abstract class RoadShow {
             UUID visit = UUID.randomUUID();
             var name = Component.translatable(key(role.name()));
             var form = new HumanoidVisitors.Guest<>(role.type(), role.tier());
-            var actor = HumanoidVisitors.arrive(level, center.offset(role.offset()), visit, name, form);
+            var actor = HumanoidVisitors.arrive(level, spot(level, center, role), visit, name, form);
             if (actor.isEmpty()) {
                 dismiss(player, scene.build());
                 return false;
@@ -76,6 +77,11 @@ abstract class RoadShow {
     }
 
     void opened(ServerPlayer player, RoadsideCase c) { }
+
+    /** 角色的落脚处；场地另有布局时由它定。 */
+    BlockPos spot(ServerLevel level, BlockPos center, Role role) {
+        return center.offset(role.offset());
+    }
 
     boolean reserveDeposits(ServerPlayer player, RoadsideCase c) {
         return true;

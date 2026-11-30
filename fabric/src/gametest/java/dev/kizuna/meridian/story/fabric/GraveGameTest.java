@@ -178,7 +178,7 @@ public final class GraveGameTest {
                     visits[0] = record(owner).getVisits() + 1;
                     move(owner, site.guest().east(1));
                 })
-                .thenWaitUntil(() -> test.assertTrue(record(owner).getVisits() == visits[0], "三十秒未落签"))
+                .thenWaitUntil(() -> test.assertTrue(record(owner).getVisits() == visits[0], "三十秒未落签 " + where(owner)))
                 .thenExecute(() -> move(owner, site.guest().east(DISTANT)))
                 .thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
                 .thenExecuteAfter(GraveVisits.DRAW + SETTLE, () -> {
@@ -203,7 +203,8 @@ public final class GraveGameTest {
                 selectLot(owner, site, "friend");
                 StoryRaidFixture.passDay(player);
             }).thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
-                    .thenWaitUntil(() -> test.assertTrue(actor(owner) != null, "旧识未到场"))
+                    .thenWaitUntil(() -> test.assertTrue(actor(owner) != null, "旧识未到场 " + where(owner)))
+
                     .thenExecute(() -> answer(test, owner, index))
                     .thenWaitUntil(() -> test.assertTrue(actor(owner) == null, "结局后旧识未退场"));
         }
@@ -339,12 +340,21 @@ public final class GraveGameTest {
                 .anchor().isPresent(), "等待祖冢登记完成"));
     }
 
+    private static String where(StoryPlayer owner) {
+        var player = owner.player();
+        var site = GraveSite.get(player.level());
+        return "玩家 " + player.blockPosition().toShortString() + " 碑 " + site.anchor().map(BlockPos::toShortString)
+                + " 在圈内 " + site.anchor().filter(stone -> GraveVisits.inside(player.level().dimension(),
+                player.blockPosition(), stone)).isPresent() + " 签数 " + record(owner).getVisits() + " 签 "
+                + record(owner).getLot() + " " + site;
+    }
+
     private static GraveKeeper record(StoryPlayer owner) {
         return StoryProgress.read(new PhysiqueScene(owner.player()).body()).getGrave();
     }
 
     private static void move(StoryPlayer owner, BlockPos pos) {
-        owner.player().setPos(Vec3.atBottomCenterOf(pos));
+        RivalVisitTest.move(owner, pos);
     }
 
     private static void travel(ServerPlayer player, ServerLevel level, BlockPos pos) {

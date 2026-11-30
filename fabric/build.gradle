@@ -168,7 +168,7 @@ loom {
             vmArg "-Dmeridian.story.scene=${providers.gradleProperty('storyScene').getOrElse('dialogue')}"
             vmArg "-Dmeridian.story.shots=${clientShots}"
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
-            def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'weapon-reach', 'grave-terrain']
+            def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'weapon-reach', 'grave-terrain', 'leitai-terrain']
             if (providers.gradleProperty('storyScene').getOrElse('') in recorded) {
                 // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'
@@ -230,6 +230,10 @@ afterEvaluate {
                     ['seller', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest',
                      'grave-terrain', 'wuxia', 'road_inn', 'wuxia_sheet', 'wuxia_ferry']) {
                 options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
+            }
+            if (providers.gradleProperty('storyScene').getOrElse('') == 'leitai-terrain') {
+                // 村子四边的候选地都要载入才量得到：视距放到 10 个区块。
+                options.get().asFile.append('guiScale:2\nrenderDistance:10\nsimulationDistance:5\n')
             }
             if (providers.gradleProperty('storyScene').getOrElse('') == 'physique') {
                 // 并列核图固定候选池，仍由正式出身服务抽卡、发包和确认选择。

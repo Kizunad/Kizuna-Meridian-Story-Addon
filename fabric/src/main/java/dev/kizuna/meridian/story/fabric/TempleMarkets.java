@@ -24,11 +24,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
-/** 每维单独登记庙址。第一版的原点在西北角，入口朝南，前庭紧接南阶。 */
+/** 每维单独登记庙址。原点在模板西北角，入口朝南。第一版前庭紧接南阶、开市现搭摊；第二版玄阴古庙南阶下自带两座摊棚。 */
 final class TempleMarkets extends SavedData {
     enum Phase { CLOSED, OPEN, RETIRING }
     enum Stall {
@@ -43,7 +44,8 @@ final class TempleMarkets extends SavedData {
     }
 
     record Layout(BlockPos origin, BlockPos end, String entrance, int version) {
-        private static final BlockPos EXTENT = new BlockPos(12, 6, 12);
+        private static final BlockPos LEGACY_EXTENT = new BlockPos(12, 6, 12);
+        private static final BlockPos EXTENT = new BlockPos(46, 21, 51);
         static final Codec<Layout> CODEC = RecordCodecBuilder.create(b -> b.group(
                 BlockPos.CODEC.fieldOf("origin").forGetter(Layout::origin),
                 BlockPos.CODEC.fieldOf("end").forGetter(Layout::end),
@@ -51,10 +53,18 @@ final class TempleMarkets extends SavedData {
                 Codec.INT.fieldOf("template_version").forGetter(Layout::version)
         ).apply(b, Layout::new));
 
-        static Layout fromAltar(BlockPos altar) {
-            var base = altar.subtract(FateSites.ALTAR);
-            return new Layout(base, base.offset(EXTENT), "south", 1);
+        static Layout fromAltar(BlockPos altar, int version) {
+            var base = altar.subtract(altarOffset(version));
+            return new Layout(base, base.offset(version == LEGACY ? LEGACY_EXTENT : EXTENT), "south", version);
         }
+
+        boolean legacy() {
+            return version == LEGACY;
+        }
+    }
+
+    static BlockPos altarOffset(int version) {
+        return version == LEGACY ? FateSites.LEGACY_ALTAR : FateSites.ALTAR;
     }
 
     record Site(Layout layout, long dawn, Phase phase, List<UUID> banned, List<Long> dispersed) {
@@ -67,15 +77,32 @@ final class TempleMarkets extends SavedData {
         ).apply(b, Site::new));
 
         BlockPos altar() {
-            return layout.origin().offset(FateSites.ALTAR);
+            return layout.origin().offset(altarOffset(layout.version()));
         }
 
+        /** 前庭：第一版是庙南十三格的空地；第二版是南阶下两摊之间的石板路。 */
         BlockPos yard() {
-            return altar().below().south(YARD_DISTANCE);
+            return layout.legacy() ? altar().below().south(YARD_DISTANCE) : layout.origin().offset(YARD);
         }
 
+        /** 摊主站位：第一版在前庭东西各五格现搭的摊里；第二版在庙自带的两座摊棚柜台后。 */
         BlockPos stall(Stall stall) {
-            return yard().east(stall.offset);
+            if (layout.legacy()) {
+                return yard().east(stall.offset);
+            }
+            return layout.origin().offset(stall == Stall.RELICS ? RELICS_STALL : PARCELS_STALL);
+        }
+
+        /** 来客站位：第一版在摊北三格；第二版在柜台外靠石板路一侧。 */
+        BlockPos front(Stall stall) {
+            if (layout.legacy()) {
+                return stall(stall).north(3);
+            }
+            return layout.origin().offset(stall == Stall.RELICS ? RELICS_FRONT : PARCELS_FRONT);
+        }
+
+        float facing() {
+            return layout.legacy() ? FACE_NORTH : FACE_SOUTH;
         }
 
         UUID merchant(Stall stall) {
@@ -106,6 +133,15 @@ final class TempleMarkets extends SavedData {
 
     static final String TAG = "meridian_story.midnight_trader";
     private static final float FACE_NORTH = 180.0F;
+    private static final float FACE_SOUTH = 0.0F;
+    static final int LEGACY = 1;
+    static final int VERSION = 2;
+    // 玄阴古庙（第二版）南阶下的两座摊棚：西边「旧货杂摊」卖旧物，东边「秘药杂符」收货。摊主站柜台后朝南。
+    private static final BlockPos YARD = new BlockPos(23, 1, 46);
+    private static final BlockPos RELICS_STALL = new BlockPos(15, 1, 44);
+    private static final BlockPos PARCELS_STALL = new BlockPos(31, 1, 44);
+    private static final BlockPos RELICS_FRONT = new BlockPos(17, 1, 46);
+    private static final BlockPos PARCELS_FRONT = new BlockPos(29, 1, 46);
     private static final int REUSE = 160;
     private static final int YARD_DISTANCE = 13;
     private static final int HALF_WIDTH = 8;
@@ -148,21 +184,34 @@ final class TempleMarkets extends SavedData {
         return sites.get(altar);
     }
 
-    void register(BlockPos altar) {
+    void register(BlockPos altar, int version) {
         if (!sites.containsKey(altar)) {
-            save(new Site(Layout.fromAltar(altar), Long.MIN_VALUE, Phase.CLOSED, List.of(), List.of()));
+            save(new Site(Layout.fromAltar(altar, version), Long.MIN_VALUE, Phase.CLOSED, List.of(), List.of()));
         }
     }
 
     void adopt(ServerLevel level, BlockPos altar) {
-        if (!sites.containsKey(altar) && intact(level, altar)) {
-            register(altar);
+        if (sites.containsKey(altar)) {
+            return;
+        }
+        if (intact(level, altar, VERSION)) {
+            register(altar, VERSION);
+        } else if (intact(level, altar, LEGACY)) {
+            register(altar, LEGACY);
         }
     }
 
-    static boolean intact(ServerLevel level, BlockPos altar) {
-        return level.isLoaded(altar) && level.getBlockState(altar.north().above()).is(Blocks.LANTERN)
-                && level.getBlockState(altar.north()).is(Blocks.DARK_OAK_SLAB);
+    static boolean intact(ServerLevel level, Site site) {
+        return intact(level, site.altar(), site.layout().version());
+    }
+
+    /** 香案还在：第一版是深色橡木台阶板上一盏灯笼；第二版是深色橡木台阶板香案上的蜡烛。 */
+    static boolean intact(ServerLevel level, BlockPos altar, int version) {
+        if (!level.isLoaded(altar) || !level.getBlockState(altar.north()).is(Blocks.DARK_OAK_SLAB)) {
+            return false;
+        }
+        var top = level.getBlockState(altar.north().above());
+        return version == LEGACY ? top.is(Blocks.LANTERN) : top.is(BlockTags.CANDLES);
     }
 
     Optional<BlockPos> nearby(BlockPos pos) {
@@ -170,9 +219,21 @@ final class TempleMarkets extends SavedData {
                 .min(Comparator.comparingDouble(pos::distSqr));
     }
 
-    static boolean room(ServerPlayer player, BlockPos base) {
+    /** 开市前核前庭：第一版要有现搭两摊的平地；第二版核两摊之间的石板路和摊主、来客的站位都空着。 */
+    static boolean room(ServerPlayer player, Site site) {
         var level = player.level();
-        var center = base.offset(FateSites.ALTAR).below().south(YARD_DISTANCE);
+        if (!site.layout().legacy()) {
+            if (!FateSites.standable(level, site.yard())) {
+                return false;
+            }
+            for (var stall : Stall.values()) {
+                if (!FateSites.standable(level, site.stall(stall)) || !FateSites.standable(level, site.front(stall))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        var center = site.yard();
         var start = center.offset(-HALF_WIDTH, 0, -HALF_DEPTH - 1);
         var end = center.offset(HALF_WIDTH, 0, HALF_DEPTH);
         for (var floor : BlockPos.betweenClosed(start, end)) {
@@ -202,17 +263,20 @@ final class TempleMarkets extends SavedData {
         if (old.phase() == Phase.OPEN && old.dawn() == dawn) {
             return old;
         }
-        if (old.phase() != Phase.CLOSED || old.dawn() >= dawn || !intact(level, old.altar())
-                || !room(player, old.layout().origin())) {
+        if (old.phase() != Phase.CLOSED || old.dawn() >= dawn || !intact(level, old)
+                || !room(player, old)) {
             return null;
         }
         var site = new Site(old.layout(), dawn, Phase.OPEN, old.banned(), old.dispersed());
-        if (!MarketStall.place(level, site.stall(Stall.RELICS), MarketStall.Light.WHITE)) {
-            return null;
-        }
-        if (!MarketStall.place(level, site.stall(Stall.PARCELS), MarketStall.Light.WHITE)) {
-            MarketStall.remove(level, site.stall(Stall.RELICS), MarketStall.Light.WHITE);
-            return null;
+        if (old.layout().legacy()) {
+            // 第一版庙前没有摊，开市现搭、收市拆走；第二版庙自带摊棚，不搭不拆。
+            if (!MarketStall.place(level, site.stall(Stall.RELICS), MarketStall.Light.WHITE)) {
+                return null;
+            }
+            if (!MarketStall.place(level, site.stall(Stall.PARCELS), MarketStall.Light.WHITE)) {
+                MarketStall.remove(level, site.stall(Stall.RELICS), MarketStall.Light.WHITE);
+                return null;
+            }
         }
         save(site);
         for (var stall : Stall.values()) {
@@ -233,8 +297,8 @@ final class TempleMarkets extends SavedData {
         }
         var actor = guest.get();
         actor.addTag(TAG);
-        actor.setYRot(FACE_NORTH);
-        actor.setYHeadRot(FACE_NORTH);
+        actor.setYRot(site.facing());
+        actor.setYHeadRot(site.facing());
         try {
             CurrencyService.get(level.getServer()).parcels().arrive(actor, site.visit());
             if (stall == Stall.RELICS) {
@@ -275,7 +339,9 @@ final class TempleMarkets extends SavedData {
                 }
                 HumanoidVisitors.depart(level, actor.getUUID());
             }
-            MarketStall.remove(level, site.stall(stall), MarketStall.Light.WHITE);
+            if (site.layout().legacy()) {
+                MarketStall.remove(level, site.stall(stall), MarketStall.Light.WHITE);
+            }
         }
         var retiring = sites.get(site.altar());
         save(new Site(site.layout(), site.dawn(), Phase.CLOSED, retiring.banned(), retiring.dispersed()));

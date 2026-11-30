@@ -8,9 +8,11 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
 import dev.kizuna.meridian.vanilla.fabric.LethalHitVeto;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
@@ -24,6 +26,8 @@ import net.minecraft.world.phys.AABB;
 
 final class VillageRing extends RoadShow implements LethalHitVeto {
     static final String KIND = "village_ring";
+    private static final String STONE = "stone.";
+    private static final Set<String> STONE_LINES = Set.of("opening", "won", "left", "exposed");
     static final String ENFORCERS = "meridian_story:ring_enforcers";
     static final int ENTER = 1;
     static final int BET = 2;
@@ -73,8 +77,16 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
     }
 
     @Override
+    BlockPos spot(ServerLevel level, BlockPos center, Role role) {
+        // 开在论剑观武台上时，各人照石台的布局站：拳手在台面，发赏人在门楼内，庄家在看台前。
+        return LeitaiSites.get(level).stageAt(center).flatMap(stage -> stage.ringSpot(role.name()))
+                .orElseGet(() -> super.spot(level, center, role));
+    }
+
+    @Override
     void opened(ServerPlayer player, RoadsideCase c) {
-        if (player.level().getBlockEntity(site(c).offset(RoadVenue.TABLE)) instanceof Container box) {
+        RoadVenue.get(player.level()).setTable(player.level(), site(c));
+        if (player.level().getBlockEntity(RoadVenue.table(player.level(), site(c))) instanceof Container box) {
             var lots = new ItemStack(Items.PAPER);
             lots.set(DataComponents.CUSTOM_NAME, Component.translatable(key("lots")));
             box.setItem(0, lots);
@@ -146,7 +158,25 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
         return onStage(e, site(c));
     }
 
+    /**
+     * 开在论剑观武台石台上时，这几句旁白换石台版：木擂原句里的角柱、红绳、梯子、木板和桌底，石台上都没有。
+     * 其余几句（受伤下台、押注输赢、追打）两处都对得上，照旧共用。
+     */
+    static String line(ServerLevel level, RoadsideCase c, String ending) {
+        if (c.getKind().equals(KIND) && STONE_LINES.contains(ending)
+                && LeitaiSites.get(level).stageAt(site(c)).isPresent()) {
+            return STONE + ending;
+        }
+        return ending;
+    }
+
     static boolean onStage(Entity e, BlockPos base) {
+        if (e.level() instanceof ServerLevel level) {
+            var arena = LeitaiSites.get(level).stageAt(base);
+            if (arena.isPresent()) {
+                return arena.get().holds(e);
+            }
+        }
         var p = e.blockPosition();
         return Math.abs(p.getX() - base.getX()) <= RoadVenue.PLATFORM
                 && Math.abs(p.getZ() - base.getZ()) <= RoadVenue.PLATFORM && p.getY() > base.getY();
@@ -155,7 +185,7 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
     @Override
     void strike(ServerPlayer player, RoadsideCase c, Mob mob) {
         if (c.getStage().equals(OPEN) && !onStage(player, c) && c.getCastOrThrow(HOUSE).equals(mob.getStringUUID())
-                && player.level().getBlockEntity(site(c).offset(RoadVenue.TABLE)) instanceof Container box
+                && player.level().getBlockEntity(RoadVenue.table(player.level(), site(c))) instanceof Container box
                 && box.getItem(0).is(Items.PAPER)) {
             var exposed = c.toBuilder().setStage(FRAUD).build();
             if (events.update(player, c, exposed)) {

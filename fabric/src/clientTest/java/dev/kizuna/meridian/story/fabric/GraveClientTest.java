@@ -37,10 +37,11 @@ public final class GraveClientTest implements ClientModInitializer {
     private static final int SETTLE = 50;
     private static final int TIMEOUT = 5200;
     private static final BlockPos[] CAMERAS = {
-            new BlockPos(3, 8, 22), new BlockPos(-6, 4, 13), new BlockPos(4, 2, 14)
+            // 新冢：远景从西边山脚外看山腰的碑；碑前五格看碑；西山脚看「无名剑冢」告示牌。坐标相对碑心。
+            new BlockPos(-26, 6, 6), new BlockPos(-6, 1, 2), new BlockPos(-25, -3, -2)
     };
     private static final BlockPos[] TARGETS = {
-            new BlockPos(0, 1, 1), new BlockPos(0, 1, -1), new BlockPos(9, 1, 7)
+            new BlockPos(0, 1, 0), new BlockPos(0, 1, 0), new BlockPos(-19, -4, -2)
     };
     private static final String[] NAMES = {"entrance", "stone", "shelter", "inheritance", "origin",
             "notes", "homesick", "vigil", "visitor", "fragment", "directions"};
@@ -282,6 +283,10 @@ public final class GraveClientTest implements ClientModInitializer {
             var next = grave.toBuilder().setVisits(visits).build();
             bodies.write(player, body, progress.toBuilder().setGrave(next).build());
         }
+        // 新冢在山腰：远处的点按那一列地表落脚；照旧面朝西看来客（来客站碑前五格）。
+        player.level().getChunkAt(feet);
+        feet = feet.atY(player.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                feet.getX(), feet.getZ()));
         var point = Vec3.atBottomCenterOf(feet);
         player.teleportTo(player.level(), point.x, point.y, point.z, Set.of(), 90, 0, true /* resetCamera */);
     }

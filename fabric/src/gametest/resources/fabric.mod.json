@@ -21,6 +21,7 @@
       "dev.kizuna.meridian.story.fabric.VenueGameTest",
       "dev.kizuna.meridian.story.fabric.WuxiaGameTest",
       "dev.kizuna.meridian.story.fabric.WuxiaFerryGameTest",
+      "dev.kizuna.meridian.story.fabric.LeitaiGameTest",
       "dev.kizuna.meridian.story.fabric.MidnightGameTest",
       "dev.kizuna.meridian.story.fabric.BequestGameTest",
       "dev.kizuna.meridian.story.fabric.BlackInnGameTest",
@@ -36,6 +37,7 @@
       "dev.kizuna.meridian.story.fabric.YunxiComboTest",
       "dev.kizuna.meridian.story.fabric.XunxiGameTest",
       "dev.kizuna.meridian.story.fabric.RivalDuelTest",
+      "dev.kizuna.meridian.story.fabric.PracticeGameTest",
       "dev.kizuna.meridian.story.fabric.RivalVisitTest",
       "dev.kizuna.meridian.story.fabric.RivalLessonTest"
     ]

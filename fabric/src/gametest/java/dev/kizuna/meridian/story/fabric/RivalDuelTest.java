@@ -14,8 +14,10 @@ import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
@@ -47,6 +49,15 @@ public final class RivalDuelTest {
     private static final int RELEASE_AT = 1;
     private static final double NEARLY_EMPTY = 30;
     private static final double LOW = 300;
+    private static final int NOVICE = 1;
+    private static final int MASTER = 5;
+    /** 守架挡掉的份额照规划写成字面值：一级三成、五级 36.6%。 */
+    private static final double NOVICE_SHARE = 0.3;
+    private static final double MASTER_SHARE = 0.366;
+    /** 陈恪档案四级：守架经验是四级门槛 2,100，挡掉三成乘 1.16。 */
+    private static final long RIVAL_EXPERIENCE = 2_100;
+    private static final double RIVAL_SHARE = 0.348;
+    private static final double SHARE_TOLERANCE = 0.0001;
     private static final List<RivalDuel.Ended> ended = new ArrayList<>();
 
     static {
@@ -283,7 +294,128 @@ public final class RivalDuelTest {
                 .thenSucceed();
     }
 
+    @GameTest(maxTicks = TIMEOUT)
+    public void noviceComboBreaksNoviceGuard(GameTestHelper test) {
+        leveled(test, NOVICE, NOVICE, Finish.COMBO);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void masterComboBreaksMasterGuard(GameTestHelper test) {
+        leveled(test, MASTER, MASTER, Finish.COMBO);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void noviceComboBreaksMasterGuard(GameTestHelper test) {
+        leveled(test, NOVICE, MASTER, Finish.COMBO);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void masterComboBreaksNoviceGuard(GameTestHelper test) {
+        leveled(test, MASTER, NOVICE, Finish.COMBO);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void noviceOrdinaryFinalLeavesNoviceGuardStanding(GameTestHelper test) {
+        leveled(test, NOVICE, NOVICE, Finish.ORDINARY);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void masterOrdinaryFinalLeavesMasterGuardStanding(GameTestHelper test) {
+        leveled(test, MASTER, MASTER, Finish.ORDINARY);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void noviceOrdinaryFinalLeavesMasterGuardStanding(GameTestHelper test) {
+        leveled(test, NOVICE, MASTER, Finish.ORDINARY);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void masterOrdinaryFinalLeavesNoviceGuardStanding(GameTestHelper test) {
+        leveled(test, MASTER, NOVICE, Finish.ORDINARY);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void rivalArrivesWithLevelFourGuard(GameTestHelper test) {
+        // 不另定等级：陈恪到场时守架已是四级，起架挡掉的份额照四级倍率。
+        var holder = new Scene[1];
+        keeper(test, holder, Learned.BOTH)
+                .thenExecute(() -> {
+                    var rival = holder[0].rival();
+                    test.assertTrue(TechniqueFabric.service().known(rival.getUUID()).stream()
+                            .anyMatch(entry -> entry.technique().getId().equals(RivalDuel.GUARD)), "陈恪没学守架");
+                    long experience = PracticeGameTest.experience(rival, RivalDuel.GUARD);
+                    test.assertTrue(experience == RIVAL_EXPERIENCE, "陈恪守架经验 " + experience);
+                    opened(test, holder[0]);
+                })
+                .thenExecuteAfter(GUARD_READY, () -> {
+                    guarding(test, holder[0]);
+                    double share = guardShare(holder[0]);
+                    test.assertTrue(Math.abs(share - RIVAL_SHARE) < SHARE_TOLERANCE, "陈恪守架挡掉的份额 " + share);
+                    holder[0].seat().close();
+                })
+                .thenSucceed();
+    }
+
+    private static void leveled(GameTestHelper test, int attack, int guard, Finish finish) {
+        // 双方按档案等级起步，倍率各在起手锁定，陈恪首拍后的余力照这一拍实付的命中费现算。
+        // 正确手序（轻撩接连珠、末拍仍是同一把剑）刚好破架得胜；首拍后换了剑，末拍按普通命中付费，架子守得住。
+        var holder = new Scene[1];
+        var ledger = new ArrayList<String>();
+        var sequence = keeper(test, holder, Learned.BOTH)
+                .thenExecute(() -> {
+                    practice(holder[0], attack, guard);
+                    opened(test, holder[0]);
+                })
+                .thenExecuteAfter(GUARD_READY, () -> {
+                    guarding(test, holder[0]);
+                    double share = guardShare(holder[0]);
+                    double expected = NOVICE_SHARE;
+                    if (guard == MASTER) {
+                        expected = MASTER_SHARE;
+                    }
+                    test.assertTrue(Math.abs(share - expected) < SHARE_TOLERANCE, "陈恪守架挡掉的份额 " + share);
+                    test.onEachTick(() -> ledger.add(String.format("%d:%.0f", test.getTick(),
+                            available(holder[0].rival()))));
+                })
+                .thenExecute(() -> tickAndCast(holder[0].player(), LIFT))
+                .thenExecuteAfter(LIFT_HIT + WINDOW_OPEN, () -> tickAndCast(holder[0].player(), TWIN))
+                .thenExecuteAfter(FIRST_BEAT + 1, () -> {
+                    if (finish == Finish.ORDINARY) {
+                        var sword = holder[0].player().getMainHandItem();
+                        sword.set(DataComponents.CUSTOM_NAME, Component.literal("换过的剑"));
+                    }
+                })
+                .thenIdle(BEAT_GAP);
+        sequence.thenExecuteAfter(SETTLE, () -> {
+            LoggerFactory.getLogger("meridian_story_test").info("攻 {} 级、守 {} 级，{}，陈恪余力逐刻 {}",
+                    attack, guard, finish, ledger);
+            var scene = holder[0];
+            if (finish == Finish.COMBO) {
+                won(test, scene);
+            } else {
+                notWon(test, scene);
+                guarding(test, scene);
+            }
+            scene.seat().close();
+        }).thenSucceed();
+    }
+
+    private static void practice(Scene scene, int attack, int guard) {
+        // 应约人的轻撩、连珠和陈恪的守架都定在给定等级；陈恪档案是四级，一级要往下定。
+        var service = TechniqueFabric.service();
+        service.setPractice(scene.player().getUUID(), LIFT, attack);
+        service.setPractice(scene.player().getUUID(), TWIN, attack);
+        service.setPractice(scene.rival().getUUID(), RivalDuel.GUARD, guard);
+    }
+
+    private static double guardShare(Scene scene) {
+        var guard = TechniqueFabric.service().activeGuard(scene.rival().getUUID());
+        return 1 - guard.map(state -> state.guard().getDamageMultiplier().getValue()).orElse(1.0);
+    }
+
     private enum Learned { BOTH, NONE }
+
+    private enum Finish { COMBO, ORDINARY }
 
     private enum Between { NOTHING, RELEASE, SWAP_SWORD }
 

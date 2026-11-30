@@ -39,8 +39,9 @@ record WuxiaVillage(BlockPos bell) {
     }
 
     boolean present(ServerLevel level) {
+        // 论剑观武台里那口钟只是摆设，不是村钟。
         return level.dimension() == Level.OVERWORLD && level.isLoaded(bell) && level.isVillage(bell)
-                && level.getBlockState(bell).is(Blocks.BELL);
+                && level.getBlockState(bell).is(Blocks.BELL) && !LeitaiSites.get(level).covers(bell);
     }
 
     UUID identity(Contact contact) {
@@ -123,9 +124,16 @@ record WuxiaVillage(BlockPos bell) {
         });
     }
 
-    /** 借村外一座擂台：钟边已有空擂就用，没有就沿四个方向由近及远找平地新搭。 */
+    /**
+     * 借一座擂台：村旁有论剑观武台、台上没人就上石台；否则钟边已有空擂就用，没有就沿四个方向由近及远找平地新搭。
+     */
     Optional<BlockPos> ring(ServerLevel level, String owner) {
         var venues = RoadVenue.get(level);
+        var arena = LeitaiSites.get(level).stageOfVillage(bell).map(LeitaiStage::center)
+                .filter(center -> venues.place(level, center, VillageRing.KIND, owner));
+        if (arena.isPresent()) {
+            return arena;
+        }
         var known = venues.nearbyRing(bell);
         if (known.isPresent()) {
             return known.filter(center -> venues.place(level, center, VillageRing.KIND, owner));
