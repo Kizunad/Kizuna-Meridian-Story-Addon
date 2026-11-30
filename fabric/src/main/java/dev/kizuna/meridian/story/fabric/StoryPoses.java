@@ -74,6 +74,20 @@ final class StoryPoses {
         pose(actor, CAMPFIRE);
     }
 
+    /**
+     * 坐在原地（石榻、床沿这类高处）：挪到 seat，按 yaw 朝向，摆 PA 的坐姿（与火边同一套坐下、坐着循环）。
+     * 来客关着 AI，不会自己起身走开；坐姿标签随实体存档，读回来还是坐着。
+     */
+    static void sit(Mob actor, Vec3 seat, float yaw) {
+        actor.setPos(seat.x, seat.y, seat.z);
+        actor.setDeltaMovement(Vec3.ZERO);
+        actor.setYRot(yaw);
+        actor.setYBodyRot(yaw);
+        actor.setYHeadRot(yaw);
+        actor.setXRot(0);
+        pose(actor, CAMPFIRE);
+    }
+
     private static void face(Mob actor, Vec3 target) {
         // 关了 AI 的来客不会自己转头，按水平方向同时设身、头和朝向。
         double dx = target.x - actor.getX();

@@ -81,6 +81,10 @@ final class MarketRoadScene {
         for (int x = -RADIUS; x <= RADIUS; x++) {
             for (int z = -RADIUS; z <= RADIUS; z++) {
                 var floor = start.offset(x, -1, z);
+                // 平台底下垫实到天然地面：摊子地皮里的沙砾不会掉空。
+                for (int y = 1; y <= HEIGHT; y++) {
+                    level.setBlockAndUpdate(floor.below(y), Blocks.DIRT.defaultBlockState());
+                }
                 level.setBlockAndUpdate(floor, Blocks.GRASS_BLOCK.defaultBlockState());
                 for (int y = 1; y <= HEIGHT + 1; y++) {
                     level.setBlockAndUpdate(floor.above(y), Blocks.AIR.defaultBlockState());

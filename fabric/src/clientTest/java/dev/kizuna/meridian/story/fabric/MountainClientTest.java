@@ -23,6 +23,7 @@ public final class MountainClientTest implements ClientModInitializer {
     private enum Stage { START, ARRIVE, OPENING, CLICK, HARVEST, ENDING, CAPTURE, DONE }
     private static final int LIMIT = 3600;
     private static final int SETTLE = 24;
+    private static final int VENUE_SETTLE = 100;
     private static final int AWAY = 96;
     private static final int CAMERA = 3;
     private static final double DECIDING_BLOW = 10_000;
@@ -77,6 +78,24 @@ public final class MountainClientTest implements ClientModInitializer {
                     }
                 }
                 case CLICK -> {
+                    if (kind.equals(EscortCart.KIND)) {
+                        // 「退到坡上看」要人在观望处：拍完开场再落回去。
+                        server.submit(() -> {
+                            var p = server.getPlayerList().getPlayer(id);
+                            p.getAbilities().flying = false;
+                            p.onUpdateAbilities();
+                            venue.move(venue.at(RoadVenue.BANK));
+                        }).join();
+                    }
+                    if (kind.equals(HerbHarvest.KIND)) {
+                        // 采药人在半崖上：先爬到他跟前再应合采。
+                        server.submit(() -> {
+                            var p = server.getPlayerList().getPlayer(id);
+                            scene.move(scene.actor(scene.current().getActor()).blockPosition());
+                            p.getAbilities().flying = false;
+                            p.onUpdateAbilities();
+                        }).join();
+                    }
                     choices.click(client);
                     client.gui.setScreen(null);
                     stage = Stage.HARVEST;
@@ -127,8 +146,12 @@ public final class MountainClientTest implements ClientModInitializer {
         if (venueScene()) {
             round = venue.open(kind);
             if (kind.equals(EscortCart.KIND)) {
-                venue.move(venue.center.offset(RoadVenue.BANK));
-                landmark = venue.center.offset(RoadVenue.CRATE);
+                // 从观望处再往外退一倍、抬高三格，整辆车连车尾外的劫匪一起入画。
+                var bank = venue.at(RoadVenue.BANK);
+                venue.move(bank.offset(bank.getX() - venue.center.getX(), CAMERA, bank.getZ() - venue.center.getZ()));
+                player.getAbilities().flying = true;
+                player.onUpdateAbilities();
+                landmark = venue.at(RoadVenue.CRATE);
             } else {
                 venue.move(venue.center.offset(RoadVenue.TABLE).south(CAMERA));
                 landmark = venue.center;
@@ -150,9 +173,12 @@ public final class MountainClientTest implements ClientModInitializer {
         actor.setYHeadRot(facing);
         actor.setCustomNameVisible(true /* visible */);
         if (kind.equals(HerbHarvest.KIND)) {
+            // 新药崖高近三十格：退到崖脚南边、抬高几格，整座崖连崖顶的花一起入画。
             landmark = BlockPos.of(c.getPlant());
-            scene.move(scene.feet.north(CAMERA));
-            player.lookAt(Anchor.EYES, Vec3.atCenterOf(BlockPos.of(c.getPlant())));
+            scene.move(scene.feet.south(CAMERA * 6).above(CAMERA * 3));
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+            player.lookAt(Anchor.EYES, Vec3.atCenterOf(BlockPos.of(c.getPlant()).below(CAMERA * 3)));
         } else {
             player.lookAt(Anchor.EYES, actor.getEyePosition());
         }
@@ -212,11 +238,14 @@ public final class MountainClientTest implements ClientModInitializer {
     private void capture(Minecraft client, String name, Stage next) {
         var renderer = client.levelRenderer;
         boolean waitingForActor = !venueScene() && client.level.getEntity(actorId) == null;
-        if (waitingForActor || !renderer.isSectionCompiledAndVisible(landmark)) {
+        // 新镖车、新药崖是刚落的大建筑：等所有区段都重编完再拍，免得拍到还没渲染出来的车身、崖身。
+        if (waitingForActor || !renderer.isSectionCompiledAndVisible(landmark) || !renderer.hasRenderedAllSections()) {
             steady = 0;
             return;
         }
-        if (++steady < SETTLE) {
+        // 镖车开场刚落下整辆车：客户端收齐车身的方块更新要多等一阵。
+        int settle = venueScene() && name.equals("opening") ? SETTLE + VENUE_SETTLE : SETTLE;
+        if (++steady < settle) {
             return;
         }
         steady = 0;

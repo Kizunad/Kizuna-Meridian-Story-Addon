@@ -28,6 +28,7 @@ public final class MarketRoadClientTest implements ClientModInitializer {
     private int ticks;
     private int steady;
     private int actorId;
+    private net.minecraft.core.BlockPos counter;
     private Stage stage = Stage.START;
 
     private enum Stage { START, WALK, OPENING, CLICK, ENDING, CAPTURE, DONE }
@@ -106,6 +107,7 @@ public final class MarketRoadClientTest implements ClientModInitializer {
         if (current.getKind().equals(kind) && current.getStage().equals(VillageEncounters.OPEN)) {
             var actor = VillageEncounters.actor(player, current.getActor()).orElseThrow();
             actorId = actor.getId();
+            counter = MarketStall.counter(player.level(), net.minecraft.core.BlockPos.of(current.getSite()));
             actor.setCustomNameVisible(true /* visible */);
             actor.setYRot(FACE_NORTH);
             actor.setYBodyRot(FACE_NORTH);
@@ -125,9 +127,8 @@ public final class MarketRoadClientTest implements ClientModInitializer {
             steady = 0;
             return;
         }
-        var counter = actor.blockPosition().north();
-        if (kind.equals(ManualSeller.KIND) && (!client.level.getBlockState(counter)
-                .is(net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS)
+        // 书摊是兵刃货车摊：柜台在摊主正前方（朝着走来的人），等柜台那格渲染出来再拍。
+        if (kind.equals(ManualSeller.KIND) && (counter == null || client.level.getBlockState(counter).isAir()
                 || !renderer.isSectionCompiledAndVisible(counter) || !renderer.hasRenderedAllSections())) {
             steady = 0;
             return;

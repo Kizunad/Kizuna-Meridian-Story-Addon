@@ -35,6 +35,8 @@ final class HerbHarvest {
     static final String KIND = "herb";
     static final String KEY = MountainEncounters.PREFIX + KIND + ".";
     static final long REST = 5 * MountainEncounters.DAY;
+    /** 离崖脚多远算走开：新药崖高近三十格、进深近四十格，崖顶到崖脚三十多格。 */
+    static final int AWAY = 56;
     static final int PAIR = 2;
     static final int SHARE = 0;
     static final int INQUIRE = 1;
@@ -95,11 +97,16 @@ final class HerbHarvest {
                 .setBuyer(UUID.randomUUID().toString())
                 .build();
         var partner = guest(player, site.partner(), c.getActor(), "partner", EntityTypes.VINDICATOR);
+        partner.ifPresent(actor -> face(actor, HerbLedge.PARTNER_YAW));
         var merchant = new HumanoidVisitors.Guest<>(EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI);
         var buyer = HumanoidVisitors.arrive(player.level(), site.buyer(), UUID.fromString(c.getBuyer()),
                 Component.translatable(KEY + "buyer"), merchant);
-        buyer.ifPresent(actor -> MountainEncounters.mark(player, actor));
-        var wolf = guest(player, site.foot(), c.getGuardian(), "wolf", EntityTypes.WOLF);
+        buyer.ifPresent(actor -> {
+            MountainEncounters.mark(player, actor);
+            face(actor, HerbLedge.BUYER_YAW);
+        });
+        var wolf = guest(player, site.wolf(), c.getGuardian(), "wolf", EntityTypes.WOLF);
+        wolf.ifPresent(actor -> face(actor, HerbLedge.WOLF_YAW));
         var level = player.level();
         boolean planted = partner.isPresent() && buyer.isPresent() && wolf.isPresent()
                 && HerbLedge.get(level).plant(level, site.flower(), c.getActor());
@@ -112,6 +119,13 @@ final class HerbHarvest {
         }
         offer(player, c);
         return true;
+    }
+
+    /** 按用户摆的标记定朝向：关了 AI 的来客不会自己转头，身、头一起设。 */
+    private static void face(Mob actor, float yaw) {
+        actor.setYRot(yaw);
+        actor.setYBodyRot(yaw);
+        actor.setYHeadRot(yaw);
     }
 
     private static <T extends Mob> Optional<T> guest(ServerPlayer player, BlockPos pos, String id,

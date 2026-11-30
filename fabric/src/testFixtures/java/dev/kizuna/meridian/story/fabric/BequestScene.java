@@ -14,54 +14,50 @@ final class BequestScene {
     final MountainEncounters events = new MountainEncounters(store);
     final MountainRetreats.Site site;
     final BlockPos bell;
-    private static final int BACK = 19;
+    /** 村口在洞口东边（洞口朝东）的山脚外，离榻边四十来格。 */
     private static final int GATE = 22;
     private static final int PATH_WIDTH = 2;
-    private static final int CREST = 5;
-    private static final int RIDGE = 8;
+    /** 测试用第二版山洞落在人西边：洞口在人西 GAP 格。 */
+    private static final int GAP = 6;
+    private static final int LOAD = 6;
+    final BlockPos origin;
 
     BequestScene(ServerPlayer player, BlockPos column) {
-        this(player, column, Rotation.NONE);
-    }
-
-    BequestScene(ServerPlayer player, BlockPos column, Rotation rotation) {
         this.player = player;
         store.ready(player, "");
         new RoadScene(player).ground(column);
-        var mouth = player.blockPosition();
-        site = new MountainRetreats.Site(mouth, rotation, 1, "");
-        bell = mouth.east(GATE);
-        buildSlope(mouth);
-        markGate();
-        move(site.at(MountainRetreats.ELDER).east());
-        clock();
-    }
-
-    private void buildSlope(BlockPos mouth) {
+        var feet = player.blockPosition();
         var level = player.level();
-        for (int x = -RIDGE; x <= RIDGE; x++) {
-            for (int z = 0; z <= RIDGE; z++) {
-                int top = Math.min(CREST, Math.min(RIDGE - Math.abs(x), RIDGE - z));
-                for (int y = 0; y < top; y++) {
-                    var stone = new BlockPos(x, y, BACK + z).rotate(site.direction());
-                    level.setBlockAndUpdate(mouth.offset(stone), Blocks.STONE.defaultBlockState());
-                }
-                var topsoil = new BlockPos(x, top, BACK + z).rotate(site.direction());
-                level.setBlockAndUpdate(mouth.offset(topsoil), Blocks.GRASS_BLOCK.defaultBlockState());
+        int chunkX = net.minecraft.core.SectionPos.blockToSectionCoord(feet.getX());
+        int chunkZ = net.minecraft.core.SectionPos.blockToSectionCoord(feet.getZ());
+        for (int dx = -LOAD; dx <= LOAD; dx++) {
+            for (int dz = -LOAD; dz <= LOAD; dz++) {
+                level.getChunk(chunkX + dx, chunkZ + dz);
             }
         }
+        // 按真放法量出山脚那一层的高度。
+        int west = feet.getX() - MountainRetreats.MOUTH.getX() - GAP;
+        int north = feet.getZ() - MountainRetreats.MOUTH.getZ();
+        origin = PropSites.survey(level, MountainRetreats.TEMPLATE, west, north, EmbeddedTemplate.GRADE_LIMIT)
+                .orElseThrow(() -> new IllegalStateException("测试地块量不过"));
+        site = new MountainRetreats.Site(origin.offset(MountainRetreats.MOUTH), Rotation.NONE,
+                MountainRetreats.VERSION, "");
+        bell = new BlockPos(site.mouth().getX() + GATE, feet.getY(), site.mouth().getZ());
+        markGate();
+        move(site.bedside());
+        clock();
     }
 
     private void markGate() {
         var level = player.level();
         for (int x = -PATH_WIDTH; x <= PATH_WIDTH; x++) {
-            for (int z = -RIDGE; z <= RIDGE; z++) {
+            for (int z = -PATH_WIDTH * 4; z <= PATH_WIDTH * 4; z++) {
                 level.setBlockAndUpdate(bell.offset(x, -1, z), Blocks.GRAVEL.defaultBlockState());
             }
         }
         level.setBlockAndUpdate(bell.below(), Blocks.COBBLESTONE.defaultBlockState());
         level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
-        for (var post : java.util.List.of(bell.west(PATH_WIDTH), bell.east(PATH_WIDTH))) {
+        for (var post : java.util.List.of(bell.north(PATH_WIDTH), bell.south(PATH_WIDTH))) {
             level.setBlockAndUpdate(post, Blocks.OAK_FENCE.defaultBlockState());
             level.setBlockAndUpdate(post.above(), Blocks.LANTERN.defaultBlockState());
         }
@@ -73,8 +69,18 @@ final class BequestScene {
                 "time set " + LastRequest.DUSK);
     }
 
+    /** 按真放法（量地、整地、落模板）把第二版山洞落在 origin，登记，挂空展示框。 */
     boolean place() {
-        return MountainRetreats.get(player.level()).place(player, site);
+        var level = player.level();
+        var retreats = MountainRetreats.get(level);
+        if (retreats.site(site.mouth().asLong()) != null) {
+            return true;
+        }
+        if (!PropSites.build(level, MountainRetreats.TEMPLATE, origin)) {
+            return false;
+        }
+        retreats.register(level, origin);
+        return true;
     }
 
     boolean gate() {

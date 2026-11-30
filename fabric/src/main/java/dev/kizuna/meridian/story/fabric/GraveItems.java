@@ -43,6 +43,8 @@ final class GraveItems {
     });
     static final Item FRAGMENT = register("grave_fragment", Item::new);
     static final Item GUIDE = register("grave_guide", Guide::new);
+    /** 传功山洞老人托付的青玉佩（旧绳玉佩）。原先是改名的绿宝石，会被当钱拿去跟村民换东西，改成剧情自己的物品。 */
+    static final Item OLD_JADE = register("old_jade", properties -> new Item(properties.stacksTo(1)));
     static final List<Item> GIFTS = List.of(SWORD, NOTES, GUIDE);
 
     enum Scroll {

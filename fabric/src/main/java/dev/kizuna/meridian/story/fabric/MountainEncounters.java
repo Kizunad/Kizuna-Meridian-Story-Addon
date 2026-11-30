@@ -229,6 +229,8 @@ final class MountainEncounters {
         var trail = father.flatMap(dead -> FathersDebt.trail(player));
         var ledge = HerbLedge.find(player, view);
         if (trail.isEmpty() && ledge.isEmpty()) {
+            // 附近没有药崖时，路上有几率在四周起一座常驻的；这一签照旧往下抽别的事。
+            HerbLedge.get(player.level()).raise(player, view, tile);
             return tryShow(player, view, tile);
         }
         var drawn = FallenCultivator.remember(road, tile);
@@ -300,7 +302,7 @@ final class MountainEncounters {
             return false;
         }
         if (view.facts().ticks() < road.getRestByKindOrDefault(show.kind, 0L)
-                || !venue.available(level, center, show.kind)) {
+                || !venue.available(level, center, show.kind, feet)) {
             return false;
         }
         var drawn = FallenCultivator.remember(road, tile).build();
@@ -379,8 +381,10 @@ final class MountainEncounters {
         if (show == null && !c.getKind().equals(FathersDebt.KIND) && !c.getKind().equals(HerbHarvest.KIND)) {
             return false;
         }
+        // 药崖崖顶离崖脚三十多格，上崖采花不算走开。
+        int away = c.getKind().equals(HerbHarvest.KIND) ? HerbHarvest.AWAY : AWAY;
         if (player.level().dimension() != Level.OVERWORLD || !player.isAlive()
-                || player.blockPosition().distSqr(BlockPos.of(c.getSite())) > AWAY * AWAY) {
+                || player.blockPosition().distSqr(BlockPos.of(c.getSite())) > (long) away * away) {
             leave(player, c);
         } else if (show != null) {
             show.tick(player, c);

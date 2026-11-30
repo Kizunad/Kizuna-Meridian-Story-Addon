@@ -270,11 +270,11 @@ final class TempleMarkets extends SavedData {
         var site = new Site(old.layout(), dawn, Phase.OPEN, old.banned(), old.dispersed());
         if (old.layout().legacy()) {
             // 第一版庙前没有摊，开市现搭、收市拆走；第二版庙自带摊棚，不搭不拆。
-            if (!MarketStall.place(level, site.stall(Stall.RELICS), MarketStall.Light.WHITE)) {
+            if (!MarketStall.Legacy.place(level, site.stall(Stall.RELICS), MarketStall.Legacy.Light.WHITE)) {
                 return null;
             }
-            if (!MarketStall.place(level, site.stall(Stall.PARCELS), MarketStall.Light.WHITE)) {
-                MarketStall.remove(level, site.stall(Stall.RELICS), MarketStall.Light.WHITE);
+            if (!MarketStall.Legacy.place(level, site.stall(Stall.PARCELS), MarketStall.Legacy.Light.WHITE)) {
+                MarketStall.Legacy.remove(level, site.stall(Stall.RELICS), MarketStall.Legacy.Light.WHITE);
                 return null;
             }
         }
@@ -340,7 +340,7 @@ final class TempleMarkets extends SavedData {
                 HumanoidVisitors.depart(level, actor.getUUID());
             }
             if (site.layout().legacy()) {
-                MarketStall.remove(level, site.stall(stall), MarketStall.Light.WHITE);
+                MarketStall.Legacy.remove(level, site.stall(stall), MarketStall.Legacy.Light.WHITE);
             }
         }
         var retiring = sites.get(site.altar());

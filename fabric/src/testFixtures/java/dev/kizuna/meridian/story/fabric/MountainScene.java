@@ -37,6 +37,8 @@ final class MountainScene {
     private static final int FIRST_STEP = 4;
     private static final int LAST_STEP = 6;
     private static final int SCENE_CHUNK_RADIUS = 1;
+    /** 药崖连坡脚 53×46，崖脚在南沿：往北要压住三四个区块。 */
+    private static final int LEDGE_CHUNK_RADIUS = 4;
     private static final int GOOD_LIMIT = 50;
     private static final int BAD_FLOOR = 80;
     private static final long ELAPSED = 6 * MountainEncounters.DAY;
@@ -44,6 +46,8 @@ final class MountainScene {
     private final StoryStore store = new StoryStore();
     final MountainEncounters events = new MountainEncounters(store);
     final BlockPos feet;
+    /** CLIFF 场景立的那座药崖；TRAIL 为 null。 */
+    final HerbLedge.Site ledge;
 
     MountainScene(ServerPlayer player, BlockPos column, Terrain terrain, Lot lot) {
         this.player = player;
@@ -55,9 +59,17 @@ final class MountainScene {
             start = start.south(TILE);
         }
         level.getChunkAt(start);
-        forceSceneChunks(level, start);
-        feet = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, start).above(BASE);
-        prepare(terrain);
+        if (terrain == Terrain.CLIFF) {
+            // 药崖按真放法（量地、整地、落模板）立在人面前，崖脚正落在这一签的格上。
+            forceSceneChunks(level, start, LEDGE_CHUNK_RADIUS);
+            ledge = HerbLedge.Site.of(level, raiseLedge(level, start));
+            feet = ledge.foot();
+        } else {
+            forceSceneChunks(level, start, SCENE_CHUNK_RADIUS);
+            ledge = null;
+            feet = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, start).above(BASE);
+            prepare(terrain);
+        }
         player.setGameMode(GameType.SURVIVAL);
         move(feet);
         player.setYRot(0);
@@ -76,11 +88,27 @@ final class MountainScene {
         });
     }
 
-    private static void forceSceneChunks(ServerLevel level, BlockPos center) {
+    private static BlockPos raiseLedge(ServerLevel level, BlockPos column) {
+        int west = column.getX() - HerbLedge.FOOT.getX();
+        int north = column.getZ() - HerbLedge.FOOT.getZ();
+        var survey = EmbeddedTemplate.of(level, HerbLedge.TEMPLATE).survey(level, west, north,
+                EmbeddedTemplate.GRADE_LIMIT);
+        if (!(survey instanceof EmbeddedTemplate.Plot plot)) {
+            throw new IllegalStateException("药崖测试地块量不过：" + survey);
+        }
+        var origin = plot.origin();
+        if (!PropSites.build(level, HerbLedge.TEMPLATE, origin)) {
+            throw new IllegalStateException("药崖没落成");
+        }
+        HerbLedge.get(level).register(origin);
+        return origin;
+    }
+
+    private static void forceSceneChunks(ServerLevel level, BlockPos center, int radius) {
         int chunkX = SectionPos.blockToSectionCoord(center.getX());
         int chunkZ = SectionPos.blockToSectionCoord(center.getZ());
-        for (int offsetX = -SCENE_CHUNK_RADIUS; offsetX <= SCENE_CHUNK_RADIUS; offsetX++) {
-            for (int offsetZ = -SCENE_CHUNK_RADIUS; offsetZ <= SCENE_CHUNK_RADIUS; offsetZ++) {
+        for (int offsetX = -radius; offsetX <= radius; offsetX++) {
+            for (int offsetZ = -radius; offsetZ <= radius; offsetZ++) {
                 int forcedX = chunkX + offsetX;
                 int forcedZ = chunkZ + offsetZ;
                 level.getChunk(forcedX, forcedZ);

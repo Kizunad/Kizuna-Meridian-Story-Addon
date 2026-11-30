@@ -114,7 +114,7 @@ public final class MarketRoadGameTest {
         var f = new Fixture(test, ManualSeller.KIND, FAKE, SELLER_POSE_INDEX);
         f.open().thenExecute(() -> {
             var seller = f.actor();
-            var counter = MarketStall.counter(BlockPos.of(f.current().getSite()));
+            var counter = MarketStall.counter(f.owner.player().level(), BlockPos.of(f.current().getSite()));
             test.assertTrue(StoryPoseChecks.poses(seller).equals(Set.of(StoryPoses.LEAN_COUNTER, StoryPoses.AKIMBO)),
                     "摊主不是靠柜台或叉腰，实际 " + StoryPoseChecks.poses(seller));
             StoryPoseChecks.facing(test, seller, Vec3.atBottomCenterOf(counter));

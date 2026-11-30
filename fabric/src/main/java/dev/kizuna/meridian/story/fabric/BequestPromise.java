@@ -63,6 +63,10 @@ final class BequestPromise {
     void tick(ServerPlayer player, StoryStore.View view) {
         long now = view.facts().ticks();
         for (var c : view.progress().getRoadside().getMountainHistoryMap().values()) {
+            if (owed(c)) {
+                // 老档拿到的绿宝石玉佩：认出是这一案的，就换成青玉佩，免得被当钱花掉。
+                BequestGoods.slot(player, Gift.JADE.stack(c));
+            }
             if (c.getBequest().getDue() > 0) {
                 retirePaid(player, c);
             }
@@ -105,7 +109,7 @@ final class BequestPromise {
         if (site == null || !site.walkable(level)) {
             return;
         }
-        var bedside = site.at(MountainRetreats.ELDER);
+        var bedside = site.bedside();
         if (!bedside.closerThan(player.blockPosition(), MountainEncounters.REACH)
                 || !(level.getEntity(UUID.fromString(c.getGiftItem())) instanceof ItemEntity note)
                 || !note.blockPosition().closerThan(bedside, MountainEncounters.REACH)) {
@@ -145,7 +149,7 @@ final class BequestPromise {
             return false;
         }
         var site = MountainRetreats.get(player.level()).site(c.getSite());
-        return site != null && site.at(MountainRetreats.TABLE).equals(hit)
+        return site != null && site.table().equals(hit)
                 && hit.closerThan(player.blockPosition(), MountainEncounters.REACH) && site.walkable(player.level());
     }
 
@@ -204,7 +208,7 @@ final class BequestPromise {
         var level = player.level();
         var site = MountainRetreats.get(level).site(c.getSite());
         int slot = player.getInventory().getFreeSlot();
-        if (!owed(c) || site == null || !atTable(player, c, site.at(MountainRetreats.TABLE)) || slot < 0
+        if (!owed(c) || site == null || !atTable(player, c, site.table()) || slot < 0
                 || BequestGoods.slot(player, Gift.JADE.stack(c)) >= 0) {
             return Optional.empty();
         }

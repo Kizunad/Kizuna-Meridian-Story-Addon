@@ -26,6 +26,8 @@ public final class MountainGameTest {
     private static final int TRAINING_DAYS = 30;
     private static final int FIRST_BLOW = 3;
     private static final int SPARE_SITE = 12;
+    private static final int LEDGE_SITE = 14;
+    private static final int LEDGE_BAND = 640;
     private static final int DISARM_HITS = 8;
 
     private record Run(GameTestHelper test, StoryPlayer owner, MountainScene scene) {
@@ -47,7 +49,7 @@ public final class MountainGameTest {
             boolean opened = scene.enter();
             var level = player().level();
             test.assertTrue(opened && scene.current().getKind().equals(kind), "未开场 " + kind
-                    + " 崖面 " + HerbLedge.find(level, player().blockPosition(), player().getDirection())
+                    + " 药崖 " + HerbLedge.find(level, player().blockPosition())
                     + " 时间 " + level.getOverworldClockTime() + " 脚下 " + player().blockPosition()
                     + " 朝向 " + player().getDirection());
             return scene.current();
@@ -69,7 +71,9 @@ public final class MountainGameTest {
         PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
                 test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待本人身体记录"))
                 .thenExecute(() -> {
-                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * SPACING, 0, DISTANT);
+                    // 药崖连坡脚 53×46，还要整地：另放一条带，不压到别的用例的小路。
+                    int band = terrain == MountainScene.Terrain.CLIFF ? LEDGE_BAND : 0;
+                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * SPACING, 0, DISTANT + band);
                     var scene = new MountainScene(owner.player(), at, terrain, lot);
                     fixture[0] = new Run(test, owner, scene);
                 }).thenIdle(LoneStarRoad.SECOND).thenExecute(() -> {
@@ -253,6 +257,46 @@ public final class MountainGameTest {
         }
     }
 
+    /**
+     * 新药崖（用户建筑 47×37×40）：嵌进地形以后，崖脚、采药人、买家、狼的标记格都站得住，从崖脚能爬到花、
+     * 采药人、买家那里；开场时人和狼站在标记上、朝向按标记，并蒂玫瑰开在崖顶那朵铃兰的格上；收场换回铃兰。
+     */
+    @GameTest(maxTicks = TIMEOUT)
+    public void ledgeMarkersStandAndFlowerIsClimbable(GameTestHelper test) {
+        run(test, LEDGE_SITE, MountainScene.Terrain.CLIFF, MountainScene.Lot.GOOD, r -> {
+            var level = r.player().level();
+            var ledge = r.scene.ledge;
+            test.assertTrue(level.getBlockState(ledge.flower()).is(net.minecraft.world.level.block.Blocks.LILY_OF_THE_VALLEY),
+                    "崖顶标记格不是铃兰：" + level.getBlockState(ledge.flower()));
+            for (var spot : java.util.List.of(ledge.foot(), ledge.partner(), ledge.buyer(), ledge.wolf())) {
+                test.assertTrue(PropSites.stands(level, spot), "标记格站不住：" + spot.toShortString());
+            }
+            for (var goal : java.util.List.of(ledge.flower(), ledge.partner(), ledge.buyer(), ledge.wolf())) {
+                test.assertTrue(PropSites.reachable(level, ledge.foot(), goal, HerbLedge.CLIMB_BUDGET),
+                        "从崖脚爬不到 " + goal.toShortString());
+            }
+            var c = r.enter(HerbHarvest.KIND);
+            test.assertTrue(c.getPlant() == ledge.flower().asLong() && c.getSite() == ledge.foot().asLong(),
+                    "开场的花或崖脚不是标记格");
+            test.assertTrue(level.getBlockState(ledge.flower()).is(net.minecraft.world.level.block.Blocks.WITHER_ROSE),
+                    "崖顶没开出并蒂玫瑰");
+            expectAt(test, r.scene.actor(c.getActor()), ledge.partner(), HerbLedge.PARTNER_YAW, "采药人");
+            expectAt(test, r.scene.actor(c.getBuyer()), ledge.buyer(), HerbLedge.BUYER_YAW, "买家");
+            expectAt(test, r.scene.actor(c.getGuardian()), ledge.wolf(), HerbLedge.WOLF_YAW, "狼");
+            r.scene.move(r.scene.feet.west(DISTANT));
+            r.scene.tick();
+            test.assertTrue(!r.scene.road().hasCurrent()
+                    && level.getBlockState(ledge.flower()).is(net.minecraft.world.level.block.Blocks.LILY_OF_THE_VALLEY),
+                    "收场后崖顶没换回铃兰");
+        });
+    }
+
+    private static void expectAt(GameTestHelper test, Mob mob, BlockPos spot, float yaw, String role) {
+        test.assertTrue(mob.blockPosition().equals(spot), role + " 没站在标记上：" + mob.blockPosition() + " 应在 " + spot);
+        test.assertTrue(Math.abs(net.minecraft.util.Mth.wrapDegrees(mob.getYRot() - yaw)) < 1,
+                role + " 朝向不对：" + mob.getYRot());
+    }
+
     @GameTest(maxTicks = TIMEOUT)
     public void solitaryHarvestAmbushWaitsForDescent(GameTestHelper test) {
         run(test, 10, MountainScene.Terrain.CLIFF, MountainScene.Lot.BAD, r -> {
@@ -301,6 +345,7 @@ public final class MountainGameTest {
     public void sharedGoodDividesOneRealBatch(GameTestHelper test) {
         run(test, 4, MountainScene.Terrain.CLIFF, MountainScene.Lot.GOOD, r -> {
             var c = r.enter(HerbHarvest.KIND);
+            r.scene.move(r.scene.actor(c.getActor()).blockPosition());
             r.click(HerbHarvest.SHARE);
             var partner = r.scene.actor(c.getActor());
             test.assertTrue(r.scene.current().getRemaining() == FLOWERS, "刚约分采就先给了药");
@@ -317,6 +362,7 @@ public final class MountainGameTest {
             var c = r.enter(HerbHarvest.KIND);
             var partner = r.scene.actor(c.getActor());
             r.player().getInventory().add(new ItemStack(Items.WITHER_ROSE));
+            r.scene.move(r.scene.actor(c.getActor()).blockPosition());
             r.click(HerbHarvest.SHARE);
             r.scene.pick(c);
             test.assertTrue(count(partner, Items.WITHER_ROSE) == 1 && partner.getTarget() == r.player(),
@@ -348,9 +394,11 @@ public final class MountainGameTest {
         for (int slot = 0; slot < MobInventory.SIZE; slot++) {
             bag.extract(slot, VANILLA_STACK);
         }
+        r.scene.move(buyer.blockPosition());
         r.click(HerbHarvest.INQUIRE);
         r.test.assertTrue(r.scene.current().getStage().equals(MountainEncounters.OPEN), "买家没钱仍报价");
         bag.insert(coin.copy());
+        r.scene.move(buyer.blockPosition());
         r.click(HerbHarvest.INQUIRE);
         r.test.assertTrue(r.scene.current().getRemaining() == FLOWERS && count(buyer, coin.getItem()) == FLOWERS,
                 "询价就转走钱药");

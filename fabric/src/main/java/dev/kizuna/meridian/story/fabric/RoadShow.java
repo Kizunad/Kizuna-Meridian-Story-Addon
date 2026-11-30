@@ -42,18 +42,19 @@ abstract class RoadShow {
         scene.setArrivedAt(level.getGameTime());
         scene.setBanner(kind);
         String id = scene.getActor();
-        if (!venue.place(level, center, kind, id)) {
+        if (!venue.place(level, center, kind, id, player.blockPosition())) {
             return false;
         }
         for (var role : cast()) {
             UUID visit = UUID.randomUUID();
-            var name = Component.translatable(key(role.name()));
+            var name = Component.translatable(key(title(role.name())));
             var form = new HumanoidVisitors.Guest<>(role.type(), role.tier());
             var actor = HumanoidVisitors.arrive(level, spot(level, center, role), visit, name, form);
             if (actor.isEmpty()) {
                 dismiss(player, scene.build());
                 return false;
             }
+            stand(level, center, role, actor.get());
             scene.putCast(role.name(), visit.toString());
             MountainEncounters.mark(player, actor.get());
         }
@@ -77,6 +78,14 @@ abstract class RoadShow {
     }
 
     void opened(ServerPlayer player, RoadsideCase c) { }
+
+    /** 同一种角色有几个时记作 guard、guard_2、guard_3……，名牌都用 guard 那一条。 */
+    static String title(String role) {
+        return role.replaceFirst("_\\d+$", "");
+    }
+
+    /** 角色落脚以后摆朝向；场地另有布局时由它定。 */
+    void stand(ServerLevel level, BlockPos center, Role role, Mob actor) { }
 
     /** 角色的落脚处；场地另有布局时由它定。 */
     BlockPos spot(ServerLevel level, BlockPos center, Role role) {

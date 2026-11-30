@@ -1,7 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
 import com.mojang.serialization.Codec;
-import dev.kizuna.meridian.story.fabric.mixin.GraveTemplateAccessor;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -9,27 +8,38 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 final class RoadVenue extends SavedData {
-    static final BlockPos CRATE = new BlockPos(0, 1, 0);
-    static final BlockPos BANK = new BlockPos(-5, 0, 2);
-    static final BlockPos FORK = new BlockPos(7, 0, 3);
+    /**
+     * 镖车的几处位置，按模板（未转向）相对锚点 {@link #CART_ANCHOR}（车身正中那一列的地面）记；
+     * 世界里的位置用 {@link #at} 按这辆车的转向算。车头朝 -z，车尾朝 +z，劫匪从车尾外围上来。
+     */
+    static final BlockPos CRATE = new BlockPos(1, 3, -1);
+    /** 坡上观望处：车身靠玩家那一侧（模板西侧）外三格。 */
+    static final BlockPos BANK = new BlockPos(-7, 0, 0);
+    /** 路口：车身另一侧（模板东侧）偏车头，失主、镖师在这里会合，悬赏告示也立在这里。 */
+    static final BlockPos FORK = new BlockPos(7, 0, -4);
     static final BlockPos TABLE = new BlockPos(6, 0, 0);
     static final BlockPos POST = new BlockPos(-5, 1, 4);
     static final int PLATFORM = 4;
     static final int APPROACH = 8;
-    private static final int CART_X = 8;
-    private static final int CART_Z = 5;
+    /** 模板里锚点的位置：镖车 9×16×16，车身正中 (4,0,8)。 */
+    static final BlockPos CART_ANCHOR = new BlockPos(4, 0, 8);
+    /** 要平整、留净空的地：车身 9×16 连车尾外劫匪站的那片，共 9×23（模板 x 0–8、z 0–22）。 */
+    private static final int CART_TAIL = 22;
+    private static final String TURN = "@turn";
     private static final int RING_X = 9;
     private static final int RING_Z = 8;
     private static final int CLEARANCE = 3;
@@ -50,7 +60,11 @@ final class RoadVenue extends SavedData {
     }
 
     private boolean reserved(ServerLevel level, BlockPos pos) {
-        String cart = claims.get(key(pos.subtract(CRATE), EscortCart.KIND));
+        String cart = claims.entrySet().stream()
+                .filter(e -> e.getKey().startsWith(EscortCart.KIND + "/") && !e.getKey().endsWith(TURN))
+                .filter(e -> at(BlockPos.of(Long.parseLong(e.getKey().substring(EscortCart.KIND.length() + 1))),
+                        EscortCart.KIND, CRATE).equals(pos))
+                .map(Map.Entry::getValue).findFirst().orElse(null);
         String ring = claims.get(key(pos.subtract(TABLE), VillageRing.KIND));
         // 论剑观武台借出期间，台下那张签桌同样不许旁人翻动。
         String arena = LeitaiSites.get(level).stageWithTable(pos)
@@ -100,16 +114,45 @@ final class RoadVenue extends SavedData {
     }
 
     private static List<StructureBlockInfo> cells(ServerLevel level, String kind) {
-        var template = level.getStructureManager().get(Identifier.fromNamespaceAndPath("meridian_story", kind))
-                .orElseThrow();
-        return ((GraveTemplateAccessor) template).meridianStory$palettes().getFirst().blocks();
+        return PropCells.cells(level, Identifier.fromNamespaceAndPath("meridian_story", kind));
     }
 
-    private static BlockPos corner(BlockPos center, String kind) {
-        if (kind.equals(VillageRing.KIND)) {
-            return center.offset(-RING_X, 0, -RING_Z);
+    /** 镖车按看车的人转向：模板西侧（车身靠观望处那一侧）朝着走来的人。 */
+    static Rotation turn(BlockPos center, BlockPos viewer) {
+        if (viewer == null) {
+            return Rotation.NONE;
         }
-        return center.offset(-CART_X, 0, -CART_Z);
+        int dx = viewer.getX() - center.getX();
+        int dz = viewer.getZ() - center.getZ();
+        Direction toward;
+        if (Math.abs(dx) > Math.abs(dz)) {
+            toward = dx > 0 ? Direction.EAST : Direction.WEST;
+        } else {
+            toward = dz > 0 ? Direction.SOUTH : Direction.NORTH;
+        }
+        return PropCells.facing(Direction.WEST, toward);
+    }
+
+    private Rotation turn(BlockPos center, String kind) {
+        var name = claims.get(key(center, kind) + TURN);
+        return name == null ? Rotation.NONE : Rotation.valueOf(name);
+    }
+
+    /** 已搭的场地里，模板相对锚点的 local 位置在世界里的格子。 */
+    BlockPos at(BlockPos center, String kind, BlockPos local) {
+        return center.offset(local.rotate(turn(center, kind)));
+    }
+
+    /** 模板里朝 local 方向的东西，在这座已搭的场地里朝哪边。 */
+    Direction facing(BlockPos center, String kind, Direction local) {
+        return turn(center, kind).rotate(local);
+    }
+
+    private static BlockPos world(BlockPos center, String kind, Rotation rotation, BlockPos cell) {
+        if (kind.equals(VillageRing.KIND)) {
+            return center.offset(-RING_X, 0, -RING_Z).offset(cell);
+        }
+        return center.offset(cell.subtract(CART_ANCHOR).rotate(rotation));
     }
 
     Optional<BlockPos> nearbyRing(BlockPos approach) {
@@ -121,7 +164,12 @@ final class RoadVenue extends SavedData {
     }
 
     boolean available(ServerLevel level, BlockPos center, String kind) {
-        var start = corner(center, kind);
+        return available(level, center, kind, null);
+    }
+
+    /** viewer 是走来的人站的格，镖车按它转向；擂台不转向。 */
+    boolean available(ServerLevel level, BlockPos center, String kind, BlockPos viewer) {
+        var rotation = kind.equals(VillageRing.KIND) ? Rotation.NONE : turn(center, viewer);
         String owner = claims.get(key(center, kind));
         var arena = arena(level, center, kind);
         if (arena.isPresent()) {
@@ -129,12 +177,11 @@ final class RoadVenue extends SavedData {
         }
         if (owner != null) {
             return owner.isEmpty() && kind.equals(VillageRing.KIND) && cells(level, kind).stream().allMatch(cell -> {
-                var pos = start.offset(cell.pos());
+                var pos = world(center, kind, rotation, cell.pos());
                 return level.isLoaded(pos) && level.getBlockState(pos).equals(cell.state());
             });
         }
-        var end = center.offset(center.getX() - start.getX(), 0, center.getZ() - start.getZ());
-        for (var floor : BlockPos.betweenClosed(start, end)) {
+        for (var floor : ground(center, kind, rotation)) {
             if (!level.isLoaded(floor) || !level.getBlockState(floor.below()).isSolid()) {
                 return false;
             }
@@ -146,23 +193,56 @@ final class RoadVenue extends SavedData {
                 }
             }
         }
-        return cells(level, kind).stream().allMatch(cell -> {
-            var pos = start.offset(cell.pos());
+        return cells(level, kind).stream().filter(cell -> laid(cell, kind)).allMatch(cell -> {
+            var pos = world(center, kind, rotation, cell.pos());
             var state = level.getBlockState(pos);
-            return state.canBeReplaced() && state.getFluidState().isEmpty()
-                    && level.isUnobstructed(cell.state(), pos, CollisionContext.empty());
+            return level.isLoaded(pos) && state.canBeReplaced() && state.getFluidState().isEmpty()
+                    && level.getBlockEntity(pos) == null
+                    && level.isUnobstructed(cell.state().rotate(rotation), pos, CollisionContext.empty());
         });
     }
 
+    /**
+     * 要平地、留三格净空的格子。擂台是模板占地；镖车是车身连车尾外劫匪那片（9×23），
+     * 外加观望处和路口两格，人要站得住。
+     */
+    private static List<BlockPos> ground(BlockPos center, String kind, Rotation rotation) {
+        var floor = new java.util.ArrayList<BlockPos>();
+        if (kind.equals(VillageRing.KIND)) {
+            var start = center.offset(-RING_X, 0, -RING_Z);
+            var end = center.offset(RING_X, 0, RING_Z);
+            BlockPos.betweenClosed(start, end).forEach(pos -> floor.add(pos.immutable()));
+            return floor;
+        }
+        for (int x = 0; x <= 2 * CART_ANCHOR.getX(); x++) {
+            for (int z = 0; z <= CART_TAIL; z++) {
+                floor.add(world(center, kind, rotation, new BlockPos(x, 0, z)));
+            }
+        }
+        floor.add(center.offset(BANK.rotate(rotation)));
+        floor.add(center.offset(FORK.rotate(rotation)));
+        return floor;
+    }
+
     boolean place(ServerLevel level, BlockPos center, String kind, String owner) {
-        if (!available(level, center, kind)) {
+        return place(level, center, kind, owner, null);
+    }
+
+    boolean place(ServerLevel level, BlockPos center, String kind, String owner, BlockPos viewer) {
+        if (!available(level, center, kind, viewer)) {
             return false;
         }
         var key = key(center, kind);
         if (!claims.containsKey(key) && arena(level, center, kind).isEmpty()) {
-            var start = corner(center, kind);
+            var rotation = kind.equals(VillageRing.KIND) ? Rotation.NONE : turn(center, viewer);
+            if (!kind.equals(VillageRing.KIND)) {
+                claims.put(key + TURN, rotation.name());
+            }
             for (var cell : cells(level, kind)) {
-                level.setBlock(start.offset(cell.pos()), cell.state(), Block.UPDATE_CLIENTS);
+                if (laid(cell, kind)) {
+                    PropCells.put(level, world(center, kind, rotation, cell.pos()), cell.state().rotate(rotation),
+                            cell.nbt());
+                }
             }
         }
         claims.put(key, owner);
@@ -181,16 +261,31 @@ final class RoadVenue extends SavedData {
                 arena(level, center, kind).ifPresent(stage -> stage.clearTable(level));
             }
         } else {
-            var start = corner(center, kind);
+            // 只拆还和模板一样的格；容器空了或原样装着车上本来的东西才拆，玩家放进去的不动。
+            // 先整批认出还没动过的格再拆：边拆边认的话，拆掉邻格会让栅栏、墙改了连接，就不认了。
+            var rotation = turn(center, kind);
+            var pristine = new java.util.ArrayList<BlockPos>();
             for (var cell : cells(level, kind)) {
-                var pos = start.offset(cell.pos());
-                if (level.getBlockState(pos).equals(cell.state())
-                        && !(level.getBlockEntity(pos) instanceof Container box && !box.isEmpty())) {
-                    level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+                var pos = world(center, kind, rotation, cell.pos());
+                if (!cell.state().isAir()
+                        && PropCells.pristine(level, pos, cell.state().rotate(rotation), cell.nbt())) {
+                    pristine.add(pos);
                 }
             }
+            for (var pos : pristine) {
+                if (level.getBlockEntity(pos) instanceof Container box) {
+                    box.clearContent();
+                }
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            claims.remove(key + TURN);
         }
         setDirty();
+    }
+
+    /** 擂台照旧连空气格一起落（清掉台面上的草）；镖车只落实格，模板里的空气不动地上的东西。 */
+    private static boolean laid(StructureBlockInfo cell, String kind) {
+        return kind.equals(VillageRing.KIND) || !cell.state().isAir();
     }
 
     private static String key(BlockPos center, String kind) {

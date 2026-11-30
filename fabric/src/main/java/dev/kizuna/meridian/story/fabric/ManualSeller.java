@@ -43,13 +43,22 @@ final class ManualSeller {
     private static final int SILVER_UNITS = 20;
     private static final Identifier SILVER = Identifier.parse("meridian_currency:silver");
     private static final Identifier PURCHASE = Identifier.parse("meridian_story:buy_manual");
+    /** 路边事件给的落点离人几格（FallenCultivator 的 AHEAD）。 */
+    private static final int AHEAD_OF_FEET = 4;
     private final VillageEncounters events;
 
     ManualSeller(VillageEncounters events) {
         this.events = events;
     }
 
-    boolean open(ServerPlayer player, Roadside.Builder road, BlockPos site) {
+    boolean open(ServerPlayer player, Roadside.Builder road, BlockPos ahead) {
+        // 卖书的用兵刃货车摊（变体表里卖杂货兵刃那一座），摊子正面朝着走来的人，摊主离人六格，正好能搭话。
+        var facing = player.getDirection();
+        var site = ahead.relative(facing, MarketStall.SETBACK - AHEAD_OF_FEET);
+        var variant = MarketStall.Variant.pick(MarketStall.Goods.WARES, FallenCultivator.seed(player));
+        if (!MarketStall.fits(player.level(), site, variant, facing.getOpposite())) {
+            return false;
+        }
         var builder = VillageEncounters.start(player, road, site, KIND);
         net.minecraft.world.item.Item item;
         if (builder.getRoll() >= GENUINE) {
@@ -61,7 +70,7 @@ final class ManualSeller {
                 .setHeld(true)
                 .setQuotedUnits(SILVER_UNITS)
                 .build();
-        if (!MarketStall.place(player.level(), site)) {
+        if (!MarketStall.place(player.level(), site, variant, facing.getOpposite())) {
             return false;
         }
         var guest = VillageEncounters.arrive(player, site, c.getActor(), KEY + "actor", EntityTypes.WANDERING_TRADER);
@@ -71,7 +80,7 @@ final class ManualSeller {
         }
         var seller = guest.get();
         VillageEncounters.markStall(seller, site);
-        StoryPoses.tend(seller, MarketStall.counter(site));
+        StoryPoses.tend(seller, MarketStall.counter(player.level(), site));
         var book = book(player, c);
         if (MobInventories.open(seller).insert(book) != 1 || !events.open(player, road, c)) {
             seller.discard();

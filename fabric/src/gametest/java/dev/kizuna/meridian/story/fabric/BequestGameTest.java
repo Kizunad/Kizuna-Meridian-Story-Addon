@@ -27,7 +27,9 @@ public final class BequestGameTest {
     private static final int OPENED_LANE = 7;
     private static final int WALK_LANE = 8;
     private static final int SLOPE_LANE = 9;
-    private static final int SEARCH_RADIUS = 20;
+    private static final int SEAT_LANE = 10;
+    private static final int EARLY_LANE = 11;
+    private static final int LEGACY_LANE = 12;
     private static final String ENV = "meridian_story_test:bequest";
 
     private record Run(GameTestHelper test, BequestScene s) {
@@ -66,14 +68,13 @@ public final class BequestGameTest {
         run(test, SITE_LANE, r -> {
             var s = r.s;
             var level = s.player.level();
-            var plug = s.site.mouth().south();
-            level.setBlockAndUpdate(plug, Blocks.GOLD_BLOCK.defaultBlockState());
-            r.expect(!s.place() && level.getBlockState(plug).is(Blocks.GOLD_BLOCK), "覆盖了改建");
-            level.setBlockAndUpdate(plug, Blocks.AIR.defaultBlockState());
             r.expect(s.place() && s.site.walkable(level), "洞口与石榻不通");
-            level.setBlockAndUpdate(plug, Blocks.GOLD_BLOCK.defaultBlockState());
-            r.expect(!s.meet(), "堵洞仍开场");
-            level.setBlockAndUpdate(plug, Blocks.AIR.defaultBlockState());
+            // 新洞口是一片敞开的山坳，堵不住；把榻边那格（人站着说话、弟子来认人的地方）砌死：到不了榻边就不开场。
+            var plug = java.util.List.of(s.site.bedside(), s.site.bedside().above());
+            s.move(s.site.bedside().east());
+            plug.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.GOLD_BLOCK.defaultBlockState()));
+            r.expect(!s.site.walkable(level) && !s.meet(), "堵洞仍开场");
+            plug.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
             level.setBlockAndUpdate(s.bell, Blocks.AIR.defaultBlockState());
 
             r.expect(!s.meet(), "无村口仍开场");
@@ -172,7 +173,7 @@ public final class BequestGameTest {
             s.move(s.bell);
             s.advance(left.getReturnAt());
             r.expect(!s.history(c.getActor()).getBequest().getWitnessedNote(), "在村口就归咎");
-            s.move(s.site.at(MountainRetreats.ELDER).east());
+            s.move(s.site.bedside());
             s.events.bequest.promise.tick(s.player, s.view());
             r.expect(s.history(c.getActor()).getReturnParty().equals(LastRequest.ACCUSER), "弟子重访未归咎");
         });
@@ -230,7 +231,7 @@ public final class BequestGameTest {
                     var s = scene[0];
                     test.assertTrue(s.place(), "不能登记山洞");
                     s.advance(LoneStarRoad.REST);
-                    s.move(s.site.at(MountainRetreats.ELDER).east());
+                    s.move(s.site.bedside());
                     s.clock();
                     tracker.tick(player, s.view());
                     test.assertTrue(!s.current().hasBequest(), "原地开场");
@@ -238,7 +239,7 @@ public final class BequestGameTest {
                     try (owner) {
                         var s = scene[0];
                         s.clock();
-                        s.move(s.site.at(MountainRetreats.ELDER).east(2));
+                        s.move(s.site.bedside().east());
                         player.awardStat(net.minecraft.stats.Stats.WALK_ONE_CM, LoneStarRoad.CM);
                         tracker.tick(player, s.view());
                         test.assertTrue(s.current().hasBequest(), "未选出身徒步入洞未见老人");
@@ -246,8 +247,9 @@ public final class BequestGameTest {
                 }).thenSucceed();
     }
 
+    /** 附近没有山洞时就地起一座第二版：嵌进地形、登记、可走，榻边挂着空展示框。 */
     @GameTest(maxTicks = TIMEOUT, environment = ENV)
-    public void nearbySlopeRegistersAllFourEntrances(GameTestHelper test) {
+    public void searchRaisesSecondCaveNearby(GameTestHelper test) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var player = owner.player();
         test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
@@ -255,17 +257,142 @@ public final class BequestGameTest {
                     try (owner) {
                         var level = player.level();
                         var retreats = MountainRetreats.get(level);
-                        for (var facing : net.minecraft.world.level.block.Rotation.values()) {
-                            var column = REGION.east((SLOPE_LANE + facing.ordinal()) * SPACING);
-                            var s = new BequestScene(player, column, facing);
-                            s.move(s.site.mouth().west(SEARCH_RADIUS));
-                            retreats.search(player);
-                            var registered = retreats.site(s.site.mouth().asLong());
-                            test.assertTrue(registered != null && registered.direction() == facing
-                                    && registered.walkable(level), "坡脚未登记可走的洞室 " + facing);
-                        }
+                        var s = new BequestScene(player, REGION.east(SLOPE_LANE * SPACING));
+                        s.move(s.bell.west());
+                        retreats.search(player);
+                        var site = retreats.nearby(player.blockPosition());
+                        test.assertTrue(site.isPresent() && site.get().version() == MountainRetreats.VERSION
+                                && site.get().walkable(level), "附近没起出可走的山洞");
+                        var frame = MountainRetreats.frame(level, site.get());
+                        test.assertTrue(frame.isPresent() && frame.get().getItem().isEmpty(), "榻边没挂空展示框");
                     }
                 }).thenSucceed();
+    }
+
+    /**
+     * 新洞的老人坐在石榻上、面朝洞口；这一案的青玉佩在榻边展示框里，老人身上不另揣一枚。
+     * 玩家挤到他身上也推不走；存档往返以后还坐着，框里还是同一案的那一枚，不会多出第二枚。
+     */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void elderSitsOnBedAndFramedJadeIsTheOnlyOne(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var player = owner.player();
+        var scene = new BequestScene[1];
+        var opened = new RoadsideCase[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
+                .thenExecute(() -> scene[0] = new BequestScene(player, REGION.east(SEAT_LANE * SPACING)))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].gate(), "等村口登记"))
+                .thenExecute(() -> {
+                    var r = new Run(test, scene[0]);
+                    var s = r.s;
+                    var level = player.level();
+                    var c = r.open(0);
+                    opened[0] = c;
+                    var elder = LastRequest.elder(player, c).orElseThrow();
+                    seated(r, elder);
+                    var jade = Gift.JADE.stack(c);
+                    r.expect(jade.is(GraveItems.OLD_JADE), "玉佩还是绿宝石");
+                    r.expect(MountainRetreats.framed(level, s.site, jade), "这一案的玉佩不在榻边框里");
+                    r.expect(!BequestGoods.carries(elder, jade), "框里有了，老人身上又揣了一枚");
+                    r.expect(!MountainRetreats.hangJade(level, s.site, jade), "框里有玉还能再挂一枚");
+                    MountainRetreats.get(level).register(level, s.origin);
+                    var frames = level.getEntitiesOfClass(net.minecraft.world.entity.decoration.ItemFrame.class,
+                            new net.minecraft.world.phys.AABB(s.site.at(MountainRetreats.FRAME)).inflate(1));
+                    r.expect(frames.size() == 1, "重登记多挂了展示框：" + frames.size());
+                    var frame = MountainRetreats.frame(level, s.site).orElseThrow();
+                    var copy = (net.minecraft.world.entity.decoration.ItemFrame) reload(level, frame);
+                    r.expect(BequestGoods.same(copy.getItem(), jade) && copy.getPos().equals(frame.getPos()),
+                            "存档往返后框里不是同一案的玉佩");
+                    seated(r, (net.minecraft.world.entity.Mob) reload(level, elder));
+                    // 玩家走近、挤到他身上。
+                    s.move(s.site.elder());
+                }).thenIdle(LoneStarRoad.SECOND * 2).thenExecute(() -> {
+                    try (owner) {
+                        var r = new Run(test, scene[0]);
+                        seated(r, LastRequest.elder(player, opened[0]).orElseThrow());
+                    }
+                }).thenSucceed();
+    }
+
+    /** 没跟老人说话先把框里的玉佩摘下：先拿着，老人开口时认下，照常受功交佩；框留空不补。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void jadeTakenBeforeTalkingIsStillTheCaseJade(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var player = owner.player();
+        var scene = new BequestScene[1];
+        var original = new RoadsideCase[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
+                .thenExecute(() -> scene[0] = new BequestScene(player, REGION.east(EARLY_LANE * SPACING)))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].gate(), "等村口登记"))
+                .thenExecute(() -> {
+                    var r = new Run(test, scene[0]);
+                    var s = r.s;
+                    var level = player.level();
+                    var c = r.open(BAD);
+                    original[0] = c;
+                    var frame = MountainRetreats.frame(level, s.site).orElseThrow();
+                    var taken = frame.getItem().copy();
+                    frame.setItem(net.minecraft.world.item.ItemStack.EMPTY);
+                    player.getInventory().add(taken);
+                    r.expect(LastRequest.eligible(player, c), "先摘下玉佩就不让受功了");
+                    r.expect(s.choose(c, LastRequest.ACCEPT), "先摘下玉佩不能应下");
+                }).thenWaitUntil(() -> test.assertTrue(scene[0].view().progress().getRoadside()
+                        .containsMountainHistory(original[0].getActor()), "等传功收场"))
+                .thenExecute(() -> {
+                    try (owner) {
+                        var r = new Run(test, scene[0]);
+                        var s = r.s;
+                        var paid = s.history(original[0].getActor());
+                        var jade = Gift.JADE.stack(paid);
+                        r.expect(BequestGoods.slot(player, jade) >= 0 && BequestPromise.owed(paid), "先摘的那枚没认作本案的佩");
+                        r.expect(player.getInventory().countItem(GraveItems.OLD_JADE) == 1, "多出了第二枚玉佩");
+                        var frame = MountainRetreats.frame(player.level(), s.site).orElseThrow();
+                        r.expect(frame.getItem().isEmpty(), "框里补了一枚");
+                    }
+                }).thenSucceed();
+    }
+
+    /** 老档拿到的绿宝石玉佩：认出是这一案的，换成青玉佩，案号序号照旧。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void legacyEmeraldJadeIsRecognisedAndUpgraded(GameTestHelper test) {
+        run(test, LEGACY_LANE, r -> {
+            var s = r.s;
+            var c = r.open(0);
+            var jade = Gift.JADE.stack(c);
+            var emerald = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD);
+            emerald.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    jade.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA));
+            emerald.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                    jade.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME));
+            s.player.getInventory().add(emerald);
+            int slot = BequestGoods.slot(s.player, jade);
+            r.expect(slot >= 0 && net.minecraft.world.item.ItemStack.isSameItemSameComponents(
+                    s.player.getInventory().getItem(slot), jade), "老档绿宝石玉佩没认出或没换成青玉佩");
+            r.expect(s.player.getInventory().countItem(net.minecraft.world.item.Items.EMERALD) == 0, "绿宝石还留着");
+            var plain = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD);
+            r.expect(!BequestGoods.same(plain, jade), "普通绿宝石也认作玉佩");
+        });
+    }
+
+    private static void seated(Run r, net.minecraft.world.entity.Mob elder) {
+        var seat = net.minecraft.world.phys.Vec3.atBottomCenterOf(r.s.site.elder());
+        r.expect(elder.position().horizontalDistance() > 0 && elder.position().subtract(seat).horizontalDistance() < 0.3
+                && Math.abs(elder.getY() - seat.y) < 0.2, "老人没在石榻上：" + elder.position() + " 应在 " + seat);
+        r.expect(elder.entityTags().contains(StoryPoses.PREFIX + StoryPoses.CAMPFIRE), "老人没坐着");
+        r.expect(Math.abs(net.minecraft.util.Mth.wrapDegrees(elder.getYRot() - MountainRetreats.ELDER_YAW)) < 1,
+                "老人没朝洞口：" + elder.getYRot());
+        r.expect(elder.isNoAi(), "老人会自己走开");
+    }
+
+    private static net.minecraft.world.entity.Entity reload(net.minecraft.server.level.ServerLevel level,
+                                                          net.minecraft.world.entity.Entity entity) {
+        var reporter = net.minecraft.util.ProblemReporter.DISCARDING;
+        var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(reporter, level.registryAccess());
+        entity.saveWithoutId(out);
+        var in = net.minecraft.world.level.storage.TagValueInput.create(reporter, level.registryAccess(),
+                out.buildResult());
+        return net.minecraft.world.entity.EntityType.create(entity.getType(), in, level,
+                net.minecraft.world.entity.EntitySpawnReason.LOAD).orElseThrow();
     }
 
     private static void strike(Run r, int roll, String ending) {

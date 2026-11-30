@@ -18,6 +18,7 @@
       "dev.kizuna.meridian.story.fabric.FallenGameTest",
       "dev.kizuna.meridian.story.fabric.FateGameTest",
       "dev.kizuna.meridian.story.fabric.MarketRoadGameTest",
+      "dev.kizuna.meridian.story.fabric.MarketStallGameTest",
       "dev.kizuna.meridian.story.fabric.MountainGameTest",
       "dev.kizuna.meridian.story.fabric.VenueGameTest",
       "dev.kizuna.meridian.story.fabric.WuxiaGameTest",

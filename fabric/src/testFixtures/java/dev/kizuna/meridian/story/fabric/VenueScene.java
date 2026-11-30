@@ -16,7 +16,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 final class VenueScene {
     static final int GOOD = 15;
     static final int BAD = 90;
-    private static final int WIDTH = 12;
+    private static final int WIDTH = 16;
     private static final int LIFT = 4;
     private final StoryStore store = new StoryStore();
     final MountainEncounters events = new MountainEncounters(store);
@@ -118,11 +118,20 @@ final class VenueScene {
         AttackEntityCallback.EVENT.invoker().interact(player, player.level(), InteractionHand.MAIN_HAND, actor, null);
     }
 
+    /** 让 first、second 两种角色退出战圈；同一种有几个（guard、guard_2……）的一起退。 */
     void retreat(RoadsideCase c, String first, String second) {
         var away = center.east(MountainEncounters.AWAY);
-        role(c, first).snapTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(away));
-        role(c, second).snapTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(away.south()));
+        int[] row = {0};
+        c.getCastMap().keySet().stream().sorted()
+                .filter(name -> RoadShow.title(name).equals(first) || RoadShow.title(name).equals(second))
+                .forEach(name -> role(c, name).snapTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(
+                        away.south(row[0]++))));
         tick();
+    }
+
+    /** 已搭的镖车上，模板相对锚点的 local 位置在世界里的格子。 */
+    BlockPos at(BlockPos local) {
+        return EscortCart.at(player.level(), center, local);
     }
 
     boolean click(RoadsideCase c, int choice) {

@@ -50,6 +50,14 @@ final class EmbeddedTemplate {
             Blocks.BAMBOO_SAPLING, Blocks.SWEET_BERRY_BUSH, Blocks.PUMPKIN, Blocks.MELON, Blocks.COCOA,
             Blocks.MOSS_CARPET, Blocks.PALE_HANGING_MOSS, Blocks.MUSHROOM_STEM);
     private static final Map<StructureTemplate, EmbeddedTemplate> CACHE = new WeakHashMap<>();
+    /**
+     * 立在地上的模板（药崖、传功山洞）：原作是在平地上从地面往上搭的，四边是直上直下的崖壁。
+     * 山脚那一层对齐天然地面，坡脚从地面高度往外接（不从崖顶线往下接，否则崖边要填几十格）；
+     * 有悬空部分（崖檐、洞顶外挑）的列不往上填土，檐下照原作留空，地面以上、檐底以下当作山体里面的空气落下去。
+     * 剑冢、古庙是嵌坡的山体，照旧。
+     */
+    private static final Set<Identifier> OVERHANGS = Set.of(Identifier.parse("meridian_story:herb_ledge"),
+            Identifier.parse("meridian_story:heritage_cave"));
 
     final int width;
     final int height;
@@ -58,6 +66,7 @@ final class EmbeddedTemplate {
     private final int[] bottom;
     private final List<StructureBlockInfo> cells;
     private final List<Column> columns;
+    private final boolean standing;
 
     /** 选址结果：要么是一块可整的地，要么是不宜的原因。 */
     sealed interface Survey permits Plot, Unfit { }
@@ -75,6 +84,11 @@ final class EmbeddedTemplate {
     }
 
     private EmbeddedTemplate(StructureTemplate template) {
+        this(template, false /* overhang */);
+    }
+
+    private EmbeddedTemplate(StructureTemplate template, boolean overhang) {
+        standing = overhang;
         var size = template.getSize();
         width = size.getX();
         height = size.getY();
@@ -91,6 +105,13 @@ final class EmbeddedTemplate {
                 bottom[index] = Math.min(bottom[index], cell.pos().getY());
             }
         }
+        if (overhang) {
+            for (int index = 0; index < bottom.length; index++) {
+                if (top[index] != OUTSIDE) {
+                    bottom[index] = 0;
+                }
+            }
+        }
         // 只落实心格和山体里面的空气格（墓室、门洞、殿内），山顶以上和占地外的空气由整地处理。
         cells = all.stream().filter(cell -> !cell.state().isAir() || inner(cell.pos()))
                 .sorted(Comparator.comparingInt(cell -> cell.pos().getY())).toList();
@@ -99,7 +120,8 @@ final class EmbeddedTemplate {
 
     static EmbeddedTemplate of(ServerLevel level, Identifier id) {
         var template = level.getStructureManager().get(id).orElseThrow();
-        return CACHE.computeIfAbsent(template, EmbeddedTemplate::new);
+        boolean overhang = OVERHANGS.contains(id);
+        return CACHE.computeIfAbsent(template, key -> new EmbeddedTemplate(key, overhang));
     }
 
     List<StructureBlockInfo> cells() {
@@ -151,7 +173,7 @@ final class EmbeddedTemplate {
                     }
                 }
                 if (distance <= SKIRT) {
-                    skirt.add(new Column(x, z, distance, rim));
+                    skirt.add(new Column(x, z, distance, standing ? 0 : rim));
                 }
             }
         }
@@ -187,7 +209,7 @@ final class EmbeddedTemplate {
         var rims = new ArrayList<Integer>();
         for (var column : columns) {
             if (column.footprint() && rim(column)) {
-                rims.add(ground(level, west + column.x(), north + column.z()) - column.rim());
+                rims.add(ground(level, west + column.x(), north + column.z()) - (standing ? 0 : column.rim()));
             }
         }
         rims.sort(Integer::compare);

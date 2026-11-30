@@ -108,8 +108,11 @@ public final class BequestClientTest implements ClientModInitializer {
             throw new IllegalStateException("取景老人或学生没有受功资格");
         }
         caseId = c.getActor();
-        var bedside = scene.site.at(MountainRetreats.ELDER);
-        scene.move(bedside.north(CAMERA).east());
+        // 新洞：老人坐在石榻上朝东；从洞里往东几格、高一格回望石榻和榻边的展示框。
+        var bedside = scene.site.elder();
+        scene.move(bedside.east(CAMERA).above());
+        scene.player.getAbilities().flying = true;
+        scene.player.onUpdateAbilities();
         frame(bedside);
         return Stage.OPENING;
     }

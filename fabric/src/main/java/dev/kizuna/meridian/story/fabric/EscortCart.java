@@ -9,6 +9,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -42,13 +44,27 @@ final class EscortCart extends RoadShow {
     private static final int ROUT = 2;
     private static final int START_DELAY = 80;
     private static final int FORK_REACH = 3;
-    private static final List<String> DEFENDERS = List.of("patron", "guard");
-    private static final List<String> RAIDERS = List.of("chief", "bandit");
-    private static final List<Role> CAST = List.of(
-            new Role("patron", new BlockPos(2, 0, 0), EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI),
-            new Role("guard", new BlockPos(2, 0, 2), EntityTypes.VILLAGER, HumanoidTier.WANDERING_QI),
-            new Role("chief", new BlockPos(-2, 0, -1), EntityTypes.VINDICATOR, HumanoidTier.WANDERING_QI),
-            new Role("bandit", new BlockPos(-2, 0, 1), EntityTypes.PILLAGER, HumanoidTier.MORTAL));
+    /**
+     * 站位按用户在镖车模板上摆的标记（handoff/props-markers-20261130/markers.md），相对车身正中
+     * {@link RoadVenue#CART_ANCHOR} 记：镖主站在车上货箱南边，四名镖师守车四角，劫匪头和六个劫匪从车尾外围上来。
+     */
+    static final List<Role> CAST = List.of(
+            new Role("patron", new BlockPos(1, 3, 0), EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI),
+            new Role("guard", new BlockPos(4, 0, 6), EntityTypes.VILLAGER, HumanoidTier.WANDERING_QI),
+            new Role("guard_2", new BlockPos(4, 0, -4), EntityTypes.VILLAGER, HumanoidTier.WANDERING_QI),
+            new Role("guard_3", new BlockPos(-4, 0, -5), EntityTypes.VILLAGER, HumanoidTier.WANDERING_QI),
+            new Role("guard_4", new BlockPos(-4, 0, 6), EntityTypes.VILLAGER, HumanoidTier.WANDERING_QI),
+            new Role("chief", new BlockPos(0, 0, 14), EntityTypes.VINDICATOR, HumanoidTier.WANDERING_QI),
+            new Role("bandit", new BlockPos(-3, 0, 11), EntityTypes.PILLAGER, HumanoidTier.MORTAL),
+            new Role("bandit_2", new BlockPos(-2, 0, 12), EntityTypes.PILLAGER, HumanoidTier.MORTAL),
+            new Role("bandit_3", new BlockPos(-1, 0, 11), EntityTypes.PILLAGER, HumanoidTier.MORTAL),
+            new Role("bandit_4", new BlockPos(0, 0, 12), EntityTypes.PILLAGER, HumanoidTier.MORTAL),
+            new Role("bandit_5", new BlockPos(1, 0, 11), EntityTypes.PILLAGER, HumanoidTier.MORTAL),
+            new Role("bandit_6", new BlockPos(2, 0, 12), EntityTypes.PILLAGER, HumanoidTier.MORTAL));
+    private static final List<String> DEFENDERS = CAST.stream().map(Role::name)
+            .filter(name -> name.equals("patron") || title(name).equals("guard")).toList();
+    private static final List<String> RAIDERS = CAST.stream().map(Role::name)
+            .filter(name -> name.equals("chief") || title(name).equals("bandit")).toList();
 
     EscortCart(MountainEncounters events) {
         super(events, KIND);
@@ -57,6 +73,25 @@ final class EscortCart extends RoadShow {
     @Override
     List<Role> cast() {
         return CAST;
+    }
+
+    @Override
+    BlockPos spot(ServerLevel level, BlockPos center, Role role) {
+        return RoadVenue.get(level).at(center, KIND, role.offset());
+    }
+
+    /** 镖主、镖师朝车尾（模板南面）望着劫匪来的方向；劫匪朝车头（北面）对着车。 */
+    @Override
+    void stand(ServerLevel level, BlockPos center, Role role, Mob actor) {
+        var local = RAIDERS.contains(role.name()) ? Direction.NORTH : Direction.SOUTH;
+        float yaw = RoadVenue.get(level).facing(center, KIND, local).toYRot();
+        actor.setYRot(yaw);
+        actor.setYHeadRot(yaw);
+        actor.setYBodyRot(yaw);
+    }
+
+    static BlockPos at(ServerLevel level, BlockPos center, BlockPos local) {
+        return RoadVenue.get(level).at(center, KIND, local);
     }
 
     boolean escort(ServerPlayer player, Roadside drawn, BlockPos center) {
@@ -73,10 +108,10 @@ final class EscortCart extends RoadShow {
                 .build();
         var level = player.level();
         var venue = RoadVenue.get(level);
-        if (!venue.place(level, center, KIND, c.getActor())) {
+        if (!venue.place(level, center, KIND, c.getActor(), player.blockPosition())) {
             return false;
         }
-        var guest = HumanoidVisitors.arrive(level, center.offset(RoadVenue.BANK), visit,
+        var guest = HumanoidVisitors.arrive(level, at(level, center, RoadVenue.BANK), visit,
                 Component.translatable(key("guard")));
         if (guest.isEmpty() || !events.open(player, drawn, c, favor)) {
             HumanoidVisitors.depart(level, visit);
@@ -97,7 +132,7 @@ final class EscortCart extends RoadShow {
         var mob = guard.get();
         mob.setNoAi(false /* noAi */);
         mob.getNavigation().moveTo(player, 1);
-        var fork = site(c).offset(RoadVenue.FORK);
+        var fork = at(player.level(), site(c), RoadVenue.FORK);
         if (player.blockPosition().distSqr(fork) <= FORK_REACH * FORK_REACH && MountainEncounters.near(player, mob)) {
             end(player, c, "fork");
         }
@@ -114,7 +149,7 @@ final class EscortCart extends RoadShow {
 
     @Override
     void opened(ServerPlayer player, RoadsideCase c) {
-        if (player.level().getBlockEntity(site(c).offset(RoadVenue.CRATE)) instanceof Container box) {
+        if (player.level().getBlockEntity(at(player.level(), site(c), RoadVenue.CRATE)) instanceof Container box) {
             box.setItem(0, crate(c));
             box.setChanged();
         }
@@ -142,7 +177,8 @@ final class EscortCart extends RoadShow {
     }
 
     private static boolean onBank(ServerPlayer player, RoadsideCase c) {
-        return player.blockPosition().distSqr(site(c).offset(RoadVenue.BANK)) <= BANK_RADIUS * BANK_RADIUS;
+        var bank = at(player.level(), site(c), RoadVenue.BANK);
+        return player.blockPosition().distSqr(bank) <= BANK_RADIUS * BANK_RADIUS;
     }
 
     private static boolean matchingBill(ServerPlayer player, RoadsideCase c) {
@@ -257,7 +293,7 @@ final class EscortCart extends RoadShow {
                     .setWarrants(WARRANTS)
                     .setReturnParty(WARRANT)
                     .build();
-            var pos = site(c).offset(RoadVenue.FORK);
+            var pos = at(player.level(), site(c), RoadVenue.FORK);
             if (player.level().getBlockState(pos).canBeReplaced() && player.level().setBlockAndUpdate(pos,
                     Blocks.OAK_SIGN.defaultBlockState())
                     && player.level().getBlockEntity(pos) instanceof SignBlockEntity sign) {
@@ -285,7 +321,7 @@ final class EscortCart extends RoadShow {
             return;
         }
         UUID visit = UUID.randomUUID();
-        var owner = HumanoidVisitors.arrive(player.level(), site(won).offset(RoadVenue.FORK), visit,
+        var owner = HumanoidVisitors.arrive(player.level(), at(player.level(), site(won), RoadVenue.FORK), visit,
                 Component.translatable(key("owner")));
         if (owner.isPresent()) {
             MountainEncounters.mark(player, owner.get());
@@ -310,13 +346,14 @@ final class EscortCart extends RoadShow {
     }
 
     private boolean hasCargo(ServerPlayer player, RoadsideCase c) {
-        return player.level().getBlockEntity(site(c).offset(RoadVenue.CRATE)) instanceof Container box
+        return player.level().getBlockEntity(at(player.level(), site(c), RoadVenue.CRATE)) instanceof Container box
                 && ItemStack.isSameItemSameComponents(crate(c), box.getItem(0));
     }
 
     private boolean deliver(ServerPlayer player, RoadsideCase c, String holder, String ending) {
-        if (!c.getCrateHolder().isEmpty() || !(player.level().getBlockEntity(site(c).offset(RoadVenue.CRATE))
-                instanceof Container box) || !ItemStack.isSameItemSameComponents(crate(c), box.getItem(0))) {
+        var spot = at(player.level(), site(c), RoadVenue.CRATE);
+        if (!c.getCrateHolder().isEmpty() || !(player.level().getBlockEntity(spot) instanceof Container box)
+                || !ItemStack.isSameItemSameComponents(crate(c), box.getItem(0))) {
             end(player, c, "withdraw");
             return false;
         }

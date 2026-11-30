@@ -46,6 +46,8 @@ final class LastRequest {
     private static final int NOTES = 60;
     private static final int LOOT = 50;
     private static final int CHEST_DAMAGE = 4;
+    /** 洞口到村口的寻路预算：新洞在山腰，下山要绕。 */
+    private static final int GATE_BUDGET = 4096;
     private final MountainEncounters events;
     private final Set<UUID> receiving = new HashSet<>();
     final BequestPromise promise;
@@ -117,12 +119,12 @@ final class LastRequest {
             return false;
         }
         var site = nearby.get();
-        if (!site.caseId().isEmpty() || !site.at(MountainRetreats.ELDER).closerThan(feet, MountainEncounters.REACH)
+        if (!site.caseId().isEmpty() || !site.elder().closerThan(feet, MountainEncounters.REACH)
                 || !site.walkable(level)) {
             return false;
         }
         return FateSites.gate(player).flatMap(gate -> FateSites.feet(level, gate))
-                .filter(gate -> MountainRetreats.reachable(level, site.mouth(), gate))
+                .filter(gate -> PropSites.reachable(level, site.mouth(), gate, GATE_BUDGET))
                 .map(gate -> open(player, view, site, gate)).orElse(false);
     }
 
@@ -140,22 +142,32 @@ final class LastRequest {
         var elderId = UUID.fromString(c.getActor());
         var discipleId = UUID.fromString(c.getDisciple());
         var form = new HumanoidVisitors.Guest<>(EntityTypes.VILLAGER, HumanoidTier.TRUE_QI);
-        var elder = HumanoidVisitors.arrive(level, site.at(MountainRetreats.ELDER), elderId, text("elder"), form);
+        // 新版山洞：老人先在榻边落脚（石榻上铺着地毯，落不了脚），再坐上榻、面朝洞口。
+        var elder = HumanoidVisitors.arrive(level, site.bedside(), elderId, text("elder"), form);
         if (elder.isEmpty()) {
             return false;
         }
         var host = elder.get();
         var disciple = HumanoidVisitors.arrive(level, gate, discipleId, text("disciple"));
-        if (disciple.isEmpty() || !BequestGoods.stock(host, c) || !events.open(player, road, c)) {
+        // 这一案的玉佩放进榻边的展示框；框不在或被占了，照旧揣在老人身上。
+        boolean framed = MountainRetreats.hangJade(level, site, Gift.JADE.stack(c));
+        if (disciple.isEmpty() || !BequestGoods.stock(host, c, !framed) || !events.open(player, road, c)) {
+            if (framed) {
+                MountainRetreats.takeJade(level, site, Gift.JADE.stack(c));
+            }
             HumanoidVisitors.depart(level, elderId);
             HumanoidVisitors.depart(level, discipleId);
             return false;
         }
         host.addTag(TAG);
-        host.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
-                net.minecraft.world.phys.Vec3.atCenterOf(site.mouth().above()));
-        host.setYHeadRot(host.getYRot());
-        host.setYBodyRot(host.getYRot());
+        if (site.legacy()) {
+            host.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    net.minecraft.world.phys.Vec3.atCenterOf(site.mouth().above()));
+            host.setYHeadRot(host.getYRot());
+            host.setYBodyRot(host.getYRot());
+        } else {
+            StoryPoses.sit(host, net.minecraft.world.phys.Vec3.atBottomCenterOf(site.elder()), MountainRetreats.ELDER_YAW);
+        }
         disciple.get().addTag(TAG);
         MountainRetreats.get(level).assign(site, c.getActor());
         offer(player, c);
@@ -168,9 +180,16 @@ final class LastRequest {
 
     static boolean eligible(ServerPlayer player, RoadsideCase c) {
         var operation = UUID.fromString(c.getActor());
+        return jadeAtHand(player, c) && HumanInheritance.preview(player, operation, new HumanoidDonations(operation)).isPresent();
+    }
+
+    /** 这一案的玉佩还在：老人身上、榻边框里，或者已经在玩家手里（没说话先摘下来的，先拿着，等老人开口再认）。 */
+    static boolean jadeAtHand(ServerPlayer player, RoadsideCase c) {
         var jade = Gift.JADE.stack(c);
+        var site = MountainRetreats.get(player.level()).site(c.getSite());
         return elder(player, c).filter(actor -> BequestGoods.carries(actor, jade)).isPresent()
-                && HumanInheritance.preview(player, operation, new HumanoidDonations(operation)).isPresent();
+                || site != null && MountainRetreats.framed(player.level(), site, jade)
+                || BequestGoods.slot(player, jade) >= 0;
     }
 
     void offer(ServerPlayer player, RoadsideCase c) {
@@ -178,6 +197,9 @@ final class LastRequest {
             return;
         }
         StoryChat.narrate(player, KEY + "opening");
+        if (BequestGoods.slot(player, Gift.JADE.stack(c)) >= 0) {
+            StoryChat.narrate(player, KEY + "taken");
+        }
         var choices = Component.empty();
         if (eligible(player, c)) {
             var gate = BlockPos.of(c.getBequest().getGate());
@@ -245,7 +267,8 @@ final class LastRequest {
     private void handOver(ServerPlayer player, RoadsideCase c) {
         var jade = Gift.JADE.stack(c);
         var elder = elder(player, c).filter(actor -> MountainEncounters.near(player, actor));
-        if (BequestGoods.slot(player, jade) < 0 && (elder.isEmpty() || !BequestGoods.give(player, elder.get(), jade))) {
+        if (BequestGoods.slot(player, jade) < 0 && !fromFrame(player, c, jade)
+                && (elder.isEmpty() || !BequestGoods.give(player, elder.get(), jade))) {
             return;
         }
         String ending = "accepted";
@@ -255,6 +278,22 @@ final class LastRequest {
             party = ENEMY;
         }
         events.end(player, c, ending, party, 0);
+    }
+
+    /** 老人叫玩家把榻边框里那枚取下来带走：框留空。 */
+    private static boolean fromFrame(ServerPlayer player, RoadsideCase c, net.minecraft.world.item.ItemStack jade) {
+        var level = player.level();
+        var site = MountainRetreats.get(level).site(c.getSite());
+        int vacant = player.getInventory().getFreeSlot();
+        if (site == null || vacant < 0 || !MountainRetreats.framed(level, site, jade)) {
+            return false;
+        }
+        var taken = MountainRetreats.takeJade(level, site, jade);
+        if (taken.isEmpty()) {
+            return false;
+        }
+        player.getInventory().setItem(vacant, BequestGoods.upgrade(taken));
+        return true;
     }
 
     boolean tick(ServerPlayer player, RoadsideCase c) {
@@ -286,7 +325,7 @@ final class LastRequest {
         }
         var site = MountainRetreats.get(player.level()).site(c.getSite());
         if (site != null) {
-            note.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(site.at(MountainRetreats.TABLE).above()));
+            note.setPos(net.minecraft.world.phys.Vec3.atBottomCenterOf(site.notes()));
             note.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         }
         note.setNeverPickUp();
@@ -327,6 +366,11 @@ final class LastRequest {
     static void retire(ServerPlayer player, RoadsideCase c) {
         var level = player.level().getServer().overworld();
         var sites = MountainRetreats.get(level);
+        // 剧情收场：框里若还挂着这一案的玉佩，跟着老人一起走，框留空，不补。
+        var site = sites.site(c.getSite());
+        if (site != null) {
+            MountainRetreats.takeJade(level, site, Gift.JADE.stack(c));
+        }
         sites.depart(level, UUID.fromString(c.getActor()));
         if (c.getBequest().getDue() == 0 && !c.getEnding().equals("notes_left")) {
             sites.depart(level, UUID.fromString(c.getDisciple()));
