@@ -8,6 +8,7 @@
   "entrypoints": {
     "fabric-client-gametest": [
       "dev.kizuna.meridian.story.fabric.client.YunxiRecording",
+      "dev.kizuna.meridian.story.fabric.client.FightVfxRecording",
       "dev.kizuna.meridian.story.fabric.NpcPoseRecording",
       "dev.kizuna.meridian.story.fabric.NpcSkinRecording",
       "dev.kizuna.meridian.story.fabric.WeaponReachRecording",

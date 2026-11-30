@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric.client.mixin;
 
+import dev.kizuna.meridian.story.fabric.client.FightVfxRecording;
 import dev.kizuna.meridian.story.fabric.client.YunxiRecording;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
@@ -16,7 +17,7 @@ public abstract class RecordingCameraMixin {
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void pinSideView(float partialTick, CallbackInfo info) {
         // 固定侧视机位；镜头实体仍是本地玩家，可以走动和施放。
-        var view = YunxiRecording.camera();
+        var view = YunxiRecording.camera() != null ? YunxiRecording.camera() : FightVfxRecording.camera();
         if (view != null) {
             setRotation(view.yaw(), view.pitch());
             setPosition(view.x(), view.y(), view.z());
