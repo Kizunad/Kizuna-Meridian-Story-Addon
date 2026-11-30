@@ -1,0 +1,491 @@
+package dev.kizuna.meridian.story.fabric;
+
+import dev.kizuna.meridian.story.fabric.mixin.GraveTemplateAccessor;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+public final class JianghuGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
+    private static final int LIMIT = 12000;
+    private static final int IDLE = 40;
+    private static final int POI_SETTLE = 3;
+    private static final long[] SEEDS = {20261130L, 7L, -4172144997902289642L};
+    private static final int REMOTE = 30000;
+    private static final int SLACK = 1;
+    private static final int OFF_LINE = 12;
+    /** 平地上的清江渡：江面抬高到地面以上这么多，码头整座落在建筑高度以内。 */
+    private static final int FERRY_LIFT = 25;
+    /** 九五分位每刻耗时的上限：每刻 5 ms 的预算，加上最后一份多做的；偶尔一刻被回收内存、别的进程抢走不算。 */
+    private static final long P95_ALLOWED = 12_000_000L;
+    /** 超过 10 ms 的刻最多连着这么多刻：偶尔一刻慢可以，连着慢就是一份活切得太大。 */
+    private static final int SLOW_RUN_ALLOWED = 2;
+    /** 屋顶半宽：比路标找地的范围小一圈，屋外那一圈是草地。 */
+    private static final int ROOF = 3;
+    private static final int ROOF_RISE = 3;
+    private static final long SLOW_TICK = 10_000_000L;
+    /** 灰栈模板里那口钟。 */
+    private static final BlockPos INN_BELL = new BlockPos(6, 11, 8);
+
+    @GameTest(maxTicks = LIMIT)
+    public void layoutKeepsSpacingOnRealTerrain(GameTestHelper test) {
+        // 路标的字：八方、一格一步、取整到百。
+        expect(test, JianghuPlan.bearing(BlockPos.ZERO, new BlockPos(707, 0, 707)).equals("东南"), "东南方向认错");
+        expect(test, JianghuPlan.bearing(BlockPos.ZERO, new BlockPos(0, 0, -850)).equals("北"), "北方向认错");
+        expect(test, JianghuPlan.paces(BlockPos.ZERO, new BlockPos(0, 0, -850)).equals("约九百步"),
+                "步数 " + JianghuPlan.paces(BlockPos.ZERO, new BlockPos(0, 0, -850)));
+        expect(test, JianghuPlan.paces(BlockPos.ZERO, new BlockPos(1180, 0, 0)).equals("约一千二百步"),
+                "步数 " + JianghuPlan.paces(BlockPos.ZERO, new BlockPos(1180, 0, 0)));
+        expect(test, JianghuPlan.paces(BlockPos.ZERO, new BlockPos(2000, 0, 0)).equals("约两千步"), "两千步");
+        expect(test, JianghuPlan.paces(BlockPos.ZERO, new BlockPos(40, 0, 0)).equals("不足百步"), "不足百步");
+        var level = test.getLevel();
+        templates(test, level);
+        var dry = new ArrayList<String>();
+        for (long seed : SEEDS) {
+            var terrain = JianghuPlan.Terrain.overworld(level, seed);
+            var result = JianghuPlan.plan(terrain, BlockPos.ZERO, seed, Optional.empty());
+            LOGGER.info("江湖布局 GameTest：种子 {} 定位置用了 {} ms", seed, result.nanos() / 1_000_000);
+            new JianghuLayout().adopt(result);
+            check(test, terrain, result, "种子 " + seed + "：");
+            dry.addAll(water(terrain, result, "种子 " + seed + "："));
+        }
+        // 三个种子的水边一起报，一处不贴水不挡住后面几处的结果。
+        expect(test, dry.isEmpty(), String.join("；", dry));
+        test.succeed();
+    }
+
+    /** 变体表和据点表里写的尺寸要和模板一致，路亭的告示牌要真在表里写的位置上。 */
+    private static void templates(GameTestHelper test, ServerLevel level) {
+        for (var spec : JianghuPlan.SITES) {
+            if (spec.key().equals(JianghuPlan.FERRY)) {
+                continue;
+            }
+            var size = level.getStructureManager().get(spec.template()).orElseThrow().getSize();
+            expect(test, size.equals(spec.size()), spec.key() + " 尺寸写成 " + spec.size() + "，模板是 " + size);
+        }
+        for (var variant : concat(JianghuPlan.PAVILIONS, JianghuPlan.SHRINES)) {
+            var template = level.getStructureManager().get(variant.template()).orElseThrow();
+            expect(test, template.getSize().equals(variant.size()), variant.key() + " 尺寸 " + template.getSize());
+            variant.sign().ifPresent(sign -> expect(test, ((GraveTemplateAccessor) template).meridianStory$palettes()
+                    .getFirst().blocks().stream().anyMatch(cell -> cell.pos().equals(sign)
+                            && cell.state().is(BlockTags.ALL_SIGNS)), variant.key() + " 的告示牌不在 " + sign));
+        }
+    }
+
+    private static List<JianghuPlan.Variant> concat(List<JianghuPlan.Variant> a, List<JianghuPlan.Variant> b) {
+        return java.util.stream.Stream.concat(a.stream(), b.stream()).toList();
+    }
+
+    private static void check(GameTestHelper test, JianghuPlan.Terrain terrain, JianghuPlan.Result result,
+                              String seed) {
+        var nodes = result.nodes();
+        var keys = new HashSet<String>();
+        nodes.forEach(node -> keys.add(node.key()));
+        expect(test, nodes.size() == JianghuPlan.SITES.size() + 1 && keys.size() == nodes.size(), seed + "节点 " + keys);
+        for (int i = 0; i < nodes.size(); i++) {
+            for (int j = i + 1; j < nodes.size(); j++) {
+                double d = distance(nodes.get(i).anchor(), nodes.get(j).anchor());
+                expect(test, d >= JianghuPlan.NEAR - SLACK, seed + nodes.get(i).key() + " 和 " + nodes.get(j).key()
+                        + " 只隔 " + Math.round(d) + " 格");
+            }
+        }
+        var reached = new HashSet<Integer>(Set.of(0));
+        var queue = new ArrayDeque<Integer>(List.of(0));
+        for (var edge : result.edges()) {
+            var a = nodes.get(edge.a());
+            var b = nodes.get(edge.b());
+            double d = distance(a.anchor(), b.anchor());
+            expect(test, d >= JianghuPlan.NEAR - SLACK && d <= JianghuPlan.FAR + SLACK,
+                    seed + a.key() + "—" + b.key() + " 相隔 " + Math.round(d) + " 格");
+            expect(test, !Set.of(a.key(), b.key()).equals(Set.of("hui_zhan", "baiwei_guan")), seed + "两家师门连上了");
+        }
+        while (!queue.isEmpty()) {
+            int here = queue.poll();
+            for (var edge : result.edges()) {
+                int there = edge.a() == here ? edge.b() : edge.b() == here ? edge.a() : -1;
+                if (there >= 0 && reached.add(there)) {
+                    queue.add(there);
+                }
+            }
+        }
+        expect(test, reached.size() == nodes.size(), seed + "路网没连通 " + reached);
+        var ferry = result.ferry().orElseThrow();
+        var ferryNode = nodes.stream().filter(node -> node.key().equals(JianghuPlan.FERRY)).findFirst().orElseThrow();
+        var ferryCentre = JianghuPlan.centre(ferry.bounds());
+        expect(test, Math.abs(ferryCentre.getX() - ferryNode.anchor().getX()) <= SLACK
+                && Math.abs(ferryCentre.getZ() - ferryNode.anchor().getZ()) <= SLACK, seed + "清江渡不在它的点上");
+        int[] pavilions = new int[result.edges().size()];
+        int[] shrines = new int[result.edges().size()];
+        String[] kinds = new String[result.edges().size()];
+        for (var piece : result.pieces()) {
+            var layoutPiece = new JianghuLayout.Piece(piece, List.of(), false /* swept */, 0);
+            var box = layoutPiece.box();
+            var centre = JianghuPlan.centre(box);
+            int half = Math.max(box.getXSpan(), box.getZSpan()) / 2;
+            expect(test, !terrain.village(centre.getX(), centre.getZ(), half), seed + piece.variant() + " 压着可能出村的地方");
+            switch (piece.kind()) {
+                case JianghuPlan.Piece.SITE -> {
+                    var anchor = nodes.get(piece.node()).anchor();
+                    expect(test, Math.abs(centre.getX() - anchor.getX()) <= SLACK
+                            && Math.abs(centre.getZ() - anchor.getZ()) <= SLACK
+                            && box.minY() + layoutPiece.ground() == anchor.getY(),
+                            seed + piece.variant() + " 放的地方 " + box + " 和它的点 " + anchor + " 对不上");
+                }
+                case JianghuPlan.Piece.PAVILION -> {
+                    pavilions[piece.edge()]++;
+                    kinds[piece.edge()] = piece.variant();
+                    var edge = result.edges().get(piece.edge());
+                    var a = nodes.get(edge.a()).anchor();
+                    var b = nodes.get(edge.b()).anchor();
+                    var mid = new BlockPos((a.getX() + b.getX()) / 2, 0, (a.getZ() + b.getZ()) / 2);
+                    double slid = distance(centre, mid);
+                    expect(test, slid <= distance(a, b) / 4 + OFF_LINE && offLine(centre, a, b) <= OFF_LINE,
+                            seed + "路亭离半道太远 " + centre + " 半道 " + mid);
+                    if (slid > JianghuPlan.SLIDE + OFF_LINE) {
+                        LOGGER.info("{}第 {} 条连线半道放不下，路亭挪了 {} 格", seed, piece.edge(), Math.round(slid));
+                    }
+                    expect(test, !terrain.ground(centre.getX(), centre.getZ()).wet(), seed + "路亭压着水 " + centre);
+                    boolean trunk = Set.of(nodes.get(edge.a()).key(), nodes.get(edge.b()).key())
+                            .equals(Set.of(JianghuPlan.START, "hui_zhan"));
+                    expect(test, !trunk || piece.variant().equals("pavilion_stone_pavilion"),
+                            seed + "官道主干上放的是 " + piece.variant());
+                }
+                default -> shrines[piece.edge()]++;
+            }
+        }
+        for (int i = 0; i < pavilions.length; i++) {
+            var edge = result.edges().get(i);
+            var a = nodes.get(edge.a()).anchor();
+            var b = nodes.get(edge.b()).anchor();
+            // 放不下亭只能是中间那一半里哪种亭都找不到地方（整片是水、陡坡或村子）。
+            boolean nowhere = pavilions[i] == 0 && JianghuPlan.PAVILIONS.stream()
+                    .allMatch(variant -> JianghuPlan.pavilion(terrain, a, b, variant).isEmpty());
+            expect(test, (pavilions[i] == 1 || nowhere) && shrines[i] <= 1, seed + "第 " + i + " 条连线上路亭 "
+                    + pavilions[i] + " 座、土地庙 " + shrines[i] + " 座");
+            if (nowhere) {
+                LOGGER.info("{}第 {} 条连线中间一半都放不下路亭（地面估计：半道 {}）", seed, i,
+                        terrain.estimate((a.getX() + b.getX()) / 2, (a.getZ() + b.getZ()) / 2));
+            }
+        }
+        // 只连两条线的一处，相当于路过：两头的亭不重样。
+        for (int node = 0; node < nodes.size(); node++) {
+            int n = node;
+            var incident = java.util.stream.IntStream.range(0, kinds.length)
+                    .filter(i -> result.edges().get(i).a() == n || result.edges().get(i).b() == n).toArray();
+            if (incident.length == 2 && kinds[incident[0]] != null && kinds[incident[1]] != null) {
+                expect(test, !kinds[incident[0]].equals(kinds[incident[1]]),
+                        seed + nodes.get(node).key() + " 两头的路亭重样 " + kinds[incident[0]]);
+            }
+        }
+    }
+
+    /** 要贴水的几处真贴着水（实算地表，不是估计）：清江渡码头江面一侧在水上，其余几处占地外一圈有够数的水列。 */
+    private static List<String> water(JianghuPlan.Terrain terrain, JianghuPlan.Result result, String seed) {
+        var dry = new ArrayList<String>();
+        var ferry = result.ferry().orElseThrow();
+        if (!QingjiangFerry.shore(terrain, ferry)) {
+            dry.add(seed + "清江渡码头 " + ferry.origin().toShortString() + " 没伸进水里");
+        }
+        for (var node : result.nodes()) {
+            var spec = JianghuPlan.spec(node.key());
+            if (spec.isEmpty() || spec.get().need() != JianghuPlan.Need.WATER
+                    && spec.get().need() != JianghuPlan.Need.WETLAND) {
+                continue;
+            }
+            int half = Math.max(spec.get().size().getX(), spec.get().size().getZ()) / 2;
+            int x = node.anchor().getX();
+            int z = node.anchor().getZ();
+            if (!JianghuPlan.touchesWater(terrain, x, z, half)) {
+                dry.add(seed + node.key() + " " + node.anchor().toShortString() + " 不贴水：外圈水列 "
+                        + JianghuPlan.shoreWet(terrain, x, z, half));
+            }
+        }
+        return dry;
+    }
+
+    /**
+     * 大据点一齐载入时每刻耗时：鸣汀会和一座清江渡的区块全部先载好，再一刻一刻推进，
+     * 鸣汀会每刻不超过上限太多、要分到许多刻里；清江渡一刻铺一块区块，记下最慢一刻。
+     */
+    @GameTest(maxTicks = LIMIT)
+    public void bigSitesSpreadAcrossTicks(GameTestHelper test) {
+        var level = test.getLevel();
+        var base = test.absolutePos(BlockPos.ZERO).offset(-REMOTE, 0, REMOTE);
+        var result = JianghuPlan.plan(JianghuPlan.Terrain.of(level), base, level.getSeed(), Optional.empty());
+        var layout = new JianghuLayout();
+        layout.adopt(result);
+        var pieces = layout.pieces();
+        int hall = indexOf(pieces, JianghuPlan.Piece.SITE, "mingting_hui");
+        for (long tile : JianghuLayout.tiles(pieces.get(hall).box(), pieces.get(hall).apron())) {
+            level.getChunk(ChunkPos.getX(tile), ChunkPos.getZ(tile));
+        }
+        forced(level, pieces.get(hall), true);
+        var ferry = new QingjiangFerry();
+        int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, base.getX(),
+                base.getZ());
+        var site = QingjiangFerry.aligned(base.offset(0, 0, -REMOTE), surface + FERRY_LIFT,
+                net.minecraft.world.level.block.Rotation.NONE);
+        ferry.assign(site);
+        var bounds = site.bounds();
+        for (int x = bounds.minX() >> 4; x <= bounds.maxX() >> 4; x++) {
+            for (int z = bounds.minZ() >> 4; z <= bounds.maxZ() >> 4; z++) {
+                level.getChunk(x, z);
+                level.setChunkForced(x, z, true);
+            }
+        }
+        var hallTicks = new ArrayList<Long>();
+        var ferryTicks = new ArrayList<Long>();
+        test.startSequence()
+                .thenWaitUntil(() -> {
+                    if (!pieces.get(hall).done()) {
+                        long began = System.nanoTime();
+                        layout.advance(level);
+                        hallTicks.add(System.nanoTime() - began);
+                    }
+                    if (ferry.site().isEmpty()) {
+                        long began = System.nanoTime();
+                        ferry.advance(level, (ignored, attempt) -> Optional.empty());
+                        ferryTicks.add(System.nanoTime() - began);
+                    }
+                    expect(test, pieces.get(hall).done() && ferry.site().isPresent(), "还在铺");
+                })
+                .thenExecute(() -> {
+                    var piece = pieces.get(hall);
+                    LOGGER.info("江湖布局 GameTest 一齐载入：鸣汀会 {} 块区块，铺设共用 {} ms、动工 {} 刻，后台读模板 {} ms，"
+                                    + "每刻 {}；清江渡共用 {} ms，每刻 {}",
+                            JianghuLayout.tiles(piece.box(), piece.apron()).size(), piece.nanos / 1_000_000,
+                            piece.ticks, piece.prepared / 1_000_000, spread(hallTicks), ferry.nanos / 1_000_000,
+                            spread(ferryTicks) + "，各步最慢（平整、码头、渡口亭、船户、小舢板）"
+                                    + java.util.Arrays.stream(ferry.slowestSteps).mapToObj(nanos -> String.format("%.1f",
+                                    nanos / 1e6)).toList());
+                    expect(test, piece.ticks > JianghuLayout.tiles(piece.box(), piece.apron()).size(),
+                            "鸣汀会没分到许多刻里：动工 " + piece.ticks + " 刻");
+                    expect(test, percentile(hallTicks, 0.95) <= P95_ALLOWED, "鸣汀会每刻 " + spread(hallTicks));
+                    expect(test, percentile(ferryTicks, 0.95) <= P95_ALLOWED, "清江渡每刻 " + spread(ferryTicks));
+                    expect(test, slowRun(hallTicks) <= SLOW_RUN_ALLOWED, "鸣汀会每刻 " + spread(hallTicks));
+                    expect(test, slowRun(ferryTicks) <= SLOW_RUN_ALLOWED, "清江渡每刻 " + spread(ferryTicks));
+                    forced(level, piece, false);
+                    for (int x = bounds.minX() >> 4; x <= bounds.maxX() >> 4; x++) {
+                        for (int z = bounds.minZ() >> 4; z <= bounds.maxZ() >> 4; z++) {
+                            level.setChunkForced(x, z, false);
+                        }
+                    }
+                })
+                .thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void piecesWaitForChunksThenBuildWithSigns(GameTestHelper test) {
+        var level = test.getLevel();
+        var base = test.absolutePos(BlockPos.ZERO).offset(REMOTE, 0, REMOTE);
+        var result = JianghuPlan.plan(JianghuPlan.Terrain.of(level), base, level.getSeed(), Optional.empty());
+        var layout = new JianghuLayout();
+        layout.adopt(result);
+        var pieces = layout.pieces();
+        int pavilion = indexOf(pieces, JianghuPlan.Piece.PAVILION, null);
+        int inn = indexOf(pieces, JianghuPlan.Piece.SITE, "hui_zhan");
+        long probe = pieces.get(inn).pending.getFirst();
+        int[] next = {0};
+        test.startSequence()
+                .thenExecuteFor(IDLE, () -> layout.advance(level))
+                .thenExecute(() -> {
+                    for (var piece : pieces) {
+                        expect(test, piece.pending.size() == JianghuLayout.tiles(piece.box(), piece.apron()).size(),
+                                piece.plan.variant() + " 区块没载入就铺了");
+                    }
+                    expect(test, level.getChunkSource().getChunkNow(ChunkPos.getX(probe), ChunkPos.getZ(probe)) == null,
+                            "为铺设生成了区块");
+                    forced(level, pieces.get(pavilion), true);
+                })
+                .thenWaitUntil(() -> {
+                    layout.advance(level);
+                    expect(test, pieces.get(pavilion).done(), "区块载入以后路亭没铺完");
+                })
+                .thenExecute(() -> {
+                    var piece = pieces.get(pavilion);
+                    var variant = JianghuPlan.variant(piece.plan.variant()).orElseThrow();
+                    var at = at(piece, variant.sign().orElseThrow());
+                    var edge = layout.edges().get(piece.plan.edge());
+                    var ends = List.of(layout.nodes().get(edge.a()), layout.nodes().get(edge.b()));
+                    expect(test, front(level, at).equals(JianghuLayout.lines(at, ends).subList(0, 4)),
+                            "路亭告示牌 " + front(level, at) + " 应为 " + JianghuLayout.lines(at, ends));
+                    expect(test, level.getBlockEntity(at) instanceof SignBlockEntity sign
+                            && !sign.getBackText().getMessage(1, false).getString().isBlank(), "用户原字没挪到背面");
+                    forced(level, piece, false);
+                })
+                .thenWaitUntil(() -> {
+                    // 一刻铺一件，量每件的耗时（日志里「放完」那几行）。
+                    if (next[0] < pieces.size()) {
+                        if (!pieces.get(next[0]).done()) {
+                            layout.placeNow(level, next[0]);
+                        }
+                        next[0]++;
+                    }
+                    expect(test, next[0] >= pieces.size(), "还在铺");
+                })
+                .thenExecuteAfter(POI_SETTLE, () -> {
+                    // 兴趣点隔一刻才登记；撤之前要把各件所在区块都载入（测试里没有玩家留着它们）。
+                    for (var piece : pieces) {
+                        for (long tile : JianghuLayout.tiles(piece.box(), 0)) {
+                            level.getChunk(ChunkPos.getX(tile), ChunkPos.getZ(tile));
+                        }
+                    }
+                    layout.sweep(level, level.getGameTime());
+                    expect(test, pieces.stream().allMatch(piece -> piece.swept), "兴趣点没撤完");
+                })
+                .thenExecute(() -> {
+                    var bell = at(pieces.get(inn), INN_BELL);
+                    expect(test, level.getBlockState(bell).is(Blocks.BELL), "灰栈的钟不在 " + bell);
+                    expect(test, level.getPoiManager().getType(bell).isEmpty() && !level.isVillage(bell),
+                            "灰栈的钟还被当成村钟");
+                    for (var node : layout.nodes()) {
+                        loadAround(level, node.anchor());
+                    }
+                    for (var piece : pieces) {
+                        loadAround(level, JianghuPlan.centre(piece.box()));
+                        var box = piece.box();
+                        for (int x = box.minX() - JianghuLayout.POST_GAP - 8; x <= box.maxX() + 24; x += 16) {
+                            for (int z = box.minZ() - JianghuLayout.POST_GAP - 8; z <= box.maxZ() + 24; z += 16) {
+                                level.getChunk(x >> 4, z >> 4);
+                            }
+                        }
+                    }
+                    layout.posts(level);
+                    for (var post : layout.posts()) {
+                        var node = layout.nodes().get(post.node());
+                        if (node.key().equals(JianghuPlan.FERRY)) {
+                            continue;
+                        }
+                        expect(test, post.at().isPresent(), node.key() + " 的路标没立");
+                        var at = post.at().orElseThrow();
+                        var lines = JianghuLayout.lines(at, layout.neighbours(post.node()));
+                        expect(test, front(level, at).equals(lines.subList(0, 4)),
+                                node.key() + " 路标 " + front(level, at) + " 应为 " + lines);
+                    }
+                    var tag = JianghuLayout.CODEC.encodeStart(NbtOps.INSTANCE, layout).getOrThrow();
+                    var back = JianghuLayout.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+                    expect(test, back.table().equals(layout.table()) && back.posts().equals(layout.posts())
+                            && back.ferry().equals(layout.ferry()), "存档读回来位置变了");
+                    LOGGER.info("江湖布局 GameTest 铺设：\n{}", String.join("\n", layout.table()));
+                })
+                .thenSucceed();
+    }
+
+    /** 路标找地面时跳过屋顶：钟边一片木板屋顶，牌子要立到屋外的天然地面上。 */
+    @GameTest(maxTicks = LIMIT)
+    public void startPostSkipsRoofs(GameTestHelper test) {
+        var level = test.getLevel();
+        var centre = test.absolutePos(BlockPos.ZERO).offset(-REMOTE, 0, -REMOTE);
+        loadAround(level, centre);
+        int x = centre.getX();
+        int z = centre.getZ();
+        int ground = JianghuBuild.ground(level, x, z);
+        var roof = new ArrayList<BlockPos>();
+        for (int dx = -ROOF; dx <= ROOF; dx++) {
+            for (int dz = -ROOF; dz <= ROOF; dz++) {
+                roof.add(new BlockPos(x + dx, ground + ROOF_RISE, z + dz));
+            }
+        }
+        roof.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.OAK_PLANKS.defaultBlockState()));
+        var spot = JianghuLayout.standable(level, x, z);
+        roof.forEach(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
+        expect(test, spot.isPresent(), "钟边找不到立牌的地方");
+        expect(test, spot.get().getY() == ground + 1 && !level.getBlockState(spot.get().below()).is(Blocks.OAK_PLANKS),
+                "路标立到了屋顶上 " + spot.get().toShortString() + "，地面在 y" + ground);
+        test.succeed();
+    }
+
+    /** 每刻耗时的分布：刻数、中位、九五分位、最慢，超过 10 ms 的刻数和最多连着几刻。 */
+    private static String spread(List<Long> ticks) {
+        long over = ticks.stream().filter(nanos -> nanos > SLOW_TICK).count();
+        return String.format("%d 刻，中位 %.1f ms、九五分位 %.1f ms、最慢 %.1f ms，超过 10 ms 的 %d 刻、最多连着 %d 刻",
+                ticks.size(), percentile(ticks, 0.5) / 1e6, percentile(ticks, 0.95) / 1e6,
+                ticks.stream().mapToLong(Long::longValue).max().orElse(0) / 1e6, over, slowRun(ticks));
+    }
+
+    /** 超过 10 ms 的刻最多连着几刻。 */
+    private static int slowRun(List<Long> ticks) {
+        int run = 0;
+        int longest = 0;
+        for (long nanos : ticks) {
+            run = nanos > SLOW_TICK ? run + 1 : 0;
+            longest = Math.max(longest, run);
+        }
+        return longest;
+    }
+
+    private static long percentile(List<Long> ticks, double rank) {
+        if (ticks.isEmpty()) {
+            return 0;
+        }
+        var sorted = ticks.stream().sorted().toList();
+        return sorted.get(Math.min(sorted.size() - 1, (int) Math.floor(rank * sorted.size())));
+    }
+
+    private static int indexOf(List<JianghuLayout.Piece> pieces, String kind, String variant) {
+        for (int i = 0; i < pieces.size(); i++) {
+            if (pieces.get(i).plan.kind().equals(kind) && (variant == null || pieces.get(i).plan.variant()
+                    .equals(variant))) {
+                return i;
+            }
+        }
+        throw new IllegalStateException("布局里没有 " + kind + " " + variant);
+    }
+
+    private static BlockPos at(JianghuLayout.Piece piece, BlockPos local) {
+        return piece.plan.origin().offset(StructureTemplate.transform(local, Mirror.NONE, piece.plan.rotation(),
+                BlockPos.ZERO));
+    }
+
+    private static List<String> front(ServerLevel level, BlockPos at) {
+        if (!(level.getBlockEntity(at) instanceof SignBlockEntity sign)) {
+            return List.of();
+        }
+        return java.util.stream.IntStream.range(0, 4)
+                .mapToObj(i -> sign.getFrontText().getMessage(i, false).getString()).toList();
+    }
+
+    private static void forced(ServerLevel level, JianghuLayout.Piece piece, boolean forced) {
+        for (long tile : JianghuLayout.tiles(piece.box(), piece.apron())) {
+            level.setChunkForced(ChunkPos.getX(tile), ChunkPos.getZ(tile), forced);
+        }
+    }
+
+    private static void loadAround(ServerLevel level, BlockPos pos) {
+        for (int x = (pos.getX() >> 4) - 2; x <= (pos.getX() >> 4) + 2; x++) {
+            for (int z = (pos.getZ() >> 4) - 2; z <= (pos.getZ() >> 4) + 2; z++) {
+                level.getChunk(x, z);
+            }
+        }
+    }
+
+    private static double distance(BlockPos a, BlockPos b) {
+        return Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ());
+    }
+
+    private static double offLine(BlockPos p, BlockPos a, BlockPos b) {
+        double dx = b.getX() - a.getX();
+        double dz = b.getZ() - a.getZ();
+        return Math.abs(dx * (a.getZ() - p.getZ()) - dz * (a.getX() - p.getX())) / Math.hypot(dx, dz);
+    }
+
+    private static void expect(GameTestHelper test, boolean condition, String message) {
+        test.assertTrue(condition, message);
+    }
+}

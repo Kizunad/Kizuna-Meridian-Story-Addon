@@ -7,6 +7,7 @@ import dev.kizuna.meridian.fabric.MeridianCommands;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -26,17 +27,16 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.Vec3;
 
 /**
  * 清江渡：规划里的旧渡。一个世界一处，石阶码头、清江渡行（蒲守砚的铺面）和船户棚屋三块拼在一起，船娘的渔家小舢板泊在石阶西头。
- * 「放在哪」和「放下」分开：位置由 {@link Chooser} 给出，定下就记进存档、不再变；以后的江湖布局（据点相隔约千格、小路相连）
- * 换上自己的选位，或直接 {@link #assign} 接管位置。眼下临时的选位是 {@link #NEARBY_SHORE}：出生点附近找一段水岸，
+ * 「放在哪」和「放下」分开：位置由 {@link Chooser} 给出，定下就记进存档、不再变；江湖布局（{@link JianghuLayout}）
+ * 在模组初始化时换上自己的选位：离起点村约千格的一段水岸，选位时问生成器定下。原先临时的选位是 {@link #NEARBY_SHORE}：出生点附近找一段水岸，
  * 码头的江面一侧落在真水面上、岸上一侧落在干地上，按水岸朝向转好；找不到水岸时退一步落在平整的干地上，码头自带的江面成了水塘；
  * 超平坦世界没有水岸，不选。放下按区块来：哪一块已经载入就铺哪一块，每刻一块 16×16，岸上自由平整，方块实体和告示牌随模板落下，
  * 不为铺设生成区块。调试指令可以立刻放一座。
@@ -82,6 +82,7 @@ final class QingjiangFerry extends SavedData {
     private static final int LAND_LOW = 4;
     private static final int LAND_HIGH = 10;
     private static final int SHORE_WALK = 24;
+    private static final int SETTLE_STEP = 8;
     private static final int FIRST_RADIUS = 32;
     private static final int LAST_RADIUS = 128;
     private static final int OUTER_RADIUS = 256;
@@ -127,6 +128,22 @@ final class QingjiangFerry extends SavedData {
     private int tile;
     private int attempt;
     private long nextTick;
+    /** 这次开服以来铺设的耗时：共用、最慢一刻（每刻铺一块区块）。只记在内存里，量耗时用。 */
+    long nanos;
+    long slowest;
+    /** 各件（0 平整，k 第 k 块模板）最慢的一小步，量耗时用。 */
+    final long[] slowestSteps = new long[PIECES.size() + 1];
+    /** 当前这块区块铺到哪：前 {@link #SLABS} 步分层平整，之后逐块模板、每块从第 from 格接着落。不进存档，重开服从这块的平整重来。 */
+    private int phase;
+    private int from;
+    private List<JianghuBuild> builds;
+    private CompletableFuture<List<JianghuBuild>> preparing;
+    private static final int SLICE = 64;
+    /** 每刻铺设至多用这么久。 */
+    private static final long TICK_NANOS = 5_000_000L;
+    /** 从原点往上分几层、每层几格：码头、渡口亭、船户、岸上平整都在原点往上 48 格以内。一层一整块区块，两格高约一千格方块。 */
+    private static final int SLAB = 2;
+    private static final int SLABS = 24;
 
     QingjiangFerry() {
         this(Optional.empty(), Rotation.NONE, false /* complete */, 0, VERSION);
@@ -215,14 +232,41 @@ final class QingjiangFerry extends SavedData {
         }
         var site = new Site(origin.get(), rotation);
         var tiles = tiles(site);
-        if (tile < tiles.size()) {
+        // 一块区块分许多小步：先分层平整，再把四块模板落在这块区块里的格子一份一份落下；每刻做到 TICK_NANOS 为止。
+        var ready = ready(level, site);
+        if (ready.isEmpty()) {
+            return;
+        }
+        var builds = ready.get();
+        long began = System.nanoTime();
+        while (tile < tiles.size() && System.nanoTime() - began < TICK_NANOS) {
             var next = tiles.get(tile);
             if (level.getChunkSource().getChunkNow(next.x(), next.z()) == null) {
-                return;
+                break;
             }
-            build(level, site, next);
-            tile++;
+            long stepBegan = System.nanoTime();
+            int part = phase < SLABS ? 0 : phase - SLABS + 1;
+            if (phase < SLABS) {
+                level(level, site, slab(level, site, next, phase));
+                phase++;
+            } else {
+                var build = builds.get(phase - SLABS);
+                long chunk = ChunkPos.pack(next.x(), next.z());
+                int total = build.work(chunk);
+                int to = Math.min(total, from + SLICE);
+                build.step(level, chunk, from, to);
+                from = to < total ? to : 0;
+                phase += to < total ? 0 : 1;
+            }
+            slowestSteps[part] = Math.max(slowestSteps[part], System.nanoTime() - stepBegan);
+            if (phase >= SLABS + builds.size()) {
+                phase = 0;
+                tile++;
+            }
         }
+        long spent = System.nanoTime() - began;
+        nanos += spent;
+        slowest = Math.max(slowest, spent);
         if (tile >= tiles.size()) {
             complete = true;
         }
@@ -237,6 +281,10 @@ final class QingjiangFerry extends SavedData {
         origin = Optional.of(site.origin());
         rotation = site.rotation();
         tile = 0;
+        phase = 0;
+        from = 0;
+        builds = null;
+        preparing = null;
         complete = false;
         setDirty();
     }
@@ -244,8 +292,16 @@ final class QingjiangFerry extends SavedData {
     /** 立刻在指定处铺完一整座（调试指令与测试用），缺的区块当场载入。 */
     void placeNow(ServerLevel level, Site site) {
         assign(site);
+        builds = builds(level.getStructureManager(), site);
         for (var chunk : tiles(site)) {
-            build(level, site, chunk);
+            level.getChunk(chunk.x(), chunk.z());
+            for (int slab = 0; slab < SLABS; slab++) {
+                level(level, site, slab(level, site, chunk, slab));
+            }
+            long packed = ChunkPos.pack(chunk.x(), chunk.z());
+            for (var build : builds) {
+                build.step(level, packed, 0, build.work(packed));
+            }
         }
         tile = tiles(site).size();
         complete = true;
@@ -263,25 +319,45 @@ final class QingjiangFerry extends SavedData {
         return tiles;
     }
 
-    private static void build(ServerLevel level, Site site, ChunkPos chunk) {
-        level.getChunk(chunk.x(), chunk.z());
-        var box = new BoundingBox(chunk.getMinBlockX(), level.getMinY(), chunk.getMinBlockZ(), chunk.getMaxBlockX(),
-                level.getMaxY(), chunk.getMaxBlockZ());
-        level(level, site, box);
-        var random = RandomSource.create(level.getSeed());
+    /**
+     * 四块模板按区块分好格子（只读一次模板、分一次）：码头、渡口亭、船户整块照模板落；小舢板只落船身，
+     * 模板里船身周围的空气和水不覆盖码头。方块按搭好时的形状落，不按邻格重算（不牵出隔壁区块）；落到水里能含水的含上水。
+     */
+    private static List<JianghuBuild> builds(StructureTemplateManager manager, Site site) {
+        var list = new ArrayList<JianghuBuild>();
         for (var piece : PIECES) {
-            var template = level.getStructureManager().get(piece.id()).orElseThrow();
-            // 模板里的方块形状都是搭好时的样子，不再按邻格重算：免得铺这一块时去读、去载入隔壁的区块。
-            var settings = new StructurePlaceSettings().setRotation(site.rotation()).setBoundingBox(box)
-                    .setIgnoreEntities(true /* ignore */).setKnownShape(true /* known */);
-            if (piece.overlay()) {
-                // 小舢板只落船身：模板里船身周围的空气和水不覆盖码头。
-                settings.addProcessor(new BlockIgnoreProcessor(List.of(Blocks.AIR, Blocks.WATER,
-                        Blocks.STRUCTURE_VOID)));
-            }
-            var pos = site.at(piece.at());
-            template.placeInWorld(level, pos, pos, settings, random, Block.UPDATE_CLIENTS);
+            list.add(JianghuBuild.cells(manager, piece.id(), site.at(piece.at()), site.rotation(),
+                    piece.overlay() ? JianghuBuild.Mode.OVERLAY : JianghuBuild.Mode.WHOLE));
         }
+        return List.copyOf(list);
+    }
+
+    /** 分好的格子；头一回读模板、分格子丢到后台（四块模板一起一百多毫秒），读好以前不铺。 */
+    private Optional<List<JianghuBuild>> ready(ServerLevel level, Site site) {
+        if (builds != null) {
+            return Optional.of(builds);
+        }
+        if (preparing == null) {
+            var manager = level.getStructureManager();
+            preparing = CompletableFuture.supplyAsync(() -> builds(manager, site));
+        }
+        if (!preparing.isDone()) {
+            return Optional.empty();
+        }
+        try {
+            builds = preparing.join();
+        } finally {
+            preparing = null;
+        }
+        return Optional.of(builds);
+    }
+
+    /** 这块区块里第 slab 层（四格高；最底一层往下、最顶一层往上都算进去）。 */
+    private static BoundingBox slab(ServerLevel level, Site site, ChunkPos chunk, int slab) {
+        int low = slab == 0 ? level.getMinY() : site.origin().getY() + slab * SLAB;
+        int high = slab == SLABS - 1 ? level.getMaxY() : site.origin().getY() + (slab + 1) * SLAB - 1;
+        return new BoundingBox(chunk.getMinBlockX(), low, chunk.getMinBlockZ(), chunk.getMaxBlockX(), high,
+                chunk.getMaxBlockZ());
     }
 
     private static void level(ServerLevel level, Site site, BoundingBox box) {
@@ -296,12 +372,13 @@ final class QingjiangFerry extends SavedData {
                 }
                 boolean pier = PIER_AREA.isInside(new BlockPos(x, 0, z));
                 int from = pier ? site.origin().getY() + PIER_TOP : ground - FILL;
-                for (int y = from; y <= ground + CLEAR; y++) {
+                for (int y = Math.max(from, box.minY()); y <= Math.min(ground + CLEAR, box.maxY()); y++) {
                     var state = y < ground ? Blocks.DIRT.defaultBlockState()
                             : y == ground ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.AIR.defaultBlockState();
                     var pos = new BlockPos(column.getX(), y, column.getZ());
                     if (!level.getBlockState(pos).equals(state)) {
-                        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+                        // 不按邻格重算形状：区块边上的格子不去读、不去载入隔壁区块。
+                        level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                     }
                 }
             }
@@ -326,7 +403,41 @@ final class QingjiangFerry extends SavedData {
     }
 
     /** 地表一列：最高的不透水方块或水面在哪一格、是不是水、是不是岩浆；区块没载入时为空，选址不为此生成区块。 */
-    private record Column(int y, boolean wet, boolean lava) { }
+    record Column(int y, boolean wet, boolean lava) { }
+
+    /** 地表从哪里读：平时读已载入的区块；江湖布局选位时问生成器，不建区块（见 {@link JianghuPlan.Terrain}）。 */
+    interface Surface {
+        Optional<Column> at(int x, int z);
+
+        /** 这片占地能不能放：不出建筑高度和世界边界。 */
+        boolean allows(BoundingBox bounds);
+
+        /** 这一格是不是压着原版结构。 */
+        default boolean occupied(BlockPos pos) {
+            return false;
+        }
+    }
+
+    private static Surface loaded(ServerLevel level) {
+        return new Surface() {
+            @Override
+            public Optional<Column> at(int x, int z) {
+                return surface(level, x, z);
+            }
+
+            @Override
+            public boolean allows(BoundingBox bounds) {
+                return !level.isOutsideBuildHeight(bounds.minY()) && !level.isOutsideBuildHeight(bounds.maxY() + CLEAR)
+                        && level.getWorldBorder().isWithinBounds(new BlockPos(bounds.minX(), 0, bounds.minZ()))
+                        && level.getWorldBorder().isWithinBounds(new BlockPos(bounds.maxX(), 0, bounds.maxZ()));
+            }
+
+            @Override
+            public boolean occupied(BlockPos pos) {
+                return level.structureManager().getStructureWithPieceAt(pos, structure -> true).isValid();
+            }
+        };
+    }
 
     private static Optional<Column> surface(ServerLevel level, int x, int z) {
         if (level.getChunkSource().getChunkNow(x >> 4, z >> 4) == null) {
@@ -343,13 +454,17 @@ final class QingjiangFerry extends SavedData {
      * 允许退一步时，出发处是干地也行：码头直接落在这块平地上。
      */
     static Optional<Site> search(ServerLevel level, BlockPos probe, boolean shoreOnly) {
-        var start = surface(level, probe.getX(), probe.getZ());
+        return search(loaded(level), probe, shoreOnly);
+    }
+
+    static Optional<Site> search(Surface level, BlockPos probe, boolean shoreOnly) {
+        var start = level.at(probe.getX(), probe.getZ());
         if (start.isEmpty() || start.get().lava()) {
             return Optional.empty();
         }
         for (var side : Direction.Plane.HORIZONTAL) {
             for (int step = 1; step <= SHORE_WALK; step++) {
-                var next = surface(level, probe.getX() + side.getStepX() * step, probe.getZ() + side.getStepZ() * step);
+                var next = level.at(probe.getX() + side.getStepX() * step, probe.getZ() + side.getStepZ() * step);
                 if (next.isEmpty()) {
                     break;
                 }
@@ -374,6 +489,66 @@ final class QingjiangFerry extends SavedData {
         return fits(level, site, water, false /* shore */) ? Optional.of(site) : Optional.empty();
     }
 
+    /** 码头江面那一侧真在水上、岸上一侧是干地：按 {@link #fits} 核这一处。 */
+    static boolean shore(Surface level, Site site) {
+        return fits(level, site, site.origin().getY() + WATER_LINE, true /* shore */);
+    }
+
+    /** 码头江面一侧取样的几处里，江面那一格是水的有几处（铺完以后也能数：码头木桩之间还是水）；共几处见 {@link #frontSamples}。 */
+    static int frontWater(ServerLevel level, Site site) {
+        int wet = 0;
+        for (int x : FRONT_X) {
+            for (int z : FRONT_Z) {
+                var at = site.at(new BlockPos(x, WATER_LINE, z));
+                wet += level.getFluidState(at).is(FluidTags.WATER) ? 1 : 0;
+            }
+        }
+        return wet;
+    }
+
+    static int frontSamples() {
+        return FRONT_X.length * FRONT_Z.length;
+    }
+
+    /**
+     * 码头一带外扩 reach 格的区块都载入了没有。找岸时往外走出这一圈的几格读不到就当没岸（见 {@link #search}），
+     * 不再多等一圈：视距小的时候那一圈凑不齐，清江渡就一直不开铺。
+     */
+    static boolean loadedAround(ServerLevel level, Site site, int reach) {
+        var area = site.bounds().inflatedBy(reach);
+        for (int x = area.minX() >> 4; x <= area.maxX() >> 4; x++) {
+            for (int z = area.minZ() >> 4; z <= area.maxZ() >> 4; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 落地前对准载入世界里的岸线：预定处本身合适就不动；否则从石阶入水那一行四周 reach 格以内每隔几格出发，
+     * 照 {@link #search} 再找，取离预定处最近的一处；都找不到为空。区块要先载入（见 {@link #loadedAround}）。
+     */
+    static Optional<Site> settle(ServerLevel level, Site planned, int reach) {
+        var surface = loaded(level);
+        if (shore(surface, planned)) {
+            return Optional.of(planned);
+        }
+        var line = planned.at(SHORE);
+        Site best = null;
+        for (int dx = -reach; dx <= reach; dx += SETTLE_STEP) {
+            for (int dz = -reach; dz <= reach; dz += SETTLE_STEP) {
+                var found = search(surface, line.offset(dx, 0, dz), true /* shoreOnly */);
+                if (found.isPresent() && (best == null || found.get().origin().distSqr(planned.origin())
+                        < best.origin().distSqr(planned.origin()))) {
+                    best = found.get();
+                }
+            }
+        }
+        return Optional.ofNullable(best);
+    }
+
     /** 石阶入水那一行落在 line，江面在 water 那一格。 */
     static Site aligned(BlockPos line, int water, Rotation rotation) {
         var shore = StructureTemplate.transform(SHORE, Mirror.NONE, rotation, BlockPos.ZERO);
@@ -391,11 +566,8 @@ final class QingjiangFerry extends SavedData {
         };
     }
 
-    private static boolean fits(ServerLevel level, Site site, int water, boolean shore) {
-        var bounds = site.bounds();
-        if (level.isOutsideBuildHeight(bounds.minY()) || level.isOutsideBuildHeight(bounds.maxY() + CLEAR)
-                || !level.getWorldBorder().isWithinBounds(new BlockPos(bounds.minX(), 0, bounds.minZ()))
-                || !level.getWorldBorder().isWithinBounds(new BlockPos(bounds.maxX(), 0, bounds.maxZ()))) {
+    private static boolean fits(Surface level, Site site, int water, boolean shore) {
+        if (!level.allows(site.bounds())) {
             return false;
         }
         int ground = water + (GROUND - WATER_LINE);
@@ -404,7 +576,7 @@ final class QingjiangFerry extends SavedData {
         for (int x : FRONT_X) {
             for (int z : FRONT_Z) {
                 var at = site.at(new BlockPos(x, 0, z));
-                var column = surface(level, at.getX(), at.getZ());
+                var column = level.at(at.getX(), at.getZ());
                 if (column.isEmpty() || column.get().lava()) {
                     return false;
                 }
@@ -422,12 +594,12 @@ final class QingjiangFerry extends SavedData {
         for (int x : BACK_X) {
             for (int z : BACK_Z) {
                 var at = site.at(new BlockPos(x, 0, z));
-                var column = surface(level, at.getX(), at.getZ());
+                var column = level.at(at.getX(), at.getZ());
                 if (column.isEmpty() || column.get().lava()) {
                     return false;
                 }
                 var top = new BlockPos(at.getX(), column.get().y(), at.getZ());
-                if (level.structureManager().getStructureWithPieceAt(top, structure -> true).isValid()) {
+                if (level.occupied(top)) {
                     return false;
                 }
                 total++;

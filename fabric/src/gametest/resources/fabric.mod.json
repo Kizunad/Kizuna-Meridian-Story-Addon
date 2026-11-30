@@ -11,6 +11,7 @@
       "dev.kizuna.meridian.story.fabric.ChatChoiceTest",
       "dev.kizuna.meridian.story.fabric.GraveGameTest",
       "dev.kizuna.meridian.story.fabric.GraveSiteTest",
+      "dev.kizuna.meridian.story.fabric.JianghuGameTest",
       "dev.kizuna.meridian.story.fabric.WuxiaLedgerTest",
       "dev.kizuna.meridian.story.fabric.RoadGameTest",
       "dev.kizuna.meridian.story.fabric.CampfireCampGameTest",

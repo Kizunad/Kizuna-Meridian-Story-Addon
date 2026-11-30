@@ -84,8 +84,9 @@ final class WuxiaRoad {
         visits.register(ferryBouts);
         ferryBouts.register();
         QingjiangFerry.registerCommand();
+        JianghuLayout.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            // 开局就近找水岸放下清江渡；有人在线时才推进，放完以后每刻只是一次判断。
+            // 清江渡的位置由江湖布局定下以后逐块铺；有人在线时才推进，放完以后每刻只是一次判断。
             if (!server.getPlayerList().getPlayers().isEmpty()) {
                 QingjiangFerry.get(server.overworld()).advance(server.overworld());
             }
