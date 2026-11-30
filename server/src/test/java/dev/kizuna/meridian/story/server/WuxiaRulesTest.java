@@ -270,9 +270,51 @@ public final class WuxiaRulesTest {
         assertFalse("占了第三席还能再约他", WuxiaRules.challengeable(third, Master.GUAN_BOSHENG, TODAY + 3));
         var next = WuxiaRules.nextSeat(third).orElseThrow();
         assertEquals(Master.JIANG_ZHAOYAN, next);
-        assertFalse("第二席还没人应约却标成到场", next.receiving);
+        assertTrue("第二席姜照砚已经到场应约", next.receiving);
+        assertFalse("第四席越级约到第二席", WuxiaRules.challengeable(fourth, Master.JIANG_ZHAOYAN, TODAY + 3));
+        assertTrue("第三席约不到第二席", WuxiaRules.challengeable(third, Master.JIANG_ZHAOYAN, TODAY + 3));
+        var second = WuxiaRules.finish(third, Master.JIANG_ZHAOYAN, Outcome.WON, TODAY + 3);
+        assertEquals(java.util.List.of(5, 4, 3, 2), seats(second));
+        var top = WuxiaRules.nextSeat(second).orElseThrow();
+        assertEquals(Master.FEI_TINGCHAO, top);
+        assertFalse("第一席还没人应约却标成到场", top.receiving);
         assertEquals("第一席上面还有人", java.util.Optional.empty(),
                 WuxiaRules.nextSeat(third.toBuilder().setSeat(WuxiaRules.FIRST_SEAT).build()));
+    }
+
+    @Test
+    public void twoLaddersNeverTouch() {
+        // 两人各一份榜：A 坐上第三席不改 B 的那份，B 仍只能约第五席，也约不到 A 坐着的那一席。
+        var a = WuxiaRules.finish(seated(WuxiaRules.FOURTH_SEAT), Master.GUAN_BOSHENG, Outcome.WON, TODAY);
+        var b = met(Path.DEBT, Path.DEBT.aptitude);
+        assertEquals(WuxiaRules.THIRD_SEAT, a.getSeat());
+        assertTrue("A 占了席，B 约不到第五席", WuxiaRules.challengeable(b, Master.HE_DENGCAO, TODAY));
+        assertFalse("B 越级约到 A 坐的第三席", WuxiaRules.challengeable(b, Master.GUAN_BOSHENG, TODAY));
+        var bFifth = WuxiaRules.finish(b, Master.HE_DENGCAO, Outcome.WON, TODAY);
+        assertEquals(java.util.List.of(5), seats(bFifth));
+        assertEquals("B 的胜场挪了 A 的席", java.util.List.of(5, 4, 3), seats(a));
+    }
+
+    @Test
+    public void guanRecognizesHisLineOnceForThoseWhoBeatHim() {
+        var journey = WuxiaRules.issueCopy(WuxiaRules.askFerry(met(Path.SWORD, Path.SWORD.aptitude)).orElseThrow())
+                .orElseThrow();
+        var fourth = journey.toBuilder().setSeat(WuxiaRules.FOURTH_SEAT).build();
+        assertTrue("没胜过他就认了字", WuxiaRules.recognizeCopy(fourth, 1).isEmpty());
+        var third = journey.toBuilder().setSeat(WuxiaRules.THIRD_SEAT).build();
+        assertTrue("作废的抄件也认", WuxiaRules.recognizeCopy(third, 2).isEmpty());
+        var admitted = WuxiaRules.recognizeCopy(third, 1).orElseThrow();
+        assertTrue("没记下是他改的", WuxiaRules.knows(admitted, Fact.ALTERED_BY));
+        assertTrue("他指出的那一行没算看出", WuxiaRules.knows(admitted, Fact.ALTERED_LINE));
+        assertTrue("认过一次又推进", WuxiaRules.recognizeCopy(admitted, 1).isEmpty());
+        var read = WuxiaRules.readCopy(WuxiaRules.learn(third, Fact.LEAK).orElseThrow(), 1).orElseThrow();
+        var both = WuxiaRules.recognizeCopy(read, 1).orElseThrow();
+        assertEquals("同一行两条查法记了两次", read.getFerry().getFactsCount() + 1, both.getFerry().getFactsCount());
+        var rested = WuxiaRules.learn(both, Fact.SIGNER_HAND).orElseThrow();
+        assertTrue("认字改了第 4 项的收口", WuxiaRules.caseRested(rested)
+                && WuxiaRules.caseRested(WuxiaRules.learn(read, Fact.SIGNER_HAND).orElseThrow()));
+        var lost = WuxiaRules.issueCopy(third).orElseThrow();
+        assertTrue("丢了抄件凭原案补认的那份不认", WuxiaRules.recognizeCopy(lost, 2).isPresent());
     }
 
     @Test

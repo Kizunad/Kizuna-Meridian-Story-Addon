@@ -1,0 +1,608 @@
+package dev.kizuna.meridian.story.fabric;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.WuxiaRules;
+import dev.kizuna.meridian.story.server.WuxiaRules.Master;
+import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
+import dev.kizuna.meridian.vanilla.fabric.LethalHitVeto;
+import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
+import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric.DamageEvent;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.UnaryOperator;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * 第三席往上坐镇据点的人共用的一套：场地一个世界一处、定下就记进存档；有人走近他就在场；潜行右键交谈，只认紧邻的下一席、
+ * 本在线日没打过；点了约战服务端复核后开场；场次只放内存，逐刻核对，胜负只认服务端结算后的伤害事实，收场只写一次。
+ * 各席的打法（谁出手、什么算一着、什么算输）由子类定。台词键按 {@link #part} 拼：{@code <part>.terms}、
+ * {@code refuse.<part>.*}、{@code <part>.bout.<收场>} 等。
+ */
+abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
+    /** 本人走到这么近，他才在场地里现身。 */
+    static final double ARRIVE = 48;
+    /** 离开岗位这么远、又不在场次里，送回岗位。 */
+    private static final double STRAY = 4;
+    static final int SECOND = 20;
+    private static final int LIFETIME = 600;
+    static final int NEVER = Integer.MIN_VALUE / 2;
+
+    /**
+     * 一处据点的场地：坐镇的人、存档键、老世界从村钟往哪退、场地半径与上下高差。
+     * 有江湖布局的世界取布局里那一处的中心，要等铺完；没有布局的老世界退到村钟边，不放建筑。一经定下不再变。
+     */
+    static final class Ground {
+        final Master master;
+        final String tag;
+        final int arena;
+        final int elevation;
+        private final UnaryOperator<BlockPos> fallback;
+        private final SavedDataType<Site> type;
+
+        Ground(Master master, String id, UnaryOperator<BlockPos> fallback, int arena, int elevation) {
+            this.master = master;
+            this.tag = "meridian_story." + id;
+            this.fallback = fallback;
+            this.arena = arena;
+            this.elevation = elevation;
+            this.type = new SavedDataType<>(Identifier.parse("meridian_story:" + id), Site::new, Site.CODEC, null);
+        }
+
+        private Site site(ServerLevel level) {
+            return level.getServer().overworld().getDataStorage().computeIfAbsent(type);
+        }
+
+        /** 定下场地：已有就沿用；有江湖布局取布局里那一处；都没有时，给了村钟就照退法。定不下来为空。 */
+        Optional<BlockPos> settle(ServerLevel level, Optional<BlockPos> bell) {
+            var site = site(level);
+            if (site.center.isPresent()) {
+                return site.center;
+            }
+            var planned = JianghuLayout.get(level).anchor(master.site);
+            if (planned.isPresent()) {
+                site.assign(planned.get(), true /* fromLayout */, bell);
+            } else if (bell.isPresent()) {
+                site.assign(fallback.apply(bell.get()), false /* fromLayout */, bell);
+            }
+            return site.center;
+        }
+
+        /** 测试与调试：把场地定在这里（覆盖已定的）。 */
+        void assign(ServerLevel level, BlockPos center) {
+            site(level).assign(center, false /* fromLayout */, Optional.empty());
+        }
+
+        Optional<BlockPos> center(ServerLevel level) {
+            return site(level).center;
+        }
+
+        /** 定场地时用到的那口村钟（往上一席的退法从同一口钟算）；布局来的、测试定的可能没有。 */
+        Optional<BlockPos> bell(ServerLevel level) {
+            return site(level).bell;
+        }
+
+        /** 场地是江湖布局给的（不是老世界的退法、也不是测试定的）。 */
+        boolean fromLayout(ServerLevel level) {
+            return site(level).layout;
+        }
+
+        /** 场地能用了：布局来的要等那一处铺完。 */
+        boolean open(ServerLevel level) {
+            var site = site(level);
+            return site.center.isPresent() && (!site.layout || JianghuLayout.get(level).built(master.site));
+        }
+
+        /** 从 from 看场地在哪个方向、多远（江湖布局路标的写法：「东南约一千二百步」）；还定不下来时说不知哪一边。 */
+        Component direction(ServerLevel level, BlockPos from) {
+            return center(level).<Component>map(center -> Component.literal(JianghuPlan.bearing(from, center)
+                    + JianghuPlan.paces(from, center))).orElseGet(() -> WuxiaRoad.text("side.unknown"));
+        }
+
+        UUID identity(BlockPos center) {
+            String key = tag + "." + center.asLong() + "." + master.key;
+            return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
+        }
+
+        /** 坐镇的人此刻在场的那一个。 */
+        Optional<Mob> actor(ServerLevel level) {
+            return center(level).flatMap(center -> level.getEntity(identity(center)) instanceof Mob mob
+                    && mob.isAlive() ? Optional.of(mob) : Optional.empty());
+        }
+
+        /** 他平时站的那一格：场地中心附近能站人的一格。 */
+        Optional<BlockPos> post(ServerLevel level) {
+            return center(level).flatMap(center -> FateSites.feet(level, center.above())
+                    .or(() -> FateSites.feet(level, center)));
+        }
+    }
+
+    /** 场地存档：中心那一格、是不是布局给的、老世界退法用的那口钟。 */
+    static final class Site extends SavedData {
+        private static final Codec<Site> CODEC = RecordCodecBuilder.create(builder -> builder.group(
+                BlockPos.CODEC.optionalFieldOf("center").forGetter(site -> site.center),
+                Codec.BOOL.optionalFieldOf("layout", false).forGetter(site -> site.layout),
+                BlockPos.CODEC.optionalFieldOf("bell").forGetter(site -> site.bell)
+        ).apply(builder, Site::new));
+        private Optional<BlockPos> center;
+        private boolean layout;
+        private Optional<BlockPos> bell;
+
+        Site() {
+            this(Optional.empty(), false, Optional.empty());
+        }
+
+        private Site(Optional<BlockPos> center, boolean layout, Optional<BlockPos> bell) {
+            this.center = center;
+            this.layout = layout;
+            this.bell = bell;
+        }
+
+        private void assign(BlockPos at, boolean fromLayout, Optional<BlockPos> from) {
+            center = Optional.of(at.immutable());
+            layout = fromLayout;
+            bell = from.map(BlockPos::immutable);
+            setDirty();
+        }
+    }
+
+    /** 一张邀请：对着谁、列了哪些选项。 */
+    private record Offer(String nonce, UUID actor, List<String> options, long expires) { }
+
+    /** 一场比试的公共部分：谁约谁、场地中心、第几刻、落了几着、收场和逐刻经过。 */
+    static class Bout {
+        final MinecraftServer server;
+        final UUID challenger;
+        final UUID master;
+        final BlockPos post;
+        private final int arena;
+        private final int elevation;
+        int ticks;
+        int touches;
+        Outcome outcome;
+        /** 这一场依次发生了什么（第几刻、哪件事），收场时留给测试查原因。 */
+        final StringBuilder trail = new StringBuilder();
+
+        Bout(ServerPlayer challenger, Mob master, BlockPos post, Ground ground) {
+            this.server = challenger.level().getServer();
+            this.challenger = challenger.getUUID();
+            this.master = master.getUUID();
+            this.post = post;
+            this.arena = ground.arena;
+            this.elevation = ground.elevation;
+        }
+
+        void note(String what) {
+            trail.append(ticks).append(' ').append(what).append("；");
+        }
+
+        boolean inside(Entity entity) {
+            var feet = entity.blockPosition();
+            long dx = (long) feet.getX() - post.getX();
+            long dz = (long) feet.getZ() - post.getZ();
+            return entity.level().dimension() == Level.OVERWORLD
+                    && dx * dx + dz * dz <= (long) arena * arena && Math.abs(feet.getY() - post.getY()) <= elevation;
+        }
+
+        boolean pair(Entity target, Entity attacker) {
+            UUID hurt = target.getUUID();
+            UUID by = attacker == null ? null : attacker.getUUID();
+            return hurt.equals(challenger) && master.equals(by) || hurt.equals(master) && challenger.equals(by);
+        }
+
+        Optional<ServerPlayer> player() {
+            return Optional.ofNullable(server.getPlayerList().getPlayer(challenger));
+        }
+
+        Optional<Mob> mob() {
+            if (server.overworld().getEntity(master) instanceof Mob mob && mob.isAlive()) {
+                return Optional.of(mob);
+            }
+            return Optional.empty();
+        }
+    }
+
+    final Ground ground;
+    /** 台词键里的那一段：hall、terrace。 */
+    final String part;
+    final WuxiaRecord records;
+    final Map<UUID, M> matches = new HashMap<>();
+    private final Map<UUID, Offer> offers = new HashMap<>();
+    private final Map<UUID, String> trails = new HashMap<>();
+
+    WuxiaSeat(WuxiaRecord records, Ground ground, String part) {
+        this.records = records;
+        this.ground = ground;
+        this.part = part;
+    }
+
+    void register() {
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register(this::allow);
+        VanillaDamageFabric.registerDamageObserver(this::observe);
+        LethalHitVeto.register(this);
+        ServerTickEvents.END_SERVER_TICK.register(this::tick);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            matches.clear();
+            offers.clear();
+        });
+        UseEntityCallback.EVENT.register((user, level, hand, entity, hit) -> {
+            // 他不开交易；潜行右键才是交谈。
+            if (!(entity instanceof Mob actor) || !actor.entityTags().contains(ground.tag)) {
+                return InteractionResult.PASS;
+            }
+            if (user instanceof ServerPlayer player && hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown()) {
+                talk(player, actor);
+            }
+            return InteractionResult.SUCCESS;
+        });
+    }
+
+    // ---- 各席的打法 ----
+
+    /** 开一场：此刻人已在场地里、复核都过了。 */
+    abstract M begin(ServerPlayer player, Mob actor, BlockPos post);
+
+    /** 两人之间的这一下让不让落：返回假时伤害不落（他接住、让开）。只在场次未收时问。 */
+    boolean allowHit(M match, LivingEntity target, DamageSource source) {
+        return true;
+    }
+
+    /** 两人之间的这一下已经由服务端结算：判一着、接住或打实。 */
+    abstract void struck(M match, DamageEvent event);
+
+    /** 逐刻推进：已核过人在场、他在场，刻数已加一。 */
+    abstract void advance(M match, ServerPlayer player, Mob actor);
+
+    /** 收场时让他收住手上的架势。 */
+    void ended(M match, Mob actor) { }
+
+    /** 胜了他：他说完认输的话以后，给往上一席的方向。 */
+    void won(ServerPlayer player, Mob actor) {
+        records.read(player).ifPresent(journey -> WuxiaRoad.ahead(player, journey));
+    }
+
+    /** 已坐上这一席或更高的人来交谈时，除了说不必再比，还能办的事（选项键）。 */
+    List<String> seatedOptions(ServerPlayer player, WuxiaJourney journey) {
+        return List.of();
+    }
+
+    /** 点了 {@link #seatedOptions} 里的一项：返回给本人的回话。 */
+    Optional<Component> seatedPick(ServerPlayer player, Mob actor, String option) {
+        return Optional.empty();
+    }
+
+    // ---- 查询 ----
+
+    String challenge() {
+        return part + "_challenge";
+    }
+
+    boolean active(UUID challenger) {
+        return matches.containsKey(challenger);
+    }
+
+    boolean engaged(UUID master) {
+        return matches.values().stream().anyMatch(match -> match.master.equals(master));
+    }
+
+    /** 本场已落实几着；不在场返回空。 */
+    Optional<Integer> touches(UUID challenger) {
+        return Optional.ofNullable(matches.get(challenger)).map(match -> match.touches);
+    }
+
+    /** 这人上一场依次发生了什么（测试查原因用）。 */
+    Optional<String> trail(UUID challenger) {
+        return Optional.ofNullable(matches.get(challenger)).map(match -> match.trail.toString())
+                .or(() -> Optional.ofNullable(trails.get(challenger)));
+    }
+
+    void leave(ServerPlayer player) {
+        offers.remove(player.getUUID());
+        var match = matches.get(player.getUUID());
+        if (match != null) {
+            settle(match, player, match.outcome == null ? Outcome.LEFT : match.outcome);
+        }
+    }
+
+    private void tick(MinecraftServer server) {
+        var level = server.overworld();
+        if (server.getTickCount() % SECOND == 0) {
+            attend(level);
+        }
+        for (var match : List.copyOf(matches.values())) {
+            step(match);
+        }
+    }
+
+    /** 有人走近场地他就在场；离岗太远又不在场次里，送回岗位。 */
+    private void attend(ServerLevel level) {
+        var center = ground.center(level);
+        if (center.isEmpty() || !ground.open(level) || !level.isPositionEntityTicking(center.get())) {
+            return;
+        }
+        boolean near = level.players().stream().anyMatch(player -> !player.isSpectator()
+                && player.position().distanceTo(Vec3.atCenterOf(center.get())) <= ARRIVE);
+        if (!near) {
+            return;
+        }
+        var post = ground.post(level);
+        if (post.isEmpty() || !level.isPositionEntityTicking(post.get())) {
+            return;
+        }
+        var present = ground.actor(level);
+        if (present.isPresent()) {
+            if (!engaged(present.get().getUUID())
+                    && !post.get().closerToCenterThan(present.get().position(), STRAY)) {
+                hold(present.get(), post.get());
+            }
+            return;
+        }
+        if (level.getEntity(ground.identity(center.get())) != null) {
+            return;
+        }
+        var name = WuxiaRoad.text("name." + ground.master.key);
+        HumanoidVisitors.arrive(level, post.get(), ground.identity(center.get()), name).ifPresent(mob -> {
+            mob.addTag(ground.tag);
+            StorySkins.dress(mob, ground.master.key);
+            hold(mob, post.get());
+        });
+    }
+
+    // ---- 交谈 ----
+
+    /** 潜行右键：没上榜的、越级的都不接；坐紧邻下一席的人，他先说一句，再给约战的选项。已坐上来的人另有能办的事。 */
+    void talk(ServerPlayer player, Mob actor) {
+        if (actor.level() != player.level() || !near(player, actor) || active(player.getUUID())) {
+            return;
+        }
+        var snapshot = records.snapshot(player);
+        if (snapshot.isEmpty()) {
+            return;
+        }
+        var journey = snapshot.get().journey();
+        RivalDuel.face(actor, player);
+        if (journey.getPath().isEmpty() || !journey.getIntroduced()) {
+            speak(actor, player, part + ".stranger");
+            return;
+        }
+        int seat = journey.getSeat();
+        if (seat != WuxiaRules.UNRANKED && seat <= ground.master.seat) {
+            speak(actor, player, part + ".seated");
+            var options = seatedOptions(player, journey);
+            if (!options.isEmpty()) {
+                show(player, actor, options);
+            }
+            return;
+        }
+        var refusal = refusal(player, actor, snapshot.get());
+        if (refusal.isPresent()) {
+            speak(actor, player, "refuse." + refusal.get());
+            return;
+        }
+        speak(actor, player, part + ".terms");
+        narrate(player, "terms." + part);
+        show(player, actor, List.of(challenge()));
+    }
+
+    private void show(ServerPlayer player, Mob actor, List<String> options) {
+        var offer = new Offer(UUID.randomUUID().toString(), actor.getUUID(), List.copyOf(options),
+                player.level().getGameTime() + LIFETIME);
+        offers.put(player.getUUID(), offer);
+        var line = Component.empty();
+        for (int i = 0; i < options.size(); i++) {
+            var pick = new StoryChat.Selection(offer.nonce(), 0, i);
+            line.append(StoryChat.button(WuxiaRoad.PREFIX + options.get(i), WuxiaRoad.text("hint." + options.get(i)),
+                    ChatFormatting.AQUA, pick, WuxiaRoad.ACTION)).append("  ");
+        }
+        var later = new StoryChat.Selection(offer.nonce(), 0, StoryChat.LATER);
+        player.sendSystemMessage(line.append(StoryChat.button(WuxiaRoad.PREFIX + "later",
+                WuxiaRoad.text("hint.later"), ChatFormatting.GRAY, later, WuxiaRoad.ACTION)));
+    }
+
+    /** 不受理时给回话的键尾：越级、今日已打过、场地里正有一场。 */
+    private Optional<String> refusal(ServerPlayer player, Mob actor, WuxiaRecord.Snapshot now) {
+        if (now.journey().getSeat() != ground.master.requires()) {
+            return Optional.of(part + ".unseated");
+        }
+        if (!WuxiaRules.challengeable(now.journey(), ground.master, now.day())) {
+            return Optional.of(part + ".tomorrow");
+        }
+        if (active(player.getUUID()) || engaged(actor.getUUID()) || !matches.isEmpty()) {
+            return Optional.of(part + ".busy");
+        }
+        return Optional.empty();
+    }
+
+    /** 点了邀请里的一项：只认本人最近一张、未过期、人还在他跟前。约战由服务端重核席次与日子后开场。 */
+    Optional<Component> choose(ServerPlayer player, StoryChat.Selection click) {
+        var offer = offers.get(player.getUUID());
+        if (offer == null || !offer.nonce().equals(click.nonce())) {
+            return Optional.empty();
+        }
+        offers.remove(player.getUUID());
+        var level = player.level();
+        if (level.getGameTime() >= offer.expires()) {
+            return Optional.empty();
+        }
+        if (click.option() == StoryChat.LATER) {
+            return Optional.of(WuxiaRoad.text("reply.later"));
+        }
+        if (click.option() < 0 || click.option() >= offer.options().size()
+                || !(level.getEntity(offer.actor()) instanceof Mob actor) || !near(player, actor)) {
+            return Optional.empty();
+        }
+        String option = offer.options().get(click.option());
+        if (!option.equals(challenge())) {
+            return seatedPick(player, actor, option);
+        }
+        var refusal = open(player, actor);
+        return Optional.of(refusal.map(key -> WuxiaRoad.text("refuse." + key))
+                .orElseGet(() -> WuxiaRoad.text(part + ".agreed")));
+    }
+
+    /** 服务端复核后开场；不受理时给回话的键尾。测试和调试也走这里。 */
+    Optional<String> open(ServerPlayer player, Mob actor) {
+        var now = records.snapshot(player);
+        if (now.isEmpty()) {
+            return Optional.of(part + ".unseated");
+        }
+        var refusal = refusal(player, actor, now.get());
+        if (refusal.isPresent()) {
+            return refusal;
+        }
+        var post = ground.post(player.level());
+        if (post.isEmpty()) {
+            return Optional.of(part + ".busy");
+        }
+        var match = begin(player, actor, post.get());
+        if (!match.inside(player)) {
+            return Optional.of(part + ".outside");
+        }
+        matches.put(match.challenger, match);
+        hold(actor, post.get());
+        RivalDuel.face(actor, player);
+        speak(actor, player, part + ".bout.begin");
+        return Optional.empty();
+    }
+
+    static boolean near(ServerPlayer player, Mob actor) {
+        return player.isAlive() && !player.isSpectator() && !player.isCreative()
+                && actor.blockPosition().closerToCenterThan(player.position(), VillageEncounters.REACH);
+    }
+
+    // ---- 比试 ----
+
+    private Optional<M> byMaster(UUID master) {
+        return matches.values().stream().filter(match -> match.master.equals(master)).findFirst();
+    }
+
+    Optional<M> involving(Entity entity) {
+        return Optional.ofNullable(matches.get(entity.getUUID())).or(() -> byMaster(entity.getUUID()));
+    }
+
+    private boolean allow(LivingEntity target, DamageSource source, float amount) {
+        var found = involving(target);
+        if (found.isEmpty() || found.get().outcome != null || !found.get().pair(target, source.getEntity())) {
+            return true;
+        }
+        return allowHit(found.get(), target, source);
+    }
+
+    private void observe(DamageEvent event) {
+        // 两人之间的这一下交给各席的打法判；其余来源伤到任一方算搅场。
+        var found = involving(event.target());
+        if (found.isEmpty() || found.get().outcome != null) {
+            return;
+        }
+        var match = found.get();
+        if (!match.pair(event.target(), event.attacker())) {
+            match.outcome = Outcome.INTERRUPTED;
+            return;
+        }
+        struck(match, event);
+    }
+
+    @Override
+    public boolean protects(Hit hit) {
+        // 两人点到为止；胜负由伤害观察判，这里只保命。
+        return involving(hit.target()).filter(match -> match.pair(hit.target(), hit.attacker())).isPresent();
+    }
+
+    @Override
+    public void spared(Hit hit) {
+        // 致命一击被拦下时伤害观察已经先判过这一击。
+    }
+
+    private void step(M match) {
+        var player = match.player().orElse(null);
+        var master = match.mob();
+        if (match.outcome != null) {
+            settle(match, player, match.outcome);
+            return;
+        }
+        if (player == null || !player.isAlive() || player.isSpectator() || !match.inside(player)) {
+            settle(match, player, Outcome.LEFT);
+            return;
+        }
+        if (master.isEmpty() || !match.inside(master.get())) {
+            settle(match, player, Outcome.INTERRUPTED);
+            return;
+        }
+        match.ticks++;
+        RivalDuel.face(master.get(), player);
+        advance(match, player, master.get());
+    }
+
+    static void hold(Mob master, BlockPos feet) {
+        WuxiaBout.place(master, feet);
+        HumanoidVisitors.restrain(master);
+        master.setPose(Pose.STANDING);
+    }
+
+    /** 出手走生人来客的正式入口：贴身且看得见才打得中；打完立刻收住，不追人。 */
+    static void strike(Mob master, ServerPlayer player) {
+        RivalDuel.face(master, player);
+        HumanoidVisitors.engage(master, player);
+        HumanoidVisitors.restrain(master);
+        master.setPose(Pose.STANDING);
+    }
+
+    private void settle(M match, ServerPlayer player, Outcome outcome) {
+        // 先摘掉场次再落档。胜了照这一席记进席次存档；输、退、搅都记下日子，次日再约。
+        matches.remove(match.challenger);
+        match.note(outcome.key);
+        trails.put(match.challenger, match.trail.toString());
+        if (player != null) {
+            records.change(player, (journey, day) -> Optional.of(WuxiaRules.finish(journey, ground.master,
+                    outcome, day)));
+        }
+        var master = match.mob();
+        master.ifPresent(mob -> {
+            ended(match, mob);
+            hold(mob, match.post);
+        });
+        if (player == null || !player.isAlive() || master.isEmpty()) {
+            return;
+        }
+        speak(master.get(), player, part + ".bout." + outcome.key);
+        if (outcome == Outcome.WON) {
+            won(player, master.get());
+        }
+    }
+
+    static void speak(Mob actor, ServerPlayer player, String key, Object... args) {
+        HumanoidSpeech.SPOKE.invoker().spoke(actor, player, WuxiaRoad.text(key, args));
+    }
+
+    static void narrate(ServerPlayer player, String key, Object... args) {
+        player.sendSystemMessage(WuxiaRoad.text(key, args).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+    }
+}

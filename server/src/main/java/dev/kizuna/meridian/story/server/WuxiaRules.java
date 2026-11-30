@@ -99,13 +99,13 @@ public final class WuxiaRules {
 
     /**
      * 江湖榜五席的初始坐席人：人物键（与 {@link Contact} 的键一致）、席次、坐镇的据点键（江湖布局的据点键；第五席在村外擂台）。
-     * 约他之前要先坐在紧邻的下一席；未入榜的人只能约第五席。第二、第一席眼下只有名录，还没有人到场应约。
+     * 约他之前要先坐在紧邻的下一席；未入榜的人只能约第五席。第一席眼下只有名录，还没有人到场应约。
      */
     public enum Master {
         HE_DENGCAO("he_dengcao", FIFTH_SEAT, "village_ring", true),
         YE_TINGJIANG("ye_tingjiang", FOURTH_SEAT, "qingjiang_ferry", true),
         GUAN_BOSHENG("guan_bosheng", THIRD_SEAT, "baiwei_guan", true),
-        JIANG_ZHAOYAN("jiang_zhaoyan", SECOND_SEAT, "cave_terrace", false),
+        JIANG_ZHAOYAN("jiang_zhaoyan", SECOND_SEAT, "cave_terrace", true),
         FEI_TINGCHAO("fei_tingchao", FIRST_SEAT, "river_training", false);
 
         public final String key;
@@ -135,19 +135,29 @@ public final class WuxiaRules {
         }
     }
 
-    /** 渡口旧案里能确认的几件事；两条查法查到同一件，只记一次。 */
+    /**
+     * 渡口旧案里能确认的几件事；两条查法查到同一件，只记一次。rests 为真的三件是第 4 项的收口：都对上了就（未完待续）；
+     * 往后的几件（谁改的那一行、押单上的署名）接着往下查，不改收口。
+     */
     public enum Fact {
         /** 谁替假口供认的押：左手缺指的人扶着贺灯草的伤手画的押。 */
-        SIGNER_HAND("signer_hand"),
+        SIGNER_HAND("signer_hand", true),
         /** 船在离岸前就已进水。 */
-        LEAK("leak_before_launch"),
+        LEAK("leak_before_launch", true),
         /** 抄件里被改过的那一行。 */
-        ALTERED_LINE("altered_line");
+        ALTERED_LINE("altered_line", true),
+        /** 那一行是关泊声亲手改的：胜过他的人出示抄件，他认了字。 */
+        ALTERED_BY("altered_by_guan", false),
+        /** 押单上的署名：姜照砚认押单时说出。押单要讨债线发，眼下只留这个键，没有地方记。 */
+        PLEDGE_SIGNER("pledge_signer", false);
 
         public final String key;
+        /** 第 4 项收口要对上的一件。 */
+        public final boolean rests;
 
-        Fact(String key) {
+        Fact(String key, boolean rests) {
             this.key = key;
+            this.rests = rests;
         }
     }
 
@@ -440,10 +450,10 @@ public final class WuxiaRules {
         return journey.getFerry().getFactsList().contains(fact.key);
     }
 
-    /** 第 4 项查得到的案情都对上了：指印、离岸前就漏、抄件改过的那一行。谁做的留到以后的项目。 */
+    /** 第 4 项查得到的案情都对上了：指印、离岸前就漏、抄件改过的那一行。谁做的手脚往后接着查，不算在收口里。 */
     public static boolean caseRested(WuxiaJourney journey) {
         for (Fact fact : Fact.values()) {
-            if (!knows(journey, fact)) {
+            if (fact.rests && !knows(journey, fact)) {
                 return false;
             }
         }
@@ -512,6 +522,19 @@ public final class WuxiaRules {
     /** 手里这份抄件还算不算数：只认最近补认的那一份。 */
     public static boolean validCopy(WuxiaJourney journey, int serial) {
         return serial > 0 && serial == journey.getFerry().getCopySerial();
+    }
+
+    /**
+     * 向关泊声出示抄件：胜过他（坐第三席或更高）、手里是最近补认的那份，他认出那一行是自己改的。认过一次不再推进；
+     * 还没自己看出是哪一行的，这一回由他指出来，和翻抄件看出的是同一件事，只记一次。
+     */
+    public static Optional<WuxiaJourney> recognizeCopy(WuxiaJourney journey, int serial) {
+        int seat = journey.getSeat();
+        if (seat == UNRANKED || seat > THIRD_SEAT || !validCopy(journey, serial) || knows(journey, Fact.ALTERED_BY)) {
+            return Optional.empty();
+        }
+        var admitted = learn(journey, Fact.ALTERED_BY).orElseThrow();
+        return Optional.of(learn(admitted, Fact.ALTERED_LINE).orElse(admitted));
     }
 
     /** 对着抄件核那一行：先确认过船在离岸前就进水，才看得出哪一行被改过。 */

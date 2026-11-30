@@ -37,6 +37,8 @@ public final class WuxiaHallGameTest {
     private static final String HALL_WIN = "meridian_story_test:hall_win";
     private static final String HALL_CHAIN = "meridian_story_test:hall_chain";
     private static final String HALL_REFUSE = "meridian_story_test:hall_refuse";
+    private static final String HALL_COPY = "meridian_story_test:hall_copy";
+    private static final String HALL_PAIR = "meridian_story_test:hall_pair";
     /** 车道接在清江渡那些用例后面。 */
     private static final int LANE = 30;
     /** 打一下就退开这么远，出了他的手够得着的地方，仍在院子里。 */
@@ -131,6 +133,9 @@ public final class WuxiaHallGameTest {
         var v = new Visit(test);
         int[] morality = new int[1];
         booked(v, 0, Path.SWORD).thenExecute(() -> {
+            // 石坪定在钟东南：他认输以后指过去，旁白也指过去。
+            WuxiaTerrace.assign(v.person.player().level(), v.scene.village.bell()
+                    .relative(Direction.EAST, WuxiaTerrace.FALLBACK).relative(Direction.SOUTH, WuxiaTerrace.FALLBACK));
             StoryChat.wuxia.records.change(v.person.player(), (journey, day) -> WuxiaRules.settle(journey,
                     WuxiaRules.Fare.REFUND));
             morality[0] = v.journey().getMorality();
@@ -156,7 +161,9 @@ public final class WuxiaHallGameTest {
                             "第三席记的不是这一场 " + third);
                     v.expect(journey.getMorality() == morality[0], "按约赢擂动了品德");
                     v.expect(spoke(v, guan(v), "hall.bout.won").isPresent(), "胜后他没认");
-                    v.expect(replied(v.person, "next.rest.third"), "第三席没说往上还没人应约");
+                    var pointed = spoke(v, guan(v), "hall.next_seat");
+                    v.expect(pointed.isPresent() && pointed.get().getString().contains("步"), "胜后他没指去石坪 " + pointed);
+                    v.expect(replied(v.person, "next.terrace"), "第三席旁白没指去石坪");
                     var refusal = StoryChat.wuxia.hall.open(v.person.player(), guan(v));
                     v.expect(refusal.isPresent(), "占了第三席还能再约他");
                     v.person.close();
@@ -214,6 +221,86 @@ public final class WuxiaHallGameTest {
                     var unranked = StoryChat.wuxia.hall.open(v.person.player(), guan(v));
                     v.expect(unranked.equals(Optional.of("hall.unseated")), "未入榜直接约第三席没被拒 " + unranked);
                     v.expect(!StoryChat.wuxia.hall.active(v.id) && lastMatch(v).isEmpty(), "越级也开了场");
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    /** 问过渡、拿到船娘给的抄件（身上带着最近补认的那份）。 */
+    private static void carryCopy(Visit v) {
+        var player = v.person.player();
+        StoryChat.wuxia.records.change(player, (journey, day) -> WuxiaRules.askFerry(journey)
+                .flatMap(WuxiaRules::issueCopy));
+        player.getInventory().add(WuxiaCopy.create(player, v.journey().getFerry().getCopySerial()));
+    }
+
+    private static boolean offersCopy(Visit v) {
+        return v.person.offers(WuxiaRoad.ACTION).stream().anyMatch(offer -> labels(offer).contains(P + "show_copy"));
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = HALL_COPY)
+    public void beatenGuanRecognizesHisLineOnce(GameTestHelper test) {
+        // 认字：坐第四席的人带着抄件来，他不给「出示抄件」；胜过他的人带着抄件来，多一个「出示抄件」，他认出第五行是自己改的，
+        // 记下这件事，自己还没看出是哪一行的也一并算看出（只记一次）；认过以后再来不再给；抄件丢了也不给。
+        var v = new Visit(test);
+        arrive(v, 4).thenExecute(() -> {
+            v.meet(Path.SWORD);
+            carryCopy(v);
+            WuxiaFerryGameTest.seat(v, WuxiaRules.FOURTH_SEAT);
+            v.scene.move(center(v).east(2));
+        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+                .thenExecute(() -> {
+                    talk(v);
+                    v.expect(!offersCopy(v), "没胜过他也能出示抄件");
+                    WuxiaFerryGameTest.seat(v, WuxiaRules.THIRD_SEAT);
+                    int before = v.journey().getFerry().getFactsCount();
+                    talk(v);
+                    v.expect(spoke(v, guan(v), "hall.seated").isPresent(), "胜过他再来没说不必再比");
+                    var offer = v.latest();
+                    v.expect(labels(offer).equals(List.of(P + "show_copy", P + "later")), "没给出示抄件 " + labels(offer));
+                    v.person.choose(offer, 0);
+                    v.expect(spoke(v, guan(v), "hall.copy.recognized").isPresent(), "他没认字");
+                    v.expect(replied(v.person, "copy.recognized"), "认字后没旁白落定");
+                    var journey = v.journey();
+                    v.expect(WuxiaRules.knows(journey, WuxiaRules.Fact.ALTERED_BY)
+                            && WuxiaRules.knows(journey, WuxiaRules.Fact.ALTERED_LINE), "认字没记下 " + journey.getFerry());
+                    v.expect(journey.getFerry().getFactsCount() == before + 2, "认字记了几件 " + journey.getFerry());
+                    int chats = v.person.offers(WuxiaRoad.ACTION).size();
+                    talk(v);
+                    v.expect(v.person.offers(WuxiaRoad.ACTION).size() == chats, "认过字再来又给出示抄件");
+                    v.expect(v.journey().getFerry().getFactsCount() == before + 2, "认过字又推进了");
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = HALL_PAIR)
+    public void twoPlayersKeepTheirOwnLadders(GameTestHelper test) {
+        // 两人各占一份榜：A 坐第三席，B 刚走上江湖路，照样能约第五席上擂；B 约不到 A 坐着的第三席；A 的榜不受 B 影响。
+        var v = new Visit(test);
+        var other = new StoryPlayer[1];
+        arrive(v, 5).thenExecute(() -> {
+            other[0] = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+            other[0].chooseOrigin(PhysiqueScene.ORDINARY);
+        }).thenWaitUntil(() -> v.expect(StoryChat.wuxia.records.read(other[0].player()).isPresent(), "等待第二人"))
+                .thenExecute(() -> {
+                    v.meet(Path.KIN);
+                    WuxiaFerryGameTest.seat(v, WuxiaRules.THIRD_SEAT);
+                    var them = new Visit(test, other[0], v.scene.with(other[0].player()));
+                    them.meet(Path.DEBT);
+                    v.expect(them.journey().getSeat() == WuxiaRules.UNRANKED, "A 的席串到了 B 身上");
+                    them.challenge();
+                    v.expect(StoryChat.wuxia.bouts.active(them.id), "A 坐第三席，B 约不到第五席");
+                    them.scene.move(center(v).east(2));
+                })
+                .thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+                .thenExecute(() -> {
+                    var them = new Visit(test, other[0], v.scene.with(other[0].player()));
+                    var refusal = StoryChat.wuxia.hall.open(them.person.player(), guan(v));
+                    v.expect(refusal.equals(Optional.of("hall.unseated")), "B 约到了 A 坐的第三席 " + refusal);
+                    v.expect(!StoryChat.wuxia.hall.active(them.id), "B 越级也开了场");
+                    v.expect(v.journey().getSeat() == WuxiaRules.THIRD_SEAT
+                            && climbs(v.journey()).equals(List.of(5, 4, 3)), "B 的约战动了 A 的榜");
+                    v.expect(climbs(them.journey()).isEmpty(), "B 的榜里有 A 的席 " + climbs(them.journey()));
+                    them.person.close();
                     v.person.close();
                 }).thenSucceed();
     }

@@ -294,7 +294,7 @@ public final class WuxiaFerryGameTest {
                     v.expect(pointed.isPresent(), "胜后她没指第三席在哪");
                     var where = ((TranslatableContents) pointed.get().getContents()).getArgs()[0].toString();
                     v.expect(where.contains("步"), "第三席的方向没写步数 " + where);
-                    v.expect(WuxiaHall.Site.get(test.getLevel()).center().isPresent(), "白苇馆的院子没定下");
+                    v.expect(WuxiaHall.GROUND.center(test.getLevel()).isPresent(), "白苇馆的院子没定下");
                     var refusal = StoryChat.wuxia.visits.open(v.person.player(), witness, v.scene.village,
                             WuxiaFerryVisits.Errand.NAILS);
                     v.expect(refusal.equals(Optional.of("nails.known")), "石阶上听过还能去认船钉 " + refusal);

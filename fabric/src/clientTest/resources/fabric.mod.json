@@ -37,6 +37,7 @@
       "dev.kizuna.meridian.story.fabric.WuxiaSheetClient",
       "dev.kizuna.meridian.story.fabric.WuxiaFerryClient",
       "dev.kizuna.meridian.story.fabric.WuxiaHallClient",
+      "dev.kizuna.meridian.story.fabric.WuxiaTerraceClient",
       "dev.kizuna.meridian.story.fabric.client.PhysiqueClientTest",
       "dev.kizuna.meridian.ui.client.YunxiClientTest"
     ]

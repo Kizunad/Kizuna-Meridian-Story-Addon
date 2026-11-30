@@ -256,7 +256,7 @@ public final class WuxiaHallClient implements ClientModInitializer {
     }
 
     private Optional<Entity> guan(Minecraft client) {
-        var identity = WuxiaHall.identity(center);
+        var identity = WuxiaHall.GROUND.identity(center);
         for (var entity : client.level.entitiesForRendering()) {
             if (entity.getUUID().equals(identity)) {
                 return Optional.of(entity);
