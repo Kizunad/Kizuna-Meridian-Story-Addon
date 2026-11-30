@@ -1,11 +1,15 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.WuxiaRules;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import net.minecraft.server.level.ServerPlayer;
 
-/** 江湖路首段的身体存档入口：读本人进度，按规则算出下一份再经剧情进度写回。 */
+/**
+ * 江湖路首段的身体存档入口：读本人进度，按规则算出下一份再经剧情进度写回。
+ * 读出来的进度先按已有战绩折算好席次存档（{@link WuxiaRules#ladder}）；老档在下一次写回时一并落档。
+ */
 final class WuxiaRecord {
     private final StoryStore store;
 
@@ -17,11 +21,16 @@ final class WuxiaRecord {
     record Snapshot(WuxiaJourney journey, long day) { }
 
     Optional<WuxiaJourney> read(ServerPlayer player) {
+        return store.read(player).map(view -> WuxiaRules.ladder(view.progress().getWuxia()));
+    }
+
+    /** 身体里存着的原样进度，不经折算：测试据此核席次存档真的写进了存档。 */
+    Optional<WuxiaJourney> stored(ServerPlayer player) {
         return store.read(player).map(view -> view.progress().getWuxia());
     }
 
     Optional<Snapshot> snapshot(ServerPlayer player) {
-        return store.read(player).map(view -> new Snapshot(view.progress().getWuxia(), day(view)));
+        return store.read(player).map(view -> new Snapshot(WuxiaRules.ladder(view.progress().getWuxia()), day(view)));
     }
 
     /** 本人在线日序，擂约的「次日再约」按它算。 */
@@ -33,7 +42,7 @@ final class WuxiaRecord {
     boolean change(ServerPlayer player, BiFunction<WuxiaJourney, Long, Optional<WuxiaJourney>> step) {
         return store.change(player, view -> {
             var progress = view.progress();
-            return step.apply(progress.getWuxia(), day(view))
+            return step.apply(WuxiaRules.ladder(progress.getWuxia()), day(view))
                     .map(next -> progress.toBuilder().setWuxia(next).build())
                     .orElse(progress);
         });

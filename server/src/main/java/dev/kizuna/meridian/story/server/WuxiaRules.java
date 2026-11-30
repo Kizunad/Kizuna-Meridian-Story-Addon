@@ -1,8 +1,10 @@
 package dev.kizuna.meridian.story.server;
 
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaClimb;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaDeed;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaLadder;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
 import java.util.Arrays;
 import java.util.List;
@@ -19,6 +21,13 @@ public final class WuxiaRules {
     public static final List<Integer> APTITUDES = List.of(40, 45, 50, 55, 60);
     public static final int FIFTH_SEAT = 5;
     public static final int FOURTH_SEAT = 4;
+    public static final int THIRD_SEAT = 3;
+    public static final int SECOND_SEAT = 2;
+    public static final int FIRST_SEAT = 1;
+    /** 席次存档的版本：0 是还没按已有战绩折算过的老档。 */
+    public static final int LADDER_VERSION = 1;
+    /** 老档折算时查不到胜场日子。 */
+    public static final long UNKNOWN_DAY = -1;
     public static final int UNRANKED = 0;
     /** 不在榜上约战的当事人：要求的前一席取这个值，永远约不到。 */
     private static final int NO_BOUT = -1;
@@ -85,6 +94,44 @@ public final class WuxiaRules {
             this.key = key;
             this.seat = seat;
             this.requires = requires;
+        }
+    }
+
+    /**
+     * 江湖榜五席的初始坐席人：人物键（与 {@link Contact} 的键一致）、席次、坐镇的据点键（江湖布局的据点键；第五席在村外擂台）。
+     * 约他之前要先坐在紧邻的下一席；未入榜的人只能约第五席。第二、第一席眼下只有名录，还没有人到场应约。
+     */
+    public enum Master {
+        HE_DENGCAO("he_dengcao", FIFTH_SEAT, "village_ring", true),
+        YE_TINGJIANG("ye_tingjiang", FOURTH_SEAT, "qingjiang_ferry", true),
+        GUAN_BOSHENG("guan_bosheng", THIRD_SEAT, "baiwei_guan", true),
+        JIANG_ZHAOYAN("jiang_zhaoyan", SECOND_SEAT, "cave_terrace", false),
+        FEI_TINGCHAO("fei_tingchao", FIRST_SEAT, "river_training", false);
+
+        public final String key;
+        public final int seat;
+        public final String site;
+        /** 已经有人到场应约；没有的只在榜文和设计里。 */
+        public final boolean receiving;
+
+        Master(String key, int seat, String site, boolean receiving) {
+            this.key = key;
+            this.seat = seat;
+            this.site = site;
+            this.receiving = receiving;
+        }
+
+        /** 约他之前要坐哪一席：第五席要求未入榜，其余是紧邻的下一席。 */
+        public int requires() {
+            return seat == FIFTH_SEAT ? UNRANKED : seat + 1;
+        }
+
+        public static Optional<Master> of(int seat) {
+            return Arrays.stream(values()).filter(master -> master.seat == seat).findFirst();
+        }
+
+        public static Optional<Master> of(String key) {
+            return Arrays.stream(values()).filter(master -> master.key.equals(key)).findFirst();
         }
     }
 
@@ -313,23 +360,78 @@ public final class WuxiaRules {
 
     /** 能不能约这位：见过首站、正坐在他下面一席，且本在线日没和他打过一场。只能约紧邻的上一席。 */
     public static boolean challengeable(WuxiaJourney journey, Contact opponent, long day) {
-        if (!journey.getIntroduced() || journey.getSeat() != opponent.requires) {
+        // 账房不在榜上，谁也约不到。
+        return Master.of(opponent.key).filter(master -> challengeable(journey, master, day)).isPresent();
+    }
+
+    /** 能不能约这一席：见过首站、正坐在紧邻的下一席，且本在线日没和他打过一场。越级的一律不受理。 */
+    public static boolean challengeable(WuxiaJourney journey, Master opponent, long day) {
+        if (!journey.getIntroduced() || journey.getSeat() != opponent.requires()) {
             return false;
         }
-        return lastMatch(journey, opponent).filter(match -> match.getDay() >= day).isEmpty();
+        var last = Optional.ofNullable(journey.getMatchesMap().get(opponent.key));
+        return last.filter(match -> match.getDay() >= day).isEmpty();
     }
 
     /** 一场收场：胜者占他那一席；不论胜负都记下日子与缘由，下次见面他照这一场说话。 */
     public static WuxiaJourney finish(WuxiaJourney journey, Contact opponent, Outcome outcome, long day) {
+        return finish(journey, master(opponent), outcome, day);
+    }
+
+    /** 一场收场：胜了紧邻的上一席才往上记一席，席次存档同时记下这一席是哪天胜了谁；越级的胜场不挪席。 */
+    public static WuxiaJourney finish(WuxiaJourney journey, Master opponent, Outcome outcome, long day) {
+        var current = ladder(journey);
         var match = WuxiaMatch.newBuilder()
                 .setDay(day)
                 .setOutcome(outcome.key)
                 .build();
-        var next = journey.toBuilder().putMatches(opponent.key, match);
-        if (outcome == Outcome.WON && journey.getSeat() == opponent.requires) {
+        var next = current.toBuilder().putMatches(opponent.key, match);
+        if (outcome == Outcome.WON && current.getSeat() == opponent.requires()) {
             next.setSeat(opponent.seat);
+            next.getLadderBuilder().addClimbs(WuxiaClimb.newBuilder()
+                    .setSeat(opponent.seat)
+                    .setHolder(opponent.key)
+                    .setDay(day));
         }
         return next.build();
+    }
+
+    private static Master master(Contact contact) {
+        return Master.of(contact.key).orElseThrow(() -> new IllegalArgumentException("不在榜上：" + contact.key));
+    }
+
+    /** 本人眼下该约的那一席：未入榜约第五席，坐第一席的人已经到顶。 */
+    public static Optional<Master> nextSeat(WuxiaJourney journey) {
+        int seat = journey.getSeat();
+        if (seat == FIRST_SEAT) {
+            return Optional.empty();
+        }
+        return Master.of(seat == UNRANKED ? FIFTH_SEAT : seat - 1);
+    }
+
+    /**
+     * 席次存档：老档按已有战绩折算一次。只有 seat 和逐人最近一场的老档，从第五席往上到当前席次逐席补记，
+     * 胜场日子取那位高手名下记着的胜场，查不到记 {@link #UNKNOWN_DAY}，都标成折算。已折算过的、新档原样返回（新档只记版本）。
+     */
+    public static WuxiaJourney ladder(WuxiaJourney journey) {
+        if (journey.getLadder().getVersion() >= LADDER_VERSION) {
+            return journey;
+        }
+        var ladder = WuxiaLadder.newBuilder().setVersion(LADDER_VERSION);
+        int seat = journey.getSeat();
+        for (int at = FIFTH_SEAT; seat != UNRANKED && at >= seat; at--) {
+            var master = Master.of(at).orElseThrow();
+            long day = Optional.ofNullable(journey.getMatchesMap().get(master.key))
+                    .filter(match -> match.getOutcome().equals(Outcome.WON.key))
+                    .map(WuxiaMatch::getDay)
+                    .orElse(UNKNOWN_DAY);
+            ladder.addClimbs(WuxiaClimb.newBuilder()
+                    .setSeat(at)
+                    .setHolder(master.key)
+                    .setDay(day)
+                    .setReckoned(true /* reckoned */));
+        }
+        return journey.toBuilder().setLadder(ladder).build();
     }
 
     // ---- 渡口旧案：一份抄件，两条查法 ----

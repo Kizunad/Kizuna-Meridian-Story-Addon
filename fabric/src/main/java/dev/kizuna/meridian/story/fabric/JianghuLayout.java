@@ -213,6 +213,22 @@ final class JianghuLayout extends SavedData {
         return !nodes.isEmpty();
     }
 
+    /** 这一处据点在布局里的中心（占地中心、地面那一格）；没布局或没这一处为空。 */
+    Optional<BlockPos> anchor(String key) {
+        return nodes.stream().filter(node -> node.key().equals(key)).findFirst().map(JianghuPlan.Node::anchor);
+    }
+
+    /** 这一处据点的建筑已经铺完。 */
+    boolean built(String key) {
+        for (int i = 0; i < nodes.size(); i++) {
+            int node = i;
+            if (nodes.get(i).key().equals(key)) {
+                return pieces.stream().anyMatch(piece -> piece.plan.node() == node && piece.done());
+            }
+        }
+        return false;
+    }
+
     /**
      * 清江渡交给第四段之前：等码头一带区块载入，照第四段的找岸法在预定处附近对准载入世界里的岸线；
      * 挪了位置就改坐标表里清江渡那一处，已经写好的路标、路亭牌子跟着改。区块没载入时为空，下一刻再问。

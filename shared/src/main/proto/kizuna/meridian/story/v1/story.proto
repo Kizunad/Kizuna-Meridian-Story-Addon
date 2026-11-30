@@ -41,6 +41,27 @@ message WuxiaJourney {
   map<string, int64> streaks = 10;
   // 渡口旧案的查访：问渡、船娘引见、事件 8 的提及、已确认的案情和抄件序号。
   WuxiaFerry ferry = 11;
+  // 江湖榜个人席次存档：从第五席往上逐席记下哪天胜了谁坐上的；seat 是它的当前席次。
+  WuxiaLadder ladder = 12;
+}
+
+// 每人一份江湖榜：只能约紧邻的上一席，胜了才往上记一席。
+message WuxiaLadder {
+  // 1 起；0 为还没按已有战绩折算过的老档。
+  int32 version = 1;
+  // 逐席记录，按坐上的先后，第五席在前。
+  repeated WuxiaClimb climbs = 2;
+}
+
+message WuxiaClimb {
+  // 坐上的席次，5 至 1。
+  int32 seat = 1;
+  // 胜了谁：高手的人物键。
+  string holder = 2;
+  // 坐上那天的本人在线日序；老档折算时取那一场胜场的日子，查不到记 -1。
+  int64 day = 3;
+  // 老档按已有席次与战绩折算出来的。
+  bool reckoned = 4;
 }
 
 // 一份抄件、两条查法：同一事实从擂台和村口各听一遍，只在 facts 里记一次。

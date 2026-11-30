@@ -62,6 +62,7 @@ final class WuxiaRoad {
     final WuxiaBout bouts;
     final WuxiaFerryVisits visits;
     final WuxiaFerryBout ferryBouts;
+    final WuxiaHall hall;
 
     private enum Page { PATH, APTITUDE, TALK }
 
@@ -77,12 +78,14 @@ final class WuxiaRoad {
         bouts = new WuxiaBout(records);
         visits = new WuxiaFerryVisits(records);
         ferryBouts = new WuxiaFerryBout(records, visits);
+        hall = new WuxiaHall(records);
     }
 
     void register() {
         bouts.register();
         visits.register(ferryBouts);
         ferryBouts.register();
+        hall.register();
         QingjiangFerry.registerCommand();
         JianghuLayout.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -140,6 +143,7 @@ final class WuxiaRoad {
         bouts.leave(player);
         ferryBouts.leave(player);
         visits.leave(player);
+        hall.leave(player);
     }
 
     private static boolean available(ServerPlayer player) {
@@ -167,6 +171,8 @@ final class WuxiaRoad {
             return true;
         }
         regroup(village, level);
+        // 白苇馆的院子：有江湖布局取布局里的那一处，老世界退到这口钟西边；一经定下不再变。
+        WuxiaHall.settle(level, Optional.of(village));
         var journey = snapshot.get().journey();
         if (journey.getPath().isEmpty()) {
             narrate(player, "ask.path");
@@ -206,16 +212,32 @@ final class WuxiaRoad {
         if (journey.getSeat() == WuxiaRules.FIFTH_SEAT) {
             return "next.ferry";
         }
-        // 第四席往上、旧案往后都还没做：案情对齐了就收口，没对齐就指回抄件。
-        return WuxiaRules.caseRested(journey) ? "next.rest" : "next.case";
+        if (journey.getSeat() == WuxiaRules.FOURTH_SEAT) {
+            return "next.hall";
+        }
+        // 第三席往上还没人应约。
+        return "next.rest.third";
     }
 
-    /** 下一步该找谁；走到已做内容的尽头时，另起一行（未完待续）。 */
+    /**
+     * 下一步该找谁。第四席指去白苇馆（方向步数照江湖布局路标的写法，从本人脚下算）；第三席是榜上已做内容的尽头。
+     * 渡口旧案没对齐时另指回抄件；榜和旧案都走到尽头时，另起一行（未完待续）。
+     */
     static void ahead(ServerPlayer player, WuxiaJourney journey) {
         String key = next(journey);
-        narrate(player, key);
-        if (key.equals("next.rest")) {
-            narrate(player, "to_be_continued");
+        boolean rested = WuxiaRules.caseRested(journey);
+        switch (key) {
+            case "next.hall" -> {
+                narrate(player, key, WuxiaHall.direction(player.level(), player.blockPosition()));
+                if (!rested) {
+                    narrate(player, "next.case");
+                }
+            }
+            case "next.rest.third" -> {
+                narrate(player, key);
+                narrate(player, rested ? "to_be_continued" : "next.case");
+            }
+            default -> narrate(player, key);
         }
     }
 
@@ -336,8 +358,12 @@ final class WuxiaRoad {
             speak(actor, player, Component.translatable(PREFIX + "seated"));
             return true;
         }
-        if (journey.getSeat() != 0) {
+        if (journey.getSeat() == WuxiaRules.FOURTH_SEAT) {
             speak(actor, player, Component.translatable(PREFIX + "seated.above"));
+            return true;
+        }
+        if (journey.getSeat() != 0) {
+            speak(actor, player, Component.translatable(PREFIX + "seated.above.third"));
             return true;
         }
         var last = WuxiaRules.lastMatch(journey, Contact.FIGHTER);
@@ -428,7 +454,8 @@ final class WuxiaRoad {
         // 只认最近一张邀请；过期、换了维度、走远或进度已变的点击一律作废。
         var offer = offers.get(player.getUUID());
         if (offer == null || !offer.nonce().equals(click.nonce())) {
-            return Optional.empty();
+            // 白苇馆关泊声给的约战另有一张邀请。
+            return hall.choose(player, click);
         }
         offers.remove(player.getUUID());
         var level = player.level();
@@ -673,11 +700,57 @@ final class WuxiaRoad {
         lines.add(text("status.head", player.getName(), text("path." + journey.getPath())));
         lines.add(text("status.values", signed(morality), text("band." + Band.of(morality).key),
                 journey.getAptitude(), text("seat." + journey.getSeat())));
+        lines.add(ladder(journey));
+        lines.add(upward(player, journey));
         lines.add(text("status.recent"));
         for (var deed : WuxiaRules.migrate(journey).getRecentList()) {
             lines.add(text("deed." + deed.getReason(), signed(deed.getDelta())));
         }
         return lines;
+    }
+
+    /** 席次存档：从第五席往上逐席是哪天胜了谁坐上的，老档折算的另标。 */
+    private static Component ladder(WuxiaJourney journey) {
+        var line = text("status.ladder");
+        var climbs = journey.getLadder().getClimbsList();
+        if (climbs.isEmpty()) {
+            return line.append(text("seat.0"));
+        }
+        for (int i = 0; i < climbs.size(); i++) {
+            var climb = climbs.get(i);
+            if (i > 0) {
+                line.append(text("status.ladder.separator"));
+            }
+            var name = text("name." + climb.getHolder());
+            line.append(climb.getReckoned() || climb.getDay() < 0
+                    ? text("status.climb.reckoned", text("seat." + climb.getSeat()), name)
+                    : text("status.climb", text("seat." + climb.getSeat()), name, climb.getDay() + 1));
+        }
+        return line;
+    }
+
+    /** 往上约谁、在哪：已有人应约的写方向步数（从本人脚下算），还没人来的说一声。 */
+    private static Component upward(ServerPlayer player, WuxiaJourney journey) {
+        var next = WuxiaRules.nextSeat(journey);
+        if (next.isEmpty()) {
+            return text("status.next.top");
+        }
+        var master = next.get();
+        var seat = text("seat." + master.seat);
+        var name = text("name." + master.key);
+        if (!master.receiving) {
+            return text("status.next.absent", seat, name);
+        }
+        Component where = switch (master) {
+            case GUAN_BOSHENG -> text("status.where", text("site." + master.site),
+                    WuxiaHall.direction(player.level(), player.blockPosition()));
+            case YE_TINGJIANG -> text("status.where", text("site." + master.site), QingjiangFerry.get(player.level())
+                    .site().<Component>map(site -> Component.literal(JianghuPlan.bearing(player.blockPosition(),
+                            site.at(QingjiangFerry.TOP)) + JianghuPlan.paces(player.blockPosition(),
+                            site.at(QingjiangFerry.TOP)))).orElseGet(() -> text("side.unknown")));
+            default -> text("site." + master.site);
+        };
+        return text("status.next", seat, name, where);
     }
 
     static String signed(int value) {

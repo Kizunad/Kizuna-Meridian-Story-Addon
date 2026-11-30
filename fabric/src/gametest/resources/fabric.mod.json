@@ -23,6 +23,7 @@
       "dev.kizuna.meridian.story.fabric.VenueGameTest",
       "dev.kizuna.meridian.story.fabric.WuxiaGameTest",
       "dev.kizuna.meridian.story.fabric.WuxiaFerryGameTest",
+      "dev.kizuna.meridian.story.fabric.WuxiaHallGameTest",
       "dev.kizuna.meridian.story.fabric.LeitaiGameTest",
       "dev.kizuna.meridian.story.fabric.MidnightGameTest",
       "dev.kizuna.meridian.story.fabric.BequestGameTest",

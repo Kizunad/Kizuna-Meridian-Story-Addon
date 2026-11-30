@@ -2,11 +2,13 @@ package dev.kizuna.meridian.story.server;
 
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaDeed;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
 import dev.kizuna.meridian.story.server.WuxiaRules.Deed;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fare;
+import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.story.server.WuxiaRules.Path;
 import org.junit.Test;
@@ -236,5 +238,63 @@ public final class WuxiaRulesTest {
         assertTrue(WuxiaRules.knows(altered, Fact.ALTERED_LINE));
         assertTrue("同一行认了两次", WuxiaRules.readCopy(altered, 2).isEmpty());
         assertEquals("补认改了已确认的案情", leak.getFerry().getFactsCount() + 1, altered.getFerry().getFactsCount());
+    }
+
+    private static java.util.List<Integer> seats(WuxiaJourney journey) {
+        return journey.getLadder().getClimbsList().stream().map(climb -> climb.getSeat()).toList();
+    }
+
+    @Test
+    public void ladderClimbsOneSeatAtATimeUpToTheThird() {
+        var journey = met(Path.KIN, Path.KIN.aptitude);
+        assertFalse("未入榜就能约第三席", WuxiaRules.challengeable(journey, Master.GUAN_BOSHENG, TODAY));
+        var fifth = WuxiaRules.finish(journey, Master.HE_DENGCAO, Outcome.WON, TODAY);
+        assertEquals(java.util.List.of(5), seats(fifth));
+        assertFalse("第五席越级约到第三席", WuxiaRules.challengeable(fifth, Master.GUAN_BOSHENG, TODAY));
+        var skipped = WuxiaRules.finish(fifth, Master.GUAN_BOSHENG, Outcome.WON, TODAY);
+        assertEquals("越级的胜场挪了席", WuxiaRules.FIFTH_SEAT, skipped.getSeat());
+        assertEquals("越级的胜场记进了席次存档", java.util.List.of(5), seats(skipped));
+        var fourth = WuxiaRules.finish(fifth, Master.YE_TINGJIANG, Outcome.WON, TODAY + 1);
+        assertEquals(Master.GUAN_BOSHENG, WuxiaRules.nextSeat(fourth).orElseThrow());
+        assertTrue("第四席约不到第三席", WuxiaRules.challengeable(fourth, Master.GUAN_BOSHENG, TODAY + 1));
+        var lost = WuxiaRules.finish(fourth, Master.GUAN_BOSHENG, Outcome.STRUCK, TODAY + 1);
+        assertEquals("输了也挪了席", WuxiaRules.FOURTH_SEAT, lost.getSeat());
+        assertFalse("同日又能约第三席", WuxiaRules.challengeable(lost, Master.GUAN_BOSHENG, TODAY + 1));
+        var third = WuxiaRules.finish(lost, Master.GUAN_BOSHENG, Outcome.WON, TODAY + 2);
+        assertEquals(WuxiaRules.THIRD_SEAT, third.getSeat());
+        assertEquals(java.util.List.of(5, 4, 3), seats(third));
+        var climb = third.getLadder().getClimbs(2);
+        assertEquals(Master.GUAN_BOSHENG.key, climb.getHolder());
+        assertEquals(TODAY + 2, climb.getDay());
+        assertFalse("新胜场标成了折算", climb.getReckoned());
+        assertFalse("占了第三席还能再约他", WuxiaRules.challengeable(third, Master.GUAN_BOSHENG, TODAY + 3));
+        var next = WuxiaRules.nextSeat(third).orElseThrow();
+        assertEquals(Master.JIANG_ZHAOYAN, next);
+        assertFalse("第二席还没人应约却标成到场", next.receiving);
+        assertEquals("第一席上面还有人", java.util.Optional.empty(),
+                WuxiaRules.nextSeat(third.toBuilder().setSeat(WuxiaRules.FIRST_SEAT).build()));
+    }
+
+    @Test
+    public void oldSavesAreReckonedFromTheirSeatAndMatches() {
+        var won = WuxiaMatch.newBuilder().setOutcome(Outcome.WON.key);
+        var legacy = seated(WuxiaRules.FOURTH_SEAT).toBuilder()
+                .putMatches(Contact.FIGHTER.key, won.setDay(3).build())
+                .putMatches(Contact.WITNESS.key, won.setDay(5).build())
+                .build();
+        assertEquals("老档已经有了席次存档", 0, legacy.getLadder().getVersion());
+        var reckoned = WuxiaRules.ladder(legacy);
+        assertEquals(WuxiaRules.LADDER_VERSION, reckoned.getLadder().getVersion());
+        assertEquals(java.util.List.of(5, 4), seats(reckoned));
+        assertEquals(3, reckoned.getLadder().getClimbs(0).getDay());
+        assertEquals(5, reckoned.getLadder().getClimbs(1).getDay());
+        assertTrue("老档折算没标出来", reckoned.getLadder().getClimbs(1).getReckoned());
+        assertEquals("折算了两遍", reckoned, WuxiaRules.ladder(reckoned));
+        var unknown = WuxiaRules.ladder(seated(WuxiaRules.FIFTH_SEAT));
+        assertEquals("查不到胜场的日子", WuxiaRules.UNKNOWN_DAY, unknown.getLadder().getClimbs(0).getDay());
+        var fresh = WuxiaRules.ladder(met(Path.DEBT, Path.DEBT.aptitude));
+        assertEquals("未入榜的新档补了席", 0, fresh.getLadder().getClimbsCount());
+        var climbed = WuxiaRules.finish(legacy, Master.GUAN_BOSHENG, Outcome.WON, TODAY);
+        assertEquals("老档直接胜第三席时没先折算", java.util.List.of(5, 4, 3), seats(climbed));
     }
 }

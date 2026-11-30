@@ -342,15 +342,19 @@ final class WuxiaFerryBout implements LethalHitVeto {
             if (outcome == Outcome.WON) {
                 speak(witness, player, learned ? "ferry.account" : "ferry.account.again");
                 boolean compared = learned && WuxiaFerryVisits.compare(records, player);
-                // 坐上第四席：案情也齐了就收口；还没齐又没提醒翻抄件的，指回她那份抄件。
-                records.read(player).filter(journey -> !compared).ifPresent(journey -> WuxiaRoad.ahead(player,
-                        journey));
+                // 坐上第四席：她指明第三席关泊声在白苇馆、从石阶这里往哪走多远（院子在这时定下：布局里的白苇馆，
+                // 老世界退到她那口村钟西边）。旧案还没齐又没提醒翻抄件的，再指回她那份抄件。
+                var level = player.level();
+                WuxiaHall.settle(level, Optional.of(match.village));
+                speak(witness, player, "ferry.next_seat", WuxiaHall.direction(level, match.feet()));
+                records.read(player).filter(journey -> !compared && !WuxiaRules.caseRested(journey))
+                        .ifPresent(journey -> narrate(player, "next.case"));
             }
         }
     }
 
-    private static void speak(Mob actor, ServerPlayer player, String key) {
-        HumanoidSpeech.SPOKE.invoker().spoke(actor, player, Component.translatable(WuxiaRoad.PREFIX + key));
+    private static void speak(Mob actor, ServerPlayer player, String key, Object... args) {
+        HumanoidSpeech.SPOKE.invoker().spoke(actor, player, Component.translatable(WuxiaRoad.PREFIX + key, args));
     }
 
     private static void narrate(ServerPlayer player, String key) {

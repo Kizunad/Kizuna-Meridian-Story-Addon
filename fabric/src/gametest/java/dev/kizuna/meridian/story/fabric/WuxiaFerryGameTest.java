@@ -66,9 +66,10 @@ public final class WuxiaFerryGameTest {
         v.person.choose(offer, index);
     }
 
-    private static void seat(Visit v, int seat) {
+    /** 直接把本人放到这一席：照老档的样子只写席次，席次存档按折算补齐。 */
+    static void seat(Visit v, int seat) {
         StoryChat.wuxia.records.change(v.person.player(), (journey, day) ->
-                Optional.of(journey.toBuilder().setSeat(seat).build()));
+                Optional.of(WuxiaRules.ladder(journey.toBuilder().setSeat(seat).clearLadder().build())));
     }
 
     private static int copies(Visit v) {
@@ -288,6 +289,12 @@ public final class WuxiaFerryGameTest {
                     v.expect(said(v.person, witness, Component.translatable(P + "ferry.bout.won"))
                             && said(v.person, witness, Component.translatable(P + "ferry.account")), "胜后没说亲历");
                     v.expect(replied(v.person, "leak.compare"), "没提醒拿抄件对一对");
+                    // 给方向：她说第三席在白苇馆、从石阶往哪走多远；白苇馆在这时定下（超平坦没有布局，退到她那口钟西边）。
+                    var pointed = WuxiaHallGameTest.spoke(v, witness, "ferry.next_seat");
+                    v.expect(pointed.isPresent(), "胜后她没指第三席在哪");
+                    var where = ((TranslatableContents) pointed.get().getContents()).getArgs()[0].toString();
+                    v.expect(where.contains("步"), "第三席的方向没写步数 " + where);
+                    v.expect(WuxiaHall.Site.get(test.getLevel()).center().isPresent(), "白苇馆的院子没定下");
                     var refusal = StoryChat.wuxia.visits.open(v.person.player(), witness, v.scene.village,
                             WuxiaFerryVisits.Errand.NAILS);
                     v.expect(refusal.equals(Optional.of("nails.known")), "石阶上听过还能去认船钉 " + refusal);
@@ -540,16 +547,16 @@ public final class WuxiaFerryGameTest {
             v.expect(told(v, "case.rest") == 1 && told(v, "to_be_continued") == 1, "三件齐了没收口");
             v.scene.read(copy);
             v.scene.ringBell();
-            v.expect(replied(v.person, "next.fare") && !replied(v.person, "next.rest"), "没处置证钱看钟没指去证钱");
+            v.expect(replied(v.person, "next.fare") && !replied(v.person, "next.rest.third"), "没处置证钱看钟没指去证钱");
             v.expect(told(v, "case.rest") == 1 && told(v, "to_be_continued") == 1, "收口说了两遍");
             v.person.close();
         }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
-    public void fourthSeatRestsAtTheBellOnlyWhenTheCaseIsDone(GameTestHelper test) {
-        // 坐上第四席、抄件还没对：看钟指回抄件，不标未完待续；问渡读出改过的那一行，三件齐了先收口一回；
-        // 再看钟：说往上三席还没人应约、旧案没了结，再标一行（未完待续）。船娘那里不再给约战，也不卡别的选项。
+    public void fourthSeatPointsToTheHallAndRestsTheCaseOnce(GameTestHelper test) {
+        // 坐上第四席、抄件还没对：看钟指去白苇馆找第三席，另指回抄件，不标未完待续；问渡读出改过的那一行，三件齐了收口一回；
+        // 再看钟：仍指去白苇馆，不再指抄件，也不再标（未完待续）——榜往上还有路走。船娘那里不再给约战，也不卡别的选项。
         var v = new Visit(test);
         arrive(v, 11).thenExecute(() -> {
             v.meet(Path.SWORD);
@@ -558,13 +565,14 @@ public final class WuxiaFerryGameTest {
             learn(v, Fact.SIGNER_HAND);
             learn(v, Fact.LEAK);
             v.scene.ringBell();
-            v.expect(replied(v.person, "next.case") && !replied(v.person, "next.rest")
-                    && told(v, "to_be_continued") == 0, "案情没齐就在钟边收口了");
+            v.expect(told(v, "next.hall") == 1 && told(v, "next.case") == 1
+                    && told(v, "to_be_continued") == 0, "第四席看钟没指去白苇馆或没指回抄件");
             ask(v);
             v.scene.read(takeCopy(v));
             v.expect(told(v, "case.rest") == 1 && told(v, "to_be_continued") == 1, "读出那一行补齐三件没收口");
             v.scene.ringBell();
-            v.expect(told(v, "next.rest") == 1 && told(v, "to_be_continued") == 2, "第四席看钟没收口");
+            v.expect(told(v, "next.hall") == 2 && told(v, "next.case") == 1 && told(v, "to_be_continued") == 1,
+                    "案情齐了以后第四席看钟还指抄件或又标了未完待续");
             v.scene.talk(Contact.WITNESS);
             var offered = labels(v.latest());
             v.expect(!offered.contains(P + "ferry_challenge") && !offered.contains(P + "nails")
