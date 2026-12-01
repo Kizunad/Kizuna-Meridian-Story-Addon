@@ -10,7 +10,7 @@ import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric.DamageEvent;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -35,7 +35,7 @@ final class WuxiaTerrace extends WuxiaSeat<WuxiaTerrace.Match> {
     static final int ARENA = 8;
     private static final int ELEVATION = 4;
     static final Ground GROUND = new Ground(Master.JIANG_ZHAOYAN, "wuxia_terrace",
-            bell -> bell.relative(Direction.EAST, FALLBACK).relative(Direction.SOUTH, FALLBACK), ARENA, ELEVATION);
+            new Vec3i(FALLBACK, 0, FALLBACK), ARENA, ELEVATION);
     /**
      * 你收势以后隔这么久她抢一步出掌。设计稿写 10 刻；Human 的通用守式起架要 8 刻、收架后还要缓几刻，反抢以后 10 刻内
      * 架不起来，首测先放到 20 刻（待试玩再调）。
@@ -195,6 +195,15 @@ final class WuxiaTerrace extends WuxiaSeat<WuxiaTerrace.Match> {
         }
         HumanoidVisitors.restrain(mob);
         mob.setPose(Pose.STANDING);
+    }
+
+    @Override
+    void won(ServerPlayer player, Mob actor) {
+        // 她认输以后指去榜首费听潮的河湾练武场：练武场这时定下（老世界从定石坪的那口钟算），方向从她脚下算。
+        var level = player.level();
+        WuxiaRiver.GROUND.settle(level, GROUND.origin(level));
+        speak(actor, player, "terrace.next_seat", WuxiaRiver.GROUND.direction(level, actor.blockPosition()));
+        super.won(player, actor);
     }
 
     /** 抢一步：贴到本人身前；贴过去会出石坪就原地出掌。 */

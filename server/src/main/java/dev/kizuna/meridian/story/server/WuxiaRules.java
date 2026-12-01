@@ -99,14 +99,14 @@ public final class WuxiaRules {
 
     /**
      * 江湖榜五席的初始坐席人：人物键（与 {@link Contact} 的键一致）、席次、坐镇的据点键（江湖布局的据点键；第五席在村外擂台）。
-     * 约他之前要先坐在紧邻的下一席；未入榜的人只能约第五席。第一席眼下只有名录，还没有人到场应约。
+     * 约他之前要先坐在紧邻的下一席；未入榜的人只能约第五席。五席都已有人到场应约。
      */
     public enum Master {
         HE_DENGCAO("he_dengcao", FIFTH_SEAT, "village_ring", true),
         YE_TINGJIANG("ye_tingjiang", FOURTH_SEAT, "qingjiang_ferry", true),
         GUAN_BOSHENG("guan_bosheng", THIRD_SEAT, "baiwei_guan", true),
         JIANG_ZHAOYAN("jiang_zhaoyan", SECOND_SEAT, "cave_terrace", true),
-        FEI_TINGCHAO("fei_tingchao", FIRST_SEAT, "river_training", false);
+        FEI_TINGCHAO("fei_tingchao", FIRST_SEAT, "river_training", true);
 
         public final String key;
         public final int seat;

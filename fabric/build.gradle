@@ -229,7 +229,8 @@ afterEvaluate {
             options.get().asFile.text = 'version:4903\nlang:zh_cn\nonboardAccessibility:false\n'
             if (providers.gradleProperty('storyScene').getOrElse('') in
                     ['seller', 'stalls', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest',
-                     'grave-terrain', 'wuxia', 'road_inn', 'wuxia_sheet', 'wuxia_ferry', 'wuxia_hall', 'wuxia_terrace']) {
+                     'grave-terrain', 'wuxia', 'road_inn', 'wuxia_sheet', 'wuxia_ferry', 'wuxia_hall', 'wuxia_terrace',
+                     'wuxia_river']) {
                 options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
             }
             if (providers.gradleProperty('storyScene').getOrElse('') in ['leitai-terrain', 'jianghu-sites']) {

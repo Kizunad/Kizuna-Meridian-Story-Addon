@@ -17,13 +17,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.UnaryOperator;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -65,10 +65,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         final String tag;
         final int arena;
         final int elevation;
-        private final UnaryOperator<BlockPos> fallback;
+        /** 老世界从村钟退多远（东为 x 正、南为 z 正）。 */
+        private final Vec3i fallback;
         private final SavedDataType<Site> type;
 
-        Ground(Master master, String id, UnaryOperator<BlockPos> fallback, int arena, int elevation) {
+        Ground(Master master, String id, Vec3i fallback, int arena, int elevation) {
             this.master = master;
             this.tag = "meridian_story." + id;
             this.fallback = fallback;
@@ -91,7 +92,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             if (planned.isPresent()) {
                 site.assign(planned.get(), true /* fromLayout */, bell);
             } else if (bell.isPresent()) {
-                site.assign(fallback.apply(bell.get()), false /* fromLayout */, bell);
+                site.assign(bell.get().offset(fallback), false /* fromLayout */, bell);
             }
             return site.center;
         }
@@ -110,9 +111,16 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             return site(level).bell;
         }
 
-        /** 场地是江湖布局给的（不是老世界的退法、也不是测试定的）。 */
-        boolean fromLayout(ServerLevel level) {
-            return site(level).layout;
+        /**
+         * 往上一席的退法从哪口钟算：定场地时记下的那口；没记钟的老世界场地（第八段以前定的、测试定的）照退法倒推回钟。
+         * 布局来的场地没有钟，往上一席也取布局。
+         */
+        Optional<BlockPos> origin(ServerLevel level) {
+            var site = site(level);
+            if (site.bell.isPresent() || site.layout) {
+                return site.bell;
+            }
+            return site.center.map(center -> center.subtract(fallback));
         }
 
         /** 场地能用了：布局来的要等那一处铺完。 */
@@ -270,6 +278,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     /** 开一场：此刻人已在场地里、复核都过了。 */
     abstract M begin(ServerPlayer player, Mob actor, BlockPos post);
 
+    /** 请他到场：默认生人来客；持剑的玩家体型来客由子类另请。 */
+    Optional<? extends Mob> summon(ServerLevel level, BlockPos post, UUID identity, Component name) {
+        return HumanoidVisitors.arrive(level, post, identity, name);
+    }
+
     /** 两人之间的这一下让不让落：返回假时伤害不落（他接住、让开）。只在场次未收时问。 */
     boolean allowHit(M match, LivingEntity target, DamageSource source) {
         return true;
@@ -369,7 +382,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             return;
         }
         var name = WuxiaRoad.text("name." + ground.master.key);
-        HumanoidVisitors.arrive(level, post.get(), ground.identity(center.get()), name).ifPresent(mob -> {
+        summon(level, post.get(), ground.identity(center.get()), name).ifPresent(mob -> {
             mob.addTag(ground.tag);
             StorySkins.dress(mob, ground.master.key);
             hold(mob, post.get());

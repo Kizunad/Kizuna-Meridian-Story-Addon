@@ -199,7 +199,10 @@ public final class WuxiaTerraceGameTest {
                     v.expect(trail.indexOf("抢步") < trail.indexOf("接住") && trail.indexOf("接住") < trail.indexOf("反抢"),
                             "不是抢步、接住再反抢的 " + trail);
                     v.expect(WuxiaHallGameTest.spoke(v, jiang(v), "terrace.bout.won").isPresent(), "胜后她没认");
-                    v.expect(replied(v.person, "next.rest.second"), "第二席没说往上还没人应约");
+                    // 石坪是测试定的、没记钟：练武场照退法从石坪倒推回钟、再退到钟西南；她指过去，旁白也指过去。
+                    var pointed = WuxiaHallGameTest.spoke(v, jiang(v), "terrace.next_seat");
+                    v.expect(pointed.isPresent() && pointed.get().getString().contains("步"), "胜后她没指去练武场 " + pointed);
+                    v.expect(replied(v.person, "next.river"), "第二席旁白没指去练武场");
                     var refusal = StoryChat.wuxia.terrace.open(v.person.player(), jiang(v));
                     v.expect(refusal.isPresent(), "占了第二席还能再约她");
                     release(v);

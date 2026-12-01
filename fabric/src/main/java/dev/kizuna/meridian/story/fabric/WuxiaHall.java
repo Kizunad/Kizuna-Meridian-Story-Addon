@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -39,7 +39,7 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
     static final int ARENA = 7;
     private static final int ELEVATION = 4;
     static final Ground GROUND = new Ground(Master.GUAN_BOSHENG, "wuxia_hall",
-            bell -> bell.relative(Direction.WEST, FALLBACK), ARENA, ELEVATION);
+            new Vec3i(-FALLBACK, 0, 0), ARENA, ELEVATION);
     /** 上一下落定以后这么快又来一下，算连击；末拍他接住。 */
     static final int CHAIN = 30;
     /** 三着落实为胜。 */
@@ -204,11 +204,8 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
     @Override
     void won(ServerPlayer player, Mob actor) {
         // 他认输以后指去第二席姜照砚的石坪：石坪这时定下（老世界从定白苇馆的那口钟算），方向从他脚下算。
-        // 第三刀以前定下的院子没记钟：老世界的院子在钟西，倒推回去。
         var level = player.level();
-        var bell = GROUND.bell(level).or(() -> GROUND.fromLayout(level) ? Optional.empty()
-                : GROUND.center(level).map(center -> center.relative(Direction.EAST, FALLBACK)));
-        WuxiaTerrace.GROUND.settle(level, bell);
+        WuxiaTerrace.GROUND.settle(level, GROUND.origin(level));
         speak(actor, player, "hall.next_seat", WuxiaTerrace.GROUND.direction(level, actor.blockPosition()));
         super.won(player, actor);
     }

@@ -277,7 +277,12 @@ public final class WuxiaRulesTest {
         assertEquals(java.util.List.of(5, 4, 3, 2), seats(second));
         var top = WuxiaRules.nextSeat(second).orElseThrow();
         assertEquals(Master.FEI_TINGCHAO, top);
-        assertFalse("第一席还没人应约却标成到场", top.receiving);
+        assertTrue("第一席费听潮已经到场应约", top.receiving);
+        assertFalse("第三席越级约到第一席", WuxiaRules.challengeable(third, Master.FEI_TINGCHAO, TODAY + 4));
+        assertTrue("第二席约不到第一席", WuxiaRules.challengeable(second, Master.FEI_TINGCHAO, TODAY + 4));
+        var first = WuxiaRules.finish(second, Master.FEI_TINGCHAO, Outcome.WON, TODAY + 4);
+        assertEquals(java.util.List.of(5, 4, 3, 2, 1), seats(first));
+        assertTrue("榜首上面还有人", WuxiaRules.nextSeat(first).isEmpty());
         assertEquals("第一席上面还有人", java.util.Optional.empty(),
                 WuxiaRules.nextSeat(third.toBuilder().setSeat(WuxiaRules.FIRST_SEAT).build()));
     }

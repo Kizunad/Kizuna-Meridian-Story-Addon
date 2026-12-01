@@ -64,6 +64,7 @@ final class WuxiaRoad {
     final WuxiaFerryBout ferryBouts;
     final WuxiaHall hall;
     final WuxiaTerrace terrace;
+    final WuxiaRiver river;
 
     private enum Page { PATH, APTITUDE, TALK }
 
@@ -81,6 +82,7 @@ final class WuxiaRoad {
         ferryBouts = new WuxiaFerryBout(records, visits);
         hall = new WuxiaHall(records);
         terrace = new WuxiaTerrace(records);
+        river = new WuxiaRiver(records);
     }
 
     void register() {
@@ -89,6 +91,7 @@ final class WuxiaRoad {
         ferryBouts.register();
         hall.register();
         terrace.register();
+        river.register();
         QingjiangFerry.registerCommand();
         JianghuLayout.register();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -148,6 +151,7 @@ final class WuxiaRoad {
         visits.leave(player);
         hall.leave(player);
         terrace.leave(player);
+        river.leave(player);
     }
 
     private static boolean available(ServerPlayer player) {
@@ -175,9 +179,11 @@ final class WuxiaRoad {
             return true;
         }
         regroup(village, level);
-        // 白苇馆的院子、山洞外的石坪：有江湖布局取布局里的那一处，老世界退到这口钟边（西、东南）；一经定下不再变。
+        // 白苇馆的院子、山洞外的石坪、河湾练武场：有江湖布局取布局里的那一处，老世界退到这口钟边（西、东南、西南）；
+        // 一经定下不再变。
         WuxiaHall.settle(level, Optional.of(village));
         WuxiaTerrace.GROUND.settle(level, Optional.of(village.bell()));
+        WuxiaRiver.GROUND.settle(level, Optional.of(village.bell()));
         var journey = snapshot.get().journey();
         if (journey.getPath().isEmpty()) {
             narrate(player, "ask.path");
@@ -223,26 +229,34 @@ final class WuxiaRoad {
         if (journey.getSeat() == WuxiaRules.THIRD_SEAT) {
             return "next.terrace";
         }
-        // 第二席往上还没人应约。
-        return "next.rest.second";
+        if (journey.getSeat() == WuxiaRules.SECOND_SEAT) {
+            return "next.river";
+        }
+        // 已在榜首；鸣汀会眼下还开不了。
+        return "next.top";
     }
 
     /**
-     * 下一步该找谁。第四席指去白苇馆、第三席指去石坪（方向步数照江湖布局路标的写法，从本人脚下算）；第二席是榜上已做内容的尽头。
+     * 下一步该找谁。第四席指去白苇馆、第三席指去石坪、第二席指去河湾练武场（方向步数照江湖布局路标的写法，从本人脚下算）；
+     * 坐上榜首是榜上的尽头，鸣汀会眼下还开不了。
      * 渡口旧案没对齐时另指回抄件；榜和旧案都走到尽头时，另起一行（未完待续）。
      */
     static void ahead(ServerPlayer player, WuxiaJourney journey) {
         String key = next(journey);
         boolean rested = WuxiaRules.caseRested(journey);
         switch (key) {
-            case "next.hall", "next.terrace" -> {
-                var ground = key.equals("next.hall") ? WuxiaHall.GROUND : WuxiaTerrace.GROUND;
+            case "next.hall", "next.terrace", "next.river" -> {
+                var ground = switch (key) {
+                    case "next.hall" -> WuxiaHall.GROUND;
+                    case "next.terrace" -> WuxiaTerrace.GROUND;
+                    default -> WuxiaRiver.GROUND;
+                };
                 narrate(player, key, ground.direction(player.level(), player.blockPosition()));
                 if (!rested) {
                     narrate(player, "next.case");
                 }
             }
-            case "next.rest.second" -> {
+            case "next.top" -> {
                 narrate(player, key);
                 narrate(player, rested ? "to_be_continued" : "next.case");
             }
@@ -375,8 +389,12 @@ final class WuxiaRoad {
             speak(actor, player, Component.translatable(PREFIX + "seated.above.third"));
             return true;
         }
-        if (journey.getSeat() != 0) {
+        if (journey.getSeat() == WuxiaRules.SECOND_SEAT) {
             speak(actor, player, Component.translatable(PREFIX + "seated.above.second"));
+            return true;
+        }
+        if (journey.getSeat() != 0) {
+            speak(actor, player, Component.translatable(PREFIX + "seated.above.first"));
             return true;
         }
         var last = WuxiaRules.lastMatch(journey, Contact.FIGHTER);
@@ -468,7 +486,8 @@ final class WuxiaRoad {
         var offer = offers.get(player.getUUID());
         if (offer == null || !offer.nonce().equals(click.nonce())) {
             // 白苇馆关泊声、石坪姜照砚给的邀请各有一张。
-            return hall.choose(player, click).or(() -> terrace.choose(player, click));
+            return hall.choose(player, click).or(() -> terrace.choose(player, click))
+                    .or(() -> river.choose(player, click));
         }
         offers.remove(player.getUUID());
         var level = player.level();
@@ -759,6 +778,8 @@ final class WuxiaRoad {
                     WuxiaHall.direction(player.level(), player.blockPosition()));
             case JIANG_ZHAOYAN -> text("status.where", text("site." + master.site),
                     WuxiaTerrace.GROUND.direction(player.level(), player.blockPosition()));
+            case FEI_TINGCHAO -> text("status.where", text("site." + master.site),
+                    WuxiaRiver.GROUND.direction(player.level(), player.blockPosition()));
             case YE_TINGJIANG -> text("status.where", text("site." + master.site), QingjiangFerry.get(player.level())
                     .site().<Component>map(site -> Component.literal(JianghuPlan.bearing(player.blockPosition(),
                             site.at(QingjiangFerry.TOP)) + JianghuPlan.paces(player.blockPosition(),
