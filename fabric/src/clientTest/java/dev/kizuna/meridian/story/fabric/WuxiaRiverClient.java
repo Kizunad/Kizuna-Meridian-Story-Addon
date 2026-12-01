@@ -37,6 +37,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 榜首实拍：超平坦世界里在村钟西边放下用户搭的河湾练武场（江湖布局用的同一份模板），场地中心照布局取占地中心、
@@ -60,6 +61,9 @@ public final class WuxiaRiverClient implements ClientModInitializer {
     private static final Identifier TEMPLATE = Identifier.parse("meridian_story:jianghu/river_training");
     private static final int VIEW_BACK = 3;
     private static final String STEP = "meridian_story:side_step";
+    /** 错步起手以后隔这么久宿主才推步；之后在服务端横挪这么远（和 WuxiaRiverGameTest 同一套数）。 */
+    private static final int IMPULSE = 3;
+    private static final double SIDESTEP = 2.5;
     private final ChatChoices choices = new ChatChoices(WuxiaRoad.ACTION);
     private Stage stage = Stage.PREPARE;
     private boolean capturing;
@@ -68,15 +72,30 @@ public final class WuxiaRiverClient implements ClientModInitializer {
     private java.util.UUID id;
     private int ticks;
     private int steady;
-    private int wait;
-    /** 第二场已经应对过几式。 */
+    /** 第二场已经应对过几式（服务端线程写）。 */
     private int answered;
+    /** 错步受理后要横挪到的地方和受理那一刻（服务端线程用）。 */
+    private Vec3 stepTo;
+    private int stepAt;
+    /** 进了 FIGHT 以后，服务端每刻末尾替本人应对。 */
+    private volatile boolean fighting;
+    /** 服务端应对时抛的错，交回客户端线程报。 */
+    private volatile RuntimeException failure;
 
     @Override
     public void onInitializeClient() {
         if (SCENE.equals(System.getProperty("meridian.story.scene"))) {
             choices.listen();
             ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+            net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+                if (fighting && failure == null) {
+                    try {
+                        answer();
+                    } catch (RuntimeException failed) {
+                        failure = failed;
+                    }
+                }
+            });
         }
     }
 
@@ -96,7 +115,7 @@ public final class WuxiaRiverClient implements ClientModInitializer {
             id = client.player.getUUID();
             advance(client, server);
         } catch (RuntimeException failed) {
-            finish(client, failed.toString());
+            fail(client, failed);
         }
     }
 
@@ -143,7 +162,6 @@ public final class WuxiaRiverClient implements ClientModInitializer {
             }
             case AGREE -> {
                 if (server.submit(() -> StoryChat.wuxia.river.active(id)).join()) {
-                    wait = 0;
                     stage = Stage.FIGHT;
                 }
             }
@@ -163,7 +181,12 @@ public final class WuxiaRiverClient implements ClientModInitializer {
     private void fight(Minecraft client, MinecraftServer server) {
         // 第一场站着看他使完三式；第二场在拍上错步化开、打中他，三着占榜首。
         look(client);
-        if (server.submit(() -> journey().getSeat() == WuxiaRules.FIRST_SEAT).join()) {
+        // 席次和场次在同一次 submit 里读：应对在服务端刻里，赢可能正落在两次读之间（先读还没占榜首、再读场次已收）。
+        var state = server.submit(() -> journey().getSeat() == WuxiaRules.FIRST_SEAT ? "won"
+                : StoryChat.wuxia.river.active(id) ? "" : journey().getMatchesMap() + " "
+                + StoryChat.wuxia.river.trail(id)).join();
+        if (state.equals("won")) {
+            fighting = false;
             server.submit(() -> {
                 var player = scene.player;
                 player.level().getServer().getCommands().performPrefixedCommand(player.createCommandSourceStack(),
@@ -172,39 +195,58 @@ public final class WuxiaRiverClient implements ClientModInitializer {
             stage = Stage.WON;
             return;
         }
-        if (!server.submit(() -> StoryChat.wuxia.river.active(id)).join()) {
-            throw new IllegalStateException("练武场上的场次提前收了 " + journey().getMatchesMap()
-                    + " " + StoryChat.wuxia.river.trail(id));
+        if (!state.isEmpty()) {
+            // 存档只在服务端线程读得到：原因在那边拼好，别让拼信息本身落空、盖掉真正的原因。
+            fighting = false;
+            throw new IllegalStateException("练武场上的场次提前收了 " + state);
         }
-        if (wait-- > 0) {
+        if (failure != null) {
+            throw failure;
+        }
+        // 应对放在服务端那一刻做（answer）：负载高时客户端隔着 submit().join() 轮询，一来一回就赶不上他起手的拍。
+        fighting = true;
+    }
+
+    /**
+     * 第二场的应对，每个服务端刻末尾跑一次：他每出一式，顿剑直刺就在拍上错步（客户端真走这一步），撤步回撩就退开不接；
+     * 化开以后打他，宿主缓过来、打中算上为止。第一场站着看。
+     */
+    private void answer() {
+        if (!StoryChat.wuxia.river.active(id)) {
             return;
         }
-        server.submit(() -> {
-            // 第一场站着看。第二场：他每出一式，顿剑直刺就在拍上错步（客户端真走这一步），撤步回撩就退开不接；
-            // 化开以后每刻打他一下，宿主缓过来、打中算上为止。
-            var fei = WuxiaRiver.GROUND.actor(scene.player.level()).orElseThrow(() -> new IllegalStateException(
-                    "费听潮不在场 " + StoryChat.wuxia.river.trail(id)));
-            var player = scene.player;
-            player.lookAt(Anchor.EYES, fei.getEyePosition());
-            if (StoryChat.wuxia.river.window(id)) {
-                player.attack(fei);
-                player.connection.handleAnimate(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
-                return;
-            }
-            int forms = StoryChat.wuxia.river.trail(id).orElse("").split("第2场第", -1).length - 1;
-            var casting = StoryChat.wuxia.river.casting(id);
-            if (forms > answered && casting.isPresent()) {
-                answered = forms;
-                if (casting.get().equals(WuxiaRiver.LIFT)) {
-                    var away = player.position().subtract(fei.position()).multiply(1, 0, 1).normalize().scale(4);
-                    var to = player.position().add(away);
-                    player.teleportTo(to.x, to.y, to.z);
-                } else {
-                    YunxiForms.cast(player, STEP);
+        var fei = WuxiaRiver.GROUND.actor(scene.player.level()).orElseThrow(() -> new IllegalStateException(
+                "费听潮不在场 " + StoryChat.wuxia.river.trail(id)));
+        var player = scene.player;
+        if (stepTo != null && player.level().getServer().getTickCount() - stepAt >= IMPULSE) {
+            // 照 GameTest 的办法：错步受理、推步以后，在服务端从起步点横挪过去。客户端真走的那一步只有一格、要隔几刻
+            // 才回到服务端，负载一高就赶不上落剑；一格有时也还在他那一剑的扇形里（GameTest 交付待定）。
+            player.teleportTo(stepTo.x, stepTo.y, stepTo.z);
+            stepTo = null;
+        }
+        player.lookAt(Anchor.EYES, fei.getEyePosition());
+        if (StoryChat.wuxia.river.window(id)) {
+            player.attack(fei);
+            player.connection.handleAnimate(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+            return;
+        }
+        int forms = StoryChat.wuxia.river.trail(id).orElse("").split("第2场第", -1).length - 1;
+        var casting = StoryChat.wuxia.river.casting(id);
+        if (forms > answered && casting.isPresent()) {
+            answered = forms;
+            if (casting.get().equals(WuxiaRiver.LIFT)) {
+                var away = player.position().subtract(fei.position()).multiply(1, 0, 1).normalize().scale(4);
+                var to = player.position().add(away);
+                player.teleportTo(to.x, to.y, to.z);
+            } else {
+                if (YunxiForms.cast(player, STEP).hasBinding()) {
+                    var side = fei.position().subtract(player.position()).multiply(1, 0, 1).normalize()
+                            .cross(new Vec3(0, 1, 0)).scale(SIDESTEP);
+                    stepTo = player.position().add(side);
+                    stepAt = player.level().getServer().getTickCount();
                 }
             }
-        }).join();
-        wait = 0;
+        }
     }
 
     private ServerPlayer player(MinecraftServer server) {
@@ -304,13 +346,19 @@ public final class WuxiaRiverClient implements ClientModInitializer {
                     try {
                         then.run();
                     } catch (RuntimeException failed) {
-                        finish(client, failed.toString());
+                        fail(client, failed);
                     }
                 });
             } catch (IOException failed) {
                 client.execute(() -> finish(client, failed.toString()));
             }
         });
+    }
+
+    /** 失败时把堆栈打进日志：结果文件里只留一行，查不出是哪一处取值落空。 */
+    private void fail(Minecraft client, Exception failed) {
+        org.slf4j.LoggerFactory.getLogger("wuxia_river").error("练武场实拍失败", failed);
+        finish(client, failed.toString());
     }
 
     private void finish(Minecraft client, String error) {
