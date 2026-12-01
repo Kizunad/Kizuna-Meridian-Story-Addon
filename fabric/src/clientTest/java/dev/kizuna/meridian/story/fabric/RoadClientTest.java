@@ -173,7 +173,10 @@ public final class RoadClientTest implements ClientModInitializer {
     private Stage lodging(RoadScene scene) {
         if (scene.record().hasPending()) {
             scene.win();
-            scene.camp();
+            var placed = scene.camp();
+            if (!placed.consumesAction()) {
+                throw new IllegalStateException("孤星宿地篝火没放成 " + placed + " 脚下 " + scene.player().position());
+            }
         }
         var guest = scene.visitor();
         if (guest == null || !scene.delivered("waybill")) {

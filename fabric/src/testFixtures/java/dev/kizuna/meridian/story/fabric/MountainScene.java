@@ -21,7 +21,9 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -91,8 +93,9 @@ final class MountainScene {
     private static BlockPos raiseLedge(ServerLevel level, BlockPos column) {
         int west = column.getX() - HerbLedge.FOOT.getX();
         int north = column.getZ() - HerbLedge.FOOT.getZ();
-        var survey = EmbeddedTemplate.of(level, HerbLedge.TEMPLATE).survey(level, west, north,
-                EmbeddedTemplate.GRADE_LIMIT);
+        var template = EmbeddedTemplate.of(level, HerbLedge.TEMPLATE);
+        flatten(level, template, west, north, column.getY() - 1);
+        var survey = template.survey(level, west, north, EmbeddedTemplate.GRADE_LIMIT);
         if (!(survey instanceof EmbeddedTemplate.Plot plot)) {
             throw new IllegalStateException("药崖测试地块量不过：" + survey);
         }
@@ -102,6 +105,40 @@ final class MountainScene {
         }
         HerbLedge.get(level).register(origin);
         return origin;
+    }
+
+    /**
+     * 测试场地是随机起点的空结构，量地范围里可能留着别的批次、别的用例或上一轮复用世界的东西
+     * （凸起、坑、方块实体）。量地前先把占地连坡脚再外一圈清空，地面铺成 ground 这一层的草，
+     * 底下垫实到整地深度，量出来的地块就只取决于本测试。
+     */
+    private static void flatten(ServerLevel level, EmbeddedTemplate template, int west, int north, int ground) {
+        int reach = EmbeddedTemplate.SKIRT + 1;
+        int bed = Math.max(level.getMinY() + 1, ground - EmbeddedTemplate.GRADE_LIMIT - 1);
+        var air = Blocks.AIR.defaultBlockState();
+        var stone = Blocks.STONE.defaultBlockState();
+        var grass = Blocks.GRASS_BLOCK.defaultBlockState();
+        var pos = new BlockPos.MutableBlockPos();
+        for (int x = west - reach; x < west + template.width + reach; x++) {
+            for (int z = north - reach; z < north + template.depth + reach; z++) {
+                var chunk = level.getChunkAt(pos.set(x, ground, z));
+                int roof = Math.max(chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z),
+                        ground + template.height + EmbeddedTemplate.GRADE_LIMIT);
+                for (int y = roof; y > ground; y--) {
+                    put(level, pos.set(x, y, z), air);
+                }
+                put(level, pos.set(x, ground, z), grass);
+                for (int y = ground - 1; y >= bed; y--) {
+                    put(level, pos.set(x, y, z), stone);
+                }
+            }
+        }
+    }
+
+    private static void put(ServerLevel level, BlockPos pos, BlockState state) {
+        if (level.getBlockState(pos) != state) {
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+        }
     }
 
     private static void forceSceneChunks(ServerLevel level, BlockPos center, int radius) {

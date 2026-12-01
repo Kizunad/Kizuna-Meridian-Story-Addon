@@ -121,11 +121,19 @@ record RoadScene(ServerPlayer player) {
 
     /** 本人亲手在身边放下一堆篝火，认作宿地。 */
     InteractionResult camp() {
-        var pos = player.blockPosition().east();
+        var pos = fireSpot();
         var level = player.level();
         level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
         level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState());
         return use(new ItemStack(Items.CAMPFIRE), pos.below());
+    }
+
+    /**
+     * 篝火落点：玩家碰撞箱东沿再往东一格。原版不让方块放进玩家身子里，玩家站在格子东侧
+     * （x 小数部分过 0.7）时碰撞箱已伸进 blockPosition().east()，那一格放不下篝火。
+     */
+    BlockPos fireSpot() {
+        return BlockPos.containing(player.getBoundingBox().maxX, player.getY(), player.getZ()).east();
     }
 
     /** 手里拿着这一件，右键这一格的顶面，走原版服务端的用物品入口（放方块、点篝火都从这里进）。 */

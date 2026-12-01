@@ -28,6 +28,9 @@ public final class CampfireCampGameTest {
     private static final int SPACING = 64;
     private static final int LINGER = 5 * SECOND;
     private static final int SHORT = 2 * SECOND;
+    /** 玩家碰撞箱半宽 0.3：站到 0.9 处已伸进东邻格。 */
+    private static final double OFF_CENTRE = 0.9;
+    private static final double HALF = 0.5;
     private static final String CAMP_LINE = "story.meridian_story.road.camp";
 
     @GameTest(maxTicks = TIMEOUT)
@@ -87,6 +90,24 @@ public final class CampfireCampGameTest {
                     test.assertTrue(lines(owner) == 1, "蹲火认宿地应只报一句，实际 " + lines(owner));
                     owner.close();
                 }).thenSucceed();
+    }
+
+    /** 孤星客户端场景把玩家放在来人的小数坐标上：站在格子东侧也要放得下火、认得下宿地。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void campfireBesideAnOffCentrePlayerIsPlaced(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.LONE));
+        var scene = new RoadScene(owner.player());
+        ready(test, owner).thenExecute(() -> {
+            var player = owner.player();
+            scene.ground(column(test, 3));
+            var feet = player.blockPosition();
+            player.setPos(feet.getX() + OFF_CENTRE, player.getY(), feet.getZ() + HALF);
+            var placed = scene.camp();
+            var fire = scene.fireSpot();
+            test.assertTrue(placed.consumesAction() && road(owner).getCamp() == fire.asLong(),
+                    "站在格子东侧放的篝火没认作宿地 " + placed + " " + player.level().getBlockState(fire));
+            owner.close();
+        }).thenSucceed();
     }
 
     @GameTest(maxTicks = TIMEOUT)
