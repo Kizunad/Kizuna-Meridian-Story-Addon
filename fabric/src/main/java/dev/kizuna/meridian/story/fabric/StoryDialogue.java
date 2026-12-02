@@ -197,27 +197,41 @@ final class StoryDialogue {
             return Optional.empty();
         }
         conversations.remove(owner);
-        if (player.level().getGameTime() >= conversation.expires()
-                || !player.level().dimension().equals(conversation.dimension())
-                || !(player.level().getEntity(conversation.actor()) instanceof LivingEntity actor)
-                || !near(player, actor)) {
-            return Optional.empty();
+        if (player.level().getGameTime() >= conversation.expires()) {
+            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+        }
+        if (!player.level().dimension().equals(conversation.dimension())
+                || !(player.level().getEntity(conversation.actor()) instanceof LivingEntity actor)) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        }
+        if (!near(player, actor)) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far", actor.getDisplayName()));
         }
         int option = selection.option();
         if (option == StoryChat.LATER) {
             var first = conversation.choices().getFirst();
             return store.read(player).filter(view -> selection.revision() == first.state().getRevision()
                             && valid(view, actor, player, first))
-                    .map(view -> Component.translatable("chat.meridian_story.later"));
+                    .map(view -> StoryChat.accepted(player, selection,
+                            Component.translatable("screen.meridian_story.later"),
+                            Component.translatable("chat.meridian_story.later")));
         }
         if (option < 0 || option >= conversation.choices().size()) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         Choice choice = conversation.choices().get(option);
         if (selection.revision() != choice.state().getRevision() || !apply(player, actor, choice)) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
-        return Optional.of(confirmation(choice));
+        return Optional.of(StoryChat.accepted(player, selection, buttonLabel(choice), confirmation(choice)));
+    }
+
+    private static Component buttonLabel(Choice choice) {
+        if (choice.action() == Action.REPLACE) {
+            return Component.translatable("screen.meridian_story.replace");
+        }
+        String label = choice.trigger().interaction().label();
+        return Component.translatable(label);
     }
 
     private static Component letterName(Choice choice) {

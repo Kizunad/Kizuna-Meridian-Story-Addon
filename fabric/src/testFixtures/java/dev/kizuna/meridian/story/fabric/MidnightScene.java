@@ -5,6 +5,8 @@ import dev.kizuna.meridian.story.fabric.TempleMarkets.Stall;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.MarketVisit;
 import dev.kizuna.meridian.story.server.RoadsideRules;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -172,7 +174,15 @@ final class MidnightScene {
 
     boolean click(int option, long revision) {
         var choice = new StoryChat.Selection(MidnightMarket.key(player, site), revision, option);
-        return StoryChat.market.choose(player, choice).isPresent();
+        return StoryChat.market.choose(player, choice).filter(MidnightScene::accepted).isPresent();
+    }
+
+    private static boolean accepted(Component reply) {
+        if (!(reply.getContents() instanceof TranslatableContents text)) {
+            return true;
+        }
+        return !text.getKey().startsWith("screen.meridian_story.choice_")
+                && !text.getKey().equals("screen.meridian_story.expired");
     }
 
     void tick() {

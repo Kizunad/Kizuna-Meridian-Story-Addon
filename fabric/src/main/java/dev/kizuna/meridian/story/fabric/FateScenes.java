@@ -501,20 +501,22 @@ final class FateScenes {
                 || player.level().dimension() != Level.OVERWORLD || player.level().getGameTime() >= offer.until()
                 || selection.revision() != offer.revision() || selection.option() < 0
                 || selection.option() >= offer.choices().size()) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         var view = current.get();
         var mob = actor(player, view.progress().getFate());
         if (FateRoad.state(view.progress()).getRevision() != offer.revision() || !offer.actor().isEmpty()
                 && (mob == null || !mob.getStringUUID().equals(offer.actor()) || !personal(player, view, mob))) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         String action = offer.choices().get(selection.option());
         String reply = act(player, view, mob, action);
         if (reply.isEmpty()) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
-        return Optional.of(Component.translatable(PREFIX + reply));
+        Component label = Component.translatable(PREFIX + action);
+        Component consequence = Component.translatable(PREFIX + reply);
+        return Optional.of(StoryChat.accepted(player, selection, label, consequence));
     }
 
     private String act(ServerPlayer player, StoryStore.View view, Mob mob, String action) {

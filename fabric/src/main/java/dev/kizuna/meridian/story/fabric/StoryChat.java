@@ -1,6 +1,10 @@
 package dev.kizuna.meridian.story.fabric;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntTag;
@@ -17,6 +21,10 @@ public final class StoryChat {
     static final int LATER = -1;
     static final Identifier ACTION = Identifier.parse("meridian_story:dialogue");
     private static final int NONCE_LENGTH = 36;
+    private static final int RECENT_SELECTION_LIMIT = 32;
+    private static final String ECHO_KEY = "screen.meridian_story.choice_echo";
+    private static final String REPEATED_KEY = "screen.meridian_story.choice_repeated";
+    private static final Map<UUID, Map<String, Component>> recentSelections = new HashMap<>();
     private static StoryDialogue dialogue;
     private static GraveForge forge;
     private static FallenCultivator roadside;
@@ -66,30 +74,58 @@ public final class StoryChat {
         if (!wuxiaClick && !marketClick && !forgeClick && !fateClick && !ACTION.equals(packet.id())) {
             return false;
         }
-        Component reply = Selection.read(packet.payload())
-                .flatMap(selection -> {
+        Component reply = Selection.read(packet.payload()).map(selection -> {
+                    Optional<Component> result;
                     if (wuxiaClick) {
-                        return wuxia.choose(player, selection);
+                        result = wuxia.choose(player, selection);
+                    } else if (marketClick) {
+                        result = market.choose(player, selection);
+                    } else if (forgeClick) {
+                        result = forge.choose(player, selection);
+                    } else if (fateClick) {
+                        result = fate.choose(player, selection);
+                    } else {
+                        result = dialogue.choose(player, selection)
+                                .or(() -> roadside.choose(player, selection))
+                                .or(() -> rival.choose(player, selection));
                     }
-                    if (marketClick) {
-                        return market.choose(player, selection);
-                    }
-                    if (forgeClick) {
-                        return forge.choose(player, selection);
-                    }
-                    if (fateClick) {
-                        return fate.choose(player, selection);
-                    }
-                    return dialogue.choose(player, selection)
-                            .or(() -> roadside.choose(player, selection))
-                            .or(() -> rival.choose(player, selection));
+                    return result.orElseGet(() -> repeated(player, selection)
+                            .orElseGet(() -> Component.translatable("screen.meridian_story.expired")));
                 })
                 .orElseGet(() -> Component.translatable("screen.meridian_story.expired"));
-        // 落地后要等追兵到场才说话的选择不回显。
+        // 后果要等追兵到场才说话时，accepted 已经先发送了动作回显。
         if (!reply.getString().isEmpty()) {
             player.sendSystemMessage(reply.copy().withStyle(ChatFormatting.GRAY));
         }
         return true;
+    }
+
+    static Component accepted(ServerPlayer player, Selection selection, Component label, Component consequence) {
+        remember(player, selection, label);
+        player.sendSystemMessage(Component.translatable(ECHO_KEY, label)
+                .withStyle(ChatFormatting.GOLD));
+        return consequence;
+    }
+
+    static Optional<Component> repeated(ServerPlayer player, Selection selection) {
+        var choices = recentSelections.get(player.getUUID());
+        if (choices == null) {
+            return Optional.empty();
+        }
+        var label = choices.get(selection.nonce());
+        if (label == null) {
+            return Optional.empty();
+        }
+        return Optional.of(Component.translatable(REPEATED_KEY, label));
+    }
+
+    private static void remember(ServerPlayer player, Selection selection, Component label) {
+        var choices = recentSelections.computeIfAbsent(player.getUUID(), ignored ->
+                new LinkedHashMap<>(RECENT_SELECTION_LIMIT));
+        choices.put(selection.nonce(), label.copy());
+        while (choices.size() > RECENT_SELECTION_LIMIT) {
+            choices.remove(choices.keySet().iterator().next());
+        }
     }
 
     static void narrate(ServerPlayer player, String key) {

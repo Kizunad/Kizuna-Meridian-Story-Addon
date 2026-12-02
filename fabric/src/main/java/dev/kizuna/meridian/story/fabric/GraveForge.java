@@ -94,11 +94,11 @@ final class GraveForge {
         var anchor = GraveSite.get(player.level()).anchor();
         if (selection.option() != 0 || selection.revision() != 1 || player.level().getGameTime() >= offer.until()
                 || anchor.isEmpty() || !near(player, anchor.get())) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         var view = store.read(player);
         if (view.isEmpty() || !valid(player, view.get(), offer)) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         var fragment = ingredient(player, GraveItems.FRAGMENT);
         if (offer.work() == Work.MEND) {
@@ -115,13 +115,15 @@ final class GraveForge {
                 var updated = current.progress().getGrave().toBuilder().setSwordSerial(serial).build();
                 return current.progress().toBuilder().setGrave(updated).build();
             })) {
-                return Optional.empty();
+                return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
             }
             iron.shrink(1);
             player.getInventory().placeItemBackInInventory(GraveItems.gift(GraveItems.SWORD, serial));
         }
         fragment.shrink(1);
-        return Optional.of(Component.translatable(PREFIX + offer.work().done));
+        Component label = Component.translatable(PREFIX + offer.work().offer);
+        Component consequence = Component.translatable(PREFIX + offer.work().done);
+        return Optional.of(StoryChat.accepted(player, selection, label, consequence));
     }
 
     private static boolean valid(ServerPlayer player, StoryStore.View view, Offer offer) {

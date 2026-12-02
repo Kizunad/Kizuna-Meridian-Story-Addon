@@ -474,22 +474,35 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         offers.remove(player.getUUID());
         var level = player.level();
         if (level.getGameTime() >= offer.expires()) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (click.option() == StoryChat.LATER) {
-            return Optional.of(WuxiaRoad.text("reply.later"));
+            return Optional.of(StoryChat.accepted(player, click, WuxiaRoad.text("later"),
+                    WuxiaRoad.text("reply.later")));
+        }
+        if (player.isCreative()) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_creative"));
         }
         if (click.option() < 0 || click.option() >= offer.options().size()
-                || !(level.getEntity(offer.actor()) instanceof Mob actor) || !near(player, actor)) {
-            return Optional.empty();
+                || !(level.getEntity(offer.actor()) instanceof Mob actor)) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        }
+        if (!near(player, actor)) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
+                    actor.getDisplayName()));
         }
         String option = offer.options().get(click.option());
+        Component label = Component.translatable(WuxiaRoad.PREFIX + option);
         if (!option.equals(challenge())) {
-            return seatedPick(player, actor, option);
+            return seatedPick(player, actor, option)
+                    .map(reply -> StoryChat.accepted(player, click, label, reply))
+                    .or(() -> Optional.of(Component.translatable("screen.meridian_story.choice_unavailable")));
         }
         var refusal = open(player, actor);
-        return Optional.of(refusal.map(key -> WuxiaRoad.text("refuse." + key))
-                .orElseGet(() -> WuxiaRoad.text(part + ".agreed")));
+        if (refusal.isPresent()) {
+            return Optional.of(WuxiaRoad.text("refuse." + refusal.get()));
+        }
+        return Optional.of(StoryChat.accepted(player, click, label, WuxiaRoad.text(part + ".agreed")));
     }
 
     /** 服务端复核后开场；不受理时给回话的键尾。测试和调试也走这里。 */

@@ -318,11 +318,14 @@ final class MidnightMarket {
     Optional<Component> choose(ServerPlayer player, StoryChat.Selection choice) {
         var view = store.read(player).orElse(null);
         if (view == null || !player.isAlive() || player.isSpectator()) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        }
+        if (player.isCreative()) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_creative"));
         }
         var visit = view.progress().getMarketVisitsOrDefault(choice.nonce(), null);
         if (visit == null) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         var orders = new MarketOrders(player, choice.nonce(), visit);
         try {
@@ -338,19 +341,28 @@ final class MidnightMarket {
     private Optional<Component> trade(ServerPlayer player, StoryChat.Selection choice, MarketVisit visit,
                                       MarketOrders orders, StoryStore.View view) {
         var level = player.level();
-        if (visit.getClosed() || player.isCreative() || level.dimension() != Level.OVERWORLD || !free(view)
-                || !trading(level.getOverworldClockTime(), choice.revision()) || choice.revision() != visit.getDawn()) {
-            return Optional.empty();
+        if (visit.getClosed()) {
+            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+        }
+        if (level.dimension() != Level.OVERWORLD || !free(view)) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        }
+        if (!trading(level.getOverworldClockTime(), choice.revision()) || choice.revision() != visit.getDawn()) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_wrong_time", "鬼市"));
         }
         var site = TempleMarkets.get(level).site(BlockPos.of(visit.getAltar()));
         if (site == null || site.phase() != Phase.OPEN || site.dawn() != visit.getDawn()
                 || site.banned().contains(player.getUUID())) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         var stall = choice.option() == MarketOrders.BUY ? Stall.RELICS : Stall.PARCELS;
         var actor = site.actor(level, stall);
-        if (actor == null || !VillageEncounters.near(player, actor)) {
-            return Optional.empty();
+        if (actor == null) {
+            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+        }
+        if (!VillageEncounters.near(player, actor)) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
+                    Component.translatable(KEY + (stall == Stall.RELICS ? "buyer" : "seller"))));
         }
         var next = visit.toBuilder();
         String line;
@@ -365,26 +377,41 @@ final class MidnightMarket {
             next.setSold(true /* sold */);
             line = "sold";
         } else {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (update(player, choice.nonce(), visit, next.build())) {
-            return Optional.of(MarketOrders.text(line));
+            return Optional.of(StoryChat.accepted(player, choice, marketLabel(choice), MarketOrders.text(line)));
         }
-        return Optional.empty();
+        return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
     }
 
     private Optional<Component> redeem(ServerPlayer player, StoryChat.Selection choice, MarketVisit visit,
                                        MarketOrders orders) {
         if (!visit.getSold() || visit.getOpened() || !visit.getParcelRequest().isEmpty()
                 || choice.revision() != visit.getSerial()) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         String request = choice.option() == MarketOrders.REISSUE ? "reissue" : "open";
         var pending = visit.toBuilder().setParcelRequest(request).build();
         if (!update(player, choice.nonce(), visit, pending)) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
-        return finishParcel(player, choice.nonce(), pending, orders);
+        return finishParcel(player, choice.nonce(), pending, orders)
+                .map(reply -> StoryChat.accepted(player, choice, marketLabel(choice), reply));
+    }
+
+    private static Component marketLabel(StoryChat.Selection choice) {
+        String key;
+        if (choice.option() == MarketOrders.BUY) {
+            key = "buy";
+        } else if (choice.option() == MarketOrders.SELL) {
+            key = "sell";
+        } else if (choice.option() == MarketOrders.OPEN) {
+            key = "open";
+        } else {
+            key = "reissue";
+        }
+        return Component.translatable(KEY + key);
     }
 
     private Optional<Component> finishParcel(ServerPlayer player, String key, MarketVisit visit, MarketOrders orders) {

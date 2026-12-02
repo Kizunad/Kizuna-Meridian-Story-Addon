@@ -494,49 +494,60 @@ final class WuxiaRoad {
         var level = player.level();
         boolean atBell = offer.village() != null;
         if (level.getGameTime() >= offer.expires() || atBell && !offer.village().present(level)) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         int option = click.option();
         if (option != StoryChat.LATER && (option < 0 || option >= offer.options().size())) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (offer.page() == Page.TALK) {
-            return offer.village().actor(level, offer.contact())
-                    .filter(actor -> near(player, actor.blockPosition()))
-                    .flatMap(actor -> answer(player, actor, offer, option));
+            var actor = offer.village().actor(level, offer.contact());
+            if (actor.isEmpty()) {
+                return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+            }
+            if (!near(player, actor.get().blockPosition())) {
+                return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
+                        Component.translatable(PREFIX + "name." + offer.contact().key)));
+            }
+            return answer(player, actor.get(), offer, option, click);
         }
         if (atBell && !near(player, offer.village().bell())) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
+                    Component.translatable(PREFIX + "name." + offer.contact().key)));
         }
         if (option == StoryChat.LATER) {
-            return Optional.of(text("reply.later"));
+            return Optional.of(StoryChat.accepted(player, click, text("later"), text("reply.later")));
         }
         String picked = offer.options().get(option);
+        Component label = Component.translatable(label(offer, picked));
         if (offer.page() == Page.PATH) {
             var path = Path.of(picked).orElseThrow();
             narrate(player, "ask.aptitude", text("path." + path.key));
             var aptitudes = WuxiaRules.APTITUDES.stream().map(String::valueOf).toList();
             show(player, new Offer(nonce(), Page.APTITUDE, offer.village(), null, path, aptitudes, expiry(player)));
-            return Optional.of(Component.empty());
+            return Optional.of(StoryChat.accepted(player, click, label, Component.empty()));
         }
         int aptitude = Integer.parseInt(picked);
         var path = offer.path();
         if (!records.change(player, (journey, day) -> WuxiaRules.start(journey, path, aptitude))) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (atBell) {
             offer.village().actor(level, path.first).ifPresent(actor ->
                     speak(actor, player, Component.translatable(PREFIX + "invite." + path.key)));
         }
         narrate(player, "seek." + path.key);
-        return Optional.of(text("started", text("path." + path.key), aptitude));
+        return Optional.of(StoryChat.accepted(player, click, label,
+                text("started", text("path." + path.key), aptitude)));
     }
 
-    private Optional<Component> answer(ServerPlayer player, Mob actor, Offer offer, int option) {
+    private Optional<Component> answer(ServerPlayer player, Mob actor, Offer offer, int option,
+                                       StoryChat.Selection selection) {
         if (option == StoryChat.LATER) {
-            return Optional.of(text("reply.later"));
+            return Optional.of(StoryChat.accepted(player, selection, text("later"), text("reply.later")));
         }
         String picked = offer.options().get(option);
+        Component label = Component.translatable(label(offer, picked));
         var village = offer.village();
         switch (picked) {
             case CHALLENGE -> {
@@ -545,20 +556,21 @@ final class WuxiaRoad {
                     return Optional.of(text("refuse." + refusal.get()));
                 }
                 speak(actor, player, Component.translatable(PREFIX + "bout.begin"));
-                return Optional.of(text("begin"));
+                return Optional.of(StoryChat.accepted(player, selection, label, text("begin")));
             }
             case FERRY_CHALLENGE -> {
                 var refusal = ferryBouts.open(player, actor, village);
                 if (refusal.isPresent()) {
                     return Optional.of(text("refuse." + refusal.get()));
                 }
-                return Optional.of(text("ferry.booked", whereFerry(player, village)));
+                return Optional.of(StoryChat.accepted(player, selection, label,
+                        text("ferry.booked", whereFerry(player, village))));
             }
             case ASK -> {
-                return ask(player, actor, village);
+                return ask(player, actor, village, selection, label);
             }
             case INTRODUCE -> {
-                return introduce(player, actor, village);
+                return introduce(player, actor, village, selection, label);
             }
             case NAILS -> {
                 if (ferryBouts.engaged(actor.getUUID())) {
@@ -568,21 +580,23 @@ final class WuxiaRoad {
                 if (refusal.isPresent()) {
                     return Optional.of(text("refuse." + refusal.get()));
                 }
-                return Optional.of(text("nails.go", whereFerry(player, village)));
+                return Optional.of(StoryChat.accepted(player, selection, label,
+                        text("nails.go", whereFerry(player, village))));
             }
             case RECLAIM -> {
-                return reclaim(player, actor);
+                return reclaim(player, actor, selection, label);
             }
             default -> {
-                return settleFare(player, picked);
+                return settleFare(player, picked, selection, label);
             }
         }
     }
 
     /** 问渡：只问一次；她讲清江渡和那条沉船，交出当年摊赔时发给船户的口供抄件，并说清江渡在哪。 */
-    private Optional<Component> ask(ServerPlayer player, Mob actor, WuxiaVillage village) {
+    private Optional<Component> ask(ServerPlayer player, Mob actor, WuxiaVillage village,
+                                    StoryChat.Selection selection, Component label) {
         if (!records.change(player, (journey, day) -> WuxiaRules.askFerry(journey).flatMap(WuxiaRules::issueCopy))) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         speak(actor, player, Component.translatable(PREFIX + "ferry.asked"));
         handCopy(player);
@@ -591,7 +605,7 @@ final class WuxiaRoad {
         } else {
             narrate(player, "ferry.unbuilt");
         }
-        return Optional.of(text("reply.asked"));
+        return Optional.of(StoryChat.accepted(player, selection, label, text("reply.asked")));
     }
 
     /** 清江渡在这口钟的哪个方向、多远；还没修好时说一声。 */
@@ -602,7 +616,8 @@ final class WuxiaRoad {
     }
 
     /** 由船娘引见贺灯草：他当面指给你看那只伤手；擂上已经听过就只说一句，事件 8 的那一回他再提那少年的父亲。 */
-    private Optional<Component> introduce(ServerPlayer player, Mob actor, WuxiaVillage village) {
+    private Optional<Component> introduce(ServerPlayer player, Mob actor, WuxiaVillage village,
+                                          StoryChat.Selection selection, Component label) {
         var level = player.level();
         var fighter = village.actor(level, Contact.FIGHTER).filter(mob -> !busy(mob));
         if (fighter.isEmpty()) {
@@ -610,7 +625,7 @@ final class WuxiaRoad {
         }
         var before = records.read(player);
         if (before.isEmpty() || !records.change(player, (journey, day) -> WuxiaRules.introduceFighter(journey))) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         var after = records.read(player).orElseThrow();
         boolean fresh = !WuxiaRules.knows(before.get(), Fact.SIGNER_HAND);
@@ -621,21 +636,22 @@ final class WuxiaRoad {
             speak(fighter.get(), player, Component.translatable(PREFIX + "intro.father"));
         }
         rest(records, player, wasRested);
-        return Optional.of(text("reply.introduced"));
+        return Optional.of(StoryChat.accepted(player, selection, label, text("reply.introduced")));
     }
 
     /** 抄件丢了凭原案补认：她照当年那份再抄一份，旧的那份作废。身上还带着有效的那份就不补。 */
-    private Optional<Component> reclaim(ServerPlayer player, Mob actor) {
+    private Optional<Component> reclaim(ServerPlayer player, Mob actor, StoryChat.Selection selection,
+                                        Component label) {
         var journey = records.read(player);
         if (journey.isEmpty() || WuxiaCopy.carried(player, journey.get().getFerry().getCopySerial()) > 0) {
             return Optional.of(text("reply.has_copy"));
         }
         if (!records.change(player, (current, day) -> WuxiaRules.issueCopy(current))) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         handCopy(player);
         speak(actor, player, Component.translatable(PREFIX + "copy.reissued"));
-        return Optional.of(text("reply.reissued"));
+        return Optional.of(StoryChat.accepted(player, selection, label, text("reply.reissued")));
     }
 
     private void handCopy(ServerPlayer player) {
@@ -687,16 +703,17 @@ final class WuxiaRoad {
         return text("side." + side, distance);
     }
 
-    private Optional<Component> settleFare(ServerPlayer player, String picked) {
+    private Optional<Component> settleFare(ServerPlayer player, String picked, StoryChat.Selection selection,
+                                            Component label) {
         var fare = Fare.REFUND;
         if (picked.equals(Fare.KEEP.act)) {
             fare = Fare.KEEP;
         }
         var chosen = fare;
         if (!records.change(player, (journey, day) -> WuxiaRules.settle(journey, chosen))) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
-        return Optional.of(text("paid." + chosen.act));
+        return Optional.of(StoryChat.accepted(player, selection, label, text("paid." + chosen.act)));
     }
 
     /** /meridian progression jianghu [玩家]：品德与段名、资质、江湖榜席次和最近三笔缘由。 */

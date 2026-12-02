@@ -259,46 +259,56 @@ final class RivalVisit {
         }
         if (rival == null || selection.revision() != offer.revision()) {
             offers.remove(owner);
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (selection.option() != ACCEPT && selection.option() != DECLINE) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
+        String labelKey;
         if (offer.revision() == LESSON) {
-            return lesson(player, rival, selection.option());
+            labelKey = selection.option() == ACCEPT ? "teach_accept" : "teach_defer";
+        } else if (selection.option() == ACCEPT) {
+            labelKey = "accept";
+        } else {
+            labelKey = "decline";
+        }
+        Component label = Component.translatable(PREFIX + labelKey);
+        if (offer.revision() == LESSON) {
+            return lesson(player, rival, selection.option(), selection, label);
         }
         if (selection.option() == DECLINE) {
-            return Optional.of(decline(player));
+            return Optional.of(StoryChat.accepted(player, selection, label, decline(player)));
         }
-        return Optional.of(accept(player, rival));
+        return accept(player, rival, selection, label);
     }
 
-    private Component accept(ServerPlayer player, Mob rival) {
+    private Optional<Component> accept(ServerPlayer player, Mob rival, StoryChat.Selection selection, Component label) {
         var arena = new RivalDuel.Arena(Level.OVERWORLD, rival.blockPosition());
         var refusal = RivalDuel.open(player, rival, arena);
         if (refusal.filter(RivalDuel.Refusal.BUSY::equals).isPresent()) {
-            return Component.translatable(PREFIX + "busy");
+            return Optional.of(Component.translatable(PREFIX + "busy"));
         }
         if (refusal.isPresent()) {
             // 不满足就由他开口点一句，邀请原样保留。
             invite(player, rival, refusal.orElseThrow().line);
-            return Component.empty();
+            return Optional.empty();
         }
         offers.remove(player.getUUID());
-        return Component.translatable(PREFIX + "stand");
+        return Optional.of(StoryChat.accepted(player, selection, label, Component.translatable(PREFIX + "stand")));
     }
 
-    private Optional<Component> lesson(ServerPlayer player, Mob rival, int option) {
+    private Optional<Component> lesson(ServerPlayer player, Mob rival, int option, StoryChat.Selection selection,
+                                       Component label) {
         // 只教本人记录里赢过的人；学成、留待传还是改日，这次回冢他都告辞。
         if (option == DECLINE) {
             speak(rival, player, "teach_deferred");
             send(player);
-            return Optional.of(Component.empty());
+            return Optional.of(StoryChat.accepted(player, selection, label, Component.empty()));
         }
         var view = store.read(player).filter(current -> current.progress().getGrave().getRivalWon());
         if (view.isEmpty()) {
             offers.remove(player.getUUID());
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         var lesson = RivalLessons.teach(player, view.orElseThrow());
         store.change(player, current -> RivalLessons.record(current, lesson));
@@ -308,7 +318,7 @@ final class RivalVisit {
         }
         speak(rival, player, lesson.finished() ? "teach_done" : "teach_pending");
         send(player);
-        return Optional.of(Component.empty());
+        return Optional.of(StoryChat.accepted(player, selection, label, Component.empty()));
     }
 
     private Component decline(ServerPlayer player) {

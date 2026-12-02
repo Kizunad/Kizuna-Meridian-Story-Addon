@@ -258,7 +258,7 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
         speak(actor, player, "hall.copy.recognized");
         narrate(player, "copy.recognized");
         WuxiaRoad.rest(records, player, wasRested);
-        // 旁白已按先后说完，点击不再回显。
+        // 旁白已经按先后说完，点击结果由席位选择入口统一回显。
         return Optional.of(Component.empty());
     }
 }

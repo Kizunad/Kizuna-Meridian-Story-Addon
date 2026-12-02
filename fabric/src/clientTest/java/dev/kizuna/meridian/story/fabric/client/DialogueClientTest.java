@@ -21,6 +21,8 @@ public final class DialogueClientTest implements ClientModInitializer {
     private final ChatChoices choices = new ChatChoices();
     private int ticks;
     private int opened;
+    private int afterChoiceWait;
+    private boolean afterChoiceCaptured;
     private UUID actor;
     private Stage stage = Stage.OPEN;
     private enum Stage { OPEN, APPROACH, FIRST, CAPTURING, CLOSE, SECOND, VERIFY, DONE }
@@ -74,8 +76,9 @@ public final class DialogueClientTest implements ClientModInitializer {
             }
             case VERIFY -> {
                 var reply = Component.translatable("chat.meridian_story.agreed").withStyle(ChatFormatting.GRAY);
-                if (choices.received(reply) && server.submit(() -> DialogueScene.done(player(server, owner))).join()) {
-                    finish(client, null);
+                if (choices.received(reply) && ++afterChoiceWait >= SETTLE && !afterChoiceCaptured) {
+                    afterChoiceCaptured = true;
+                    captureAfterChoice(client, server, owner);
                 }
             }
             default -> { }
@@ -103,6 +106,22 @@ public final class DialogueClientTest implements ClientModInitializer {
                 Path shot = Path.of("../story-dialogue-" + System.getProperty("meridian.story.shots") + ".png");
                 image.writeToFile(shot);
                 stage = Stage.CLOSE;
+            } catch (Exception failed) {
+                finish(client, failed.toString());
+            }
+        });
+    }
+
+    private void captureAfterChoice(Minecraft client, MinecraftServer server, UUID owner) {
+        Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), image -> {
+            try (image) {
+                Path shot = Path.of("../story-dialogue-choice-echo.png");
+                image.writeToFile(shot);
+                boolean done = server.submit(() -> DialogueScene.done(player(server, owner))).join();
+                if (!done) {
+                    throw new IllegalStateException("选择后剧情没有结章");
+                }
+                finish(client, null);
             } catch (Exception failed) {
                 finish(client, failed.toString());
             }

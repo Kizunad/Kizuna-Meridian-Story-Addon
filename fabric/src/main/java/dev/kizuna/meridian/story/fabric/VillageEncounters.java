@@ -21,6 +21,7 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -251,10 +252,56 @@ final class VillageEncounters {
             return Optional.empty();
         }
         var c = found.get();
-        if (c.getKind().equals(ManualSeller.KIND)) {
-            return seller.choose(player, c, selection.option());
+        var actor = actor(player, c.getActor());
+        if (actor.isEmpty()) {
+            return Optional.of(Component.translatable("screen.meridian_story.expired"));
         }
-        return frantic.choose(player, c, selection.option());
+        if (!near(player, actor.get())) {
+            String actorKey = c.getKind().equals(ManualSeller.KIND) ? ManualSeller.KEY : FranticCultivator.KEY;
+            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
+                    Component.translatable(actorKey + "actor")));
+        }
+        Optional<Component> reply;
+        if (c.getKind().equals(ManualSeller.KIND)) {
+            reply = seller.choose(player, c, selection.option());
+        } else {
+            reply = frantic.choose(player, c, selection.option());
+        }
+        return reply.map(result -> choiceReply(player, selection, label(c, selection.option()), result));
+    }
+
+    private static boolean rejected(Component reply) {
+        if (!(reply.getContents() instanceof TranslatableContents text)) {
+            return false;
+        }
+        String key = text.getKey();
+        return key.endsWith(".poor") || key.endsWith(".unavailable");
+    }
+
+    private static Component choiceReply(ServerPlayer player, StoryChat.Selection selection, Component label,
+                                         Component reply) {
+        if (rejected(reply)) {
+            return reply;
+        }
+        return StoryChat.accepted(player, selection, label, reply);
+    }
+
+    private static Component label(RoadsideCase c, int option) {
+        String suffix;
+        if (c.getKind().equals(ManualSeller.KIND)) {
+            suffix = switch (option) {
+                case ManualSeller.BUY -> "buy";
+                case ManualSeller.LEAVE -> "leave";
+                case ManualSeller.PRACTICE -> "practice";
+                case ManualSeller.CLOSE -> "close";
+                default -> "buy";
+            };
+            if (c.getStage().equals("reading") && option == ManualSeller.PRACTICE) {
+                suffix = "practice";
+            }
+            return Component.translatable(ManualSeller.KEY + suffix);
+        }
+        return Component.translatable(FranticCultivator.KEY + "feed");
     }
 
     static Component button(RoadsideCase c, String key, int option, Component cost) {

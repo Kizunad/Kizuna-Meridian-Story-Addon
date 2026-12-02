@@ -419,26 +419,37 @@ final class FallenCultivator {
                 .filter(found -> found.getNumber() == selection.revision() && found.getStage().equals(OPEN));
         var actor = current.flatMap(found -> actor(player, found)).filter(found -> near(player, found));
         if (actor.isEmpty()) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
+                    Component.translatable(KEY + "actor")));
         }
         return switch (selection.option()) {
-            case RESCUE -> rescue(player, view.get(), current.get(), actor.get());
-            case LEAVE -> close(player, current.get(), "left", UnaryOperator.identity(), actor)
-                    ? Optional.of(line(KEY + "leave.done")) : Optional.empty();
-            default -> Optional.empty();
+            case RESCUE -> rescue(player, view.get(), current.get(), actor.get(), selection);
+            case LEAVE -> leave(player, current.get(), actor.get(), selection);
+            default -> Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         };
     }
 
-    private Optional<Component> rescue(ServerPlayer player, StoryStore.View view, RoadsideCase current, Mob actor) {
+    private Optional<Component> leave(ServerPlayer player, RoadsideCase current, Mob actor,
+                                      StoryChat.Selection selection) {
+        if (!close(player, current, "left", UnaryOperator.identity(), Optional.of(actor))) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        }
+        Component label = Component.translatable(KEY + "leave");
+        Component consequence = line(KEY + "leave.done");
+        return Optional.of(StoryChat.accepted(player, selection, label, consequence));
+    }
+
+    private Optional<Component> rescue(ServerPlayer player, StoryStore.View view, RoadsideCase current, Mob actor,
+                                       StoryChat.Selection selection) {
         // 先验药瓶与伤势；宿主确实回了血才扣这瓶并交还空瓶，未提交的治疗保留药瓶。
         int slot = potion(player);
         if (slot < 0 || !injured(actor)) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         float before = actor.getHealth();
         actor.heal(HEAL);
         if (!(actor.getHealth() > before) || !actor.isAlive()) {
-            return Optional.empty();
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         player.getInventory().getItem(slot).shrink(1);
         give(player, new ItemStack(Items.GLASS_BOTTLE));
@@ -446,16 +457,18 @@ final class FallenCultivator {
             // 先登记卷已离手，再把那一份交到本人手上；已经离手的不再补造。
             var handed = current.toBuilder().setHeld(false).build();
             if (!current.getHeld() || !update(player, current, handed)) {
-                return Optional.empty();
+                return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
             }
             give(player, original(player, current));
             close(player, handed, "rescued", UnaryOperator.identity(), Optional.of(actor));
-            return Optional.of(line(KEY + "rescue.good"));
+            return Optional.of(StoryChat.accepted(player, selection,
+                    Component.translatable(KEY + "rescue"), line(KEY + "rescue.good")));
         }
         var escort = current.toBuilder().setStage(ESCORT).setHealed(true).setTicket(ticket(view)).build();
         update(player, current, escort);
         CrisisEncounters.requestRoad(player, PURSUIT, escort.getTicket());
-        return Optional.of(Component.empty());
+        return Optional.of(StoryChat.accepted(player, selection,
+                Component.translatable(KEY + "rescue"), Component.empty()));
     }
 
     private void attacked(ServerPlayer player, Mob actor) {

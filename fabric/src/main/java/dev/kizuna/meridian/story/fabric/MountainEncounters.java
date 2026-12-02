@@ -23,6 +23,7 @@ import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -338,28 +339,76 @@ final class MountainEncounters {
     Optional<Component> choose(ServerPlayer player, StoryChat.Selection click) {
         var promised = bequest.promise.choose(player, click);
         if (promised.isPresent()) {
-            return promised;
+            return promised.map(reply -> choiceReply(player, click, mountainLabel(click.option(), LastRequest.KIND), reply));
         }
         return current(player).filter(c -> valid(c, click))
                 .flatMap(c -> {
+                    Optional<Component> reply;
                     if (c.hasBequest()) {
-                        return bequest.choose(player, c, click.option());
-                    }
-                    if (c.hasInn()) {
-                        return inn.choose(player, c, click.option());
-                    }
-                    var show = shows.get(c.getKind());
-                    if (show != null) {
-                        if (show.choose(player, c, click.option())) {
-                            return Optional.of(Component.empty());
+                        reply = bequest.choose(player, c, click.option());
+                    } else if (c.hasInn()) {
+                        reply = inn.choose(player, c, click.option());
+                    } else {
+                        var show = shows.get(c.getKind());
+                        if (show != null) {
+                            if (show.choose(player, c, click.option())) {
+                                reply = Optional.of(Component.empty());
+                            } else {
+                                reply = Optional.empty();
+                            }
+                        } else if (c.getKind().equals(FathersDebt.KIND)) {
+                            reply = debt.choose(player, c, click.option());
+                        } else {
+                            reply = herb.choose(player, c, click.option());
                         }
-                        return Optional.empty();
                     }
-                    if (c.getKind().equals(FathersDebt.KIND)) {
-                        return debt.choose(player, c, click.option());
-                    }
-                    return herb.choose(player, c, click.option());
+                    return reply.map(result -> choiceReply(player, click,
+                            mountainLabel(click.option(), c.getKind()), result));
                 });
+    }
+
+    private static Component choiceReply(ServerPlayer player, StoryChat.Selection click, Component label,
+                                          Component reply) {
+        if (rejected(reply)) {
+            return reply;
+        }
+        return StoryChat.accepted(player, click, label, reply);
+    }
+
+    private static boolean rejected(Component reply) {
+        return reply.getContents() instanceof TranslatableContents text && text.getKey().endsWith(".unready");
+    }
+
+    private static Component mountainLabel(int option, String kind) {
+        String suffix;
+        if (kind.equals(LastRequest.KIND)) {
+            suffix = switch (option) {
+                case LastRequest.DELIVER -> "deliver";
+                case LastRequest.REPLACE -> "replace";
+                default -> "study";
+            };
+        } else if (kind.equals(BlackInn.KIND)) {
+            if (option == BlackInn.SLIP) {
+                suffix = "slip";
+            } else {
+                suffix = option == BlackInn.DRINK ? "drink" : "pretend";
+            }
+        } else if (kind.equals(FathersDebt.KIND)) {
+            suffix = option == 0 ? "pay" : "truth";
+        } else if (kind.equals(HerbHarvest.KIND)) {
+            suffix = switch (option) {
+                case HerbHarvest.SHARE -> "share";
+                case HerbHarvest.INQUIRE -> "inquire";
+                default -> "sell";
+            };
+        } else if (kind.equals(EscortCart.KIND)) {
+            suffix = option == EscortCart.WAIT ? "wait" : "return";
+        } else if (kind.equals(VillageRing.KIND)) {
+            suffix = option == VillageRing.ENTER ? "enter" : "bet";
+        } else {
+            suffix = "challenge";
+        }
+        return Component.translatable(PREFIX + kind + "." + suffix);
     }
 
     private static boolean valid(RoadsideCase c, StoryChat.Selection click) {
