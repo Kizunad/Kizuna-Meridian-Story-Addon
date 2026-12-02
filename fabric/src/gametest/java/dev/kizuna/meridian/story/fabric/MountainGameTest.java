@@ -28,6 +28,12 @@ public final class MountainGameTest {
     private static final int SPARE_SITE = 12;
     private static final int LEDGE_SITE = 14;
     private static final int LEDGE_BAND = 640;
+    /**
+     * 药崖用例之间的 x 间距。同批测试的格位彼此差几十到几百格，按 SPACING 错开时可能正好抵掉
+     * （12-02 整仓：两个用例的格位差约 87 格，两座崖原点只差 9 格，后落的崖整地压掉了先落的花和崖脚）。
+     * 拉到远超一批测试网格跨度，崖与崖不会再重叠。
+     */
+    private static final int LEDGE_SPACING = 4096;
     private static final int DISARM_HITS = 8;
 
     private record Run(GameTestHelper test, StoryPlayer owner, MountainScene scene) {
@@ -72,8 +78,10 @@ public final class MountainGameTest {
                 test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待本人身体记录"))
                 .thenExecute(() -> {
                     // 药崖连坡脚 53×46，还要整地：另放一条带，不压到别的用例的小路。
-                    int band = terrain == MountainScene.Terrain.CLIFF ? LEDGE_BAND : 0;
-                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * SPACING, 0, DISTANT + band);
+                    boolean cliff = terrain == MountainScene.Terrain.CLIFF;
+                    int band = cliff ? LEDGE_BAND : 0;
+                    int spacing = cliff ? LEDGE_SPACING : SPACING;
+                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * spacing, 0, DISTANT + band);
                     var scene = new MountainScene(owner.player(), at, terrain, lot);
                     fixture[0] = new Run(test, owner, scene);
                 }).thenIdle(LoneStarRoad.SECOND).thenExecute(() -> {
