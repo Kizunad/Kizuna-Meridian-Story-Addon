@@ -20,10 +20,8 @@ final class FateSites {
     private static final int MIN_WALK = 14;
     private static final int MAX_WALK = 42;
     private static final int SEARCH = 4;
-    // 庙心离玩家的格数：庙连坡脚南北半宽 29，近边离玩家还有约 19 格；远边约 78 格，常见视距内都已载入。
-    static final int TEMPLE_DISTANCE = 48;
-    private static final int CANDIDATES = 12;
-    // 庙是临时就近放的，没有逐轮放宽的余地：一开始就按单列削填 12 格量。
+    static final String CLAIM = "temple";
+    // 庙没有逐轮放宽的余地：一开始就按单列削填 12 格量。
     private static final int GRADE_LIMIT = 12;
 
     private FateSites() { }
@@ -82,55 +80,15 @@ final class FateSites {
         return placeTemple(player);
     }
 
+    /**
+     * 附近没有庙时，在玩家视距外的新地上起一座（{@link PropSites#commission}），落成后登记；这一次先给空，
+     * 命帖回「纸上的去处还没辨清」，过一阵再问就有了。
+     */
     static Optional<BlockPos> placeTemple(ServerPlayer player) {
-        // 玩家四周一圈候选，只量已载入的地，取整地改动最少的一块；当刻整地落庙，落地完成才签发命帖。
         var level = player.level();
-        var shape = EmbeddedTemplate.of(level, TEMPLE);
-        EmbeddedTemplate.Plot best = null;
-        for (int i = 0; i < CANDIDATES; i++) {
-            double angle = Math.TAU * i / CANDIDATES;
-            var center = player.blockPosition().offset((int) (Math.cos(angle) * TEMPLE_DISTANCE), 0,
-                    (int) (Math.sin(angle) * TEMPLE_DISTANCE));
-            int west = center.getX() - shape.width / 2;
-            int north = center.getZ() - shape.depth / 2;
-            if (!shape.loaded(level, west, north) || protectedArea(player, shape, west, north, center.getY())) {
-                continue;
-            }
-            if (shape.survey(level, west, north, GRADE_LIMIT) instanceof EmbeddedTemplate.Plot plot
-                    && (best == null || plot.earthwork() < best.earthwork())) {
-                best = plot;
-            }
-        }
-        if (best == null) {
-            return Optional.empty();
-        }
-        var origin = best.origin();
-        for (var column : shape.columns()) {
-            if (!shape.grade(level, origin, column)) {
-                return Optional.empty();
-            }
-        }
-        for (var cell : shape.cells()) {
-            if (!EmbeddedTemplate.place(level, origin, cell)) {
-                return Optional.empty();
-            }
-        }
-        var altar = origin.offset(ALTAR);
-        TempleMarkets.get(level).register(altar, TempleMarkets.VERSION);
-        return Optional.of(altar);
-    }
-
-    private static boolean protectedArea(ServerPlayer player, EmbeddedTemplate shape, int west, int north, int y) {
-        var level = player.level();
-        int skirt = EmbeddedTemplate.SKIRT;
-        for (int x : new int[] {west - skirt, west + shape.width / 2, west + shape.width + skirt - 1}) {
-            for (int z : new int[] {north - skirt, north + shape.depth / 2, north + shape.depth + skirt - 1}) {
-                if (level.getServer().isUnderSpawnProtection(level, new BlockPos(x, y, z), player)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        PropSites.commission(player, TEMPLE, CLAIM, GRADE_LIMIT,
+                origin -> TempleMarkets.get(level).register(origin.offset(ALTAR), TempleMarkets.VERSION));
+        return Optional.empty();
     }
 
     static boolean naturalGround(net.minecraft.world.level.block.state.BlockState ground) {

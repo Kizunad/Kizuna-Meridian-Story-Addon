@@ -13,6 +13,10 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
 
 public final class BequestGameTest {
+    /** 起新洞的测试另开一条南边的道，离别的用例远些。 */
+    private static final int FRESH_LANE = 4000;
+    /** 新洞至少在这么远以外（视距外）。 */
+    private static final int FRESH_MIN = 64;
     private static final int TIMEOUT = 600;
     private static final BlockPos REGION = new BlockPos(14000, 0, 15000);
     private static final int SPACING = 192;
@@ -247,23 +251,39 @@ public final class BequestGameTest {
                 }).thenSucceed();
     }
 
-    /** 附近没有山洞时就地起一座第二版：嵌进地形、登记、可走，榻边挂着空展示框。 */
-    @GameTest(maxTicks = TIMEOUT, environment = ENV)
-    public void searchRaisesSecondCaveNearby(GameTestHelper test) {
+    /**
+     * 附近没有山洞时起一座第二版：只落在视距外没生成过的新地上（见 FreshGround），要几刻选址；
+     * 落成后嵌进地形、登记、可走，榻边挂着空展示框，占的区块量地前都没生成过。
+     */
+    @GameTest(maxTicks = TIMEOUT * 4, environment = ENV)
+    public void searchRaisesSecondCaveOnFreshGround(GameTestHelper test) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var player = owner.player();
+        var found = new MountainRetreats.Site[1];
         test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
                 .thenExecute(() -> {
+                    var s = new BequestScene(player, REGION.east(SLOPE_LANE * SPACING).south(FRESH_LANE));
+                    s.move(s.bell.west());
+                    MountainRetreats.get(player.level()).search(player);
+                }).thenWaitUntil(() -> {
+                    var site = MountainRetreats.get(player.level()).nearby(player.blockPosition())
+                            .filter(at -> at.version() == MountainRetreats.VERSION
+                                    && at.mouth().distSqr(player.blockPosition()) > (double) FRESH_MIN * FRESH_MIN);
+                    test.assertTrue(site.isPresent(), "视距外还没起出山洞");
+                    found[0] = site.get();
+                }).thenExecute(() -> {
                     try (owner) {
                         var level = player.level();
-                        var retreats = MountainRetreats.get(level);
-                        var s = new BequestScene(player, REGION.east(SLOPE_LANE * SPACING));
-                        s.move(s.bell.west());
-                        retreats.search(player);
-                        var site = retreats.nearby(player.blockPosition());
-                        test.assertTrue(site.isPresent() && site.get().version() == MountainRetreats.VERSION
-                                && site.get().walkable(level), "附近没起出可走的山洞");
-                        var frame = MountainRetreats.frame(level, site.get());
+                        var site = found[0];
+                        var origin = site.mouth().subtract(MountainRetreats.MOUTH);
+                        var box = PropSites.footprint(level, MountainRetreats.TEMPLATE, origin);
+                        var fresh = FreshGround.get(level);
+                        for (var chunk : FreshGround.chunks(box, 0)) {
+                            test.assertTrue(fresh.storyGenerated(chunk), "山洞占的区块不是剧情量地时新生成的 " + chunk);
+                            level.getChunk(chunk.x(), chunk.z());
+                        }
+                        test.assertTrue(site.walkable(level), "起出的山洞走不进去");
+                        var frame = MountainRetreats.frame(level, site);
                         test.assertTrue(frame.isPresent() && frame.get().getItem().isEmpty(), "榻边没挂空展示框");
                     }
                 }).thenSucceed();

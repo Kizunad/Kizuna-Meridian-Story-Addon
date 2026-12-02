@@ -23,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
@@ -53,8 +54,15 @@ final class GraveSite extends SavedData {
     static final BlockPos LEGACY_STONE = new BlockPos(12, 1, 10);
     static final BlockPos LEGACY_GUEST = new BlockPos(12, 1, 15);
     private static final int LEGACY = 1;
-    private static final int FIRST_RADIUS = 48;
+    // 占地连外扩边离出生点还有三十来格：玩家出生、选出身时站在出生点附近，不会把开局定下的冢址走近作废。
+    private static final int FIRST_RADIUS = 64;
     private static final int OUTER_RADIUS = 192;
+    /** 连续作废这么多次以后，选址圈每次再往外推一圈。 */
+    private static final int VOID_PUSH = 2;
+    private static final int PUSH = 128;
+    /** 开局同步量地最多量这么多块。 */
+    private static final int OPENING_SURVEYS = 8;
+    static final String KEY = "grave";
     // 一轮比较的候选块数。每块连坡脚压在 3×3 个区块上，一轮最多加载 144 个区块。
     private static final int ROUND = 16;
     private static final int[] LIMITS = {EmbeddedTemplate.GRADE_LIMIT, 12, 16, 20};
@@ -76,7 +84,9 @@ final class GraveSite extends SavedData {
             Codec.BOOL.fieldOf("complete").forGetter(site -> site.complete),
             Codec.intRange(LEGACY, VERSION).fieldOf("template_version").forGetter(site -> site.version),
             UUIDUtil.CODEC.optionalFieldOf("host").forGetter(site -> site.host),
-            UUIDUtil.CODEC.optionalFieldOf("actor").forGetter(site -> site.actor)
+            UUIDUtil.CODEC.optionalFieldOf("actor").forGetter(site -> site.actor),
+            // 老档没有这一项：老代码定址的下一刻就动工，有冢址的都算已开工。
+            Codec.BOOL.optionalFieldOf("started", true).forGetter(site -> site.started)
     ).apply(builder, GraveSite::new));
     static final SavedDataType<GraveSite> TYPE = new SavedDataType<>(TEMPLATE, GraveSite::new, CODEC, null);
     private Optional<BlockPos> base;
@@ -84,9 +94,11 @@ final class GraveSite extends SavedData {
     private int version;
     private Optional<UUID> host;
     private Optional<UUID> actor;
+    private boolean started;
+    /** 新地登记的键：存档里的那一座是 {@link #KEY}；测试各用各的，不碰正式那一座的登记。 */
+    private String key = KEY;
     private int cursor;
-    private int surveyed;
-    private Plot best;
+    private FreshGround.Scout<Plot> scout;
     private int roundDelay = FIRST_ROUND_DELAY;
     private long nextTick;
 
@@ -96,25 +108,66 @@ final class GraveSite extends SavedData {
             return new Ring(level.getRespawnData().globalPos().pos(), FIRST_RADIUS, OUTER_RADIUS);
         }
 
-        BlockPos corner(long seed, int sequence) {
-            var random = RandomSource.create(seed ^ Integer.toUnsignedLong(sequence) * SEQUENCE_SALT);
-            double angle = random.nextDouble() * Math.TAU;
-            int radius = random.nextIntBetweenInclusive(near, far);
-            int x = center.getX() + (int) Math.round(Math.cos(angle) * radius);
-            int z = center.getZ() + (int) Math.round(Math.sin(angle) * radius);
-            // 候选点所在区块当中心，占地连坡脚落在它四周的 3×3 区块里。
-            int chunkX = Math.floorDiv(x, CHUNK);
-            int chunkZ = Math.floorDiv(z, CHUNK);
-            return new BlockPos((chunkX - 1) * CHUNK + INSET_X, center.getY(), (chunkZ - 1) * CHUNK + INSET_Z);
+        /** 往外推的候选圈：圈满一轮没找到新地就往外一圈。 */
+        FreshGround.Rings rings(int voided) {
+            int push = voided >= VOID_PUSH ? (voided - VOID_PUSH + 1) * PUSH : 0;
+            return new FreshGround.Rings(center, near + push, far + push, ROUND);
+        }
+
+        /** 候选点所在区块当中心，占地连坡脚落在它四周的 3×3 区块里。 */
+        static BlockPos corner(BlockPos candidate) {
+            int chunkX = Math.floorDiv(candidate.getX(), CHUNK);
+            int chunkZ = Math.floorDiv(candidate.getZ(), CHUNK);
+            return new BlockPos((chunkX - 1) * CHUNK + INSET_X, candidate.getY(), (chunkZ - 1) * CHUNK + INSET_Z);
+        }
+    }
+
+    /** 西北角在 corner 的冢连坡脚的占地（高度不看）。 */
+    static BoundingBox footprint(BlockPos corner) {
+        int skirt = EmbeddedTemplate.SKIRT;
+        return new BoundingBox(corner.getX() - skirt, 0, corner.getZ() - skirt, corner.getX() + WIDTH + skirt - 1, 0,
+                corner.getZ() + DEPTH + skirt - 1);
+    }
+
+    private BoundingBox footprint() {
+        var corner = base.orElseThrow();
+        if (version == LEGACY) {
+            return new BoundingBox(corner.getX() - EmbeddedTemplate.SKIRT, 0, corner.getZ() - EmbeddedTemplate.SKIRT,
+                    corner.getX() + 25 + EmbeddedTemplate.SKIRT - 1, 0, corner.getZ() + 23 + EmbeddedTemplate.SKIRT - 1);
+        }
+        return footprint(corner);
+    }
+
+    /** 老档迁移：已有冢址的登记进新地登记（建成的、施工中的）。 */
+    void footprints(Footprints.Sink sink) {
+        if (base.isPresent()) {
+            sink.accept(key, footprint(), complete ? FreshGround.State.BUILT
+                    : started ? FreshGround.State.BUILDING : FreshGround.State.RESERVED);
         }
     }
 
     GraveSite() {
-        this(Optional.empty(), false /* complete */, VERSION, Optional.empty(), Optional.empty());
+        this(Optional.empty(), false /* complete */, VERSION, Optional.empty(), Optional.empty(), false);
+    }
+
+    /** 测试用：新地登记用自己的键。 */
+    GraveSite(String key) {
+        this();
+        this.key = key;
+    }
+
+    String key() {
+        return key;
+    }
+
+    /** 测试用：从存档读出来的冢换一个新地登记键。 */
+    void rekey(String next) {
+        key = next;
     }
 
     private GraveSite(Optional<BlockPos> base, boolean complete, int version,
-                      Optional<UUID> host, Optional<UUID> actor) {
+                      Optional<UUID> host, Optional<UUID> actor, boolean started) {
+        this.started = base.isPresent() && started;
         this.host = host;
         this.actor = actor;
         this.base = base;
@@ -125,6 +178,7 @@ final class GraveSite extends SavedData {
             LOGGER.info("旧剑冢未建完 {}，按新冢重新选址", base.map(BlockPos::toShortString).orElse("未定址"));
             this.base = Optional.empty();
             this.version = VERSION;
+            this.started = false;
             setDirty();
         }
     }
@@ -193,6 +247,24 @@ final class GraveSite extends SavedData {
             return;
         }
         nextTick = tick + 1;
+        var fresh = FreshGround.get(level);
+        if (base.isPresent() && !started) {
+            // 定址后到开工之间有人走近过（可能动过那块地），作废重选；没有就开工。
+            // 登记不在了（老档、或存档对不上）也按没动土重选。
+            if (fresh.touched(key) || fresh.claim(key).isEmpty()) {
+                String why = fresh.touched(key) ? "有人走近过" : "新地登记里没有它";
+                if (fresh.touched(key)) {
+                    fresh.discard(key);
+                }
+                LOGGER.info("剑冢冢址 {} 还没动土，{}，按新地重新选址", base.get().toShortString(), why);
+                base = Optional.empty();
+                setDirty();
+            } else {
+                started = true;
+                fresh.begin(key, footprint());
+                setDirty();
+            }
+        }
         if (base.isEmpty()) {
             scout(level, ring, tick);
             return;
@@ -201,32 +273,104 @@ final class GraveSite extends SavedData {
     }
 
     private void scout(ServerLevel level, Ring ring, long tick) {
-        // 一刻量一块，量满一轮取改动最少的一块；平整又没有植被的地当场就定。整轮落空就拉长间隔再来。
-        // 真实地形上 41×36 的山体难得一块全在 8 格削填内：每落空一轮放宽一档，先挑平缓的，实在没有再认陡些的。
-        int limit = LIMITS[Math.min(surveyed / ROUND, LIMITS.length - 1)];
-        var corner = ring.corner(level.getSeed(), surveyed++);
-        var survey = shape(level).survey(level, corner.getX(), corner.getZ(), limit);
-        if (survey instanceof Plot plot && (best == null || plot.earthwork() < best.earthwork())) {
-            best = plot;
+        // 一刻推一步：候选先查是不是新地（不生成区块），是了才申请加载票，等区块在后台备好再量。
+        // 一轮取改动最少的一块；平整又没有植被的地当场就定。真实地形上 41×36 的山体难得一块全在 8 格削填内：
+        // 量得越多放宽一档，先挑平缓的，实在没有再认陡些的。附近都是生成过的地就往外推。
+        if (scout == null) {
+            var rings = ring.rings(FreshGround.get(level).voided(key));
+            var counter = new int[1];
+            scout = new FreshGround.Scout<>(rings, level.getSeed() ^ SEQUENCE_SALT,
+                    candidate -> footprint(Ring.corner(candidate)),
+                    candidate -> {
+                        int limit = LIMITS[Math.min(counter[0]++ / ROUND, LIMITS.length - 1)];
+                        var corner = Ring.corner(candidate);
+                        return shape(level).survey(level, corner.getX(), corner.getZ(), limit) instanceof Plot plot
+                                ? Optional.of(plot) : Optional.empty();
+                    }, Plot::earthwork, ROUND);
         }
-        boolean roundOver = surveyed % ROUND == 0;
-        if (best != null && (roundOver || best.earthwork() == 0)) {
-            LOGGER.info("剑冢定址 {}，整地改动 {} 格，共量 {} 块", best.origin().toShortString(), best.earthwork(), surveyed);
-            claim(best.origin());
+        var found = scout.step(level);
+        if (found.isPresent()) {
+            LOGGER.info("剑冢定址 {}，整地改动 {} 格，共看 {} 块候选", found.get().origin().toShortString(),
+                    found.get().earthwork(), scout.surveyed());
+            scout = null;
+            claim(level, found.get().origin());
             return;
         }
-        if (roundOver) {
-            LOGGER.info("剑冢选址这一轮 {} 块按削填 {} 格都不宜，{} 刻后再试；最后一块 {}：{}", ROUND, limit, roundDelay,
-                    corner.toShortString(), survey);
+        if (scout.exhausted()) {
+            LOGGER.info("剑冢选址圈推到头也没找到合适的新地，{} 刻后再试；最后一块：{}", roundDelay, scout.last());
+            scout = null;
             nextTick = tick + roundDelay;
             roundDelay = Math.min(roundDelay * 2, LAST_ROUND_DELAY);
         }
     }
 
-    private void claim(BlockPos origin) {
+    private void claim(ServerLevel level, BlockPos origin) {
         base = Optional.of(origin.immutable());
+        started = false;
         cursor = 0;
+        FreshGround.get(level).reserve(key, footprint(origin));
         setDirty();
+    }
+
+    /**
+     * 新世界开局、玩家进来之前：在出生点外的候选圈里同步量地、定址（这时圈里还都是新地，第 1 条 b 款天然满足）。
+     * 定下就登记成已定址未动土；守冢人出身的人一进来就开工。最多量 {@link #OPENING_SURVEYS} 块，都不宜就留给开局以后往外找。
+     */
+    static void opening(MinecraftServer server) {
+        var level = server.overworld();
+        if (level.getGameTime() != 0 || !server.getPlayerList().getPlayers().isEmpty()) {
+            return;
+        }
+        var site = get(level);
+        if (site.base.isPresent() || site.complete) {
+            return;
+        }
+        site.open(level, Ring.around(level));
+    }
+
+    /** 开局定址（见 {@link #opening}）：在 ring 里同步量地，定下就登记成已定址未动土；定下了返回真。 */
+    boolean open(ServerLevel level, Ring ring) {
+        var site = this;
+        var fresh = FreshGround.get(level);
+        var rings = ring.rings(0);
+        var shape = shape(level);
+        Plot best = null;
+        int surveyed = 0;
+        for (int sequence = 0; surveyed < OPENING_SURVEYS && sequence < ROUND * 4; sequence++) {
+            var corner = Ring.corner(rings.at(level.getSeed() ^ SEQUENCE_SALT, sequence));
+            var box = footprint(corner);
+            if (fresh.unfit(level, box).isPresent()) {
+                continue;
+            }
+            fresh.surveying(level, box);
+            surveyed++;
+            if (FreshGround.structures(level, box).isPresent()) {
+                continue;
+            }
+            if (shape.survey(level, corner.getX(), corner.getZ(), LIMITS[1]) instanceof Plot plot
+                    && (best == null || plot.earthwork() < best.earthwork())) {
+                best = plot;
+                if (plot.earthwork() == 0) {
+                    break;
+                }
+            }
+        }
+        if (best != null) {
+            LOGGER.info("剑冢开局定址 {}，整地改动 {} 格，量了 {} 块", best.origin().toShortString(), best.earthwork(),
+                    surveyed);
+            site.claim(level, best.origin());
+            return true;
+        }
+        LOGGER.info("剑冢开局量了 {} 块都不宜，留给开局以后往外找", surveyed);
+        return false;
+    }
+
+    Optional<BlockPos> base() {
+        return base;
+    }
+
+    boolean started() {
+        return started;
     }
 
     private void build(ServerLevel level, long tick) {
@@ -255,6 +399,7 @@ final class GraveSite extends SavedData {
         }
         if (cursor == total) {
             complete = true;
+            FreshGround.get(level).built(key, footprint());
             setDirty();
             LOGGER.info("剑冢建成 {}，第 {} 刻", origin.toShortString(), tick);
         }
@@ -309,7 +454,12 @@ final class GraveSite extends SavedData {
         }
         var survey = survey(level, northWest.getX(), northWest.getZ());
         if (survey instanceof Plot plot) {
-            claim(plot.origin());
+            // 调试指令指定的地：不查新地，直接开工。
+            base = Optional.of(plot.origin());
+            started = true;
+            cursor = 0;
+            FreshGround.get(level).begin(key, footprint(plot.origin()));
+            setDirty();
         }
         return survey;
     }

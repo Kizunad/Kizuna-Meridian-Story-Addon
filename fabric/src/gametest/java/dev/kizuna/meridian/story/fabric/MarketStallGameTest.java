@@ -5,6 +5,7 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Progress;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadTravel;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -98,6 +99,38 @@ public final class MarketStallGameTest {
                 }
                 test.assertTrue(stalls.placement(feet).isEmpty(), name + " 收场后还登记着");
             }
+        }
+        test.succeed();
+    }
+
+    /**
+     * 地皮层是临时道具的例外：只换草、土、砂土、沙、砂砾，拆了逐格换回原样；石头、土径、圆石（常是玩家铺的）一格就不搭。
+     */
+    @GameTest(maxTicks = TIMEOUT)
+    public void groundLayerOnlyTakesNaturalSurfaceAndRestoresEachCell(GameTestHelper test) {
+        var level = test.getLevel();
+        var natural = List.of(Blocks.GRASS_BLOCK, Blocks.DIRT, Blocks.COARSE_DIRT, Blocks.SAND, Blocks.RED_SAND,
+                Blocks.GRAVEL);
+        var feet = pad(level, REGION.east(SPACING * 9));
+        int i = 0;
+        for (var pos : BlockPos.betweenClosed(feet.offset(-PAD, -1, -PAD), feet.offset(PAD, -1, PAD))) {
+            level.setBlockAndUpdate(pos, natural.get(i++ % natural.size()).defaultBlockState());
+        }
+        var before = snapshot(level, feet);
+        for (var paved : List.of(Blocks.STONE, Blocks.DIRT_PATH, Blocks.COBBLESTONE)) {
+            var floor = feet.below();
+            var was = level.getBlockState(floor);
+            level.setBlockAndUpdate(floor, paved.defaultBlockState());
+            test.assertTrue(!MarketStall.fits(level, feet, MarketStall.Variant.NOODLE, Direction.SOUTH),
+                    "地皮层压着 " + paved + " 还说能搭");
+            level.setBlockAndUpdate(floor, was);
+        }
+        test.assertTrue(MarketStall.place(level, feet, MarketStall.Variant.NOODLE, Direction.SOUTH), "天然地表上没搭成");
+        test.assertTrue(level.getBlockState(feet.below()).is(net.minecraft.tags.BlockTags.PLANKS), "地皮层没换上木板");
+        MarketStall.remove(level, feet);
+        for (var entry : before.entrySet()) {
+            test.assertTrue(level.getBlockState(entry.getKey()).equals(entry.getValue()), "收场后没逐格还原："
+                    + entry.getKey().toShortString() + " " + level.getBlockState(entry.getKey()) + " 原为 " + entry.getValue());
         }
         test.succeed();
     }

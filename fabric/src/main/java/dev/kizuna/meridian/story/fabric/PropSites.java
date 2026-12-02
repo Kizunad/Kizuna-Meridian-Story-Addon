@@ -1,6 +1,10 @@
 package dev.kizuna.meridian.story.fabric;
 
 import java.util.Comparator;
+import java.util.function.Consumer;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.PriorityQueue;
@@ -12,10 +16,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 
 /**
- * 常驻的用户建筑（药崖、传功山洞）：照玄阴古庙的放法嵌进地形，在玩家四周一圈已载入的地里量，
- * 取整地改动最少的一块，当刻整地落成；另有落脚、寻路的检查，地毯、矮草、花这类不挡人。
+ * 常驻的用户建筑（药崖、传功山洞、玄阴古庙）：嵌进地形，只落在没生成过的新地上（{@link FreshGround}）。
+ * 从玩家视距外往外找，每刻推一步：候选先预查、过了才申请加载票，等区块备好再量；量够几块取整地改动最少的，
+ * 当刻整地落成、登记。另有落脚、寻路的检查，地毯、矮草、花这类不挡人。
  */
 final class PropSites {
+    private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
     /** 一步最多上一格；往下最多跳三格。 */
     private static final int STEP_UP = 1;
     private static final int DROP = 3;
@@ -24,29 +30,70 @@ final class PropSites {
 
     private PropSites() { }
 
-    /** 在玩家四周 distance 格一圈 candidates 个候选里，按单列削填 limit 格量，取改动最少的一块落成；返回模板原点。 */
-    static Optional<BlockPos> embed(ServerPlayer player, Identifier id, int distance, int candidates, int limit) {
+    /** 选址圈每轮的候选数。 */
+    private static final int PER_ROUND = 12;
+    /** 量到这么多块能用的地，取整地改动最少的一块。 */
+    private static final int PICK = 3;
+    /** 选址圈从视距外几个区块起。 */
+    private static final int BEYOND_VIEW = 2;
+    private static final int BAND = 96;
+    /** 选址圈从哪里起：玩家视距外两个区块（视距里的地都已生成，不是新地）。 */
+    static int frontier(ServerLevel level) {
+        return (level.getServer().getPlayerList().getViewDistance() + BEYOND_VIEW) * 16;
+    }
+
+    /** 从 player 朝向那一半起，往外找新地；找到就当刻整地落成、登记，再调 built。已在选时返回假。 */
+    static boolean commission(ServerPlayer player, Identifier id, String prefix, int limit, Consumer<BlockPos> built) {
         var level = player.level();
+        if (FreshGround.working(level, prefix)) {
+            return false;
+        }
         var shape = EmbeddedTemplate.of(level, id);
-        EmbeddedTemplate.Plot best = null;
-        for (int i = 0; i < candidates; i++) {
-            double angle = Math.TAU * i / candidates;
-            var center = player.blockPosition().offset((int) (Math.cos(angle) * distance), 0,
-                    (int) (Math.sin(angle) * distance));
-            int west = center.getX() - shape.width / 2;
-            int north = center.getZ() - shape.depth / 2;
-            if (!shape.loaded(level, west, north) || protectedArea(player, shape, west, north, center.getY())) {
-                continue;
+        int near = frontier(level) + Math.max(shape.width, shape.depth) / 2 + FreshGround.MARGIN;
+        var rings = new FreshGround.Rings(player.blockPosition(), near, near + BAND, PER_ROUND, heading(player));
+        var scout = new FreshGround.Scout<EmbeddedTemplate.Plot>(rings, level.getSeed() ^ id.hashCode(),
+                center -> footprint(shape, corner(shape, center)),
+                center -> {
+                    var corner = corner(shape, center);
+                    return shape.survey(level, corner.getX(), corner.getZ(), limit) instanceof EmbeddedTemplate.Plot plot
+                            ? Optional.of(plot) : Optional.empty();
+                }, EmbeddedTemplate.Plot::earthwork, PICK);
+        return FreshGround.start(level, prefix, scout, plot -> {
+            var origin = plot.origin();
+            var box = footprint(shape, origin);
+            String claim = prefix + "/" + origin.asLong();
+            var fresh = FreshGround.get(level);
+            fresh.begin(claim, box);
+            if (build(level, shape, origin)) {
+                fresh.built(claim, box);
+                built.accept(origin);
+            } else {
+                fresh.release(claim);
+                LOGGER.info("{} 在 {} 整地时碰到方块实体，没落成", id, origin.toShortString());
             }
-            if (shape.survey(level, west, north, limit) instanceof EmbeddedTemplate.Plot plot
-                    && (best == null || plot.earthwork() < best.earthwork())) {
-                best = plot;
-            }
-        }
-        if (best == null || !build(level, shape, best.origin())) {
-            return Optional.empty();
-        }
-        return Optional.of(best.origin());
+        });
+    }
+
+    /** 玩家朝向（弧度，按 cos/sin 对 x/z）：原版偏航南 0、西 90。 */
+    static double heading(ServerPlayer player) {
+        double yaw = Math.toRadians(player.getYRot());
+        return Math.atan2(Math.cos(yaw), -Math.sin(yaw));
+    }
+
+    /** 候选点当占地中心，模板西北角。 */
+    private static BlockPos corner(EmbeddedTemplate shape, BlockPos center) {
+        return new BlockPos(center.getX() - shape.width / 2, center.getY(), center.getZ() - shape.depth / 2);
+    }
+
+    /** 西北角在 corner 的模板连坡脚的占地（高度不看）。 */
+    static BoundingBox footprint(EmbeddedTemplate shape, BlockPos corner) {
+        int skirt = EmbeddedTemplate.SKIRT;
+        return new BoundingBox(corner.getX() - skirt, 0, corner.getZ() - skirt, corner.getX() + shape.width + skirt - 1,
+                0, corner.getZ() + shape.depth + skirt - 1);
+    }
+
+    static BoundingBox footprint(ServerLevel level, Identifier id, BlockPos corner) {
+        return footprint(EmbeddedTemplate.of(level, id), corner);
     }
 
     /** 在西北角 (west, north) 量一块地、整地落成；量不过就不动。测试和调试用。 */
@@ -94,19 +141,6 @@ final class PropSites {
             }
         }
         return true;
-    }
-
-    private static boolean protectedArea(ServerPlayer player, EmbeddedTemplate shape, int west, int north, int y) {
-        var level = player.level();
-        int skirt = EmbeddedTemplate.SKIRT;
-        for (int x : new int[] {west - skirt, west + shape.width / 2, west + shape.width + skirt - 1}) {
-            for (int z : new int[] {north - skirt, north + shape.depth / 2, north + shape.depth + skirt - 1}) {
-                if (level.getServer().isUnderSpawnProtection(level, new BlockPos(x, y, z), player)) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     /** 人能不能进这一格：没有碰撞，或者只是地毯、雪层这种薄片；水和岩浆不算。 */

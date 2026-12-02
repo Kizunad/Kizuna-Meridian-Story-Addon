@@ -152,8 +152,9 @@ final class MarketStall extends SavedData {
             }
             var state = level.getBlockState(pos);
             if (layer == GROUND) {
-                // 地皮这层换掉的是天然地皮（草、土、沙、石、土路）。
-                if (!FateSites.naturalGround(state) && !state.is(Blocks.DIRT_PATH)) {
+                // 地皮这层是临时道具不走新地规矩的唯一例外：只换天然地表（草、土、砂土、沙、砂砾），
+                // 石头、土径、圆石这类常是玩家铺的，碰上就不搭；收场按记下的原样逐格换回。
+                if (!replaceableGround(state)) {
                     return false;
                 }
             } else if (!state.canBeReplaced() || !cell.state().isAir()
@@ -162,6 +163,12 @@ final class MarketStall extends SavedData {
             }
         }
         return true;
+    }
+
+    /** 地皮层能换掉的天然地表。 */
+    static boolean replaceableGround(BlockState state) {
+        return state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT)
+                || state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.GRAVEL);
     }
 
     /** 搭摊：记下换掉的每一格原样，收场还原。 */

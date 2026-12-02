@@ -152,7 +152,7 @@ final class BlackInn {
         var nearby = inns.nearby(feet);
         if (nearby.isEmpty()) {
             if (RoadsideRules.opens(FallenCultivator.seed(player), FallenCultivator.tile(feet))) {
-                inns.search(level, feet);
+                inns.search(level, feet, PropSites.heading(player));
             }
             return false;
         }

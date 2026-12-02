@@ -44,7 +44,11 @@ import org.slf4j.LoggerFactory;
 final class LeitaiSites extends SavedData {
     private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
     /** 占地近边离村子外框的格数，由近到远。 */
-    private static final List<Integer> GAPS = List.of(16, 24, 32, 40, 48);
+    // 近处多半已生成过（有人走近才落签），不是新地就往外推，最远 256 格；再远就不算这座村子的台了。
+    private static final List<Integer> GAPS = List.of(16, 24, 32, 40, 48, 64, 96, 128, 160, 192, 224, 256);
+    static final String CLAIM = "leitai";
+    /** 一刻最多给几块候选查是不是新地（查一块要读几十块区块的状态）。 */
+    private static final int FRESH_CHECKS = 4;
     /** 门楼相对村子中线的横移；村子这一边不够宽的横移不取。 */
     private static final List<Integer> SLIDES = List.of(0, -16, 16, -32, 32, -48, 48);
     /** 门楼在模板西边正中。 */
@@ -65,6 +69,8 @@ final class LeitaiSites extends SavedData {
     private static final int DISCOVER_INTERVAL = 20;
     /** 找村子时看玩家所在区块和四周隔一个区块的八处。 */
     private static final int DISCOVER_STEP = 2;
+    /** 视距外再看几圈区块。 */
+    private static final int HORIZON = 4;
     /** 整地一刻做这么多列，连收坡圈四千多列分三十几刻做完。 */
     private static final int COLUMNS_PER_TICK = 120;
     /** 整地碰到方块实体停下后，隔十秒再试。 */
@@ -107,6 +113,8 @@ final class LeitaiSites extends SavedData {
         private int idle;
         private int waited;
         private final Map<String, Integer> tally = new LinkedHashMap<>();
+        /** 查过是新地的候选（量之前还会再查一次）。 */
+        private final java.util.Set<Candidate> fresh = new java.util.HashSet<>();
         private String rejected = "";
         private int earthwork;
         private int cursor;
@@ -271,6 +279,8 @@ final class LeitaiSites extends SavedData {
         if (survey instanceof Fit fit) {
             var site = new Site(village, bounds, Phase.GRADING, Optional.of(fit.plot().origin()), Optional.of(rotation));
             site.earthwork = fit.earthwork();
+            // 调试指令指定的地：不查新地，直接开工。
+            FreshGround.get(level).begin(claim(site), fit.plot().reach());
             sites.put(village, site);
             setDirty();
         }
@@ -317,10 +327,43 @@ final class LeitaiSites extends SavedData {
                 }
             }
         }
+        horizon(level, structures, found);
         for (var entry : found) {
             if (!sites.containsKey(entry.getValue())) {
                 villageBounds(level, entry.getKey(), entry.getValue())
                         .ifPresent(bounds -> consider(level, entry.getValue(), bounds, villageChance));
+            }
+        }
+    }
+
+    /**
+     * 视距外一圈：生成器给邻块备着的半成品区块（结构起点已定、还没到 FULL）里也看村庄起点。
+     * 这样村子四周还没生成的时候就落签，台多半还能建在村旁的新地上。只看已在内存里的，不为此载入区块。
+     */
+    private static void horizon(ServerLevel level, net.minecraft.core.Registry<Structure> structures,
+                                List<Map.Entry<Structure, Long>> found) {
+        int view = level.getServer().getPlayerList().getViewDistance();
+        for (var player : level.players()) {
+            if (player.isSpectator()) {
+                continue;
+            }
+            var here = player.chunkPosition();
+            for (int ring = view + 1; ring <= view + HORIZON; ring++) {
+                for (int step = -ring; step <= ring; step += DISCOVER_STEP) {
+                    for (var at : new int[][] {{step, -ring}, {step, ring}, {-ring, step}, {ring, step}}) {
+                        var chunk = level.getChunkSource().getChunk(here.x() + at[0], here.z() + at[1],
+                                ChunkStatus.STRUCTURE_STARTS, false /* load */);
+                        if (chunk == null) {
+                            continue;
+                        }
+                        for (var start : chunk.getAllStarts().entrySet()) {
+                            if (structures.wrapAsHolder(start.getKey()).is(StructureTags.VILLAGE)
+                                    && start.getValue().isValid()) {
+                                found.add(Map.entry(start.getKey(), start.getValue().getChunkPos().pack()));
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -383,12 +426,16 @@ final class LeitaiSites extends SavedData {
         if (site.pending == null) {
             site.pending = candidates(site.bounds);
         }
+        prune(level, site);
         var ready = loadedCandidate(level, site);
         if (ready.isPresent()) {
             measure(level, site, ready.get());
         } else if (!site.pending.isEmpty() && attended(level, site)) {
             var next = site.pending.getFirst();
-            new LeitaiPlot(new BlockPos(next.west(), 0, next.north()), next.rotation()).request(level);
+            var flat = new LeitaiPlot(new BlockPos(next.west(), 0, next.north()), next.rotation());
+            // 申请加载票之前把要生成的区块记成剧情生成（见 FreshGround）。
+            FreshGround.get(level).surveying(level, flat.reach());
+            flat.request(level);
             if (++site.waited >= LOAD_TIMEOUT) {
                 site.pending.remove(next);
                 site.count("区块没备好");
@@ -403,6 +450,7 @@ final class LeitaiSites extends SavedData {
             site.plot = Optional.of(site.best.plot());
             site.earthwork = site.best.earthwork();
             site.phase = Phase.GRADING;
+            FreshGround.get(level).begin(claim(site), site.best.plot().reach());
             site.cursor = 0;
             setDirty();
             LOGGER.info("论剑观武台定址 {}，整地改动约 {} 格；量地 {}", site.describe(), site.earthwork, site.tally());
@@ -414,10 +462,39 @@ final class LeitaiSites extends SavedData {
         }
     }
 
+    private static String claim(Site site) {
+        return CLAIM + "/" + site.village;
+    }
+
+    /** 排在前面、还没查过的候选先查是不是新地，不是就拿掉（不生成区块）。 */
+    private static void prune(ServerLevel level, Site site) {
+        var fresh = FreshGround.get(level);
+        int checked = 0;
+        for (var iterator = site.pending.iterator(); iterator.hasNext() && checked < FRESH_CHECKS; ) {
+            var candidate = iterator.next();
+            if (site.fresh.contains(candidate)) {
+                continue;
+            }
+            checked++;
+            var flat = new LeitaiPlot(new BlockPos(candidate.west(), 0, candidate.north()), candidate.rotation());
+            var unfit = flat.withinBorder(level) ? fresh.unfit(level, flat.reach(), claim(site)) : Optional.<String>empty();
+            if (unfit.isPresent()) {
+                site.rejected = unfit.get();
+                site.count(unfit.get().split("：")[0]);
+                iterator.remove();
+            } else {
+                site.fresh.add(candidate);
+            }
+        }
+    }
+
     private static Optional<Candidate> loadedCandidate(ServerLevel level, Site site) {
         int size = site.pending.size();
         for (int checked = 0; checked < Math.min(LOADED_CHECKS, size); checked++) {
             var candidate = site.pending.get((site.turn + checked) % size);
+            if (!site.fresh.contains(candidate)) {
+                continue;
+            }
             var flat = new LeitaiPlot(new BlockPos(candidate.west(), 0, candidate.north()), candidate.rotation());
             // 出了世界边界的不用等区块，量一下就记成不宜。
             if (!flat.withinBorder(level) || LeitaiPlot.loaded(level, flat.reach())) {
@@ -431,6 +508,17 @@ final class LeitaiSites extends SavedData {
     private static void measure(ServerLevel level, Site site, Candidate candidate) {
         site.idle = 0;
         site.waited = 0;
+        var flat = new LeitaiPlot(new BlockPos(candidate.west(), 0, candidate.north()), candidate.rotation());
+        // 出了世界边界的交给量地记成不宜，不去读边界外的区块。
+        var stale = !flat.withinBorder(level) ? Optional.<String>empty()
+                : FreshGround.get(level).unfit(level, flat.reach(), claim(site))
+                        .or(() -> FreshGround.structures(level, flat.reach()));
+        if (stale.isPresent()) {
+            site.rejected = stale.get();
+            site.count(stale.get().split("：")[0]);
+            site.pending.remove(candidate);
+            return;
+        }
         switch (LeitaiPlot.survey(level, candidate.west(), candidate.north(), candidate.rotation())) {
             case Unloaded waiting -> site.count("区块没备好");
             case Unfit unfit -> {
@@ -453,11 +541,13 @@ final class LeitaiSites extends SavedData {
     }
 
     private static boolean attended(ServerLevel level, Site site) {
+        // 村子多在视距外刚露出结构起点时就落签（见 discover），有人在视距外这一圈以内就为量地申请加载票。
+        int attended = ATTENDED + PropSites.frontier(level);
         var bounds = site.bounds;
         for (var player : level.players()) {
             var at = player.blockPosition();
-            boolean near = at.getX() >= bounds.minX() - ATTENDED && at.getX() <= bounds.maxX() + ATTENDED
-                    && at.getZ() >= bounds.minZ() - ATTENDED && at.getZ() <= bounds.maxZ() + ATTENDED;
+            boolean near = at.getX() >= bounds.minX() - attended && at.getX() <= bounds.maxX() + attended
+                    && at.getZ() >= bounds.minZ() - attended && at.getZ() <= bounds.maxZ() + attended;
             if (near && !player.isSpectator()) {
                 return true;
             }
@@ -497,6 +587,7 @@ final class LeitaiSites extends SavedData {
         } else {
             int detached = plot.detachFromVillage(level);
             site.phase = Phase.BUILT;
+            FreshGround.get(level).built(claim(site), plot.reach());
             index(site);
             setDirty();
             site.worked(System.nanoTime() - started);
@@ -507,6 +598,14 @@ final class LeitaiSites extends SavedData {
             return;
         }
         site.worked(System.nanoTime() - started);
+    }
+
+    /** 老档迁移：已定址的台报给新地登记（建成的、施工中的）。 */
+    void footprints(Footprints.Sink sink) {
+        for (Site site : sites.values()) {
+            site.plot.ifPresent(plot -> sink.accept(claim(site), plot.reach(),
+                    site.phase == Phase.BUILT ? FreshGround.State.BUILT : FreshGround.State.BUILDING));
+        }
     }
 
     static void registerCommand() {

@@ -43,12 +43,13 @@ final class HerbLedge extends SavedData {
     static final float WOLF_YAW = 0;
     /** 崖脚离玩家几格以内，才在这座崖上开场。 */
     static final int NEAR = 24;
-    /** 这么远以内已有药崖，就不另起一座。 */
-    private static final int REUSE = 192;
-    /** 起崖时崖心离玩家的格数：崖连坡脚南北半宽约 23，近边离玩家还有二十来格。 */
-    private static final int RAISE_DISTANCE = 52;
-    private static final int CANDIDATES = 12;
+    /**
+     * 这么远以内已有药崖，就不另起一座。新崖只落在没生成过的地上，从视距外起找（视距 32 时五百多格），
+     * 复用半径要盖得住，不然每次都嫌附近没有又去起新的。
+     */
+    private static final int REUSE = 768;
     private static final int GRADE_LIMIT = 12;
+    static final String CLAIM = "herb_ledge";
     /** 起崖落空以后隔多久再试（刻）。 */
     private static final int RETRY = 1200;
     /** 路过的签里几签起一座崖。 */
@@ -136,8 +137,8 @@ final class HerbLedge extends SavedData {
 
     /**
      * 山里、林子里的路上有几率起一座药崖：群系是山地、丘陵、林地或针叶林，这一签开事，再三签取一；
-     * 附近没有、上午、休整期过了。像玄阴古庙那样在玩家四周一圈已载入的地里量，
-     * 取整地改动最少的一块，当刻整地落崖、登记。落空就隔一阵再试。
+     * 附近没有、上午、休整期过了。只落在没生成过的新地上：从玩家视距外、朝向那一半往外找（{@link PropSites#commission}），
+     * 找到就整地落崖、登记；人以后走到崖脚才开场。
      */
     boolean raise(ServerPlayer player, StoryStore.View view, long tile) {
         var level = player.level();
@@ -152,14 +153,17 @@ final class HerbLedge extends SavedData {
                         .closerThan(player.blockPosition(), REUSE)).isPresent()) {
             return false;
         }
-        var origin = PropSites.embed(player, TEMPLATE, RAISE_DISTANCE, CANDIDATES, GRADE_LIMIT);
-        if (origin.isEmpty()) {
-            nextRaise = now + RETRY;
-            return false;
-        }
-        register(origin.get());
-        LOGGER.info("药崖落成 {}", origin.get().toShortString());
-        return true;
+        nextRaise = now + RETRY;
+        return PropSites.commission(player, TEMPLATE, CLAIM, GRADE_LIMIT, origin -> {
+            get(level).register(origin);
+            LOGGER.info("药崖落成 {}", origin.toShortString());
+        });
+    }
+
+    /** 老档迁移：登记过的药崖报给新地登记。 */
+    void footprints(ServerLevel level, Footprints.Sink sink) {
+        ledges().forEach(origin -> sink.accept(CLAIM + "/" + origin.asLong(),
+                PropSites.footprint(level, TEMPLATE, origin), FreshGround.State.BUILT));
     }
 
     void register(BlockPos origin) {

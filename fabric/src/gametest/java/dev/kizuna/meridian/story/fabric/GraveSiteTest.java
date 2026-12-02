@@ -37,9 +37,13 @@ public final class GraveSiteTest {
         var level = test.getLevel().getServer().overworld();
         var center = test.absolutePos(BlockPos.ZERO).south(REMOTE);
         var hills = GraveHills.raise(level, center);
+        // 夹具就是「剧情刚量过、还没人去过」的地：记成剧情生成（见 FreshGround）。夹具外是没生成过的新地。
+        int reach = GraveHills.RADIUS;
+        FreshGround.get(level).markStoryForTest(new net.minecraft.world.level.levelgen.structure.BoundingBox(
+                center.getX() - reach, 0, center.getZ() - reach, center.getX() + reach, 0, center.getZ() + reach));
         var cells = template(level);
         var ring = new GraveSite.Ring(center, NEAR, FAR);
-        var site = new GraveSite();
+        var site = new GraveSite("test_grave_hills");
         var stone = new BlockPos[1];
         test.startSequence().thenWaitUntil(() -> {
             site.advance(level, ring);
@@ -133,7 +137,7 @@ public final class GraveSiteTest {
                 pond.add(water);
             }
         }
-        var site = new GraveSite();
+        var site = new GraveSite("test_grave_site");
         var reserved = site.reserve(level, new BlockPos(west, flat, north));
         test.assertTrue(reserved instanceof EmbeddedTemplate.Plot, "斜坡水边未能预留：" + reserved);
         var cells = template(level);
@@ -165,7 +169,7 @@ public final class GraveSiteTest {
         var remote = test.absolutePos(BlockPos.ZERO).east(REMOTE);
         level.getChunkAt(remote);
         var ground = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, remote).below();
-        var site = new GraveSite();
+        var site = new GraveSite("test_grave_site");
         var blocked = ground.above();
         level.setBlockAndUpdate(blocked, Blocks.CHEST.defaultBlockState());
         unfit(test, site.reserve(level, ground), "方块实体", "在旧箱子上预留祖冢");

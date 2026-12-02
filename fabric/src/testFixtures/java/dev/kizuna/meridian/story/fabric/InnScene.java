@@ -32,7 +32,7 @@ final class InnScene {
         store.ready(player, "");
         new RoadScene(player).ground(column);
         var level = player.level();
-        site = RoadInns.get(level).search(level, player.blockPosition())
+        site = RoadInns.get(level).placeAt(level, player.blockPosition())
                 .orElseThrow(() -> new IllegalStateException("超平坦上放不下客栈"));
         clock(LastRequest.DUSK);
         move(site.at(RoadInns.SEAT));

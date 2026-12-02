@@ -55,11 +55,10 @@ final class MountainRetreats extends SavedData {
     private static final BlockPos BED = new BlockPos(13, 5, 29);
     /** 老人朝东（洞口）。 */
     static final float ELDER_YAW = Direction.EAST.toYRot();
-    private static final int REUSE = 96;
-    /** 起洞时洞心离玩家的格数：洞连坡脚东西半宽约 28，近边离玩家还有二十来格。 */
-    private static final int RAISE_DISTANCE = 60;
-    private static final int CANDIDATES = 12;
+    /** 这么远以内有山洞就复用。新洞只落在视距外的新地上，复用半径要盖得住（见 {@link HerbLedge}）。 */
+    private static final int REUSE = 768;
     private static final int GRADE_LIMIT = 12;
+    static final String CLAIM = "cave";
     /** 洞口到榻边的寻路预算。 */
     static final int WALK_BUDGET = 4096;
 
@@ -190,12 +189,23 @@ final class MountainRetreats extends SavedData {
         }
     }
 
-    /** 附近没有山洞时，在玩家四周一圈已载入的地里嵌一座（照玄阴古庙的放法），登记进存档。 */
+    /** 附近没有山洞时，在玩家视距外的新地上嵌一座（{@link PropSites#commission}），落成后登记进存档。 */
     void search(ServerPlayer player) {
-        PropSites.embed(player, TEMPLATE, RAISE_DISTANCE, CANDIDATES, GRADE_LIMIT).ifPresent(origin -> {
-            var site = register(player.level(), origin);
+        var level = player.level();
+        PropSites.commission(player, TEMPLATE, CLAIM, GRADE_LIMIT, origin -> {
+            var site = get(level).register(level, origin);
             LOGGER.info("传功山洞落成 {}，洞口 {}", origin.toShortString(), site.mouth().toShortString());
         });
+    }
+
+    /** 老档迁移：登记过的山洞报给新地登记。第一版的洞按洞口四周 20 格估。 */
+    void footprints(ServerLevel level, Footprints.Sink sink) {
+        for (var site : byMouth.values()) {
+            var box = site.legacy() ? new net.minecraft.world.level.levelgen.structure.BoundingBox(site.mouth()).inflatedBy(20)
+                    : PropSites.footprint(level, TEMPLATE, site.mouth().subtract(MOUTH));
+            sink.accept(CLAIM + "/" + site.mouth().subtract(site.legacy() ? BlockPos.ZERO : MOUTH).asLong(), box,
+                    FreshGround.State.BUILT);
+        }
     }
 
     /** 模板已落在 origin：登记，挂上空展示框。 */

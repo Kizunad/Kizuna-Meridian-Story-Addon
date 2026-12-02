@@ -42,6 +42,7 @@ import net.minecraft.world.phys.Vec3;
  * 不为铺设生成区块。调试指令可以立刻放一座。
  */
 final class QingjiangFerry extends SavedData {
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("meridian_story");
     static final Identifier PIER = Identifier.parse("meridian_story:qingjiang/dock_piers");
     static final Identifier DUXING = Identifier.parse("meridian_story:qingjiang/duxing");
     static final Identifier SHACKS = Identifier.parse("meridian_story:qingjiang/chuanhu_shacks");
@@ -110,6 +111,18 @@ final class QingjiangFerry extends SavedData {
         chooser = next;
     }
 
+    /** 已定址、还没动土的渡口不是新地时，往哪挪（江湖布局给）；没有就为空。 */
+    @FunctionalInterface
+    interface Relocator {
+        Optional<Site> relocate(ServerLevel level, Site planned);
+    }
+
+    private static Relocator relocator = (level, planned) -> Optional.empty();
+
+    static void relocateWith(Relocator next) {
+        relocator = next;
+    }
+
     private static final List<Piece> PIECES = List.of(new Piece(PIER, BlockPos.ZERO, false),
             new Piece(DUXING, DUXING_AT, false), new Piece(SHACKS, SHACKS_AT, false), new Piece(SAMPAN, BOAT, true));
 
@@ -118,6 +131,8 @@ final class QingjiangFerry extends SavedData {
             Rotation.CODEC.optionalFieldOf("rotation", Rotation.NONE).forGetter(ferry -> ferry.rotation),
             Codec.BOOL.fieldOf("complete").forGetter(ferry -> ferry.complete),
             Codec.INT.optionalFieldOf("tile", 0).forGetter(ferry -> ferry.tile),
+            // 老档没有这一项：tile 为 0 的按还没动土处理，开工前查一次新地（见 FreshGround）。
+            Codec.BOOL.optionalFieldOf("began", false).forGetter(ferry -> ferry.began),
             Codec.intRange(VERSION, VERSION).fieldOf("template_version").forGetter(ferry -> VERSION)
     ).apply(builder, QingjiangFerry::new));
     private static final SavedDataType<QingjiangFerry> TYPE = new SavedDataType<>(
@@ -126,6 +141,8 @@ final class QingjiangFerry extends SavedData {
     private Rotation rotation;
     private boolean complete;
     private int tile;
+    /** 已动工（开工前的新地检查过了）。 */
+    private boolean began;
     private int attempt;
     private long nextTick;
     /** 这次开服以来铺设的耗时：共用、最慢一刻（每刻铺一块区块）。只记在内存里，量耗时用。 */
@@ -146,14 +163,16 @@ final class QingjiangFerry extends SavedData {
     private static final int SLABS = 24;
 
     QingjiangFerry() {
-        this(Optional.empty(), Rotation.NONE, false /* complete */, 0, VERSION);
+        this(Optional.empty(), Rotation.NONE, false /* complete */, 0, false /* began */, VERSION);
     }
 
-    private QingjiangFerry(Optional<BlockPos> origin, Rotation rotation, boolean complete, int tile, int version) {
+    private QingjiangFerry(Optional<BlockPos> origin, Rotation rotation, boolean complete, int tile, boolean began,
+                           int version) {
         this.origin = origin;
         this.rotation = rotation;
         this.complete = complete;
         this.tile = tile;
+        this.began = began || tile > 0;
     }
 
     static QingjiangFerry get(ServerLevel level) {
@@ -231,6 +250,9 @@ final class QingjiangFerry extends SavedData {
             return;
         }
         var site = new Site(origin.get(), rotation);
+        if (!began && !started(level, site)) {
+            return;
+        }
         var tiles = tiles(site);
         // 一块区块分许多小步：先分层平整，再把四块模板落在这块区块里的格子一份一份落下；每刻做到 TICK_NANOS 为止。
         var ready = ready(level, site);
@@ -269,8 +291,40 @@ final class QingjiangFerry extends SavedData {
         slowest = Math.max(slowest, spent);
         if (tile >= tiles.size()) {
             complete = true;
+            FreshGround.get(level).built(JianghuLayout.FERRY_CLAIM, site.bounds());
         }
         setDirty();
+    }
+
+    /**
+     * 动工前查是不是新地（{@link FreshGround}）：码头一带的区块要么还没生成，要么是定址以后才生成、没人去过的。
+     * 不过就照定址未动土处理，挪到新地上的岸；挪不开就隔一阵再看。过了登记成施工中。
+     */
+    private boolean started(ServerLevel level, Site site) {
+        var fresh = FreshGround.get(level);
+        var unfit = fresh.unfit(level, site.bounds(), JianghuLayout.FERRY_CLAIM);
+        if (unfit.isEmpty()) {
+            fresh.surveying(level, site.bounds());
+            fresh.begin(JianghuLayout.FERRY_CLAIM, site.bounds());
+            began = true;
+            setDirty();
+            return true;
+        }
+        LOGGER.info("清江渡 {} 还没动土，地不是新地（{}），换地方", site.origin().toShortString(), unfit.get());
+        var moved = relocator.relocate(level, site);
+        if (moved.isPresent()) {
+            assign(moved.get());
+        } else {
+            nextTick = level.getGameTime() + RETRY_DELAY * 30L;
+        }
+        return false;
+    }
+
+    /** 老档迁移：已定址的渡口报给新地登记。 */
+    void footprints(Footprints.Sink sink) {
+        origin.ifPresent(pos -> sink.accept(JianghuLayout.FERRY_CLAIM, new Site(pos, rotation).bounds(),
+                complete ? FreshGround.State.BUILT : began ? FreshGround.State.BUILDING
+                        : FreshGround.State.RESERVED));
     }
 
     /**
@@ -281,6 +335,7 @@ final class QingjiangFerry extends SavedData {
         origin = Optional.of(site.origin());
         rotation = site.rotation();
         tile = 0;
+        began = false;
         phase = 0;
         from = 0;
         builds = null;
@@ -305,6 +360,8 @@ final class QingjiangFerry extends SavedData {
         }
         tile = tiles(site).size();
         complete = true;
+        // 调试指令和测试指定的地：不查新地，直接落成、登记。
+        FreshGround.get(level).built(JianghuLayout.FERRY_CLAIM, site.bounds());
         setDirty();
     }
 

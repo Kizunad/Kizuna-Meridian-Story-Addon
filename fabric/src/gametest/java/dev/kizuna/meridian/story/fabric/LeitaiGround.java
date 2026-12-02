@@ -70,6 +70,8 @@ final class LeitaiGround {
         ground = new BoundingBox(village.maxX() + 1 + NEAR_GAP - reach, surface, column.getZ() - GATE_Z - reach,
                 village.maxX() + FAR_GAP + LeitaiPlot.WIDTH + reach, surface, column.getZ() + GATE_Z + reach);
         id = column.asLong();
+        // 夹具铺的东边候选地就是「剧情刚量过、还没人去过」的地：记成剧情生成（见 FreshGround）。
+        FreshGround.get(level).markStoryForTest(ground);
         force(true /* forced */);
     }
 

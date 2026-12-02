@@ -142,7 +142,8 @@ final class TempleMarkets extends SavedData {
     private static final BlockPos PARCELS_STALL = new BlockPos(31, 1, 44);
     private static final BlockPos RELICS_FRONT = new BlockPos(17, 1, 46);
     private static final BlockPos PARCELS_FRONT = new BlockPos(29, 1, 46);
-    private static final int REUSE = 160;
+    /** 这么远以内有庙就复用。新庙只落在视距外的新地上，复用半径要盖得住（见 {@link HerbLedge}）。 */
+    private static final int REUSE = 768;
     private static final int YARD_DISTANCE = 13;
     private static final int HALF_WIDTH = 8;
     private static final int HALF_DEPTH = 2;
@@ -182,6 +183,17 @@ final class TempleMarkets extends SavedData {
 
     Site site(BlockPos altar) {
         return sites.get(altar);
+    }
+
+    /** 老档迁移：登记过的庙报给新地登记。 */
+    void footprints(Footprints.Sink sink) {
+        int skirt = EmbeddedTemplate.SKIRT;
+        for (var site : sites.values()) {
+            var layout = site.layout();
+            sink.accept(FateSites.CLAIM + "/" + layout.origin().asLong(), new net.minecraft.world.level.levelgen.structure
+                    .BoundingBox(layout.origin().getX() - skirt, 0, layout.origin().getZ() - skirt,
+                    layout.end().getX() + skirt, 0, layout.end().getZ() + skirt), FreshGround.State.BUILT);
+        }
     }
 
     void register(BlockPos altar, int version) {

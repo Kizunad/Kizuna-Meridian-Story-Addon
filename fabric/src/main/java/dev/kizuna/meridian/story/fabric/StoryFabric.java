@@ -127,6 +127,9 @@ public final class StoryFabric implements ModInitializer {
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(this::load);
+        // 新世界开局、玩家进来之前给剑冢在出生点外的新地上定址（见 FreshGround）。
+        ServerLifecycleEvents.SERVER_STARTED.register(GraveSite::opening);
+        FreshGround.register();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             lines = Map.of();
             dialogue.clear();

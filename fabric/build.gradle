@@ -169,7 +169,7 @@ loom {
             vmArg "-Dmeridian.story.shots=${clientShots}"
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
             def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'weapon-reach', 'grave-terrain', 'leitai-terrain',
-                            'fight-vfx', 'jianghu-sites', 'grave-friend']
+                            'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground']
             if (providers.gradleProperty('storyScene').getOrElse('') in recorded) {
                 // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'
@@ -230,7 +230,7 @@ afterEvaluate {
             if (providers.gradleProperty('storyScene').getOrElse('') in
                     ['seller', 'stalls', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest',
                      'grave-terrain', 'wuxia', 'road_inn', 'wuxia_sheet', 'wuxia_ferry', 'wuxia_hall', 'wuxia_terrace',
-                     'wuxia_river']) {
+                     'wuxia_river', 'fresh-ground']) {
                 options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
             }
             if (providers.gradleProperty('storyScene').getOrElse('') in ['leitai-terrain', 'jianghu-sites']) {

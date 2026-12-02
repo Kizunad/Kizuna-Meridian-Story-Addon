@@ -230,6 +230,8 @@ public final class JianghuGameTest {
         var result = JianghuPlan.plan(JianghuPlan.Terrain.of(level), base, level.getSeed(), Optional.empty());
         var layout = new JianghuLayout();
         layout.adopt(result);
+        // 定布局以后照正式流程逐件查新地、登记（见 FreshGround）；夹具在这之后才载入区块。
+        layout.vet(level);
         var pieces = layout.pieces();
         int hall = indexOf(pieces, JianghuPlan.Piece.SITE, "mingting_hui");
         for (long tile : JianghuLayout.tiles(pieces.get(hall).box(), pieces.get(hall).apron())) {
@@ -243,6 +245,8 @@ public final class JianghuGameTest {
                 net.minecraft.world.level.block.Rotation.NONE);
         ferry.assign(site);
         var bounds = site.bounds();
+        // 照正式流程：定址时把要生成的区块记成剧情生成，夹具之后才载入。
+        FreshGround.get(level).surveying(level, bounds);
         for (int x = bounds.minX() >> 4; x <= bounds.maxX() >> 4; x++) {
             for (int z = bounds.minZ() >> 4; z <= bounds.maxZ() >> 4; z++) {
                 level.getChunk(x, z);
@@ -297,6 +301,8 @@ public final class JianghuGameTest {
         var result = JianghuPlan.plan(JianghuPlan.Terrain.of(level), base, level.getSeed(), Optional.empty());
         var layout = new JianghuLayout();
         layout.adopt(result);
+        // 定布局以后照正式流程逐件查新地、登记（见 FreshGround）；夹具在这之后才载入区块。
+        layout.vet(level);
         var pieces = layout.pieces();
         int pavilion = indexOf(pieces, JianghuPlan.Piece.PAVILION, null);
         int inn = indexOf(pieces, JianghuPlan.Piece.SITE, "hui_zhan");
