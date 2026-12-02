@@ -13,9 +13,11 @@ import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric.DamageEvent;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -245,6 +247,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     final Map<UUID, M> matches = new HashMap<>();
     private final Map<UUID, Offer> offers = new HashMap<>();
     private final Map<UUID, String> trails = new HashMap<>();
+    // 这一趟被打死的席主：人都走开（场地 ARRIVE 内没人）再回来才重新到场。
+    private final Set<UUID> fallen = new HashSet<>();
 
     WuxiaSeat(WuxiaRecord records, Ground ground, String part) {
         this.records = records;
@@ -254,6 +258,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
 
     void register() {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(this::allow);
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity.entityTags().contains(ground.tag)) {
+                fallen.add(entity.getUUID());
+            }
+        });
         VanillaDamageFabric.registerDamageObserver(this::observe);
         LethalHitVeto.register(this);
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
@@ -364,6 +373,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         boolean near = level.players().stream().anyMatch(player -> !player.isSpectator()
                 && player.position().distanceTo(Vec3.atCenterOf(center.get())) <= ARRIVE);
         if (!near) {
+            fallen.clear();
             return;
         }
         var post = ground.post(level);
@@ -378,7 +388,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             }
             return;
         }
-        if (level.getEntity(ground.identity(center.get())) != null) {
+        if (level.getEntity(ground.identity(center.get())) != null
+                || fallen.contains(ground.identity(center.get()))) {
             return;
         }
         var name = WuxiaRoad.text("name." + ground.master.key);

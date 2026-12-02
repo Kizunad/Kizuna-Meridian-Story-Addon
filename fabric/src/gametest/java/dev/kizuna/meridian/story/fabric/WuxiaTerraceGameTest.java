@@ -40,6 +40,7 @@ public final class WuxiaTerraceGameTest {
     private static final String TERRACE_WIN = "meridian_story_test:terrace_win";
     private static final String TERRACE_BREAK = "meridian_story_test:terrace_break";
     private static final String TERRACE_REFUSE = "meridian_story_test:terrace_refuse";
+    private static final String TERRACE_FALLEN = "meridian_story_test:terrace_fallen";
     /** 车道接在白苇馆那些用例后面。 */
     private static final int LANE = 40;
 
@@ -266,6 +267,30 @@ public final class WuxiaTerraceGameTest {
                     var skip = StoryChat.wuxia.terrace.open(v.person.player(), jiang(v));
                     v.expect(skip.equals(Optional.of("terrace.unseated")), "第四席直接约第二席没被拒 " + skip);
                     v.expect(!StoryChat.wuxia.terrace.active(v.id) && lastMatch(v).isEmpty(), "越级也开了场");
+                    release(v);
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = TERRACE_FALLEN)
+    public void killedSeatMasterStaysGoneUntilEveryoneLeaves(GameTestHelper test) {
+        // 席主在场外被打死：人还在石坪附近时不原地再生；都走开再回来，她才回到岗位。
+        var v = new Visit(test);
+        var fallen = new java.util.UUID[1];
+        arrive(v, 3).thenExecute(() -> {
+            v.meet(Path.DEBT);
+            v.scene.move(center(v).east(2));
+        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近石坪她没到场 "))
+                .thenExecute(() -> {
+                    fallen[0] = jiang(v).getUUID();
+                    jiang(v).kill(v.person.player().level());
+                })
+                .thenExecuteAfter(WuxiaSeat.SECOND * 4, () -> v.expect(master(v).isEmpty()
+                        && v.person.player().level().getEntity(fallen[0]) == null, "席主被打死后原地再生"))
+                .thenExecute(() -> v.scene.move(center(v).east((int) WuxiaSeat.ARRIVE + 16)))
+                .thenExecuteAfter(WuxiaSeat.SECOND * 2, () -> v.scene.move(center(v).east(2)))
+                .thenWaitUntil(() -> v.expect(master(v).isPresent(), "都走开再回来她没回岗位"))
+                .thenExecute(() -> {
                     release(v);
                     v.person.close();
                 }).thenSucceed();

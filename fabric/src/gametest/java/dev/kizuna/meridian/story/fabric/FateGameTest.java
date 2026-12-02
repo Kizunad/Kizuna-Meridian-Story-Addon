@@ -53,6 +53,32 @@ public final class FateGameTest {
     }
 
     @GameTest(maxTicks = LIMIT)
+    public void killedSeerStaysGoneUntilYouLeave(GameTestHelper test) {
+        // 批命那章打死算命人：原地不再请一位，身上不掉东西；本人走远再回来，才另来一位。
+        var run = new Case(test, 6, PhysiqueScene.LONE);
+        var sequence = run.start();
+        var first = new java.util.UUID[1];
+        var home = new net.minecraft.world.phys.Vec3[1];
+        run.meet(sequence, "reading");
+        sequence.thenExecute(() -> {
+            var seer = run.scene.actor();
+            first[0] = seer.getUUID();
+            home[0] = run.owner.player().position();
+            seer.kill(run.owner.player().level());
+        }).thenExecuteAfter(SECOND * 4, () -> {
+            var player = run.owner.player();
+            test.assertTrue(run.scene.actor() == null, "算命人被打死后原地又来一位");
+            var dropped = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    player.getBoundingBox().inflate(16)).stream().map(item -> item.getItem().toString()).toList();
+            test.assertTrue(dropped.isEmpty(), "算命人死了掉东西：" + dropped);
+            player.setPos(home[0].add(0, 0, 64));
+        }).thenExecuteAfter(SECOND * 2, () -> run.owner.player().setPos(home[0]))
+                .thenWaitUntil(() -> test.assertTrue(run.scene.actor() != null
+                        && !run.scene.actor().getUUID().equals(first[0]), "走远再回来，算命人没另来一位"))
+                .thenExecute(run.owner::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
     public void readingAndEscortOpenOnceWhenVisible(GameTestHelper test) {
         var run = new Case(test, 5, PhysiqueScene.LONE);
         var sequence = run.start();

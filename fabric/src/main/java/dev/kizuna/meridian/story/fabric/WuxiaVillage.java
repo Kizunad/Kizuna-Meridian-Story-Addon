@@ -4,10 +4,15 @@ import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -44,6 +49,37 @@ record WuxiaVillage(BlockPos bell) {
                 && level.getBlockState(bell).is(Blocks.BELL) && !LeitaiSites.get(level).covers(bell);
     }
 
+    /** 钟边被打死的人（身份 → 钟）：钟边 FALLEN_RADIUS 内都没人了才重新到场，免得原地再生、杀了刷钱。 */
+    private static final Map<UUID, BlockPos> fallen = new HashMap<>();
+    private static final int FALLEN_RADIUS = 48;
+    private static final int FALLEN_CHECK = 20;
+
+    static void register() {
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (entity instanceof Mob actor && seat(actor).isPresent()) {
+                StoryLoot.strip(actor);
+            }
+            return true;
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (entity instanceof Mob actor) {
+                seat(actor).ifPresent(at -> fallen.put(actor.getUUID(), at.village().bell()));
+            }
+        });
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % FALLEN_CHECK == 0) {
+                var players = server.overworld().players();
+                fallen.values().removeIf(bell -> players.stream()
+                        .noneMatch(player -> player.blockPosition().closerThan(bell, FALLEN_RADIUS)));
+            }
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> fallen.clear());
+    }
+
+    static boolean fallen(UUID identity) {
+        return fallen.containsKey(identity);
+    }
+
     UUID identity(Contact contact) {
         String key = SITE_TAG + bell.asLong() + SEPARATOR + contact.key;
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
@@ -64,7 +100,7 @@ record WuxiaVillage(BlockPos bell) {
     /** 补齐不在场的当事人；去了清江渡的人不在钟边补；有一位找不到落脚处就算没站齐。 */
     boolean assemble(ServerLevel level, Predicate<UUID> away) {
         for (Contact contact : Contact.values()) {
-            if (away.test(identity(contact))) {
+            if (away.test(identity(contact)) || fallen.containsKey(identity(contact))) {
                 continue;
             }
             var present = actor(level, contact);
@@ -85,6 +121,9 @@ record WuxiaVillage(BlockPos bell) {
      * 刚离场的那一个还没清走时先不现身，下一刻再试。
      */
     Optional<Mob> appear(ServerLevel level, Contact contact, BlockPos feet) {
+        if (fallen.containsKey(identity(contact))) {
+            return Optional.empty();
+        }
         var present = level.getEntity(identity(contact));
         if (present instanceof Mob mob && mob.isAlive() && !mob.isRemoved()) {
             WuxiaBout.place(mob, feet);

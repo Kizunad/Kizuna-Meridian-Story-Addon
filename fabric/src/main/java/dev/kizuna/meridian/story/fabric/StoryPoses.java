@@ -88,7 +88,7 @@ final class StoryPoses {
         pose(actor, CAMPFIRE);
     }
 
-    private static void face(Mob actor, Vec3 target) {
+    static void face(Mob actor, Vec3 target) {
         // 关了 AI 的来客不会自己转头，按水平方向同时设身、头和朝向。
         double dx = target.x - actor.getX();
         double dz = target.z - actor.getZ();

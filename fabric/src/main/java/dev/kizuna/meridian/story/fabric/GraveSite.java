@@ -165,15 +165,22 @@ final class GraveSite extends SavedData {
         return true;
     }
 
+    /** 席位上正候着这位来客时给出冢主。 */
+    Optional<UUID> hosting(UUID visit) {
+        return actor.filter(visit::equals).flatMap(ignored -> host);
+    }
+
     void release(ServerLevel level, UUID owner) {
         if (host.filter(owner::equals).isEmpty()) {
             return;
         }
-        level.getChunkAt(guest());
-        actor.ifPresent(visit -> HumanoidVisitors.depart(level, visit));
+        // 先让出席位再收走来客，收走时的移除事件就不当成他在场被清掉。
+        var visit = actor;
         host = Optional.empty();
         actor = Optional.empty();
         setDirty();
+        level.getChunkAt(guest());
+        visit.ifPresent(guest -> HumanoidVisitors.depart(level, guest));
     }
 
     void advance(ServerLevel level) {

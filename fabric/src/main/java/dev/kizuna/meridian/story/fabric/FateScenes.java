@@ -44,6 +44,10 @@ final class FateScenes {
     private static final Identifier ESCORT_BANNER = Identifier.withDefaultNamespace("red_banner");
     private static final int PRICE = 8;
     private static final int RANGE = 6;
+    // 批命、镖师两章里死了的人：本人走出这么远或换了章，才另请一位。
+    private static final int FALLEN_RADIUS = 32;
+    private record Fallen(String chapter, BlockPos at) { }
+    private final Map<UUID, Fallen> fallen = new HashMap<>();
     private static final int APPROACH = 14;
     private static final int LIFETIME = 600;
     private static final long GRIEF = 7 * CrisisRules.DAY_TICKS;
@@ -69,9 +73,17 @@ final class FateScenes {
     void leave(ServerPlayer player) {
         offers.remove(player.getUUID());
         opened.remove(player.getUUID());
+        fallen.remove(player.getUUID());
     }
 
     void register() {
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (entity instanceof Villager escort
+                    && escort.entityTags().stream().anyMatch(tag -> tag.startsWith(COMPANION))) {
+                StoryLoot.strip(escort);
+            }
+            return true;
+        });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Villager escort && escort.level() instanceof ServerLevel level) {
                 escort.entityTags().stream().filter(tag -> tag.startsWith(COMPANION)).findFirst()
@@ -187,9 +199,16 @@ final class FateScenes {
         if (!dead.isEmpty() && dead.equals(fate.getActor())
                 && update(owner, view, FateJourney.Builder::clearActor)) {
             deaths.acknowledge(owner.getStringUUID(), dead);
+            fallen.put(owner.getUUID(), new Fallen(chapter(view), owner.blockPosition()));
             return;
         }
         if (fate.getActor().isEmpty() && !view.crisis().hasPending()) {
+            var mark = fallen.get(owner.getUUID());
+            if (mark != null && mark.chapter().equals(chapter(view))
+                    && owner.blockPosition().closerThan(mark.at(), FALLEN_RADIUS)) {
+                return;
+            }
+            fallen.remove(owner.getUUID());
             meet(owner, view);
             return;
         }

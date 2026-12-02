@@ -13,6 +13,7 @@
       "dev.kizuna.meridian.story.fabric.NpcSkinRecording",
       "dev.kizuna.meridian.story.fabric.WeaponReachRecording",
       "dev.kizuna.meridian.story.fabric.GraveTerrainRecording",
+      "dev.kizuna.meridian.story.fabric.GraveFriendRecording",
       "dev.kizuna.meridian.story.fabric.LeitaiTerrainRecording",
       "dev.kizuna.meridian.story.fabric.JianghuRecording"
     ],

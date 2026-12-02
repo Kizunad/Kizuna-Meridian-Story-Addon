@@ -10,6 +10,7 @@ import dev.kizuna.meridian.taunts.fabric.BubblePayload;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -22,6 +23,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -209,6 +211,107 @@ public final class GraveGameTest {
                     .thenWaitUntil(() -> test.assertTrue(actor(owner) == null, "结局后旧识未退场"));
         }
         sequence.thenExecute(owner::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void oldFriendShrugsOffBlowsAndSpeaksOnce(GameTestHelper test) {
+        // 用户 12-02：周前辈能被打死。冢边挨玩家打、挨别的伤都不掉血；退半步抱臂，一趟只开口一次。
+        var owner = keeper(test);
+        var player = owner.player();
+        var site = GraveSite.get(player.level());
+        var health = new float[1];
+        friendArrives(test, owner, selected(test, owner).thenWaitUntil(() ->
+                test.assertTrue(record(owner).getDelivered() == GraveItems.GIFTS.size(), "等待开局")))
+                .thenExecute(() -> {
+                    var guest = (Mob) actor(owner);
+                    var level = (ServerLevel) guest.level();
+                    health[0] = guest.getHealth();
+                    for (int blow = 0; blow < 3; blow++) {
+                        guest.invulnerableTime = 0;
+                        guest.hurtServer(level, level.damageSources().playerAttack(player), (float) LETHAL_HP);
+                    }
+                    guest.invulnerableTime = 0;
+                    guest.hurtServer(level, level.damageSources().lava(), (float) LETHAL_HP);
+                    test.assertTrue(guest.isAlive() && guest.getHealth() == health[0], "周前辈挨打掉了血 "
+                            + guest.getHealth() + " / " + health[0]);
+                    test.assertTrue(guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.ARMS_CROSSED)
+                            && !guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.HANDS_BEHIND),
+                            "挨打后没改成抱臂 " + guest.entityTags());
+                    test.assertTrue(spoke(owner, guest, "struck") == 1, "连打三下开口次数不是一次："
+                            + spoke(owner, guest, "struck"));
+                })
+                .thenExecuteAfter(SETTLE, () -> {
+                    var guest = (Mob) actor(owner);
+                    test.assertTrue(guest != null && guest.isAlive() && guest.getHealth() == health[0],
+                            "周前辈挨打后不在场或掉血");
+                    test.assertTrue(guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.ARMS_CROSSED)
+                            && !guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.HANDS_BEHIND),
+                            "过一会又背回手去 " + guest.entityTags());
+                    test.assertTrue(guest.position().distanceTo(Vec3.atBottomCenterOf(site.guest())) > 0.4,
+                            "挨打没退半步 " + guest.position() + " 原位 " + site.guest().toShortString());
+                    owner.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void killedOldFriendStaysGoneUntilNextVisit(GameTestHelper test) {
+        // 用户 12-02：周前辈死了又一直刷新。/kill 和 discard 清掉后这一趟不再来，下一签再来的是新的一位。
+        var owner = keeper(test);
+        var player = owner.player();
+        var first = new UUID[1];
+        var visits = new int[1];
+        var sequence = friendArrives(test, owner, selected(test, owner).thenWaitUntil(() ->
+                test.assertTrue(record(owner).getDelivered() == GraveItems.GIFTS.size(), "等待开局")))
+                .thenExecute(() -> {
+                    first[0] = actor(owner).getUUID();
+                    test.assertTrue(!dev.kizuna.meridian.inventory.MobInventories.open((Mob) actor(owner)).snapshot()
+                            .stream().allMatch(ItemStack::isEmpty), "周前辈身上本来就没带钱，测不出掉钱");
+                    var server = player.level().getServer();
+                    server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "kill " + first[0]);
+                })
+                .thenExecuteAfter(SETTLE * 3, () -> {
+                    test.assertTrue(player.level().getEntity(first[0]) == null, "/kill 后周前辈原地再生 " + where(owner));
+                    test.assertTrue(owner.state(GraveVisits.LINE).getEnding().equals(GraveVisits.DEPARTED),
+                            "/kill 后这一趟没记散场：" + owner.state(GraveVisits.LINE).getEnding());
+                    var site = GraveSite.get(player.level());
+                    var dropped = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(site.guest()).inflate(8)).stream()
+                            .map(item -> item.getItem().toString()).toList();
+                    test.assertTrue(dropped.isEmpty(), "/kill 周前辈地上掉了东西：" + dropped);
+                    visits[0] = record(owner).getVisits();
+                });
+        friendArrives(test, owner, sequence)
+                .thenExecute(() -> {
+                    var guest = actor(owner);
+                    test.assertTrue(record(owner).getVisits() > visits[0] && !guest.getUUID().equals(first[0]),
+                            "下一趟来的不是新签的周前辈");
+                    test.assertTrue(owner.state(GraveVisits.LINE).getEnding().isEmpty(), "新一趟沿用了上趟的散场");
+                    guest.discard();
+                })
+                .thenExecuteAfter(SETTLE * 3, () -> {
+                    test.assertTrue(actor(owner) == null, "discard 后周前辈原地再生 " + where(owner));
+                    test.assertTrue(owner.state(GraveVisits.LINE).getEnding().equals(GraveVisits.DEPARTED),
+                            "discard 后这一趟没记散场");
+                    owner.close();
+                }).thenSucceed();
+    }
+
+    /** 走远、换成旧识签、过一天再回冢，等周前辈到场。 */
+    private static GameTestSequence friendArrives(GameTestHelper test, StoryPlayer owner, GameTestSequence sequence) {
+        var player = owner.player();
+        var site = GraveSite.get(player.level());
+        return sequence.thenExecute(() -> {
+            move(owner, site.guest().east(DISTANT));
+            selectLot(owner, site, "friend");
+            StoryRaidFixture.passDay(player);
+        }).thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
+                .thenWaitUntil(() -> test.assertTrue(actor(owner) != null, "旧识未到场 " + where(owner)));
+    }
+
+    private static long spoke(StoryPlayer owner, LivingEntity guest, String key) {
+        var expected = Component.translatable("story.meridian_story.friend." + key);
+        return owner.packets().filter(BubblePayload.class::isInstance).map(BubblePayload.class::cast)
+                .filter(bubble -> bubble.entityId() == guest.getId() && expected.equals(bubble.line())).count();
     }
 
     private static void answer(GameTestHelper test, StoryPlayer owner, int index) {

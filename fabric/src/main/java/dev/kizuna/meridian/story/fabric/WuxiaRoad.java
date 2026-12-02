@@ -86,6 +86,7 @@ final class WuxiaRoad {
     }
 
     void register() {
+        WuxiaVillage.register();
         bouts.register();
         visits.register(ferryBouts);
         ferryBouts.register();

@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.level.Level;
@@ -29,6 +30,8 @@ final class RoadFootman {
 
     private static final Map<UUID, Villager> guests = new HashMap<>();
     private static final Set<Villager> reloaded = new HashSet<>();
+    // 脚夫在这一章、这一程被打死就不再补人；换了章或离开营地（没有落脚目标）后再来。
+    private static final Map<UUID, String> fallen = new HashMap<>();
 
     static void register() {
         // 存档中的旧演员可能随远处区块稍后回来。加载回调结束后再让失约的演员退场。
@@ -48,6 +51,7 @@ final class RoadFootman {
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             guests.clear();
             reloaded.clear();
+            fallen.clear();
         });
     }
 
@@ -57,6 +61,11 @@ final class RoadFootman {
             return null;
         }
         return guest;
+    }
+
+    /** 这一章这一程被打死时记下的章名，没记为 null。 */
+    static String fallen(ServerPlayer player) {
+        return fallen.get(player.getUUID());
     }
 
     static void leave(ServerPlayer player) {
@@ -78,15 +87,25 @@ final class RoadFootman {
             CrisisEncounters.leaveRoad(player, diverted);
             return;
         }
+        var kept = guests.get(player.getUUID());
+        // 一倒下就记上：死亡动画那 20 刻里若被换位收走，移除原因就成了 DISCARDED，认不出是被打死的。
+        if (kept != null && (kept.isDeadOrDying() || kept.getRemovalReason() == Entity.RemovalReason.KILLED)) {
+            guests.remove(player.getUUID());
+            fallen.put(player.getUUID(), chapter);
+        }
         var guest = visitor(player);
         BlockPos target = target(player, view, chapter);
+        if (target == null || !state.getEnding().isEmpty() || !chapter.equals(fallen.get(player.getUUID()))) {
+            fallen.remove(player.getUUID());
+        }
         if (target == null || !state.getEnding().isEmpty()) {
             if (guest != null) {
                 leave(player);
             }
             return;
         }
-        if (guest != null && guest.blockPosition().closerThan(target, CAMP_RADIUS)) {
+        if (guest != null && guest.blockPosition().closerThan(target, CAMP_RADIUS)
+                || fallen.containsKey(player.getUUID())) {
             return;
         }
         if (guest != null) {

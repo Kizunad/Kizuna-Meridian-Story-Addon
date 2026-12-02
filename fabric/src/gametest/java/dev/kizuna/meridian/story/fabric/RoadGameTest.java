@@ -104,6 +104,11 @@ public final class RoadGameTest {
     private enum Route { ESCORT, SOLO }
 
     @GameTest(maxTicks = TIMEOUT)
+    public void killedFootmanStaysGoneUntilYouLeaveCamp(GameTestHelper test) {
+        new Journey(test, 5).footmanFalls();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
     public void legacyWaitingTicketSurvivesRejoinAndDeliversOnce(GameTestHelper test) {
         var run = new Journey(test, 4);
         var sequence = run.start();
@@ -255,6 +260,41 @@ public final class RoadGameTest {
                     });
             encounter(sequence, FateRoad.STRAY, trail.south(AWAY));
             sequence.thenExecute(owner::close).thenSucceed();
+        }
+
+        void footmanFalls() {
+            // 营地里打死脚夫：这一程不在营火边另冒一个；离开营地再回来，脚夫才重新来借宿。
+            var fallen = new UUID[1];
+            var sequence = start();
+            encounter(sequence, LoneStarRoad.SCOUT);
+            sequence.thenExecute(scene::win)
+                    .thenWaitUntil(() -> test.assertTrue(scene.delivered("waybill"), "等待驿记"))
+                    .thenExecute(() -> {
+                        scene.camp();
+                        camp = scene.player().blockPosition();
+                    }).thenWaitUntil(() -> test.assertTrue(scene.visitor() != null, "等待营地脚夫"))
+                    .thenExecute(() -> {
+                        var guest = scene.visitor();
+                        fallen[0] = guest.getUUID();
+                        guest.kill(scene.player().level());
+                    }).thenExecuteAfter(SECOND * 4, () -> test.assertTrue(scene.visitor() == null,
+                            "脚夫被打死后在营火边原地再生"))
+                    .thenExecute(() -> scene.ground(trail.east(AWAY)))
+                    .thenExecuteAfter(SECOND * 2, () -> scene.ground(camp))
+                    .thenWaitUntil(() -> test.assertTrue(scene.visitor() != null
+                            && !scene.visitor().getUUID().equals(fallen[0]), "离开营地再回来，脚夫没来借宿：章 "
+                            + scene.state().getChapter() + " 结局 " + scene.state().getEnding() + " 人 "
+                            + scene.player().blockPosition().toShortString() + " 营 " + camp.toShortString()
+                            + " 存档营地 " + BlockPos.of(road(scene).getCamp()).toShortString() + " 有营地 "
+                            + road(scene).hasCamp() + " 营火在 " + scene.player().level()
+                            .getBlockState(BlockPos.of(road(scene).getCamp()))
+                            .is(net.minecraft.tags.BlockTags.CAMPFIRES) + " 记死 "
+                            + RoadFootman.fallen(scene.player()) + " 有追兵 " + scene.record().hasPending()))
+                    .thenExecute(owner::close).thenSucceed();
+        }
+
+        private static dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadTravel road(RoadScene scene) {
+            return new StoryBodies().read(scene.player()).map(StoryProgress::read).orElseThrow().getRoad();
         }
 
         private String party() {

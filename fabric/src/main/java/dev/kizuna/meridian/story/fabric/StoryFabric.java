@@ -54,6 +54,7 @@ public final class StoryFabric implements ModInitializer {
         rival = new RivalVisit(store);
         rival.registerCommand();
         graves = new GraveVisits(store, rival);
+        graves.register();
         road = new LoneStarRoad(store);
         RoadCamps.road = road;
         RoadFootman.register();

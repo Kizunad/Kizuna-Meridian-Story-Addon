@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.CrisisRules;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
@@ -7,15 +8,24 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.LineState;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Progress;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 final class GraveVisits {
     static final String ORIGIN = "meridian_story:grave_keeper";
@@ -28,16 +38,93 @@ final class GraveVisits {
     private static final int VISITOR_PERCENT = 35;
     private static final int PERCENT = 100;
     private static final long ABSENCE = 5 * CrisisRules.DAY_TICKS;
+    // 冢边的周前辈：挡掉一切伤害（/kill、虚空除外），挨打退半步抱臂，一趟来访只开口一次。
+    static final String FRIEND = "meridian_story.grave_friend";
+    // 死了或被清掉的这一趟记成散场，等下一趟抽签再来，不在原地另生一个。
+    static final String DEPARTED = "departed";
+    private static final double STEP_BACK = 0.5;
+    private static final double HOME = 0.1;
     private record Stay(long firstTick, long enteredOnline, long lastOnlineTick) { }
 
     private final Map<UUID, Stay> arrived = new HashMap<>();
     private final StoryStore store;
     private final RivalVisit rival;
     private final StoryBodies bodies = new StoryBodies();
+    private final Set<UUID> spoken = new HashSet<>();
 
     GraveVisits(StoryStore store, RivalVisit rival) {
         this.store = store;
         this.rival = rival;
+    }
+
+    void register() {
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            if (!entity.entityTags().contains(FRIEND) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                return true;
+            }
+            if (entity instanceof Mob friend && source.getEntity() instanceof ServerPlayer player) {
+                struck(player, friend);
+            }
+            return false;
+        });
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            // 只有 /kill、虚空走得到这里。他背囊里的随身钱财先清掉，死了不掉铜钱（用户 12-02：刷钱）。
+            if (entity instanceof Mob friend && friend.entityTags().contains(FRIEND)) {
+                StoryLoot.strip(friend);
+            }
+            return true;
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> gone(entity));
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (entity.getRemovalReason() == Entity.RemovalReason.DISCARDED) {
+                gone(entity);
+            }
+        });
+    }
+
+    private void struck(ServerPlayer player, Mob friend) {
+        var level = (ServerLevel) friend.level();
+        var site = GraveSite.get(level);
+        var away = friend.position().subtract(player.position()).multiply(1, 0, 1);
+        if (site.anchor().isPresent() && away.lengthSqr() > 0
+                && friend.position().distanceToSqr(Vec3.atBottomCenterOf(site.guest())) < HOME * HOME) {
+            var step = away.normalize().scale(STEP_BACK);
+            var target = friend.position().add(step);
+            if (level.noCollision(friend, friend.getBoundingBox().move(step))
+                    && level.getBlockState(BlockPos.containing(target).below()).isSolid()) {
+                friend.teleportTo(target.x, target.y, target.z);
+            }
+        }
+        StoryPoses.drop(friend, StoryPoses.HANDS_BEHIND);
+        StoryPoses.pose(friend, StoryPoses.ARMS_CROSSED);
+        StoryPoses.face(friend, player.position());
+        if (spoken.add(friend.getUUID())) {
+            HumanoidSpeech.SPOKE.invoker().spoke(friend, player,
+                    Component.translatable("story.meridian_story.friend.struck"));
+        }
+    }
+
+    private void gone(Entity entity) {
+        // 席位还记着他时才是在场被打死或被清掉；冢主离场时自己收走的已先让出席位。
+        if (!entity.entityTags().contains(FRIEND) || !(entity.level() instanceof ServerLevel level)) {
+            return;
+        }
+        var site = GraveSite.get(level);
+        var host = site.hosting(entity.getUUID()).map(owner -> level.getServer().getPlayerList().getPlayer(owner));
+        if (host.isEmpty() || host.get() == null) {
+            return;
+        }
+        var player = host.get();
+        store.change(player, view -> {
+            var progress = view.progress();
+            var grave = progress.getGrave();
+            var state = progress.getLinesMap().get(LINE);
+            if (!grave.getLot().equals("friend") || state == null || !state.getEnding().isEmpty()
+                    || !entity.getUUID().equals(visitor(player, grave))) {
+                return progress;
+            }
+            return progress.toBuilder().putLines(LINE, state.toBuilder().setEnding(DEPARTED).build()).build();
+        });
     }
 
     void trackPosition(ServerPlayer player) {
@@ -254,7 +341,12 @@ final class GraveVisits {
                 // 周前辈背着手站在冢边。
                 HumanoidVisitors.arrive(level, site.guest(), guest,
                         Component.translatable("story.meridian_story.friend.name"))
-                        .ifPresent(friend -> StoryPoses.pose(friend, StoryPoses.HANDS_BEHIND));
+                        .ifPresent(friend -> {
+                            friend.addTag(FRIEND);
+                            if (!friend.entityTags().contains(StoryPoses.PREFIX + StoryPoses.ARMS_CROSSED)) {
+                                StoryPoses.pose(friend, StoryPoses.HANDS_BEHIND);
+                            }
+                        });
             }
             return;
         }

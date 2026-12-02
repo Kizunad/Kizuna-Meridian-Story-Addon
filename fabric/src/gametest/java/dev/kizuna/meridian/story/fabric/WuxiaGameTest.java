@@ -388,6 +388,31 @@ public final class WuxiaGameTest {
     }
 
     @GameTest(maxTicks = LIMIT)
+    public void killedClerkStaysGoneUntilEveryoneLeaves(GameTestHelper test) {
+        // 钟边的账房被打死：再敲钟也不原地再生，身上不掉东西；人都走开再回来敲钟，他才回来。
+        var v = new Visit(test);
+        var first = new java.util.UUID[1];
+        v.arrive(60).thenExecute(() -> {
+            v.scene.ringBell();
+            v.expect(v.scene.assembled(), "钟边三人没有站齐");
+            var clerk = v.scene.actor(Contact.CLERK);
+            first[0] = clerk.getUUID();
+            clerk.kill(v.person.player().level());
+        }).thenExecuteAfter(40, () -> {
+            var level = v.person.player().level();
+            v.scene.ringBell();
+            v.expect(level.getEntity(first[0]) == null, "账房被打死后敲钟又原地再生");
+            var dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(v.scene.village.bell()).inflate(16)).stream()
+                    .map(item -> item.getItem().toString()).toList();
+            v.expect(dropped.isEmpty(), "账房死了掉东西：" + dropped);
+            v.scene.move(v.scene.village.bell().east(96));
+        }).thenExecuteAfter(60, () -> v.scene.ringBell())
+                .thenWaitUntil(() -> v.expect(v.scene.assembled(), "人都走开再回来，账房没回到钟边"))
+                .thenExecute(v.person::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
     public void bellContactsWearTheirSkins(GameTestHelper test) {
         // 钟边三人各穿自己的皮肤，存档读回不丢；旧档里没穿的补上；旁边的普通村民不受影响，不认识的人物 ID 不收。
         var v = new Visit(test);
