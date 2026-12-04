@@ -52,7 +52,7 @@ definitions {
     support { role: AI_ROLE_GUARD }
   }
   presentation {
-    icon_id: "meridian_basic_techniques:charge"
+    icon_id: "meridian_story:rival_guard"
     display_name: "陈恪守架"
     description: "陈恪把直剑横在身前，脚下不挪，只等对面的剑一拍拍落下来。"
   }
