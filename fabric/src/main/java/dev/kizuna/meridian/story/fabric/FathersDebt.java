@@ -93,6 +93,7 @@ final class FathersDebt {
         }
         var youth = actor.get();
         youth.addTag(HumanoidVisitors.YOUTH);
+        StorySkins.dress(youth, "avenger_youth");
         MountainEncounters.mark(player, youth);
         youth.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
         if (!events.open(player, road, c)) {

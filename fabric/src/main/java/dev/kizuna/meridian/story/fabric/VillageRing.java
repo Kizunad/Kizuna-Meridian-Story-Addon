@@ -44,7 +44,7 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
     private static final String OTHER = "second";
     private static final String HOUSE = "house";
     private static final String FRAUD = "expose";
-    private static final List<Role> CAST = List.of(
+    static final List<Role> CAST = List.of(
             new Role("patron", new BlockPos(-6, 0, 2), EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI),
             new Role(HOUSE, new BlockPos(6, 0, 1), EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI),
             new Role("bettor", new BlockPos(6, 0, -1), EntityTypes.VILLAGER, HumanoidTier.WANDERING_QI),
@@ -52,6 +52,12 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
             new Role(OTHER, new BlockPos(2, 1, -3), EntityTypes.VILLAGER, HumanoidTier.WANDERING_QI),
             new Role("third", new BlockPos(-6, 0, -2), EntityTypes.VILLAGER, HumanoidTier.WANDERING_QI),
             new Role("master", new BlockPos(7, 0, 2), EntityTypes.VINDICATOR, HumanoidTier.TRUE_QI));
+
+    /** 擂台七个角色人物志里各有条目，各一张皮肤，不走群演池。 */
+    @Override
+    java.util.Optional<String> skin(String role) {
+        return java.util.Optional.of("ring_" + role);
+    }
 
     VillageRing(MountainEncounters events) {
         super(events, KIND);

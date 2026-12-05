@@ -206,7 +206,8 @@ public final class GraveGameTest {
                 StoryRaidFixture.passDay(player);
             }).thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
                     .thenWaitUntil(() -> test.assertTrue(actor(owner) != null, "旧识未到场 " + where(owner)))
-
+                    .thenExecute(() -> test.assertTrue("friend_zhou".equals(actor(owner).getAttached(StorySkins.SKIN)),
+                            "周前辈没穿专属皮肤 " + actor(owner).getAttached(StorySkins.SKIN)))
                     .thenExecute(() -> answer(test, owner, index))
                     .thenWaitUntil(() -> test.assertTrue(actor(owner) == null, "结局后旧识未退场"));
         }

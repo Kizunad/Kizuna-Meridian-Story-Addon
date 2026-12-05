@@ -309,6 +309,7 @@ final class TempleMarkets extends SavedData {
         }
         var actor = guest.get();
         actor.addTag(TAG);
+        StorySkins.dress(actor, stall == Stall.RELICS ? "ghost_oddsman" : "seal_receiver");
         actor.setYRot(site.facing());
         actor.setYHeadRot(site.facing());
         try {

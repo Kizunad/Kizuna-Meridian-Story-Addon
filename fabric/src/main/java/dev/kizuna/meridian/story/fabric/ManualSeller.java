@@ -78,6 +78,7 @@ final class ManualSeller {
             MarketStall.remove(player.level(), site);
             return false;
         }
+        StorySkins.dress(guest.get(), "book_hawker");
         var seller = guest.get();
         VillageEncounters.markStall(seller, site);
         StoryPoses.tend(seller, MarketStall.counter(player.level(), site));

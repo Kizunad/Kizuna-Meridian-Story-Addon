@@ -148,7 +148,9 @@ final class LastRequest {
             return false;
         }
         var host = elder.get();
+        StorySkins.dress(host, "cave_elder");
         var disciple = HumanoidVisitors.arrive(level, gate, discipleId, text("disciple"));
+        disciple.ifPresent(mob -> StorySkins.dress(mob, "village_disciple"));
         // 这一案的玉佩放进榻边的展示框；框不在或被占了，照旧揣在老人身上。
         boolean framed = MountainRetreats.hangJade(level, site, Gift.JADE.stack(c));
         if (disciple.isEmpty() || !BequestGoods.stock(host, c, !framed) || !events.open(player, road, c)) {

@@ -342,6 +342,7 @@ final class GraveVisits {
                 HumanoidVisitors.arrive(level, site.guest(), guest,
                         Component.translatable("story.meridian_story.friend.name"))
                         .ifPresent(friend -> {
+                            StorySkins.dress(friend, "friend_zhou");
                             friend.addTag(FRIEND);
                             if (!friend.entityTags().contains(StoryPoses.PREFIX + StoryPoses.ARMS_CROSSED)) {
                                 StoryPoses.pose(friend, StoryPoses.HANDS_BEHIND);

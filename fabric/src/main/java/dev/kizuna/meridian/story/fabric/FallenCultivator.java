@@ -349,6 +349,7 @@ final class FallenCultivator {
                 UUID.fromString(current.getActor()), name, EntityTypes.WANDERING_TRADER).map(actor -> {
                     actor.addTag(GUEST);
                     actor.addTag(OWNER + player.getStringUUID());
+                    StorySkins.dress(actor, "fallen_cultivator");
                     return actor;
                 });
     }

@@ -79,6 +79,26 @@ public final class VenueGameTest {
                 }).thenSucceed();
     }
 
+    /** 登记进 CHARACTERS 的每个人物都要有自己的 64×64 皮肤文件（审查 12-04：缺图会在游戏里显示紫黑格），且各不相同。 */
+    @GameTest
+    public void everyRegisteredSkinHasItsOwnPng(GameTestHelper test) throws java.io.IOException {
+        var seen = new java.util.HashMap<String, String>();
+        for (String id : StorySkins.CHARACTERS) {
+            var path = StorySkins.texture(id).getPath();
+            try (var in = StorySkins.class.getResourceAsStream("/assets/meridian_story/" + path)) {
+                test.assertTrue(in != null, id + " 没有皮肤文件 " + path);
+                var image = javax.imageio.ImageIO.read(in);
+                test.assertTrue(image.getWidth() == 64 && image.getHeight() == 64, id + " 不是 64×64");
+                var pixels = new int[64 * 64];
+                image.getRGB(0, 0, 64, 64, pixels, 0, 64);
+                String hash = java.util.Arrays.hashCode(pixels) + "/" + java.util.Arrays.stream(pixels).sum();
+                String other = seen.put(hash, id);
+                test.assertTrue(other == null, id + " 和 " + other + " 是同一张图");
+            }
+        }
+        test.succeed();
+    }
+
     @GameTest(maxTicks = TIMEOUT)
     public void originalCrateReturnedWithoutBanditShare(GameTestHelper test) {
         run(test, 1, VenueScene.BAD, EscortCart.KIND, r -> {
@@ -89,6 +109,8 @@ public final class VenueGameTest {
             s.retreat(r.c, "chief", "bandit");
             r.expect(s.current().getStage().equals(EscortCart.CLAIM), "原主未到场");
             var owner = s.role(s.current(), "owner");
+            r.expect("cart_owner".equals(owner.getAttached(StorySkins.SKIN)), "失主没穿自己的皮肤："
+                    + owner.getAttached(StorySkins.SKIN));
             s.move(owner.blockPosition().south());
             var box = (Container) s.player.level().getBlockEntity(s.at(RoadVenue.CRATE));
             var pack = MobInventories.open(owner);
@@ -380,6 +402,91 @@ public final class VenueGameTest {
                 r.expect(level.getBlockState(pos).isAir(), "收场后车没拆净：" + pos.toShortString() + " "
                         + level.getBlockState(pos));
             }
+        });
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void escortCastWearsTheirSkins(GameTestHelper test) {
+        // 劫镖一案：镖头、山贼头目各一张；四个镖师、六个喽啰每人一张（同场十张各不相同，不是群演池）。
+        run(test, 15, VenueScene.GOOD, EscortCart.KIND, r -> {
+            var seen = new java.util.HashSet<String>();
+            for (var role : EscortCart.CAST) {
+                var mob = r.scene.role(r.c, role.name());
+                String want = switch (RoadShow.title(role.name())) {
+                    case "patron" -> "escort_chief";
+                    case "guard" -> role.name().equals("guard") ? "escort_guard" : "escort_" + role.name();
+                    case "chief" -> "bandit_chief";
+                    default -> role.name();
+                };
+                String worn = mob.getAttached(StorySkins.SKIN);
+                r.expect(want.equals(worn), role.name() + " 穿的是 " + worn + "，应为 " + want);
+                r.expect(seen.add(worn), role.name() + " 和同场的人穿同一张皮：" + worn);
+            }
+        });
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void ringRolesWearTheirOwnSkinsAndPoolPicksByIdentity(GameTestHelper test) {
+        // 村外擂七个角色人物志里各有条目：各穿自己的 ring_<角色> 皮肤，同场七张各不相同，也不是群演池里的；
+        // 旁边自己生出来的村民不穿。无名路人才走池：按性别、年纪挑，挑法只由 UUID、身份和邻居决定。
+        run(test, 16, VenueScene.GOOD, VillageRing.KIND, r -> {
+            var worn = new java.util.HashSet<String>();
+            for (var role : VillageRing.CAST) {
+                var mob = r.scene.role(r.c, role.name());
+                String skin = mob.getAttached(StorySkins.SKIN);
+                r.expect(("ring_" + role.name()).equals(skin), role.name() + " 穿的是 " + skin);
+                r.expect(!StorySkins.POOL.contains(skin), role.name() + " 套了群演池的皮：" + skin);
+                r.expect(worn.add(skin), role.name() + " 和同场的人撞脸：" + skin);
+            }
+            var level = r.scene.player.level();
+            var bystander = EntityTypes.VILLAGER.create(level,
+                    net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            var patron = r.scene.role(r.c, "patron");
+            bystander.snapTo(patron.getX() + 1, patron.getY(), patron.getZ(), 0, 0);
+            level.addFreshEntity(bystander);
+            r.expect(!bystander.hasAttached(StorySkins.SKIN), "旁边的普通村民也穿上了皮肤");
+            bystander.discard();
+            // 挑法只由 UUID 和附近已穿的决定：同一 UUID、同样的邻居，挑出来一样；起点那张被占了就换下一张。
+            var id = java.util.UUID.fromString("00000000-0000-0000-0000-00000000002a");
+            String first = StorySkins.passerby(id, List.of());
+            r.expect(first.equals(StorySkins.passerby(id, List.of())), "同一个人两次挑的不一样");
+            r.expect(!first.equals(StorySkins.passerby(id, List.of(first))), "起点那张被占了还挑它");
+            r.expect(first.equals(StorySkins.passerby(id, StorySkins.POOL)), "池里全被占时没退回起点那张");
+            // 按身份挑：要女人就不会是男装，要老人就不会是壮年；池里男女老少都有。
+            for (long n = 0; n < 40; n++) {
+                var any = new java.util.UUID(n * 7919, n * 104729 + 3);
+                r.expect("女".equals(StorySkins.sexOf(StorySkins.passerby(any, List.of(), "女", null))), "要女人挑出了男装");
+                r.expect("老".equals(StorySkins.ageOf(StorySkins.passerby(any, List.of(), null, "老"))), "要老人挑出了壮年");
+            }
+            long women = StorySkins.POOL.stream().filter(p -> StorySkins.sexOf(p).equals("女")).count();
+            long old = StorySkins.POOL.stream().filter(p -> StorySkins.ageOf(p).equals("老")).count();
+            r.expect(women >= 3 && old >= 3, "池里女装 " + women + " 张、老人 " + old + " 张，太少");
+            // 公共入口：别的附属登记的皮肤能穿、能认、贴图走登记的；同 ID 换贴图或撞自带 ID 都拒。
+            var other = net.minecraft.resources.Identifier.fromNamespaceAndPath("other_addon", "textures/skin_a.png");
+            StorySkins.register("other_addon:grocer", other);
+            StorySkins.register("other_addon:grocer", other);
+            r.expect(StorySkins.known("other_addon:grocer") && !StorySkins.known("other_addon:nobody"), "登记后认不出");
+            r.expect(other.equals(StorySkins.texture("other_addon:grocer")), "贴图没走登记的");
+            r.expect(StorySkins.texture("apothecary_keeper").getPath().endsWith("npc/apothecary_keeper.png"),
+                    "自带人物的贴图路径不对");
+            boolean swapped = false;
+            try {
+                StorySkins.register("other_addon:grocer", net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                        "other_addon", "textures/skin_b.png"));
+            } catch (IllegalArgumentException expected) {
+                swapped = true;
+            }
+            boolean clash = false;
+            try {
+                StorySkins.register("blacksmith", other);
+            } catch (IllegalArgumentException expected) {
+                clash = true;
+            }
+            r.expect(swapped && clash, "重复登记换贴图或撞自带 ID 没被拒");
+            var shopkeeper = EntityTypes.VILLAGER.create(level,
+                    net.minecraft.world.entity.EntitySpawnReason.COMMAND);
+            StorySkins.dress(shopkeeper, "other_addon:grocer");
+            r.expect("other_addon:grocer".equals(shopkeeper.getAttached(StorySkins.SKIN)), "登记的人物没穿上");
         });
     }
 }

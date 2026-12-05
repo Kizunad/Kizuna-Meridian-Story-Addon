@@ -204,6 +204,12 @@ final class BlackInn {
                 EntityTypes.VILLAGER);
         actor.ifPresent(mob -> {
             cast(player, mob);
+            // 店家、柴房里的旅人、角落里的客人人物志里各有条目，各有专属皮肤。
+            StorySkins.dress(mob, switch (name) {
+                case KEEPER -> "inn_keeper";
+                case TRAVELER -> "inn_traveler";
+                default -> "inn_guest";
+            });
             mob.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(face));
         });
         return actor.map(Mob.class::cast);

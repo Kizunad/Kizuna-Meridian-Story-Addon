@@ -74,6 +74,15 @@ public final class BlackInnGameTest {
             carry(s.player, new ItemStack(Items.IRON_SWORD), listed.get(0).copy(), listed.get(1).copy(),
                     listed.get(2).copy(), new ItemStack(Items.COOKED_BEEF, BEEF), token());
             test.assertTrue(s.meet(), "黄昏进前厅没有开场");
+            // 店家、柴房里的旅人、角落里的客人人物志里各有条目，各穿专属皮肤。
+            String keeperSkin = s.keeper().getAttached(StorySkins.SKIN);
+            test.assertTrue("inn_keeper".equals(keeperSkin), "店家穿的是 " + keeperSkin);
+            String travelerSkin = s.actor(s.current().getCastOrThrow(BlackInn.TRAVELER)).orElseThrow()
+                    .getAttached(StorySkins.SKIN);
+            String guestSkin = s.actor(s.current().getCastOrThrow(BlackInn.GUEST)).orElseThrow()
+                    .getAttached(StorySkins.SKIN);
+            test.assertTrue("inn_traveler".equals(travelerSkin) && "inn_guest".equals(guestSkin),
+                    "客栈的旅人、客人皮肤不对：" + travelerSkin + " / " + guestSkin);
             var risk = s.current().getInn().getAtRiskList();
             test.assertTrue(risk.size() == listed.size() && risk.stream().noneMatch(sig -> sig.startsWith("0:")
                     || sig.startsWith("4:") || sig.startsWith("5:")), "可失清单不是一钱两食：" + risk);

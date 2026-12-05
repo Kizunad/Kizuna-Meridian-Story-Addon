@@ -130,6 +130,9 @@ public final class MidnightGameTest {
                         "同一双摊未接待第二位客人");
                 s.approach(Stall.RELICS);
                 var seller = site.actor(level, Stall.RELICS);
+                r.expect("ghost_oddsman".equals(seller.getAttached(StorySkins.SKIN))
+                        && "seal_receiver".equals(site.actor(level, Stall.PARCELS).getAttached(StorySkins.SKIN)),
+                        "鬼市两摊没穿自己的皮肤：" + seller.getAttached(StorySkins.SKIN));
                 AttackEntityCallback.EVENT.invoker().interact(p, level, InteractionHand.MAIN_HAND, seller, null);
                 var closed = markets.site(s.altar);
                 r.expect(closed.phase() == TempleMarkets.Phase.CLOSED

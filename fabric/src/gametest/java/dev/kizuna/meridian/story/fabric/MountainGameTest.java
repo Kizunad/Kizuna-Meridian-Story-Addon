@@ -131,6 +131,8 @@ public final class MountainGameTest {
         run(test, 2, MountainScene.Terrain.TRAIL, MountainScene.Lot.BAD, r -> {
             r.killFather();
             var c = r.enter(FathersDebt.KIND);
+            String youth = r.scene.actor(c.getActor()).getAttached(StorySkins.SKIN);
+            test.assertTrue("avenger_youth".equals(youth), "寻仇少年穿的是 " + youth);
             r.player().getInventory().add(MountainScene.silver(1));
             r.click(0);
             var paid = r.history(c);
@@ -290,6 +292,8 @@ public final class MountainGameTest {
                     "崖顶没开出并蒂玫瑰");
             expectAt(test, r.scene.actor(c.getActor()), ledge.partner(), HerbLedge.PARTNER_YAW, "采药人");
             expectAt(test, r.scene.actor(c.getBuyer()), ledge.buyer(), HerbLedge.BUYER_YAW, "买家");
+            test.assertTrue("herb_buyer".equals(r.scene.actor(c.getBuyer()).getAttached(StorySkins.SKIN)),
+                    "买家没穿自己的皮肤：" + r.scene.actor(c.getBuyer()).getAttached(StorySkins.SKIN));
             expectAt(test, r.scene.actor(c.getGuardian()), ledge.wolf(), HerbLedge.WOLF_YAW, "狼");
             r.scene.move(r.scene.feet.west(DISTANT));
             r.scene.tick();

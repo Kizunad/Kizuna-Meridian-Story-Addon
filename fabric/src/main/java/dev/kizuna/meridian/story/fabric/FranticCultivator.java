@@ -117,6 +117,8 @@ final class FranticCultivator {
         }
         var disciple = VillageEncounters.arrive(player, site.relative(player.getDirection().getClockWise()),
                 c.getDisciple(), KEY + "disciple", EntityTypes.WANDERING_TRADER);
+        actor.ifPresent(mob -> StorySkins.dress(mob, "frantic_cultivator"));
+        disciple.ifPresent(mob -> StorySkins.dress(mob, "frantic_disciple"));
         if (disciple.isEmpty() || !events.open(player, road, c)) {
             actor.get().discard();
             disciple.ifPresent(Mob::discard);

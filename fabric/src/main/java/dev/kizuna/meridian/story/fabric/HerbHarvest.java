@@ -97,12 +97,16 @@ final class HerbHarvest {
                 .setBuyer(UUID.randomUUID().toString())
                 .build();
         var partner = guest(player, site.partner(), c.getActor(), "partner", EntityTypes.VINDICATOR);
-        partner.ifPresent(actor -> face(actor, HerbLedge.PARTNER_YAW));
+        partner.ifPresent(actor -> {
+            StorySkins.dress(actor, "herb_gatherer");
+            face(actor, HerbLedge.PARTNER_YAW);
+        });
         var merchant = new HumanoidVisitors.Guest<>(EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI);
         var buyer = HumanoidVisitors.arrive(player.level(), site.buyer(), UUID.fromString(c.getBuyer()),
                 Component.translatable(KEY + "buyer"), merchant);
         buyer.ifPresent(actor -> {
             MountainEncounters.mark(player, actor);
+            StorySkins.dress(actor, "herb_buyer");
             face(actor, HerbLedge.BUYER_YAW);
         });
         var wolf = guest(player, site.wolf(), c.getGuardian(), "wolf", EntityTypes.WOLF);

@@ -255,6 +255,7 @@ final class FateScenes {
         }
         var actor = guest.get();
         actor.addTag(COMPANION + player.getStringUUID());
+        StorySkins.dress(actor, reading ? "blind_seer" : "young_escort");
         if (reading) {
             // 算命人坐在火边烤手。
             around.ifPresent(fire -> StoryPoses.seat(level, actor, fire));
@@ -347,6 +348,7 @@ final class FateScenes {
             return;
         }
         var guest = HumanoidVisitors.swordsman(player.level(), spot.get(), Component.translatable(PREFIX + "master"));
+        StorySkins.dress(guest, "temple_cultist");
         if (!update(player, view, data -> data
                 .setActor(guest.getStringUUID())
                 .setRequest(state.getRevision()))) {

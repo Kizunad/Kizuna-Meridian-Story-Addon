@@ -66,6 +66,19 @@ final class EscortCart extends RoadShow {
     private static final List<String> RAIDERS = CAST.stream().map(Role::name)
             .filter(name -> name.equals("chief") || title(name).equals("bandit")).toList();
 
+    @Override
+    java.util.Optional<String> skin(String role) {
+        // 镖头、山贼头目各一张；同一场的四个镖师、六个喽啰每人一张（同一份服装底稿，脸、头巾帽、衣色各不相同），
+        // guard_2 就是 escort_guard_2，bandit_3 就是 bandit_3。
+        return java.util.Optional.ofNullable(switch (title(role)) {
+            case "patron" -> "escort_chief";
+            case "guard" -> role.equals("guard") ? "escort_guard" : "escort_" + role;
+            case "chief" -> "bandit_chief";
+            case "bandit" -> role;
+            default -> null;
+        });
+    }
+
     EscortCart(MountainEncounters events) {
         super(events, KIND);
     }
@@ -119,6 +132,7 @@ final class EscortCart extends RoadShow {
             return false;
         }
         MountainEncounters.mark(player, guest.get());
+        StorySkins.dress(guest.get(), "escort_guard");
         MountainEncounters.narrate(player, c, "favor");
         return true;
     }
@@ -325,6 +339,7 @@ final class EscortCart extends RoadShow {
                 Component.translatable(key("owner")));
         if (owner.isPresent()) {
             MountainEncounters.mark(player, owner.get());
+            StorySkins.dress(owner.get(), "cart_owner");
             var bill = new ItemStack(Items.PAPER);
             bill.set(DataComponents.CUSTOM_DATA, crate(won).get(DataComponents.CUSTOM_DATA));
             bill.set(DataComponents.CUSTOM_NAME, Component.translatable(key("bill")));

@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import com.mojang.serialization.Codec;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
@@ -16,8 +17,47 @@ import net.minecraft.world.entity.Mob;
 public final class StorySkins {
     public static final String NAMESPACE = "meridian_story";
     /** 渡口旧案第一批八人；人物 ID 和 WuxiaRules.Contact 的键一致。 */
-    public static final List<String> CHARACTERS = List.of("he_dengcao", "ye_tingjiang", "guan_bosheng",
+    public static final List<String> FERRY_CASE = List.of("he_dengcao", "ye_tingjiang", "guan_bosheng",
             "jiang_zhaoyan", "fei_tingchao", "pu_shouyan", "ferry_clerk", "baiwei_master");
+    /** 第二批以后：有名有姓、有台词的剧情演员，人物志里各有条目，各一张，不走群演池。 */
+    public static final List<String> CAST = List.of("road_footman", "blind_seer", "escort_guard", "escort_chief",
+            "bandit_chief", "bandit", "temple_cultist", "fallen_cultivator", "frantic_cultivator", "herb_gatherer",
+            "cave_elder", "inn_keeper", "avenger_youth", "friend_zhou", "young_escort",
+            // 劫镖同一场：四个镖师、六个喽啰每人一张（脸、头巾帽、衣色各不相同）
+            "escort_guard_2", "escort_guard_3", "escort_guard_4", "bandit_2", "bandit_3", "bandit_4", "bandit_5",
+            "bandit_6",
+            // 子夜鬼市、药崖、事件 2/3/5、传功、劫镖失主、荒路客栈
+            "ghost_herbwife", "ghost_bookseller", "ghost_oddsman", "seal_receiver", "book_hawker", "herb_buyer",
+            "frantic_disciple", "village_disciple", "cart_owner", "inn_traveler", "inn_guest",
+            // 村外擂七个角色
+            "ring_patron", "ring_house", "ring_bettor", "ring_white", "ring_second", "ring_third", "ring_master");
+    /** 城镇商人三位掌柜（商人附属的店铺人物穿：{@code StorySkins.dress(mob, "apothecary_keeper")}）。 */
+    public static final List<String> TOWN_MERCHANTS = List.of("apothecary_keeper", "smith_keeper", "bookshop_master");
+    /** 群演池：给没有人物条目的无名路人。每张带性别和年纪，{@link #dressPasserby} 按调用方要的身份挑。 */
+    public static final List<String> POOL = List.of("traveling_merchant", "fisherman", "woodcutter", "scholar",
+            "wandering_taoist", "street_performer", "blacksmith", "village_woman", "market_aunt", "old_woman",
+            "old_farmer", "hunter", "ferryman", "tea_seller");
+    /** 池里每张的 {性别, 年纪}：男/女，少/壮/老。 */
+    private static final java.util.Map<String, String[]> POOL_TAGS = java.util.Map.ofEntries(
+            java.util.Map.entry("traveling_merchant", new String[]{"男", "壮"}),
+            java.util.Map.entry("fisherman", new String[]{"男", "老"}),
+            java.util.Map.entry("woodcutter", new String[]{"男", "壮"}),
+            java.util.Map.entry("scholar", new String[]{"男", "少"}),
+            java.util.Map.entry("wandering_taoist", new String[]{"男", "壮"}),
+            java.util.Map.entry("street_performer", new String[]{"女", "少"}),
+            java.util.Map.entry("blacksmith", new String[]{"男", "壮"}),
+            java.util.Map.entry("village_woman", new String[]{"女", "壮"}),
+            java.util.Map.entry("market_aunt", new String[]{"女", "壮"}),
+            java.util.Map.entry("old_woman", new String[]{"女", "老"}),
+            java.util.Map.entry("old_farmer", new String[]{"男", "老"}),
+            java.util.Map.entry("hunter", new String[]{"男", "壮"}),
+            java.util.Map.entry("ferryman", new String[]{"男", "壮"}),
+            java.util.Map.entry("tea_seller", new String[]{"男", "老"}));
+    public static final List<String> CHARACTERS = concat(FERRY_CASE, CAST, TOWN_MERCHANTS, POOL);
+    /** 别的附属登记的皮肤：人物 ID → 贴图；服务端和客户端两边都要在模组初始化时登记（见 {@link #register}）。 */
+    private static final java.util.Map<String, Identifier> REGISTERED = new java.util.concurrent.ConcurrentHashMap<>();
+    /** 挑群演皮肤时看这么远之内别人穿的什么，同一处不撞脸。 */
+    static final double CROWD_RADIUS = 24;
     public static final AttachmentType<String> SKIN = AttachmentRegistry.create(
             Identifier.fromNamespaceAndPath(NAMESPACE, "skin"), builder -> builder.persistent(Codec.STRING)
                     .syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all()));
@@ -33,9 +73,32 @@ public final class StorySkins {
         }
     }
 
+    /**
+     * 公共入口：别的附属登记自己的人物皮肤。{@code id} 建议带自己的命名空间前缀（如 {@code "merchants:grocer"}），
+     * {@code texture} 是 64×64 宽臂玩家皮肤（含外层）。登记后用 {@link #dress} 穿，存档和客户端同步和 Story 自带的一样。
+     * 两边（服务端和客户端）都要在初始化时登记同一个 ID；同一 ID 重复登记同一张贴图无妨，换成别的贴图或撞上 Story 自带的 ID 会抛错。
+     */
+    public static void register(String id, Identifier texture) {
+        if (id == null || id.isBlank() || texture == null) {
+            throw new IllegalArgumentException("皮肤 ID 和贴图都要给");
+        }
+        if (CHARACTERS.contains(id)) {
+            throw new IllegalArgumentException("和 Story 自带人物重名: " + id);
+        }
+        var before = REGISTERED.putIfAbsent(id, texture);
+        if (before != null && !before.equals(texture)) {
+            throw new IllegalArgumentException("人物 " + id + " 已登记别的贴图: " + before);
+        }
+    }
+
+    /** 这个人物 ID 有没有皮肤（自带的或别的附属登记的）。 */
+    public static boolean known(String id) {
+        return CHARACTERS.contains(id) || REGISTERED.containsKey(id);
+    }
+
     /** 给剧情人物穿上专属皮肤；同一张已经穿着就不再写，免得每次都触发同步。 */
     public static void dress(Mob mob, String character) {
-        if (!CHARACTERS.contains(character)) {
+        if (!known(character)) {
             throw new IllegalArgumentException("没有这个人物的皮肤: " + character);
         }
         if (!character.equals(mob.getAttached(SKIN))) {
@@ -43,7 +106,74 @@ public final class StorySkins {
         }
     }
 
+    /** 池里这张的性别（男/女）。 */
+    public static String sexOf(String skin) {
+        return POOL_TAGS.get(skin)[0];
+    }
+
+    /** 池里这张的年纪（少/壮/老）。 */
+    public static String ageOf(String skin) {
+        return POOL_TAGS.get(skin)[1];
+    }
+
+    /** 无名路人，不限身份：见 {@link #dressPasserby(Mob, String, String)}。 */
+    public static String dressPasserby(Mob mob) {
+        return dressPasserby(mob, null, null);
+    }
+
+    /**
+     * 无名路人（人物志里没有条目的人）：已经穿着就不动（同一个人一直是同一张，存档里也记着）；没穿就从 {@link #POOL}
+     * 里按身份挑：{@code sex} 是 男/女、{@code age} 是 少/壮/老，给 null 就不限。起点按实体 UUID 在符合身份的几张里定，
+     * 依次往后找第一张附近 {@link #CROWD_RADIUS} 格内没人穿的；符合的都有人穿了，就用起点那张。
+     */
+    public static String dressPasserby(Mob mob, String sex, String age) {
+        String worn = mob.getAttached(SKIN);
+        if (worn != null) {
+            return worn;
+        }
+        var nearby = mob.level().getEntitiesOfClass(Mob.class, mob.getBoundingBox().inflate(CROWD_RADIUS),
+                other -> other != mob && other.hasAttached(SKIN));
+        var taken = nearby.stream().map(other -> other.getAttached(SKIN)).toList();
+        String pick = passerby(mob.getUUID(), taken, sex, age);
+        mob.setAttached(SKIN, pick);
+        return pick;
+    }
+
+    /** 群演挑哪张：只由 UUID、身份和附近已穿的决定，测试直接调。 */
+    static String passerby(java.util.UUID id, java.util.Collection<String> taken) {
+        return passerby(id, taken, null, null);
+    }
+
+    static String passerby(java.util.UUID id, java.util.Collection<String> taken, String sex, String age) {
+        var fits = POOL.stream().filter(skin -> (sex == null || sexOf(skin).equals(sex))
+                && (age == null || ageOf(skin).equals(age))).toList();
+        if (fits.isEmpty()) {
+            throw new IllegalArgumentException("池里没有这个身份的人: " + sex + age);
+        }
+        int start = Math.floorMod(id.getLeastSignificantBits() ^ id.getMostSignificantBits(), fits.size());
+        for (int i = 0; i < fits.size(); i++) {
+            String skin = fits.get((start + i) % fits.size());
+            if (!taken.contains(skin)) {
+                return skin;
+            }
+        }
+        return fits.get(start);
+    }
+
+    @SafeVarargs
+    private static List<String> concat(List<String>... lists) {
+        var all = new ArrayList<String>();
+        for (var list : lists) {
+            all.addAll(list);
+        }
+        return List.copyOf(all);
+    }
+
     public static Identifier texture(String character) {
+        var registered = REGISTERED.get(character);
+        if (registered != null) {
+            return registered;
+        }
         return Identifier.fromNamespaceAndPath(NAMESPACE, "textures/entity/npc/" + character + ".png");
     }
 }

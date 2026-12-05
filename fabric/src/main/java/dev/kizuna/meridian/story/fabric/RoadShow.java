@@ -29,6 +29,11 @@ abstract class RoadShow {
     }
 
     abstract List<Role> cast();
+
+    /** 这个角色的专属皮肤；没有就当群演，从江湖常见人物里固定挑一张（同场不撞脸）。 */
+    java.util.Optional<String> skin(String role) {
+        return java.util.Optional.empty();
+    }
     abstract void offer(ServerPlayer player, RoadsideCase c);
     abstract boolean choose(ServerPlayer player, RoadsideCase c, int option);
     abstract void strike(ServerPlayer player, RoadsideCase c, Mob mob);
@@ -55,6 +60,8 @@ abstract class RoadShow {
                 return false;
             }
             stand(level, center, role, actor.get());
+            skin(role.name()).ifPresentOrElse(skin -> StorySkins.dress(actor.get(), skin),
+                    () -> StorySkins.dressPasserby(actor.get()));
             scene.putCast(role.name(), visit.toString());
             MountainEncounters.mark(player, actor.get());
         }
