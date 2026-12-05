@@ -254,7 +254,9 @@
 
 ## 人物页
 
-新版界面的「检视 · 体表」窗口里，人形下方的脚注接着几行江湖：品德带正负号、段名和一条正中有刻度的短标尺，取向与资质，再列最近三笔缘由。还没选取向的人只显示一行提示。这几行由剧情登记的 `meridian_ui_surface_notes` 入口提供，读的是服务端发给本人的身体快照，不另发数据包。旧版界面不显示。
+背包左侧的入口列里有一个「江湖」入口，打开「江湖」小窗：品德带正负号、段名和一条正中有刻度的短标尺，取向与资质，再列最近三笔缘由。还没选取向的人只显示一行提示。这个入口不挂在修炼的解锁上，没读过修炼卷的普通出身一进世界就能打开；新版、旧版界面都有。小窗读的是服务端发给本人的身体快照，不另发数据包。收成一行的小窗摘要写品德那一行，没选取向时写「还没选路」。
+
+小窗按「段」拼：每段是一组行加一句摘要，由 `JianghuSections.register(顺序, 段)` 登记，按顺序自上而下排，段与段之间画一条细线。品德这一段的顺序是 50；别的剧情内容（例如出身目标）要进这个小窗，就登记自己的一段，不另开入口。
 
 ## 存档
 
@@ -281,4 +283,4 @@
 - 席次存档每人一份，各约各的：一人坐上第三席不改另一人的榜，另一人照样从第五席约起，也约不到前一人坐着的那一席。老档只有 `seat` 和 `matches`：读出时按已有战绩折算，从第五席往上到当前席次逐席补记，日子取那位高手名下记着的胜场，查不到记 −1，都标成折算；下一次写档时一并落档。折算可以重复调用，结果不变。
 - 五席的名录在 `WuxiaRules.Master`：人物键、席次、坐镇的据点键、是否已有人应约。五席都已有人到场应约。
 
-规则在 `server` 的 `WuxiaRules`，只算消息不碰世界。村钟、交谈和选项在 `fabric` 的 `WuxiaRoad`，三人与擂台在 `WuxiaVillage`，擂上判定在 `WuxiaBout`，旧案分值表在 `WuxiaDeeds`，人物页几行在 `client` 的 `StorySheet`。清江渡的选址、铺设和锚点在 `QingjiangFerry`，她去清江渡、现身和回钟边在 `WuxiaFerryVisits`，石阶上的第四席在 `WuxiaFerryBout`，抄件在 `WuxiaCopy`，事件 8 的提及在 `FathersDebt`。据点高手共用的场地、到场、交谈、约战与收场在 `WuxiaSeat`，白苇馆关泊声的打法和认字在 `WuxiaHall`，石坪姜照砚的打法在 `WuxiaTerrace`（挥手包经 `PlayerSwingMixin` 转进来），河湾练武场费听潮的两场与组招在 `WuxiaRiver`，席次存档的折算在 `WuxiaRules.ladder`，读写入口 `WuxiaRecord` 读出时就先折算好。
+规则在 `server` 的 `WuxiaRules`，只算消息不碰世界。村钟、交谈和选项在 `fabric` 的 `WuxiaRoad`，三人与擂台在 `WuxiaVillage`，擂上判定在 `WuxiaBout`，旧案分值表在 `WuxiaDeeds`，「江湖」小窗在 `client` 的 `JianghuModule`（入口和窗口）、`JianghuPanel`（排版）、`JianghuSections`（分段登记）、`JianghuSheet`（品德这一段）。清江渡的选址、铺设和锚点在 `QingjiangFerry`，她去清江渡、现身和回钟边在 `WuxiaFerryVisits`，石阶上的第四席在 `WuxiaFerryBout`，抄件在 `WuxiaCopy`，事件 8 的提及在 `FathersDebt`。据点高手共用的场地、到场、交谈、约战与收场在 `WuxiaSeat`，白苇馆关泊声的打法和认字在 `WuxiaHall`，石坪姜照砚的打法在 `WuxiaTerrace`（挥手包经 `PlayerSwingMixin` 转进来），河湾练武场费听潮的两场与组招在 `WuxiaRiver`，席次存档的折算在 `WuxiaRules.ladder`，读写入口 `WuxiaRecord` 读出时就先折算好。

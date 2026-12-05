@@ -33,8 +33,8 @@
     "client": [
       "dev.kizuna.meridian.story.fabric.client.StoryClient"
     ],
-    "meridian_ui_surface_notes": [
-      "dev.kizuna.meridian.story.fabric.client.StorySheet"
+    "kizuna_inventory_ui": [
+      "dev.kizuna.meridian.story.fabric.client.JianghuModule"
     ]
   },
   "depends": {
@@ -58,6 +58,8 @@
     "meridian_door_breaker": "*",
     "meridian_wayfarer": "*",
     "kizuna_players_animation": "*",
-    "kizuna_players_animation_mobs": "*"
+    "kizuna_players_animation_mobs": "*",
+    "kizuna_inventory_ui": "*",
+    "meridian_ui": "*"
   }
 }

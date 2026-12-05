@@ -45,8 +45,11 @@ dependencies {
             kizunaWorkspace.artifact('vanilla-damage', 'server', false))
     // 陈恪的玩家骨架经 PA 的字节入口登记，只编译它的公开入口与实体动画协议。
     compileOnly files(kizunaWorkspace.artifact('players-animation', '', false))
-    // 新版体表窗的江湖几行走 Meridian UI 的脚注入口；只在客户端由界面读取，不进服务端依赖。
+    // 「江湖」窗读 Meridian UI 收着的本人身体快照；只在客户端读取，不进服务端依赖。
     compileOnly files(kizunaWorkspace.artifact('ui', 'client', false))
+    // E 背包里的「江湖」窗走界面框架的模块入口。
+    compileOnly files(kizunaWorkspace.artifact('inventory-ui', '', false))
+    compileOnly libs.owo
     testImplementation libs.junit4
 }
 
@@ -229,7 +232,7 @@ afterEvaluate {
             options.get().asFile.text = 'version:4903\nlang:zh_cn\nonboardAccessibility:false\n'
             if (providers.gradleProperty('storyScene').getOrElse('') in
                     ['seller', 'stalls', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest',
-                     'grave-terrain', 'wuxia', 'road_inn', 'wuxia_sheet', 'wuxia_ferry', 'wuxia_hall', 'wuxia_terrace',
+                     'grave-terrain', 'wuxia', 'road_inn', 'jianghu_window', 'wuxia_ferry', 'wuxia_hall', 'wuxia_terrace',
                      'wuxia_river', 'fresh-ground']) {
                 options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
             }
