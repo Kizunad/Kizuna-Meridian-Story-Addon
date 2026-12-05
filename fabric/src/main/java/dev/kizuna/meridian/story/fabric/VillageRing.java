@@ -27,7 +27,7 @@ import net.minecraft.world.phys.AABB;
 final class VillageRing extends RoadShow implements LethalHitVeto {
     static final String KIND = "village_ring";
     private static final String STONE = "stone.";
-    private static final Set<String> STONE_LINES = Set.of("opening", "won", "left", "exposed");
+    private static final Set<String> STONE_LINES = Set.of("opening", "won", "left", "exposed", "scroll");
     static final String ENFORCERS = "meridian_story:ring_enforcers";
     static final int ENTER = 1;
     static final int BET = 2;
@@ -283,7 +283,25 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
                     .setRenowned(witnessed)
                     .setPayment("award")
                     .build();
-            end(player, awarded, "won");
+            if (end(player, awarded, "won")) {
+                prize(player, awarded);
+            }
+        }
+    }
+
+    /**
+     * 连守三场：收场落档以后，发赏人随赏银再给一卷（发赏的是他，庄家不给）。池还空着就不给；收场只成一次，读档不再给。
+     */
+    private static void prize(ServerPlayer player, RoadsideCase c) {
+        var patron = actor(player, c, "patron");
+        var scroll = StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.RING_PRIZE),
+                StoryScrolls.seed(c.getActor(), StoryScrolls.RING_PRIZE));
+        if (patron.isPresent() && scroll.isPresent()) {
+            // 木台从台板下抽出来拍在银袋上，石台从臂弯的包袱里拣出来塞过去：两段剪辑。
+            boolean stone = line(player.level(), c, "scroll").startsWith(STONE);
+            StoryScrolls.hand(patron.get(), player, new ItemStack(scroll.get()),
+                    stone ? "ring_patron_stone_scroll" : "ring_patron_scroll");
+            MountainEncounters.narrate(player, c, "scroll");
         }
     }
 

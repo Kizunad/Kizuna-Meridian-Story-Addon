@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class MarketRoadGameTest {
     private static final int LIMIT = 400;
+    private static final int SETTLE = 20;
     private static final int ESCAPE_CHUNK_RADIUS = 1;
     private static final int SPACING = 384;
     private static final int FAKE = 30;
@@ -141,7 +142,11 @@ public final class MarketRoadGameTest {
                 && !f.current().getKilledByOwner(), "活着倒地却按杀人结算"));
         sequence.thenWaitUntil(() -> test.assertTrue(f.scene.road().getLastEnding().equals("spared"), "等收手赔礼"));
         sequence.thenExecute(() -> {
-            test.assertTrue(!f.scene.road().getLastCaseOrThrow(FranticCultivator.KIND).getKilledByOwner(), "收手算成致死");
+            var spared = f.scene.road().getLastCaseOrThrow(FranticCultivator.KIND);
+            test.assertTrue(!spared.getKilledByOwner(), "收手算成致死");
+            test.assertTrue(StoryScrollChecks.count(f.owner.player(), StoryScrolls.FRANTIC_DISCIPLE) == 1
+                    && spared.getGiftItem().equals(BuiltInRegistries.ITEM.getKey(f.scroll()).toString()),
+                    "赔礼时取出来的不是怀里那一卷");
             f.owner.close();
         }).thenSucceed();
     }
@@ -172,16 +177,37 @@ public final class MarketRoadGameTest {
         }).thenSucceed();
     }
 
+    /**
+     * 喂药劝住：同门从师兄怀里取出那一卷递给你（师兄入场就带着）；再点一次、重登以后都不再给。
+     */
     @GameTest(maxTicks = LIMIT)
     public void pasteCalmsOnlyAfterHealingDoseIsInstalled(GameTestHelper test) {
         var f = new Fixture(test, FranticCultivator.KIND, FAKE, 6);
+        var back = new StoryPlayer[1];
+        var id = f.owner.player().getUUID();
         f.open().thenExecute(() -> {
-            f.owner.choose(f.owner.offers().getLast());
+            var patient = f.actor();
+            test.assertTrue(f.carries(patient), "走火入魔的修士入场没带卷");
+            var offer = f.owner.offers().getLast();
+            f.owner.choose(offer);
             var c = f.scene.road().getLastCaseOrThrow(FranticCultivator.KIND);
             test.assertTrue(c.getHealed() && !c.getDose().isEmpty() && f.scene.road().getLastEnding().equals("calmed"),
                     "同门没有喂下真实苦黄膏");
+            var player = f.owner.player();
+            test.assertTrue(StoryScrollChecks.count(player, StoryScrolls.FRANTIC_DISCIPLE) == 1 && !f.carries(patient),
+                    "同门没把师兄怀里那一卷递过来");
+            test.assertTrue(f.owner.heard(FranticCultivator.KEY + "scroll"), "同门给卷没有旁白");
+            f.owner.choose(offer);
+            test.assertTrue(StoryScrollChecks.count(player, StoryScrolls.FRANTIC_DISCIPLE) == 1, "再点喂药又给了卷");
             f.owner.close();
-        }).thenSucceed();
+        }).thenExecuteAfter(SETTLE, () -> back[0] = StoryPlayer.join(test, id))
+                .thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(back[0].player()).isPresent(), "等重登"))
+                .thenExecute(() -> {
+                    try (var again = back[0]) {
+                        test.assertTrue(StoryScrollChecks.count(again.player(), StoryScrolls.FRANTIC_DISCIPLE) == 1,
+                                "重登以后卷数不对");
+                    }
+                }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -191,6 +217,8 @@ public final class MarketRoadGameTest {
             var offer = f.owner.offers().getLast();
             f.owner.choose(offer);
             test.assertTrue(f.current().getBrokeFree() && f.current().getHealed(), "坏签未复发");
+            test.assertTrue(StoryScrollChecks.count(f.owner.player(), StoryScrolls.FRANTIC_DISCIPLE) == 0
+                    && f.carries(f.actor()), "没劝住也给了卷");
             f.owner.choose(offer);
             var resident = VillageEncounters.actor(f.owner.player(), f.current().getResident()).orElseThrow();
             var hit = new VanillaDamageFabric.DirectDamage(resident, resident.damageSources().mobAttack(f.actor()),
@@ -377,6 +405,19 @@ public final class MarketRoadGameTest {
 
         Mob actor() {
             return VillageEncounters.actor(owner.player(), current().getActor()).orElseThrow();
+        }
+
+        /** 他随身背囊里还有没有那一卷。 */
+        boolean carries(Mob mob) {
+            var pool = StoryScrolls.pool(StoryScrolls.FRANTIC_DISCIPLE);
+            return MobInventories.open(mob).snapshot().stream().anyMatch(stack -> stack.is(pool));
+        }
+
+        /** 本场按场次挑定的那一卷。 */
+        net.minecraft.world.item.Item scroll() {
+            var c = scene.road().getLastCaseOrDefault(kind, current());
+            return StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.FRANTIC_DISCIPLE),
+                    StoryScrolls.seed(c.getActor(), StoryScrolls.FRANTIC_DISCIPLE)).orElseThrow();
         }
 
         void strike() {

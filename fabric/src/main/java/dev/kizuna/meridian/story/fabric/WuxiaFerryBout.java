@@ -341,6 +341,7 @@ final class WuxiaFerryBout implements LethalHitVeto {
             speak(witness, player, "ferry.bout." + outcome.key);
             if (outcome == Outcome.WON) {
                 speak(witness, player, learned ? "ferry.account" : "ferry.account.again");
+                WuxiaGifts.bestow(records, player, witness, WuxiaRules.Master.YE_TINGJIANG);
                 boolean compared = learned && WuxiaFerryVisits.compare(records, player);
                 // 坐上第四席：她指明第三席关泊声在白苇馆、从石阶这里往哪走多远（院子在这时定下：布局里的白苇馆，
                 // 老世界退到她那口村钟西边）。旧案还没齐又没提醒翻抄件的，再指回她那份抄件。

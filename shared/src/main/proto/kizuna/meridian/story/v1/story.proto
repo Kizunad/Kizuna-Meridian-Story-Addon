@@ -43,6 +43,8 @@ message WuxiaJourney {
   WuxiaFerry ferry = 11;
   // 江湖榜个人席次存档：从第五席往上逐席记下哪天胜了谁坐上的；seat 是它的当前席次。
   WuxiaLadder ladder = 12;
+  // 榜上高手胜后赠卷已经给过的人物键（guan_bosheng、jiang_zhaoyan、ye_tingjiang）；每人一辈子只给一次，老档补给也查这里。
+  repeated string gifts = 13;
 }
 
 // 每人一份江湖榜：只能约紧邻的上一席，胜了才往上记一席。

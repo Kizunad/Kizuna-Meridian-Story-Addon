@@ -37,7 +37,15 @@ public record StoryLine(String origin, String first, Start start, Map<String, Ch
 
     public enum Delivery { OWNER, LEADER_FALL, SEARCH }
 
-    public record Actions(String letter, Delivery delivery, String speech, int goodwill) { }
+    /**
+     * 分支收场时要做的事。scroll 是功法卷池（物品标签 ID），空串不给；scrollLine 是落卷那一刻的旁白键，可空。
+     */
+    public record Actions(String letter, Delivery delivery, String speech, int goodwill, String scroll,
+                          String scrollLine) {
+        public Actions(String letter, Delivery delivery, String speech, int goodwill) {
+            this(letter, delivery, speech, goodwill, "", "");
+        }
+    }
 
     public record Branch(String next, String finish, String outcome, Actions actions, String confirmation) {
         public Branch(String next, String finish, String outcome, Actions actions) {

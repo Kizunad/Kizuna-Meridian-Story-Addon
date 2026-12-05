@@ -65,6 +65,10 @@ final class EscortCart extends RoadShow {
             .filter(name -> name.equals("patron") || title(name).equals("guard")).toList();
     private static final List<String> RAIDERS = CAST.stream().map(Role::name)
             .filter(name -> name.equals("chief") || title(name).equals("bandit")).toList();
+    private static final List<String> GUARD_ROLES = CAST.stream().map(Role::name)
+            .filter(name -> title(name).equals("guard")).toList();
+    /** orch 12-04 暂定：护车胜后镖师还站着这么多人，镖师才另给一卷。 */
+    static final int GUARDS_STANDING = 3;
 
     @Override
     java.util.Optional<String> skin(String role) {
@@ -166,6 +170,18 @@ final class EscortCart extends RoadShow {
         if (player.level().getBlockEntity(at(player.level(), site(c), RoadVenue.CRATE)) instanceof Container box) {
             box.setItem(0, crate(c));
             box.setChanged();
+        }
+        armChief(player, c);
+    }
+
+    /** 山贼头目入场就会一卷、身上带着这一卷：打你时用得上，死了（谁打死的都算）随身掉。每场只开一次。 */
+    private static void armChief(ServerPlayer player, RoadsideCase c) {
+        var chief = actor(player, c, "chief");
+        var scroll = StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.ESCORT_CHIEF),
+                StoryScrolls.seed(c.getActor(), StoryScrolls.ESCORT_CHIEF));
+        if (chief.isPresent() && scroll.isPresent()) {
+            StoryScrolls.teach(chief.get(), scroll.get());
+            StoryScrolls.arm(chief.get(), new ItemStack(scroll.get()));
         }
     }
 
@@ -325,7 +341,11 @@ final class EscortCart extends RoadShow {
                         .setEscortFavor(true /* escortFavor */)
                         .setPayment("award")
                         .build();
-                end(player, paid, "paid");
+                // 守住的镖师名单要在收场以前点：收场以后他们就撤了。
+                var guards = standing(player, won, GUARD_ROLES);
+                if (end(player, paid, "paid")) {
+                    thank(player, paid, guards);
+                }
             } else if (present) {
                 // 行囊没有收款空间时，赏银仍在本案钱匣。
                 return;
@@ -357,6 +377,30 @@ final class EscortCart extends RoadShow {
             } else {
                 HumanoidVisitors.depart(player.level(), visit);
             }
+        }
+    }
+
+    /**
+     * 收场已经落档以后再给卷，读档重进不会再走到这里。镖头随赏银递一卷；镖师还站着 {@link #GUARDS_STANDING} 人以上
+     * （玩家护住了人），离你最近的那个镖师另给一卷。池还空着就不给。
+     */
+    private static void thank(ServerPlayer player, RoadsideCase c, List<Mob> guards) {
+        var patron = actor(player, c, "patron");
+        var gift = StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.ESCORT_PATRON),
+                StoryScrolls.seed(c.getActor(), StoryScrolls.ESCORT_PATRON));
+        if (patron.isPresent() && gift.isPresent()) {
+            StoryScrolls.hand(patron.get(), player, new ItemStack(gift.get()), "escort_patron_scroll");
+            MountainEncounters.narrate(player, c, "scroll.patron");
+        }
+        if (guards.size() < GUARDS_STANDING) {
+            return;
+        }
+        var nearest = guards.stream().min(Comparator.comparingDouble(mob -> mob.distanceToSqr(player))).orElseThrow();
+        var share = StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.ESCORT_GUARD),
+                StoryScrolls.seed(c.getActor(), StoryScrolls.ESCORT_GUARD));
+        if (share.isPresent()) {
+            StoryScrolls.hand(nearest, player, new ItemStack(share.get()), "escort_guard_scroll");
+            MountainEncounters.narrate(player, c, "scroll.guard");
         }
     }
 

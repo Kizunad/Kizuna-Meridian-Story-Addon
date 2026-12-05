@@ -26,6 +26,7 @@ public final class VenueGameTest {
     private static final int TIMEOUT = 600;
     private static final int THREE = 3;
     private static final double LETHAL = 10000;
+    private static final int SETTLE = 20;
 
     private record Run(GameTestHelper test, VenueScene scene, RoadsideCase c, StoryPlayer owner) {
         void expect(boolean ok, String message) {
@@ -97,6 +98,122 @@ public final class VenueGameTest {
             }
         }
         test.succeed();
+    }
+
+    /** 和 run 一样开场、查完；再下线、隔一会儿重登，用重登后的本人再查一遍。 */
+    private static void relogged(GameTestHelper test, int lane, int roll, String kind, Consumer<Run> check,
+                                 Consumer<Run> recheck) {
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var id = owner.player().getUUID();
+        var first = new Run[1];
+        var back = new StoryPlayer[1];
+        PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
+                test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待身体"))
+                .thenExecute(() -> owner.player().setGameMode(GameType.SURVIVAL))
+                .thenIdle(LoneStarRoad.SECOND).thenExecute(() -> {
+                    var scene = new VenueScene(owner.player(), VENUES.east(lane * SPACING), roll);
+                    first[0] = new Run(test, scene, scene.open(kind), owner);
+                    check.accept(first[0]);
+                    owner.close();
+                }).thenExecuteAfter(SETTLE, () -> back[0] = StoryPlayer.join(test, id))
+                .thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(back[0].player()).isPresent(),
+                        "等重登"))
+                .thenExecute(() -> {
+                    try (var again = back[0]) {
+                        again.player().setGameMode(GameType.SURVIVAL);
+                        var scene = VenueScene.resumed(again.player(), first[0].scene.center);
+                        recheck.accept(new Run(test, scene, first[0].c, again));
+                    }
+                }).thenSucceed();
+    }
+
+    private static int scrolls(Run r, String source) {
+        return StoryScrollChecks.count(r.scene.player, source);
+    }
+
+    /**
+     * 护车胜、四个镖师都还站着：镖头随赏银递一卷，离你最近的镖师另给一卷；山贼头目开场就带着他那一卷、身上也会。
+     * 拿旧快照再推一刻不再给，重登以后也不再给。
+     */
+    @GameTest(maxTicks = TIMEOUT)
+    public void escortVictoryHandsPatronAndGuardScrollsOnce(GameTestHelper test) {
+        relogged(test, 15, VenueScene.GOOD, EscortCart.KIND, r -> {
+            var s = r.scene;
+            var chief = s.role(r.c, "chief");
+            var chiefPool = StoryScrolls.pool(StoryScrolls.ESCORT_CHIEF);
+            var carried = MobInventories.open(chief).snapshot().stream().filter(stack -> stack.is(chiefPool))
+                    .findFirst();
+            r.expect(carried.isPresent(), "山贼头目入场没带卷");
+            // 会不会这一卷看境界：测试池里的卷要真炁，头目是游炁，学不了只记日志，卷照样随身、死了照样掉。
+            s.strike(r.c, "bandit");
+            var fighting = s.current();
+            r.expect(scrolls(r, StoryScrolls.ESCORT_PATRON) == 0 && scrolls(r, StoryScrolls.ESCORT_GUARD) == 0,
+                    "还没打完就给了卷");
+            s.retreat(r.c, "chief", "bandit");
+            r.expect(s.history(r.c).getEnding().equals("paid"), "护车胜了没收场");
+            r.expect(scrolls(r, StoryScrolls.ESCORT_PATRON) == 1, "镖头没随赏银给卷");
+            r.expect(scrolls(r, StoryScrolls.ESCORT_GUARD) == 1, "镖师都站着却没给卷");
+            r.expect(r.owner.heard("story.meridian_story.escort_cart.scroll.patron")
+                    && r.owner.heard("story.meridian_story.escort_cart.scroll.guard"), "给卷那一下没有旁白");
+            s.events.tick(s.player, s.view(), fighting);
+            r.expect(scrolls(r, StoryScrolls.ESCORT_PATRON) == 1 && scrolls(r, StoryScrolls.ESCORT_GUARD) == 1,
+                    "旧快照再推一刻又给了卷");
+        }, r -> {
+            r.expect(r.scene.history(r.c).getEnding().equals("paid") && !r.scene.road().hasCurrent(),
+                    "重登后护车收场没存住");
+            r.expect(scrolls(r, StoryScrolls.ESCORT_PATRON) == 1 && scrolls(r, StoryScrolls.ESCORT_GUARD) == 1,
+                    "重登以后卷数不对");
+        });
+    }
+
+    /** 护车胜了，可镖师只剩两个还站着：镖头照给，镖师那一卷不给。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void guardScrollNeedsThreeGuardsStanding(GameTestHelper test) {
+        run(test, 16, VenueScene.GOOD, EscortCart.KIND, r -> {
+            var s = r.scene;
+            var away = s.center.west(MountainEncounters.AWAY);
+            s.role(r.c, "guard_3").snapTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(away));
+            s.role(r.c, "guard_4").snapTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(away.north()));
+            s.strike(r.c, "bandit");
+            s.retreat(r.c, "chief", "bandit");
+            r.expect(s.history(r.c).getEnding().equals("paid"), "护车胜了没收场");
+            r.expect(scrolls(r, StoryScrolls.ESCORT_PATRON) == 1, "镖头没随赏银给卷");
+            r.expect(scrolls(r, StoryScrolls.ESCORT_GUARD) == 0, "镖师只剩两个站着也给了卷");
+        });
+    }
+
+    /** 帮劫匪：镖车没护住，谁都不给卷。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void sidingWithBanditsGivesNoScroll(GameTestHelper test) {
+        run(test, 17, VenueScene.GOOD, EscortCart.KIND, r -> {
+            var s = r.scene;
+            s.strike(r.c, "guard");
+            s.retreat(r.c, "guard", "patron");
+            r.expect(scrolls(r, StoryScrolls.ESCORT_PATRON) == 0 && scrolls(r, StoryScrolls.ESCORT_GUARD) == 0,
+                    "帮劫匪也拿到了镖局的卷");
+        });
+    }
+
+    /**
+     * 村外擂连守三场：发赏人随赏银给一卷（庄家不给）；第三场以前、受伤下台都没有；旧快照再推、重登以后不再给。
+     */
+    @GameTest(maxTicks = TIMEOUT)
+    public void ringPrizeScrollFollowsThirdWinOnce(GameTestHelper test) {
+        relogged(test, 18, VenueScene.BAD, VillageRing.KIND, r -> {
+            r.enter();
+            var s = r.scene;
+            r.hit(s.role(r.c, "white"), s.player);
+            r.hit(s.role(r.c, "second"), s.player);
+            var twoDown = s.current();
+            r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 0, "没守满三场就给了卷");
+            r.hit(s.role(r.c, "master"), s.player);
+            r.expect(s.history(r.c).getEnding().equals("won"), "三胜没收场");
+            r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 1, "连守三场没给卷");
+            r.woodenLine("scroll");
+            s.events.tick(s.player, s.view(), twoDown.toBuilder()
+                    .addBouts("won/" + r.c.getCastOrThrow("master")).build());
+            r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 1, "旧快照再推一刻又给了卷");
+        }, r -> r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 1, "重登以后卷数不对"));
     }
 
     @GameTest(maxTicks = TIMEOUT)
@@ -193,6 +310,7 @@ public final class VenueGameTest {
             r.hit(r.scene.player, r.scene.role(r.c, "master"));
             var result = r.scene.history(r.c);
             r.expect(result.getWounded() && result.getEnding().equals("hurt"), "受伤败北未记回执");
+            r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 0, "受伤下台也给了卷");
         });
     }
 

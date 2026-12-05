@@ -8,6 +8,7 @@ import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
+import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fare;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
@@ -278,6 +279,7 @@ public final class WuxiaFerryGameTest {
         });
         sequence = driveToWater(v, toSteps(v, sequence)).thenExecute(() -> {
             v.expect(v.journey().getSeat() == WuxiaRules.FIFTH_SEAT, "还没出手就占了席");
+            v.expect(StoryScrollChecks.count(v.person.player(), StoryScrolls.YE_TINGJIANG) == 0, "没胜就给了卷");
             v.scene.strikeWitness();
         }).thenWaitUntil(() -> v.expect(v.journey().getSeat() == WuxiaRules.FOURTH_SEAT, "站定后打中她没占第四席"))
                 .thenExecute(() -> {
@@ -289,6 +291,9 @@ public final class WuxiaFerryGameTest {
                     v.expect(said(v.person, witness, Component.translatable(P + "ferry.bout.won"))
                             && said(v.person, witness, Component.translatable(P + "ferry.account")), "胜后没说亲历");
                     v.expect(replied(v.person, "leak.compare"), "没提醒拿抄件对一对");
+                    v.expect(StoryScrollChecks.count(v.person.player(), StoryScrolls.YE_TINGJIANG) == 1
+                            && said(v.person, witness, Component.translatable(P + "gift.ye_tingjiang.say")),
+                            "胜后她没给那一卷");
                     // 给方向：她说第三席在白苇馆、从石阶往哪走多远；白苇馆在这时定下（超平坦没有布局，退到她那口钟西边）。
                     var pointed = WuxiaHallGameTest.spoke(v, witness, "ferry.next_seat");
                     v.expect(pointed.isPresent(), "胜后她没指第三席在哪");
@@ -302,8 +307,8 @@ public final class WuxiaFerryGameTest {
         home(v, sequence).thenExecute(() -> {
             v.scene.talk(Contact.WITNESS);
             var offered = labels(v.latest());
-            v.expect(!offered.contains(P + "nails") && !offered.contains(P + "ferry_challenge"),
-                    "胜后还给认船钉或约战 " + offered);
+            v.expect(!offered.contains(P + "nails") && !offered.contains(P + "ferry_challenge")
+                    && !offered.contains(P + WuxiaGifts.ASK), "胜后还给认船钉、约战或讨教 " + offered);
             v.person.close();
         }).thenSucceed();
     }
@@ -449,6 +454,32 @@ public final class WuxiaFerryGameTest {
                             "同一件事推进了两次 " + v.journey().getFerry());
                     v.person.close();
                 }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void seatedOldSaveAsksYeForHerVolumeOnce(GameTestHelper test) {
+        // 老档：早已坐上第四席，却是赠卷以前胜的。钟边找她说话多一个「讨教」，点了她给一卷、记下；
+        // 没入榜的没有这一项；讨过以后不再给，重登以后也不再给。
+        var v = new Visit(test);
+        var sequence = arrive(v, 12).thenExecute(() -> {
+            v.meet(Path.SWORD);
+            v.scene.talk(Contact.WITNESS);
+            v.expect(!labels(v.latest()).contains(P + WuxiaGifts.ASK), "没胜过她也能讨教");
+            seat(v, WuxiaRules.FOURTH_SEAT);
+            v.scene.talk(Contact.WITNESS);
+            pick(v, WuxiaGifts.ASK);
+            v.expect(StoryScrollChecks.count(v.person.player(), StoryScrolls.YE_TINGJIANG) == 1
+                    && v.journey().getGiftsList().equals(List.of(Master.YE_TINGJIANG.key)), "讨教没给卷");
+            v.scene.talk(Contact.WITNESS);
+            v.expect(!labels(v.latest()).contains(P + WuxiaGifts.ASK), "讨过了还给讨教");
+            v.person.close();
+        });
+        v.rejoin(sequence).thenExecute(() -> {
+            v.expect(StoryScrollChecks.count(v.person.player(), StoryScrolls.YE_TINGJIANG) == 1, "重登以后卷数不对");
+            v.scene.talk(Contact.WITNESS);
+            v.expect(!labels(v.latest()).contains(P + WuxiaGifts.ASK), "重登以后又给讨教");
+            v.person.close();
+        }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)

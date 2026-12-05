@@ -420,7 +420,10 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         int seat = journey.getSeat();
         if (seat != WuxiaRules.UNRANKED && seat <= ground.master.seat) {
             speak(actor, player, part + ".seated");
-            var options = seatedOptions(player, journey);
+            var options = new java.util.ArrayList<>(seatedOptions(player, journey));
+            if (WuxiaGifts.owed(player, journey, ground.master)) {
+                options.add(WuxiaGifts.ASK);
+            }
             if (!options.isEmpty()) {
                 show(player, actor, options);
             }
@@ -493,6 +496,16 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         String option = offer.options().get(click.option());
         Component label = Component.translatable(WuxiaRoad.PREFIX + option);
+        if (option.equals(WuxiaGifts.ASK)) {
+            // 老档补给：服务端重核坐着这一席、还没拿过；先回显所选，再由他给卷。
+            var journey = records.read(player);
+            if (journey.isEmpty() || !WuxiaGifts.owed(player, journey.get(), ground.master)) {
+                return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+            }
+            var echoed = StoryChat.accepted(player, click, label, Component.empty());
+            WuxiaGifts.bestow(records, player, actor, ground.master);
+            return Optional.of(echoed);
+        }
         if (!option.equals(challenge())) {
             return seatedPick(player, actor, option)
                     .map(reply -> StoryChat.accepted(player, click, label, reply))
@@ -631,6 +644,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         speak(master.get(), player, part + ".bout." + outcome.key);
         if (outcome == Outcome.WON) {
+            WuxiaGifts.bestow(records, player, master.get(), ground.master);
             won(player, master.get());
         }
     }

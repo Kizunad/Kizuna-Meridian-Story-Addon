@@ -198,10 +198,31 @@ final class BequestPromise {
                 .build();
         if (save(player, c, c.toBuilder().setBequest(terms).build())) {
             bag.insert(player.getInventory().removeItem(slot, 1));
+            boolean bestowed = bestow(player, c, disciple.get());
             HumanoidVisitors.withdraw(disciple.get(), player.getUUID());
-            return Optional.of(LastRequest.text("delivered"));
+            var reply = LastRequest.text("delivered");
+            if (bestowed) {
+                var handed = Component.translatable(LastRequest.KEY + "scroll")
+                        .withStyle(net.minecraft.ChatFormatting.ITALIC);
+                reply = Component.empty().append(reply).append("\n").append(handed);
+            }
+            return Optional.of(reply);
         }
         return Optional.empty();
+    }
+
+    /**
+     * 守约送到：交佩已经落档，弟子代师父再给一卷（下卷）。池里有玩家已经整卷会了同书另一卷的，先给那部；
+     * 都不会就按本案挑。应下时已给过功力，辞了的手札也不动，只有这里给卷。
+     */
+    private static boolean bestow(ServerPlayer player, RoadsideCase c, Mob disciple) {
+        var scroll = StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.BEQUEST),
+                StoryScrolls.seed(c.getActor(), StoryScrolls.BEQUEST), StoryScrolls.started(player));
+        if (scroll.isEmpty()) {
+            return false;
+        }
+        StoryScrolls.hand(disciple, player, new ItemStack(scroll.get()), "bequest_disciple_scroll");
+        return true;
     }
 
     private Optional<Component> replace(ServerPlayer player, RoadsideCase c) {

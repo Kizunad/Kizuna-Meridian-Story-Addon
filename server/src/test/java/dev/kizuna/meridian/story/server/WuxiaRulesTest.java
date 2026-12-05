@@ -344,4 +344,19 @@ public final class WuxiaRulesTest {
         var climbed = WuxiaRules.finish(legacy, Master.GUAN_BOSHENG, Outcome.WON, TODAY);
         assertEquals("老档直接胜第三席时没先折算", java.util.List.of(5, 4, 3), seats(climbed));
     }
+
+    @Test
+    public void seatGiftIsOwedOnlyAfterBeatingHimAndOnlyOnce() {
+        var fourth = WuxiaJourney.newBuilder().setSeat(WuxiaRules.FOURTH_SEAT).build();
+        assertFalse("坐第四席就欠了第三席的卷", WuxiaRules.giftOwed(fourth, Master.GUAN_BOSHENG));
+        assertTrue("没胜过他也能记已给", WuxiaRules.gift(fourth, Master.GUAN_BOSHENG).isEmpty());
+        assertFalse("未入榜欠了第五席的卷", WuxiaRules.giftOwed(WuxiaJourney.getDefaultInstance(), Master.HE_DENGCAO));
+        var second = WuxiaJourney.newBuilder().setSeat(WuxiaRules.SECOND_SEAT).build();
+        assertTrue("坐上更高一席不欠他那一卷", WuxiaRules.giftOwed(second, Master.GUAN_BOSHENG));
+        var given = WuxiaRules.gift(second, Master.GUAN_BOSHENG).orElseThrow();
+        assertEquals(java.util.List.of(Master.GUAN_BOSHENG.key), given.getGiftsList());
+        assertFalse("给过了还欠着", WuxiaRules.giftOwed(given, Master.GUAN_BOSHENG));
+        assertTrue("给过了还能再记一次", WuxiaRules.gift(given, Master.GUAN_BOSHENG).isEmpty());
+        assertTrue("给了关泊声就不欠姜照砚", WuxiaRules.giftOwed(given, Master.JIANG_ZHAOYAN));
+    }
 }

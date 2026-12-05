@@ -215,6 +215,8 @@ public final class LineFormat {
         Delivery delivery = Delivery.LEADER_FALL;
         String letter = "";
         String speech = "";
+        String scroll = "";
+        String scrollLine = "";
         if (json.has("do")) {
             for (JsonElement element : json.getAsJsonArray("do")) {
                 JsonObject action = element.getAsJsonObject();
@@ -233,6 +235,15 @@ public final class LineFormat {
                         goodwill = integer(params, "amount");
                         require(goodwill > 0, "闲话数量须为正");
                     }
+                    case "scroll" -> {
+                        // 招敌胜了，头目倒下处落一卷（按场次从池里挑）；只认 leader_fall，一个分支一卷。
+                        require(scroll.isEmpty() && type.equals("raid_settled")
+                                && text(params, "at").equals("leader_fall"), "卷落点");
+                        scroll = resource(params, "tag");
+                        if (params.has("line")) {
+                            scrollLine = name(params, "line");
+                        }
+                    }
                     case "speech" -> {
                         require(speech.isEmpty() && text(params, "speaker").equals("recipient"), "说话者");
                         speech = name(params, "key");
@@ -241,7 +252,7 @@ public final class LineFormat {
                 }
             }
         }
-        return new Actions(letter, delivery, speech, goodwill);
+        return new Actions(letter, delivery, speech, goodwill, scroll, scrollLine);
     }
 
     private static void validatePaths(String first, Map<String, Chapter> chapters) {

@@ -349,6 +349,9 @@ final class WuxiaRoad {
         }
         if (contact == Contact.WITNESS) {
             options.addAll(ferryOptions(player, journey));
+            if (WuxiaGifts.owed(player, journey, WuxiaRules.Master.YE_TINGJIANG)) {
+                options.add(WuxiaGifts.ASK);
+            }
         }
         if (!options.isEmpty()) {
             show(player, new Offer(nonce(), Page.TALK, seat.village(), contact, null, options, expiry(player)));
@@ -585,6 +588,17 @@ final class WuxiaRoad {
             }
             case RECLAIM -> {
                 return reclaim(player, actor, selection, label);
+            }
+            case WuxiaGifts.ASK -> {
+                // 老档补给：早已坐上第四席、她那一卷还没拿过。先回显所选，再由她给卷。
+                var journey = records.read(player);
+                if (journey.isEmpty()
+                        || !WuxiaGifts.owed(player, journey.get(), WuxiaRules.Master.YE_TINGJIANG)) {
+                    return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+                }
+                var echoed = StoryChat.accepted(player, selection, label, Component.empty());
+                WuxiaGifts.bestow(records, player, actor, WuxiaRules.Master.YE_TINGJIANG);
+                return Optional.of(echoed);
             }
             default -> {
                 return settleFare(player, picked, selection, label);

@@ -13,7 +13,14 @@ import dev.kizuna.meridian.story.server.StoryProgress;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 
 final class StoryRaids {
     private static final String PREFIX = "meridian_story|";
@@ -123,6 +130,9 @@ final class StoryRaids {
             var letter = new StoryLetters(player.getStringUUID(), wait.line(), branch.actions().letter(), source);
             letter.drop(player);
         }
+        if (!branch.actions().scroll().isEmpty()) {
+            dropScroll(player, wait, receipt, branch.actions());
+        }
         CrisisEncounters.acknowledge(player, wait.key(), receipt);
     }
 
@@ -150,6 +160,32 @@ final class StoryRaids {
             }
         }
         return progress.toBuilder().putLines(wait.line(), next.build()).build();
+    }
+
+    /**
+     * 头目倒下处落一卷：章节推进已经落档，同一张回执不会再走到这里。只有本人拣得起；那一块没载入就直接放进本人背包。
+     * 池还空着（那部书还没出）就不落。
+     */
+    private static void dropScroll(ServerPlayer player, Wait wait, RaidReceipt receipt, StoryLine.Actions actions) {
+        var pool = TagKey.create(Registries.ITEM, Identifier.parse(actions.scroll()));
+        var scroll = StoryScrolls.pick(pool, StoryScrolls.seed(player.getStringUUID() + "/" + wait.line() + "#"
+                + receipt.getEncounter(), actions.scroll()));
+        if (scroll.isEmpty()) {
+            return;
+        }
+        var stack = new ItemStack(scroll.get());
+        var fall = receipt.getFall();
+        var dimension = ResourceKey.create(Registries.DIMENSION, Identifier.parse(fall.getDimension()));
+        var level = player.level().getServer().getLevel(dimension);
+        if (level != null && level.hasChunkAt(BlockPos.containing(fall.getX(), fall.getY(), fall.getZ()))) {
+            var dropped = new ItemEntity(level, fall.getX(), fall.getY(), fall.getZ(), stack, 0, 0, 0);
+            dropped.setTarget(player.getUUID());
+            dropped.setUnlimitedLifetime();
+            level.addFreshEntity(dropped);
+        } else {
+            StoryScrolls.give(player, stack);
+        }
+        StoryChat.narrate(player, actions.scrollLine());
     }
 
     private static Claim claim(Wait wait, RaidReceipt receipt) {

@@ -126,6 +126,10 @@ final class FranticCultivator {
         }
         // 走火入魔者的同门抱着臂在一旁等。
         StoryPoses.pose(disciple.get(), StoryPoses.ARMS_CROSSED);
+        // orch 12-04 暂定：他入场时怀里就带着一卷。拦下赔礼时取出来的、喂药后同门代给的、打死后掉的，都是这一份。
+        StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.FRANTIC_DISCIPLE),
+                StoryScrolls.seed(c.getActor(), StoryScrolls.FRANTIC_DISCIPLE))
+                .ifPresent(scroll -> StoryScrolls.arm(actor.get(), new ItemStack(scroll)));
         return true;
     }
 
@@ -250,7 +254,9 @@ final class FranticCultivator {
             }
             if (c.getRoll() < CALMED) {
                 HumanoidVisitors.restrain(patient);
-                events.end(player, dosed, "calmed", KEY + "feed.good", "");
+                if (events.end(player, dosed, "calmed", KEY + "feed.good", "")) {
+                    thank(player, dosed, patient);
+                }
             } else {
                 relapse(player, dosed, "feed.bad");
             }
@@ -310,7 +316,12 @@ final class FranticCultivator {
             }
         } else if (c.getRoll() < RESTRAINED_GOOD) {
             var bag = MobInventories.open(actor);
-            for (int slot = 0; slot < MobInventory.SIZE; slot++) {
+            var pool = StoryScrolls.pool(StoryScrolls.FRANTIC_DISCIPLE);
+            // 怀里那卷先拿出来；没带卷（老档开场的）才照旧取包里第一件。
+            var order = java.util.stream.IntStream.range(0, MobInventory.SIZE).boxed()
+                    .sorted(java.util.Comparator.comparing(slot -> !StoryScrolls.holds(bag.peek(slot), pool)))
+                    .toList();
+            for (int slot : order) {
                 var offered = bag.peek(slot);
                 if (!offered.isEmpty()) {
                     var item = BuiltInRegistries.ITEM.getKey(offered.getItem());
@@ -330,6 +341,28 @@ final class FranticCultivator {
         } else {
             relapse(player, c, "hold.bad");
         }
+    }
+
+    /**
+     * 喂药劝住以后（收场已落档），同门从师兄怀里取出那卷递给你。师兄没带卷（老档开场的）就按本案另挑一卷。
+     * 池还空着就只行礼，不给。
+     */
+    private static void thank(ServerPlayer player, RoadsideCase c, Mob patient) {
+        var disciple = VillageEncounters.actor(player, c.getDisciple());
+        if (disciple.isEmpty()) {
+            return;
+        }
+        var pool = StoryScrolls.pool(StoryScrolls.FRANTIC_DISCIPLE);
+        var scroll = StoryScrolls.takeFrom(patient, pool);
+        if (scroll.isEmpty()) {
+            scroll = StoryScrolls.pick(pool, StoryScrolls.seed(c.getActor(), StoryScrolls.FRANTIC_DISCIPLE))
+                    .map(ItemStack::new).orElse(ItemStack.EMPTY);
+        }
+        if (scroll.isEmpty()) {
+            return;
+        }
+        StoryScrolls.hand(disciple.get(), player, scroll, "frantic_fellow_scroll");
+        StoryChat.narrate(player, KEY + "scroll");
     }
 
     private static void escape(Villager villager, BlockPos refuge) {

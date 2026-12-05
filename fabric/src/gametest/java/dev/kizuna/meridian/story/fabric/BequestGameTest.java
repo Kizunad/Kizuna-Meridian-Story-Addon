@@ -18,6 +18,7 @@ public final class BequestGameTest {
     /** 新洞至少在这么远以外（视距外）。 */
     private static final int FRESH_MIN = 64;
     private static final int TIMEOUT = 600;
+    private static final int SETTLE = 20;
     private static final BlockPos REGION = new BlockPos(14000, 0, 15000);
     private static final int SPACING = 192;
     private static final int BAD = 99;
@@ -92,6 +93,7 @@ public final class BequestGameTest {
         var scene = new BequestScene[1];
         var original = new RoadsideCase[1];
         var opened = new long[1];
+        var back = new StoryPlayer[1];
         test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
                 .thenExecute(() -> scene[0] = new BequestScene(player, REGION.east(ACCEPT_LANE * SPACING)))
                 .thenWaitUntil(() -> test.assertTrue(scene[0].gate(), "等村口登记"))
@@ -116,6 +118,19 @@ public final class BequestGameTest {
                         r.expect(paid.getReturnParty().equals(LastRequest.ENEMY) && !paid.getShouted(), "追兵提前认功");
                         checkDelivery(r, paid);
                     }
+                }).thenExecuteAfter(SETTLE, () -> back[0] = StoryPlayer.join(test, player.getUUID()))
+                .thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(back[0].player()).isPresent(), "等重登"))
+                .thenExecute(() -> {
+                    try (var again = back[0]) {
+                        var store = new StoryStore();
+                        store.ready(again.player(), "");
+                        var kept = store.read(again.player()).orElseThrow().progress().getRoadside()
+                                .getMountainHistoryOrThrow(original[0].getActor());
+                        test.assertTrue(kept.getBequest().getDelivered() && !BequestPromise.owed(kept),
+                                "重登后交佩没存住");
+                        test.assertTrue(StoryScrollChecks.count(again.player(), StoryScrolls.BEQUEST) == 1,
+                                "重登以后卷数不对");
+                    }
                 }).thenSucceed();
     }
 
@@ -126,6 +141,7 @@ public final class BequestGameTest {
         var old = Gift.JADE.stack(paid);
         int first = BequestGoods.slot(player, old);
         r.expect(first >= 0 && !s.choose(paid, LastRequest.DELIVER), "人在山洞就交了佩");
+        r.expect(StoryScrollChecks.count(player, StoryScrolls.BEQUEST) == 0, "还没送到就给了卷");
         inventory.removeItem(first, 1);
         r.expect(s.choose(paid, LastRequest.REPLACE), "原洞不能补佩");
         var reissued = s.history(paid.getActor());
@@ -142,11 +158,13 @@ public final class BequestGameTest {
         graves.reconcileMood(player, s.view(), GraveMood.Mood.AT_PEACE);
         r.expect(player.hasEffect(GraveMood.EFFECT), "单独欠约未见低落");
         r.expect(s.choose(reissued, LastRequest.DELIVER), "迟交失败");
+        r.expect(StoryScrollChecks.count(player, StoryScrolls.BEQUEST) == 1, "守约送到，弟子没代师父给卷");
         graves.reconcileMood(player, s.view(), GraveMood.Mood.HOMESICK);
         r.expect(player.hasEffect(GraveMood.EFFECT), "迟交同时解除了离冢低落");
         graves.reconcileMood(player, s.view(), GraveMood.Mood.AT_PEACE);
         r.expect(!player.hasEffect(GraveMood.EFFECT), "守墓与欠约均解后仍低落");
         r.expect(!s.choose(reissued, LastRequest.DELIVER), "重复交佩");
+        r.expect(StoryScrollChecks.count(player, StoryScrolls.BEQUEST) == 1, "再点交佩又给了卷");
         r.expect(BequestGoods.slot(player, replaced) < 0, "交佩后玩家仍有原件");
         r.expect(!BequestPromise.overdue(s.view().progress(), s.view().facts().ticks()), "交佩未解欠约");
     }
@@ -161,6 +179,7 @@ public final class BequestGameTest {
             r.expect(BequestGoods.slot(s.player, Gift.NOTES.stack(c)) >= 0 && !BequestPromise.owed(closed)
                     && closed.getBequest().getCreditedQi() == 0, "手札和传功兼得");
             r.expect(!s.choose(c, LastRequest.ACCEPT), "推辞后又受功");
+            r.expect(StoryScrollChecks.count(s.player, StoryScrolls.BEQUEST) == 0, "辞了也给了卷");
         });
     }
 

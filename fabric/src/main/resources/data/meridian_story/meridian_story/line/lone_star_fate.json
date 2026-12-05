@@ -162,6 +162,14 @@
                     "id": "notebook",
                     "at": "search"
                   }
+                },
+                {
+                  "type": "scroll",
+                  "params": {
+                    "tag": "meridian_story:scrolls/temple_master",
+                    "at": "leader_fall",
+                    "line": "story.meridian_story.fate.scroll"
+                  }
                 }
               ]
             },

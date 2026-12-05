@@ -127,11 +127,13 @@ abstract class RoadShow {
         return BlockPos.of(c.getSite());
     }
 
-    void end(ServerPlayer player, RoadsideCase c, String ending) {
+    /** 收场写进存档才返回 true；押金、赏银没退清或别处已收场返回 false，下一刻再试。 */
+    boolean end(ServerPlayer player, RoadsideCase c, String ending) {
         if (!returnDeposits(player, c) || !refund(player, c)) {
-            return;
+            return false;
         }
-        if (events.end(player, c, ending, c.getReturnParty(), 0)) {
+        boolean ended = events.end(player, c, ending, c.getReturnParty(), 0);
+        if (ended) {
             for (String id : c.getCastMap().values()) {
                 MountainEncounters.actor(player, id).ifPresent(mob -> {
                     mob.removeTag(MountainEncounters.GUEST);
@@ -141,6 +143,7 @@ abstract class RoadShow {
             var level = player.level().getServer().overworld();
             RoadVenue.get(level).release(level, site(c), kind, c.getActor());
         }
+        return ended;
     }
 
     private static boolean refund(ServerPlayer player, RoadsideCase c) {

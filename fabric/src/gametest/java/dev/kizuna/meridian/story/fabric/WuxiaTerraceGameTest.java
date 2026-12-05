@@ -200,6 +200,10 @@ public final class WuxiaTerraceGameTest {
                     v.expect(trail.indexOf("抢步") < trail.indexOf("接住") && trail.indexOf("接住") < trail.indexOf("反抢"),
                             "不是抢步、接住再反抢的 " + trail);
                     v.expect(WuxiaHallGameTest.spoke(v, jiang(v), "terrace.bout.won").isPresent(), "胜后她没认");
+                    v.expect(StoryScrollChecks.count(v.person.player(), StoryScrolls.JIANG_ZHAOYAN) == 1
+                            && journey.getGiftsList().contains(Master.JIANG_ZHAOYAN.key)
+                            && WuxiaHallGameTest.spoke(v, jiang(v), "gift.jiang_zhaoyan.say").isPresent(),
+                            "胜后她没给那一卷");
                     // 石坪是测试定的、没记钟：练武场照退法从石坪倒推回钟、再退到钟西南；她指过去，旁白也指过去。
                     var pointed = WuxiaHallGameTest.spoke(v, jiang(v), "terrace.next_seat");
                     v.expect(pointed.isPresent() && pointed.get().getString().contains("步"), "胜后她没指去练武场 " + pointed);

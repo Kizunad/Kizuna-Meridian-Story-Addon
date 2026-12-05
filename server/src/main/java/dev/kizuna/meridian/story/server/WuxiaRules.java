@@ -544,4 +544,18 @@ public final class WuxiaRules {
         }
         return learn(journey, Fact.ALTERED_LINE);
     }
+
+    /** 胜过他（坐着他那一席或更高）、他的赠卷还没给过。 */
+    public static boolean giftOwed(WuxiaJourney journey, Master master) {
+        int seat = journey.getSeat();
+        return seat != UNRANKED && seat <= master.seat && !journey.getGiftsList().contains(master.key);
+    }
+
+    /** 记下他的赠卷已经给过；不该给（没胜过他、给过了）时不受理。 */
+    public static Optional<WuxiaJourney> gift(WuxiaJourney journey, Master master) {
+        if (!giftOwed(journey, master)) {
+            return Optional.empty();
+        }
+        return Optional.of(journey.toBuilder().addGifts(master.key).build());
+    }
 }

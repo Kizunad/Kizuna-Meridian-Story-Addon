@@ -28,6 +28,7 @@ import net.minecraft.world.phys.Vec3;
 public final class FateGameTest {
     private static final int LIMIT = 1400;
     private static final int SECOND = 20;
+    private static final int SCROLL_SEARCH = 64;
     private static final int AWAY = 360;
     private static final int APART = 144;
     private static final int PRICE = 8;
@@ -369,7 +370,11 @@ public final class FateGameTest {
                 test.assertTrue(FateRoad.MASTER.equals(road.record().getPending().getParty()), "出手未开庙战");
                 at("temple");
                 road.win();
-            }).thenWaitUntil(() -> at("victory")).thenExecute(() -> scene.fallSite("notebook"))
+            }).thenWaitUntil(() -> at("victory")).thenExecute(() -> {
+                test.assertTrue(templeScrolls() == 1 && owner.heard("story.meridian_story.fate.scroll"),
+                        "邪修倒下处没落那一卷");
+                scene.fallSite("notebook");
+            })
                     .thenExecuteAfter(SECOND * 2, () -> {
                         test.assertTrue(chance() == baseline, "打赢邪修就改变了行路签率");
                         test.assertTrue(tickets(LoneStarRoad.Track.FATE).equals(initialFate), "战胜就改变了同页路签");
@@ -389,9 +394,20 @@ public final class FateGameTest {
                         test.assertTrue(Integer.signum(change) == Integer.signum(expected.chance - baseline),
                                 "同页孤星路签没有依结局增减");
                         test.assertTrue(tickets(LoneStarRoad.Track.FOOTMAN).equals(initialFootman), "结局改变了脚夫签");
+                        test.assertTrue(templeScrolls() == 1, "拾书、读书以后又落了卷");
                         normalSpeed = owner.player().getAttributeValue(Attributes.ATTACK_SPEED);
                         new PhysiqueScene(owner.player()).injureTo(LOW);
                     }).thenWaitUntil(() -> checkBody(expected)).thenExecute(owner::close).thenSucceed();
+        }
+
+        /** 庙中邪修那一卷：地上（只有本人拣得起）和本人身上加起来几份。 */
+        int templeScrolls() {
+            var player = owner.player();
+            var pool = StoryScrolls.pool(StoryScrolls.TEMPLE_MASTER);
+            int ground = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    player.getBoundingBox().inflate(SCROLL_SEARCH), item -> item.getItem().is(pool)).stream()
+                    .mapToInt(item -> item.getItem().getCount()).sum();
+            return ground + StoryScrollChecks.count(player, StoryScrolls.TEMPLE_MASTER);
         }
 
         void checkBody(FateRoad.Grade expected) {

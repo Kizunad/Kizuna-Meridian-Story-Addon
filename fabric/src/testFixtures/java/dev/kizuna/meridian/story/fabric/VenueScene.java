@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Roadside;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
 import dev.kizuna.meridian.story.server.RoadsideRules;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -31,6 +32,17 @@ final class VenueScene {
     /** 场地已经在世界里（比如论剑观武台的石台）：不垫地、不挪人，只备好本人的签号。 */
     static VenueScene onSite(ServerPlayer player, BlockPos site, int desiredRoll) {
         return new VenueScene(player, site, desiredRoll, site);
+    }
+
+    /** 重登以后接着看同一处场地：只认本人，不动签号和场次。 */
+    static VenueScene resumed(ServerPlayer player, BlockPos center) {
+        return new VenueScene(player, center);
+    }
+
+    private VenueScene(ServerPlayer player, BlockPos center) {
+        this.player = player;
+        this.center = center;
+        store.ready(player, "");
     }
 
     private VenueScene(ServerPlayer player, BlockPos center, int desiredRoll, BlockPos column) {
@@ -98,6 +110,14 @@ final class VenueScene {
             throw new IllegalStateException("实景未开场 " + kind + " " + site);
         }
         return current();
+    }
+
+    StoryStore.View view() {
+        return store.read(player).orElseThrow();
+    }
+
+    Roadside road() {
+        return view().progress().getRoadside();
     }
 
     RoadsideCase current() {
