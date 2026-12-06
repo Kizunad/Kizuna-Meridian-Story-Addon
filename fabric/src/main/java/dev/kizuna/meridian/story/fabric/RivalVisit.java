@@ -185,6 +185,8 @@ final class RivalVisit {
                 .map(entry -> entry.technique().getId())
                 .toList();
         service.raisePractice(rival.getUUID(), forms, PRACTICE_LEVEL);
+        // 账本里他练得更高的、这些日子长的训练成长，接着落上去。
+        StoryNotables.embody(rival, StoryNotables.CHEN_KE);
         if (!rival.getMainHandItem().is(Items.IRON_SWORD)) {
             rival.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
         }

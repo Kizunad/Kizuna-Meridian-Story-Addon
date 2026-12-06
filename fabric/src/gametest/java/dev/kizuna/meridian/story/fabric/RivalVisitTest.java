@@ -1,11 +1,13 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.human.fabric.YunxiPracticeBody;
+import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.origin.fabric.OriginNetworking;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.taunts.fabric.BubblePayload;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -97,6 +99,8 @@ public final class RivalVisitTest {
                 .thenExecute(() -> {
                     test.assertFalse(RivalDuel.active(player.getUUID()), "没学两式却开了场");
                     test.assertTrue(rival(owner) instanceof RivalSwordsman, "提示后陈恪走了");
+                    test.assertTrue(rival(owner) instanceof RivalSwordsman chen && Notables.embodied(chen)
+                            .equals(Optional.of(StoryNotables.key(StoryNotables.CHEN_KE))), "陈恪到场没带上账本");
                     stale.set(owner.offers().getLast());
                     sent.set(owner.offers().size());
                     // 学齐两式、记下首次祭扫再走远：下一次回冢他按正式条件来。

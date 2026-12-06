@@ -48,6 +48,7 @@ public final class StoryFabric implements ModInitializer {
         RivalSwordsman.register();
         StorySkins.register();
         RivalDuel.register();
+        StoryNotables.register();
         store = new StoryStore();
         StoryChat.wuxia = new WuxiaRoad(store);
         StoryChat.wuxia.register();

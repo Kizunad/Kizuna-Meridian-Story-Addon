@@ -105,8 +105,9 @@ record WuxiaVillage(BlockPos bell) {
             }
             var present = actor(level, contact);
             if (present.isPresent()) {
-                // 旧档里已经站着的人也补上专属皮肤。
+                // 旧档里已经站着的人也补上专属皮肤和账本里的成长。
                 StorySkins.dress(present.get(), contact.key);
+                StoryNotables.embody(present.get(), contact.key);
                 continue;
             }
             if (post(level, contact).flatMap(feet -> appear(level, contact, feet)).isEmpty()) {
@@ -127,8 +128,9 @@ record WuxiaVillage(BlockPos bell) {
         var present = level.getEntity(identity(contact));
         if (present instanceof Mob mob && mob.isAlive() && !mob.isRemoved()) {
             WuxiaBout.place(mob, feet);
-            // 旧档里已经站着的人也补上专属皮肤。
+            // 旧档里已经站着的人也补上专属皮肤和账本里的成长。
             StorySkins.dress(mob, contact.key);
+            StoryNotables.embody(mob, contact.key);
             return Optional.of(mob);
         }
         if (present != null) {
@@ -139,6 +141,7 @@ record WuxiaVillage(BlockPos bell) {
         arrived.ifPresent(mob -> {
             mob.addTag(SITE_TAG + bell.asLong() + SEPARATOR + contact.key);
             StorySkins.dress(mob, contact.key);
+            StoryNotables.embody(mob, contact.key);
         });
         return arrived.map(mob -> mob);
     }

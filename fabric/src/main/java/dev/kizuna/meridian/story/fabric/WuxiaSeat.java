@@ -382,6 +382,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         var present = ground.actor(level);
         if (present.isPresent()) {
+            // 旧档里已经坐着的人也补上账本里的成长；账本没变时这一行只做一次比较。
+            StoryNotables.embody(present.get(), ground.master.key);
             if (!engaged(present.get().getUUID())
                     && !post.get().closerToCenterThan(present.get().position(), STRAY)) {
                 hold(present.get(), post.get());
@@ -396,6 +398,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         summon(level, post.get(), ground.identity(center.get()), name).ifPresent(mob -> {
             mob.addTag(ground.tag);
             StorySkins.dress(mob, ground.master.key);
+            StoryNotables.embody(mob, ground.master.key);
             hold(mob, post.get());
         });
     }

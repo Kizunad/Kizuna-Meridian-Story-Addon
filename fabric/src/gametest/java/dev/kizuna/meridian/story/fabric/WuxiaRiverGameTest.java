@@ -4,6 +4,7 @@ import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.labels;
 import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.replied;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaClimb;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
@@ -302,6 +303,11 @@ public final class WuxiaRiverGameTest {
             v.scene.move(center(v).east(2));
         }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近练武场他没到场"))
                 .thenExecute(() -> {
+                    // 到场的他带着江湖人物账本：建档时两式都是四级，身上就是四级门槛。
+                    var ledgerKey = Optional.of(StoryNotables.key(StoryNotables.FEI_TINGCHAO));
+                    v.expect(Notables.embodied(fei(v)).equals(ledgerKey), "费听潮到场没带上账本");
+                    long thrust = PracticeGameTest.experience(fei(v), WuxiaRiver.THRUST);
+                    v.expect(thrust == 2_100, "费听潮的顿剑直刺应当是四级门槛 2100，实际 " + thrust);
                     talk(v);
                     v.expect(WuxiaHallGameTest.spoke(v, fei(v), "refuse.river.unseated").isPresent(), "越级来约他没摇头");
                     v.expect(v.person.offers(WuxiaRoad.ACTION).stream()

@@ -43,6 +43,9 @@ dependencies {
             kizunaWorkspace.artifact('technique', 'shared', false), kizunaWorkspace.artifact('technique', 'server', false))
     compileOnly files(kizunaWorkspace.artifact('vanilla-damage', 'fabric', false),
             kizunaWorkspace.artifact('vanilla-damage', 'server', false))
+    // 入册的七位人物在江湖人物附属登记档案，到场时走它的落身体入口。
+    compileOnly files(kizunaWorkspace.artifact('notables', 'fabric', false),
+            kizunaWorkspace.artifact('notables', 'server', false))
     // 陈恪的玩家骨架经 PA 的字节入口登记，只编译它的公开入口与实体动画协议。
     compileOnly files(kizunaWorkspace.artifact('players-animation', '', false))
     // 「江湖」窗读 Meridian UI 收着的本人身体快照；只在客户端读取，不进服务端依赖。
