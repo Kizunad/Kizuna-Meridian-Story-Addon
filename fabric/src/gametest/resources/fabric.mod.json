@@ -14,6 +14,7 @@
       "dev.kizuna.meridian.story.fabric.FreshGroundTest",
       "dev.kizuna.meridian.story.fabric.JianghuGameTest",
       "dev.kizuna.meridian.story.fabric.WuxiaLedgerTest",
+      "dev.kizuna.meridian.story.fabric.MerchantStandingGameTest",
       "dev.kizuna.meridian.story.fabric.RoadGameTest",
       "dev.kizuna.meridian.story.fabric.CampfireCampGameTest",
       "dev.kizuna.meridian.story.fabric.FallenGameTest",
