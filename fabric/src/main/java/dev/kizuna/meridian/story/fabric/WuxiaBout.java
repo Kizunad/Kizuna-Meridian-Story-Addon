@@ -2,9 +2,11 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
+import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.BlockedAttackSource;
 import dev.kizuna.meridian.vanilla.fabric.BlockedAttackBridge.BlockedAttackEvent;
@@ -38,8 +40,6 @@ import net.minecraft.world.phys.Vec3;
  * 拳没挡住打实算输，下擂、离线、死亡算退出，旁人或环境伤到任一方算被搅场。逐刻核对，收场只写一次。
  */
 final class WuxiaBout implements LethalHitVeto {
-    /** 两拳之间留一拍半：格住以后有工夫还手，还手前不会紧跟着第二拳。 */
-    static final int PUNCH_INTERVAL = 30;
     /** 擂台上下高差：踩着台面跳起来仍算在台上。 */
     private static final int HEIGHT = 3;
 
@@ -65,11 +65,17 @@ final class WuxiaBout implements LethalHitVeto {
         private final BlockPos ring;
         private boolean parried;
         private Outcome outcome;
+        /** 搅了这一场的场外玩家；不是玩家搅的为空。 */
+        private Optional<UUID> meddler = Optional.empty();
+        /** 两拳之间隔多久：首测留一拍半，格住以后有工夫还手；他成长以后这一档会短一些，开场时定下。 */
+        private final int punchInterval;
         private int ticks;
 
         private Match(ServerPlayer challenger, Mob fighter, WuxiaVillage village, BlockPos ring) {
             this.server = challenger.level().getServer();
             this.challenger = challenger.getUUID();
+            this.punchInterval = StorySeats.tier(server, Master.HE_DENGCAO, this.challenger)
+                    .ticks(SeatRules.PUNCH_INTERVAL);
             this.fighter = fighter.getUUID();
             this.village = village;
             this.ring = ring;
@@ -104,6 +110,11 @@ final class WuxiaBout implements LethalHitVeto {
 
     boolean active(UUID challenger) {
         return matches.containsKey(challenger);
+    }
+
+    /** 本场两拳之间隔多久（开场时按他的成长定下的那一档）；不在场返回空。 */
+    Optional<Integer> punchInterval(UUID challenger) {
+        return Optional.ofNullable(matches.get(challenger)).map(match -> match.punchInterval);
     }
 
     boolean engaged(UUID fighter) {
@@ -186,6 +197,7 @@ final class WuxiaBout implements LethalHitVeto {
         LivingEntity attacker = event.attacker();
         if (!match.pair(target, attacker)) {
             match.outcome = Outcome.INTERRUPTED;
+            match.meddler = StoryNotables.meddler(attacker);
             return;
         }
         if (target.getUUID().equals(match.challenger)) {
@@ -229,7 +241,7 @@ final class WuxiaBout implements LethalHitVeto {
             return;
         }
         RivalDuel.face(fighter, player);
-        if (++match.ticks % PUNCH_INTERVAL == 0) {
+        if (++match.ticks % match.punchInterval == 0) {
             HumanoidVisitors.engage(fighter, player);
         }
     }
@@ -256,6 +268,9 @@ final class WuxiaBout implements LethalHitVeto {
             }
         }
         var fighter = fighter(match);
+        StoryNotables.settled(match.server, Contact.FIGHTER.key, match.challenger, outcome,
+                Optional.ofNullable(fighter));
+        match.meddler.ifPresent(meddler -> StoryNotables.disrupted(match.server, Contact.FIGHTER.key, meddler));
         if (fighter != null) {
             HumanoidVisitors.restrain(fighter);
             fighter.setPose(Pose.STANDING);

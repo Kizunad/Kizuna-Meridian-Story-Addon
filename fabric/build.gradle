@@ -23,12 +23,20 @@ dependencies {
     implementation project(':server')
     include project(':server')
     include project(':shared')
+    // 五席首胜规则的分档表写在 TOML，安装 JAR 自带解析库；版本目录条目是 Provider，嵌套声明单独写。
+    implementation libs.tomlj
+    include libs.tomlj
+    implementation libs.antlr.runtime
+    include libs.antlr.runtime
     // 身体、出身与来犯使用各自的公开服务端入口。
     compileOnly('dev.kizuna.meridian:fabric') { transitive = false }
     compileOnly('dev.kizuna.meridian.origin:fabric') { transitive = false }
     compileOnly('dev.kizuna.meridian.humanoid:fabric') { transitive = false }
     compileOnly('dev.kizuna.meridian.humanoid:server') { transitive = false }
     compileOnly files(kizunaWorkspace.artifact('human', 'fabric', false))
+    // 练新式：式的表现片段映射成动作名用 Human 的公开映射，播动作走生物动作附属的服务端入口。
+    compileOnly files(kizunaWorkspace.artifact('human', 'server', false),
+            kizunaWorkspace.artifact('players-animation-mobs', '', false))
     compileOnly('dev.kizuna.meridian.human:server') { transitive = false }
     compileOnly('dev.kizuna.meridian.human:shared') { transitive = false }
     compileOnly files(kizunaWorkspace.artifact('vanilla-healing', 'server', false))
@@ -43,9 +51,9 @@ dependencies {
             kizunaWorkspace.artifact('technique', 'shared', false), kizunaWorkspace.artifact('technique', 'server', false))
     compileOnly files(kizunaWorkspace.artifact('vanilla-damage', 'fabric', false),
             kizunaWorkspace.artifact('vanilla-damage', 'server', false))
-    // 入册的七位人物在江湖人物附属登记档案，到场时走它的落身体入口。
+    // 入册的七位人物在江湖人物附属登记档案，到场时走它的落身体入口；传闻、近况和见面话读它账本里的事和关系（协议在 shared）。
     compileOnly files(kizunaWorkspace.artifact('notables', 'fabric', false),
-            kizunaWorkspace.artifact('notables', 'server', false))
+            kizunaWorkspace.artifact('notables', 'server', false), kizunaWorkspace.artifact('notables', 'shared', false))
     // 陈恪的玩家骨架经 PA 的字节入口登记，只编译它的公开入口与实体动画协议。
     compileOnly files(kizunaWorkspace.artifact('players-animation', '', false))
     // 「江湖」窗读 Meridian UI 收着的本人身体快照；只在客户端读取，不进服务端依赖。

@@ -63,7 +63,10 @@ record WuxiaVillage(BlockPos bell) {
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Mob actor) {
-                seat(actor).ifPresent(at -> fallen.put(actor.getUUID(), at.village().bell()));
+                seat(actor).ifPresent(at -> {
+                    fallen.put(actor.getUUID(), at.village().bell());
+                    StoryNotables.slain(actor, at.contact().key, source);
+                });
             }
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {

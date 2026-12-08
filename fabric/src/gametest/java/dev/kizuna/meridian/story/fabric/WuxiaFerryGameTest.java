@@ -4,13 +4,16 @@ import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.labels;
 import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.replied;
 import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.said;
 
+import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fare;
+import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.story.server.WuxiaRules.Path;
 import dev.kizuna.meridian.taunts.fabric.BubblePayload;
@@ -44,6 +47,7 @@ public final class WuxiaFerryGameTest {
     private static final String P = WuxiaRoad.PREFIX;
     private static final String STEPS_WIN = "meridian_story_test:ferry_steps_win";
     private static final String STEPS_HASTE = "meridian_story_test:ferry_steps_haste";
+    private static final String STEPS_GROWN = "meridian_story_test:ferry_steps_grown";
     private static final String STEPS_NAILS = "meridian_story_test:ferry_steps_nails";
     /** 选址用例另起一块：江面在 y −40（码头模板深 32 格，放得进超平坦世界），水深三格，南岸垫高到 y −37。 */
     private static final BlockPos SHORE_AT = new BlockPos(23_600, -40, 21_000);
@@ -313,6 +317,33 @@ public final class WuxiaFerryGameTest {
         }).thenSucceed();
     }
 
+    @GameTest(maxTicks = LIMIT, environment = STEPS_GROWN)
+    public void theFourthSeatBoutTakesItsTimingsFromTheKeepersGrowth(GameTestHelper test) {
+        // 把这名应约人遇到的成长等级钉到远超上限：石阶上开场用的是表里最后一档，
+        // 算追得太急的时限更长，她贴身出桨隔得更短。
+        var v = new Visit(test);
+        var cap = StorySeats.cap(Master.YE_TINGJIANG);
+        var base = SeatRules.defaults().tier(Master.YE_TINGJIANG, 0);
+        StorySeats.pin(v.id, 1_000);
+        var sequence = arrive(v, 13).thenExecute(() -> {
+            v.expect(cap.ticks(SeatRules.HASTE) > base.ticks(SeatRules.HASTE)
+                    && cap.ticks(SeatRules.STRIKE_INTERVAL) < base.ticks(SeatRules.STRIKE_INTERVAL),
+                    "最后一档没有比第 0 档更紧 " + cap + " / " + base);
+            v.meet(Path.SWORD);
+            ask(v);
+            seat(v, WuxiaRules.FIFTH_SEAT);
+            challenge(v);
+        });
+        toSteps(v, sequence).thenExecute(() -> {
+            var bouts = StoryChat.wuxia.ferryBouts;
+            v.expect(bouts.haste(v.id).equals(Optional.of(cap.ticks(SeatRules.HASTE)))
+                    && bouts.strikeInterval(v.id).equals(Optional.of(cap.ticks(SeatRules.STRIKE_INTERVAL))),
+                    "这一场用的不是最后一档：追急 " + bouts.haste(v.id) + "，出桨 " + bouts.strikeInterval(v.id));
+            StorySeats.unpin(v.id);
+            v.person.close();
+        }).thenSucceed();
+    }
+
     @GameTest(maxTicks = LIMIT, environment = STEPS_HASTE)
     public void chasingTooHardOpensTheFlankAndLoses(GameTestHelper test) {
         // 负对照：她退步那一拍出手劈空，伤害不落；紧跟着再追一下，身侧让给她，她一桨打实算输，不占席，同日不再应约。
@@ -393,6 +424,9 @@ public final class WuxiaFerryGameTest {
             v.expect(v.scene.ferry().at(QingjiangFerry.DECK).closerToCenterThan(witness.position(), 1.5),
                     "她没在小舢板上");
             v.expect(said(v.person, witness, Component.translatable(P + "nails.account")), "没说船钉的撬痕");
+            int favor = Notables.relation(v.test.getLevel().getServer(), StoryNotables.key(Contact.WITNESS.key), v.id)
+                    .orElseThrow().getFavor();
+            v.expect(favor == StoryNotables.NAILS_FAVOR, "同去认过船钉以后叶停桨对这名玩家的好感是 " + favor);
             v.expect(replied(v.person, "leak.compare"), "没提醒对抄件");
             v.scene.read(v.person.player().getMainHandItem());
             v.expect(WuxiaRules.knows(v.journey(), Fact.ALTERED_LINE) && replied(v.person, "copy.altered"),

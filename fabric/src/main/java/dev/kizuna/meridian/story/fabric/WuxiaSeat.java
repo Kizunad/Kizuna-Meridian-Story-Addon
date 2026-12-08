@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
@@ -198,6 +199,10 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         int ticks;
         int touches;
         Outcome outcome;
+        /** 搅了这一场的场外玩家；不是玩家搅的为空。 */
+        Optional<UUID> meddler = Optional.empty();
+        /** 这一场用哪一档首胜规则：开场时按席主的成长等级定下，打到收场不变。 */
+        final SeatRules.Tier tier;
         /** 这一场依次发生了什么（第几刻、哪件事），收场时留给测试查原因。 */
         final StringBuilder trail = new StringBuilder();
 
@@ -208,6 +213,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             this.post = post;
             this.arena = ground.arena;
             this.elevation = ground.elevation;
+            this.tier = StorySeats.tier(server, ground.master, this.challenger);
         }
 
         void note(String what) {
@@ -261,6 +267,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity.entityTags().contains(ground.tag)) {
                 fallen.add(entity.getUUID());
+                StoryNotables.slain(entity, ground.master.key, source);
             }
         });
         VanillaDamageFabric.registerDamageObserver(this::observe);
@@ -335,6 +342,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         return matches.values().stream().anyMatch(match -> match.master.equals(master));
     }
 
+    /** 本场用的是哪一档首胜规则；不在场返回空。 */
+    Optional<SeatRules.Tier> tier(UUID challenger) {
+        return Optional.ofNullable(matches.get(challenger)).map(match -> match.tier);
+    }
+
     /** 本场已落实几着；不在场返回空。 */
     Optional<Integer> touches(UUID challenger) {
         return Optional.ofNullable(matches.get(challenger)).map(match -> match.touches);
@@ -384,9 +396,12 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         if (present.isPresent()) {
             // 旧档里已经坐着的人也补上账本里的成长；账本没变时这一行只做一次比较。
             StoryNotables.embody(present.get(), ground.master.key);
-            if (!engaged(present.get().getUUID())
-                    && !post.get().closerToCenterThan(present.get().position(), STRAY)) {
-                hold(present.get(), post.get());
+            if (!engaged(present.get().getUUID())) {
+                if (!post.get().closerToCenterThan(present.get().position(), STRAY)) {
+                    hold(present.get(), post.get());
+                }
+                // 新近学成或升了一式的，有人走近时在岗位上比划一遍。
+                StoryPractice.show(present.get(), ground.master.key);
             }
             return;
         }
@@ -420,6 +435,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             speak(actor, player, part + ".stranger");
             return;
         }
+        StoryNotables.greet(player, actor, ground.master.key);
         int seat = journey.getSeat();
         if (seat != WuxiaRules.UNRANKED && seat <= ground.master.seat) {
             speak(actor, player, part + ".seated");
@@ -578,6 +594,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         var match = found.get();
         if (!match.pair(event.target(), event.attacker())) {
             match.outcome = Outcome.INTERRUPTED;
+            match.meddler = StoryNotables.meddler(event.attacker());
             return;
         }
         struck(match, event);
@@ -638,6 +655,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
                     outcome, day)));
         }
         var master = match.mob();
+        StoryNotables.settled(match.server, ground.master.key, match.challenger, outcome, master);
+        match.meddler.ifPresent(meddler -> StoryNotables.disrupted(match.server, ground.master.key, meddler));
         master.ifPresent(mob -> {
             ended(match, mob);
             hold(mob, match.post);

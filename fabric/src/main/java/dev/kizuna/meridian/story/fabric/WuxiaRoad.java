@@ -193,6 +193,9 @@ final class WuxiaRoad {
         }
         report(player, player, journey);
         ahead(player, journey);
+        // 钟边听来的：账本里近来出的事，至多两条；没有事就不加。
+        StoryNotables.rumors(level.getServer()).forEach(rumor ->
+                player.sendSystemMessage(rumor.copy().withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC)));
         return true;
     }
 
@@ -321,6 +324,7 @@ final class WuxiaRoad {
         // 处置过证钱以后，三人都会叫出你的名字、说出你的品德，再补一句假押的线索；贺灯草另记着上一场擂。
         var journey = now.journey();
         var contact = seat.contact();
+        StoryNotables.greet(player, actor, contact.key);
         boolean decided = WuxiaRules.decided(journey, WuxiaRules.FERRY_FARE);
         boolean spoke = false;
         if (decided) {
@@ -601,7 +605,7 @@ final class WuxiaRoad {
                 return Optional.of(echoed);
             }
             default -> {
-                return settleFare(player, picked, selection, label);
+                return settleFare(player, offer.contact(), picked, selection, label);
             }
         }
     }
@@ -717,8 +721,8 @@ final class WuxiaRoad {
         return text("side." + side, distance);
     }
 
-    private Optional<Component> settleFare(ServerPlayer player, String picked, StoryChat.Selection selection,
-                                            Component label) {
+    private Optional<Component> settleFare(ServerPlayer player, Contact contact, String picked,
+                                            StoryChat.Selection selection, Component label) {
         var fare = Fare.REFUND;
         if (picked.equals(Fare.KEEP.act)) {
             fare = Fare.KEEP;
@@ -726,6 +730,13 @@ final class WuxiaRoad {
         var chosen = fare;
         if (!records.change(player, (journey, day) -> WuxiaRules.settle(journey, chosen))) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        }
+        // 这一笔只入一次账（上面的 change 把关）。当着贺灯草或叶停桨的面退的，那一位记这名玩家一分好；
+        // 当着账房的面收下的，账房当这名玩家是拿了银子的人，也记一分。
+        if (chosen == Fare.REFUND && contact != Contact.CLERK) {
+            StoryNotables.befriended(player, contact.key, StoryNotables.REFUND_FAVOR);
+        } else if (chosen == Fare.KEEP && contact == Contact.CLERK) {
+            StoryNotables.befriended(player, contact.key, StoryNotables.KEEP_FAVOR);
         }
         return Optional.of(StoryChat.accepted(player, selection, label, text("paid." + chosen.act)));
     }
@@ -766,6 +777,17 @@ final class WuxiaRoad {
                 journey.getAptitude(), text("seat." + journey.getSeat())));
         lines.add(ladder(journey));
         lines.add(upward(player, journey));
+        var news = StoryNotables.news(player.level().getServer());
+        if (!news.isEmpty()) {
+            var line = text("status.news");
+            for (int i = 0; i < news.size(); i++) {
+                if (i > 0) {
+                    line.append(text("status.news.separator"));
+                }
+                line.append(news.get(i));
+            }
+            lines.add(line);
+        }
         lines.add(text("status.recent"));
         for (var deed : WuxiaRules.migrate(journey).getRecentList()) {
             lines.add(text("deed." + deed.getReason(), signed(deed.getDelta())));

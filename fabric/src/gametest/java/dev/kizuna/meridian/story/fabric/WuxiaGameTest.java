@@ -1,11 +1,14 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fare;
+import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.story.server.WuxiaRules.Path;
 import dev.kizuna.meridian.taunts.fabric.BubblePayload;
@@ -209,6 +212,10 @@ public final class WuxiaGameTest {
             v.person.choose(saved[0], 1);
             v.expect(v.journey().getMorality() == WuxiaRules.FARE, "同一张邀请入了两次账 " + v.journey());
             v.expect(replied(v.person, "paid.refund"), "退款没有回话");
+            // 当着贺灯草的面退的：他记这名玩家一分好，点两下也只记一次。
+            int favor = Notables.relation(test.getLevel().getServer(), StoryNotables.key(Contact.FIGHTER.key), v.id)
+                    .orElseThrow().getFavor();
+            v.expect(favor == StoryNotables.REFUND_FAVOR, "当面退证钱以后贺灯草对这名玩家的好感是 " + favor);
             v.person.close();
         });
         v.rejoin(sequence).thenExecute(() -> {
@@ -265,6 +272,29 @@ public final class WuxiaGameTest {
                     v.expect(journey.getMatchesCount() == 0, "前一人的擂约记到了后一人身上");
                     other[0].close();
                 }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void theFifthSeatBoutTakesItsPunchIntervalFromTheKeepersGrowth(GameTestHelper test) {
+        // 首胜难度随席主成长有界地涨：平常开场用的是他此刻那一档（没拨世界日，就是第 0 档）；
+        // 把这名应约人遇到的成长等级钉到远超上限，开场用的是表里最后一档，两拳之间隔得更短。
+        var v = new Visit(test);
+        var server = test.getLevel().getServer();
+        int base = SeatRules.defaults().tier(Master.HE_DENGCAO, 0).ticks(SeatRules.PUNCH_INTERVAL);
+        int capped = StorySeats.cap(Master.HE_DENGCAO).ticks(SeatRules.PUNCH_INTERVAL);
+        v.arrive(76).thenExecute(() -> {
+            v.expect(capped < base, "最后一档的两拳间隔 " + capped + " 没有比第 0 档的 " + base + " 短");
+            v.meet(Path.SWORD);
+            StorySeats.pin(v.id, 1_000);
+            v.expect(StorySeats.tier(server, Master.HE_DENGCAO, v.id).equals(StorySeats.cap(Master.HE_DENGCAO)),
+                    "成长等级远超上限，用的却不是最后一档");
+            v.challenge();
+            var interval = StoryChat.wuxia.bouts.punchInterval(v.id);
+            v.expect(interval.equals(Optional.of(capped)), "这一场的两拳间隔是 " + interval + "，最后一档是 " + capped);
+            StorySeats.unpin(v.id);
+            v.expect(StoryChat.wuxia.bouts.punchInterval(v.id).equals(Optional.of(capped)), "开场以后这一场又换了档");
+            v.person.close();
+        }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -364,6 +394,36 @@ public final class WuxiaGameTest {
                 .thenExecute(() -> {
                     v.expect(v.lastMatch().orElseThrow().getOutcome().equals(Outcome.INTERRUPTED.key), "没记作搅场");
                     v.expect(v.journey().getSeat() == 0, "搅场也占了席");
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void aPlayerWhoBreaksUpABoutLosesTheFightersFavor(GameTestHelper test) {
+        // 擂上打着，场外另一名玩家的箭落到贺灯草身上：这场作罢。他的账上记搅场的那名玩家好感 −20，应约的人不受牵连；
+        // 上一条用例里没有主的伤害搅了场，谁的账都不记。
+        var v = new Visit(test);
+        var meddler = new Visit(test);
+        v.arrive(72).thenExecute(() -> {
+            v.meet(Path.SWORD);
+            v.challenge();
+            var fighter = v.scene.actor(Contact.FIGHTER);
+            var level = v.person.player().level();
+            var shot = EntityTypes.ARROW.create(level, EntitySpawnReason.COMMAND);
+            shot.setOwner(meddler.person.player());
+            fighter.hurtServer(level, level.damageSources().arrow(shot, meddler.person.player()), 1.0F);
+        }).thenWaitUntil(() -> v.expect(v.lastMatch().isPresent(), "搅场没有收场"))
+                .thenExecute(() -> {
+                    var server = v.person.player().level().getServer();
+                    String notable = StoryNotables.key(Contact.FIGHTER.key);
+                    v.expect(v.lastMatch().orElseThrow().getOutcome().equals(Outcome.INTERRUPTED.key), "没记作搅场");
+                    var blamed = Notables.relation(server, notable, meddler.id).orElseThrow();
+                    v.expect(blamed.getFavor() == -20 && !blamed.getGrudge() && blamed.getPlayerWins() == 0,
+                            "搅场的人账上不对 " + blamed);
+                    var spared = Notables.relation(server, notable, v.id).orElseThrow();
+                    v.expect(spared.getFavor() == 0 && spared.getPlayerWins() == 0 && spared.getPlayerLosses() == 0,
+                            "应约的人被牵连 " + spared);
+                    meddler.person.close();
                     v.person.close();
                 }).thenSucceed();
     }

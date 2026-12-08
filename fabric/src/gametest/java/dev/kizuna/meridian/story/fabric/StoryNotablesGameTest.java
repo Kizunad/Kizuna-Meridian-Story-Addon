@@ -3,14 +3,22 @@ package dev.kizuna.meridian.story.fabric;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.notables.fabric.Notables;
+import dev.kizuna.meridian.notables.protocol.pb.NotableMessages.Event;
+import dev.kizuna.meridian.notables.server.NotableMood;
 import dev.kizuna.meridian.notables.server.NotableProfile;
 import dev.kizuna.meridian.notables.server.Temperament;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
+import dev.kizuna.meridian.story.server.JianghuGreeting.Line;
+import dev.kizuna.meridian.story.server.JianghuRumors;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
+import dev.kizuna.meridian.story.server.WuxiaRules.Master;
+import dev.kizuna.meridian.story.server.WuxiaRules.Path;
+import dev.kizuna.meridian.taunts.fabric.BubblePayload;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueReference;
 import dev.kizuna.meridian.technique.server.TechniquePractice;
 import dev.kizuna.meridian.technique.server.TechniqueState;
+import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -20,6 +28,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 
@@ -35,6 +44,15 @@ public final class StoryNotablesGameTest {
     private static final String BLADE = "meridian_story_test:notables_blade";
     private static final int FIRST_LANE = 70;
     private static final int SECOND_LANE = 71;
+    private static final String COLD = "meridian_story_test:notables_cold";
+    private static final String RUMOR = "meridian_story_test:notables_rumor";
+    private static final String NEWS = "meridian_story_test:notables_news";
+    private static final String CLIPS = "meridian_story_test:notables_clips";
+    private static final int COLD_LANE = 73;
+    private static final int RUMOR_LANE = 74;
+    private static final int NEWS_LANE = 75;
+    private static final String TEXT = "story.meridian_story.";
+    private static final String CLOUD_CLEAVER = "meridian_story:cloud_cleaver";
     private static final String SIDE_STEP = "meridian_story:side_step";
     private static final String GROWN = "meridian_story_test:grown_blade";
     private static final String UNOPENED = "meridian_story_test:unopened_blade";
@@ -115,6 +133,110 @@ public final class StoryNotablesGameTest {
         test.assertTrue(Notables.embody(mortal, UNOPENED), "再落一次没成");
         mortal.discard();
         test.succeed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = COLD)
+    public void aPlayerWhoSpoiledHisBoutHearsItFirstAndOnlyOnceADay(GameTestHelper test) {
+        // 这名玩家搅过贺灯草的场（好感 −20）：头一回找他说话，他先说「有疙瘩」那句，再接平常的话；
+        // 同一天再找他，这句不重说。别的玩家的账不受影响。
+        var v = new Visit(test);
+        var server = test.getLevel().getServer();
+        String he = Master.HE_DENGCAO.key;
+        v.arrive(COLD_LANE).thenExecute(() -> {
+            test.assertTrue(Notables.disrupted(server, StoryNotables.key(he), v.id), "搅场没记上");
+            v.expect(StoryNotables.manner(server, he, v.id).equals(Optional.of(Line.COLD)),
+                    "搅过场的人该先听到有疙瘩那句 " + StoryNotables.manner(server, he, v.id));
+            v.expect(!StoryNotables.manner(server, he, UUID.randomUUID()).equals(Optional.of(Line.COLD)),
+                    "没搅过场的人也听到了有疙瘩那句");
+            v.meet(Path.SWORD);
+            Mob fighter = v.scene.actor(Contact.FIGHTER);
+            v.expect(bubbles(v, fighter, "notable." + he + ".cold") == 1, "头一回见面他没先说有疙瘩那句，或者说了不止一回："
+                    + bubbles(v, fighter, "notable." + he + ".cold"));
+            v.scene.talk(Contact.FIGHTER);
+            v.expect(bubbles(v, fighter, "notable." + he + ".cold") == 1, "同一天再见面他把那句又说了一遍");
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = RUMOR)
+    public void theBellPassesOnWhatTheLedgerRemembers(GameTestHelper test) {
+        // 账本里近来有事（这里给姜照砚记一笔被人搅场）：选过取向的人点钟，状态行后面多出传闻，至多两条；
+        // 每一条说的都是账本里真有的事，说的是入册的人，用的是这一类事写了的说法。别的用例同时在记事，所以不钉是哪一条。
+        var v = new Visit(test);
+        var server = test.getLevel().getServer();
+        v.arrive(RUMOR_LANE).thenExecute(() -> {
+            test.assertTrue(Notables.disrupted(server, StoryNotables.key(Master.JIANG_ZHAOYAN.key), UUID.randomUUID()),
+                    "搅场没记上");
+            v.meet(Path.KIN);
+            v.scene.ringBell();
+            var rumors = v.person.chat().stream()
+                    .filter(message -> message.getContents() instanceof TranslatableContents text
+                            && text.getKey().startsWith(TEXT + "wuxia.rumor."))
+                    .map(message -> (TranslatableContents) message.getContents()).toList();
+            v.expect(!rumors.isEmpty() && rumors.size() <= JianghuRumors.LIMIT, "账本里有事，点钟听到的传闻条数是 "
+                    + rumors.size());
+            var expected = StoryNotables.rumors(server).stream()
+                    .map(rumor -> (TranslatableContents) rumor.getContents()).toList();
+            v.expect(rumors.equals(expected), "点钟听到的和今天该传的不是同几条 " + rumors + " / " + expected);
+            for (TranslatableContents rumor : rumors) {
+                String[] parts = rumor.getKey().substring((TEXT + "wuxia.rumor.").length()).split("\\.");
+                var kind = JianghuRumors.Kind.valueOf(parts[0].toUpperCase(java.util.Locale.ROOT));
+                int variant = Integer.parseInt(parts[1]);
+                v.expect(variant >= 1 && variant <= kind.variants, "这一类事没有第 " + variant + " 种说法 " + rumor.getKey());
+                var who = StoryNotables.CAST.stream()
+                        .filter(character -> StoryNotables.name(character).equals(rumor.getArgs()[0])).findFirst();
+                v.expect(who.isPresent(), "传闻说的不是入册的人 " + rumor);
+                v.expect(Notables.recent(server, StoryNotables.key(who.get()), JianghuRumors.FRESH_DAYS).stream()
+                        .anyMatch(event -> event.getKind() == Event.Kind.valueOf(kind.name())),
+                        "账本里没有这件事，钟边却在传 " + rumor);
+            }
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = NEWS)
+    public void aSeatMasterLaidUpShowsOnTheStatusLines(GameTestHelper test) {
+        // 关泊声败了一场（这里直接往账本报一笔）：他进养伤，点钟的状态行里多出「榜上近况」，里面有他在养伤这一项。
+        var v = new Visit(test);
+        var server = test.getLevel().getServer();
+        String guan = Master.GUAN_BOSHENG.key;
+        v.arrive(NEWS_LANE).thenExecute(() -> {
+            test.assertTrue(Notables.defeated(server, StoryNotables.key(guan), UUID.randomUUID()), "败场没记上");
+            v.expect(Notables.mood(server, StoryNotables.key(guan)).equals(Optional.of(NotableMood.RESTING)),
+                    "败了以后没进养伤");
+            v.meet(Path.DEBT);
+            v.scene.ringBell();
+            var resting = Component.translatable(TEXT + "wuxia.status.news.resting", StoryNotables.name(guan));
+            var news = v.person.chat().stream()
+                    .filter(message -> message.getContents() instanceof TranslatableContents text
+                            && text.getKey().equals(TEXT + "wuxia.status.news")).toList();
+            v.expect(!news.isEmpty(), "有席主在养伤，状态行里却没有榜上近况");
+            v.expect(news.getLast().getSiblings().contains(resting), "榜上近况里没有关泊声在养伤 " + news.getLast());
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = CLIPS)
+    public void onlyAFormWithItsOwnClipIsPractised(GameTestHelper test) {
+        // 练新式只播那一式自己的剪辑，不借别的式的。眼下寻隙三式在目录里没有表现效果，陈恪守架写的是通用格挡的片段：
+        // 这四式都不比划。有自己剪辑的式（云溪下卷的裁云斜劈）认得出来，动作库里也有这一段。
+        // 四式的剪辑交付以后，这条用例前半要跟着改。
+        var registry = TechniqueFabric.service().registry();
+        for (String form : List.of(WuxiaRiver.THRUST, WuxiaRiver.LIFT, SIDE_STEP, RivalDuel.GUARD)) {
+            var own = StoryPractice.own(registry.findLatest(form).orElseThrow());
+            test.assertTrue(own.isEmpty(), form + " 没有自己的剪辑，却认出了一段表现 " + own);
+        }
+        var cleaver = StoryPractice.own(registry.findLatest(CLOUD_CLEAVER).orElseThrow());
+        test.assertTrue(cleaver.isPresent() && cleaver.get().getId().equals("meridian_story:yunxi_cloud_cleaver"),
+                "裁云斜劈有自己的剪辑，没认出来 " + cleaver);
+        test.assertTrue(MobAnimationServer.hasAnimation("yunxi_cloud_cleaver"), "动作库里没有裁云斜劈这一段");
+        test.succeed();
+    }
+
+    private static long bubbles(Visit v, Mob actor, String key) {
+        var line = Component.translatable(TEXT + key);
+        return v.person.packets().filter(BubblePayload.class::isInstance).map(BubblePayload.class::cast)
+                .filter(bubble -> bubble.entityId() == actor.getId() && bubble.line().equals(line)).count();
     }
 
     private static boolean knows(Mob mob, String form) {

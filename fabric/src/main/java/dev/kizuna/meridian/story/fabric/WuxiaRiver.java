@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
@@ -39,7 +40,7 @@ import net.minecraft.world.phys.Vec3;
  * 第二场从 {@link #TRUE_DISTANCE} 格外起手，上前的路长，每一式的有效拍都晚一点到，照第一场的拍子躲的人会躲早。
  * <p>
  * 第二场里，他一式落下时被你化开——守式或原版盾接住（伤害结算里的守方事实），或错步躲开（功法服务记进你身体的有效闪避：
- * 你那一步的练招记录里记下了他）——之后 {@link #WINDOW} 刻内打中他算一着；三着为胜。他任一式打实你输。
+ * 你那一步的练招记录里记下了他）——之后一小段窗口（首测 20 刻，随他的成长分档收紧，见 {@link SeatRules}）内打中他算一着；三着为胜。他任一式打实你输。
  * 窗口以外打他，他让开，伤害不落。两场之间离场照常算退出。
  */
 final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
@@ -73,8 +74,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     static final int FORM_TIME = 24;
     /** 两场之间歇这么久。 */
     static final int BREATHER = 40;
-    /** 化开以后这么久之内打中他，算一着。 */
-    static final int WINDOW = 20;
+    // 化开以后多久之内打中他算一着：在 meridian-story-seats.toml 里按他的成长分档（首测 20 刻），开场时定下。
     /** 三着为胜。 */
     static final int TOUCHES = 3;
     /** 第一场、第二场。 */
@@ -223,7 +223,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
             return;
         }
         match.note(how + "化开");
-        match.openUntil = match.ticks + WINDOW;
+        match.openUntil = match.ticks + match.tier.ticks(SeatRules.WINDOW);
         match.player().ifPresent(player -> narrate(player, "river.parried"));
     }
 

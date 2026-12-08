@@ -4,6 +4,8 @@ dependencies {
     api project(':shared')
     api 'local.meridian:server'
     api libs.gson
+    // 五席首胜规则的分档表写在 TOML。
+    implementation libs.tomlj
     testImplementation libs.junit4
 }
 

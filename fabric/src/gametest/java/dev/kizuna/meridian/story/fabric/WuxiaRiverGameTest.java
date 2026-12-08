@@ -5,10 +5,12 @@ import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.replied;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.notables.fabric.Notables;
+import dev.kizuna.meridian.notables.server.NotableMood;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaClimb;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
@@ -42,6 +44,7 @@ public final class WuxiaRiverGameTest {
     private static final String RIVER_STRUCK = "meridian_story_test:river_struck";
     private static final String RIVER_LEAVE = "meridian_story_test:river_leave";
     private static final String RIVER_REFUSE = "meridian_story_test:river_refuse";
+    private static final String RIVER_GROWN = "meridian_story_test:river_grown";
     /** 车道接在石坪那些用例后面。 */
     private static final int LANE = 50;
     private static final String STEP = "meridian_story:side_step";
@@ -226,6 +229,13 @@ public final class WuxiaRiverGameTest {
                 .thenExecute(() -> {
                     var journey = v.journey();
                     v.expect(lastMatch(v).equals(Optional.of(Outcome.WON.key)), "胜场没记下");
+                    // 江湖人物的账：他败给这名玩家一场，服气的人好感 +5，当天进养伤。
+                    var server = v.person.player().level().getServer();
+                    String notable = StoryNotables.key(Master.FEI_TINGCHAO.key);
+                    var account = Notables.relation(server, notable, v.id).orElseThrow();
+                    v.expect(account.getPlayerWins() == 1 && account.getPlayerLosses() == 0 && account.getFavor() == 5,
+                            "胜了榜首，他的账上没记对 " + account);
+                    v.expect(Notables.mood(server, notable).orElseThrow() == NotableMood.RESTING, "败了以后他没有进养伤");
                     v.expect(climbs(journey).equals(List.of(5, 4, 3, 2, 1)), "席次存档 " + climbs(journey));
                     var first = journey.getLadder().getClimbs(4);
                     v.expect(first.getHolder().equals(Master.FEI_TINGCHAO.key) && !first.getReckoned(),
@@ -267,6 +277,11 @@ public final class WuxiaRiverGameTest {
                 .thenWaitUntil(() -> v.expect(lastMatch(v).isPresent(), "第二场挨了剑没收场：经过 " + trail(v)))
                 .thenExecute(() -> {
                     v.expect(lastMatch(v).equals(Optional.of(Outcome.STRUCK.key)), "打实没判输 " + lastMatch(v));
+                    // 江湖人物的账：他胜了这名玩家一场，好感不动。
+                    var account = Notables.relation(v.person.player().level().getServer(),
+                            StoryNotables.key(Master.FEI_TINGCHAO.key), v.id).orElseThrow();
+                    v.expect(account.getPlayerLosses() == 1 && account.getPlayerWins() == 0 && account.getFavor() == 0,
+                            "输给榜首，他的账上没记对 " + account);
                     var trail = trail(v);
                     v.expect(trail.indexOf("他打实") > trail.indexOf("见式完"), "不是第二场打实的 " + trail);
                     v.expect(v.journey().getSeat() == WuxiaRules.SECOND_SEAT, "输了也挪了席");
@@ -291,6 +306,22 @@ public final class WuxiaRiverGameTest {
                     v.expect(refusal.isPresent(), "退出以后同日又能约榜首");
                     dismiss(v);
                 }).thenExecuteAfter(2, v.person::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = RIVER_GROWN)
+    public void theTopSeatBoutTakesItsWindowFromTheKeepersGrowth(GameTestHelper test) {
+        // 把这名应约人遇到的成长等级钉到远超上限：练武场上开场用的是表里最后一档，化开以后出手的窗口更短。
+        var v = new Visit(test);
+        var cap = StorySeats.cap(Master.FEI_TINGCHAO);
+        int base = SeatRules.defaults().tier(Master.FEI_TINGCHAO, 0).ticks(SeatRules.WINDOW);
+        StorySeats.pin(v.id, 1_000);
+        booked(v, 5, Path.SWORD).thenExecute(() -> {
+            v.expect(cap.ticks(SeatRules.WINDOW) < base, "最后一档的窗口没有比第 0 档短 " + cap);
+            var tier = StoryChat.wuxia.river.tier(v.id);
+            v.expect(tier.equals(Optional.of(cap)), "这一场用的不是最后一档 " + tier);
+            StorySeats.unpin(v.id);
+            v.person.close();
+        }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT, environment = RIVER_REFUSE)

@@ -49,6 +49,7 @@ public final class StoryFabric implements ModInitializer {
         StorySkins.register();
         RivalDuel.register();
         StoryNotables.register();
+        StorySeats.load();
         store = new StoryStore();
         StoryChat.wuxia = new WuxiaRoad(store);
         StoryChat.wuxia.register();

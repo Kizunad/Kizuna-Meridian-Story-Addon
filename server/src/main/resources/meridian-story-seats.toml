@@ -1,0 +1,85 @@
+# 江湖榜五席的首胜规则，按席主的成长等级分档。
+# 成长等级由江湖人物账本给：建档以来各式多出来的级数，加上训练成长折成的级数（见 meridian-notables.toml 的 grade_growth_step）。
+# 每席一张表，每行一档：grade 是这一档起算的成长等级，后面是这一档的规则数，单位都是刻（20 刻一秒）。
+# 第一档必须从 0 起，各档的 grade 一档比一档高；成长等级超过最后一档的照最后一档算，所以最后一档就是上限。
+# 一场比试开场时定档，这一场从头到尾用同一档。三着为胜这类着数不在这里，不随成长变。
+
+# 第五席贺灯草：两拳之间隔多久。隔得越短，格住以后还手的工夫越少。
+[[he_dengcao]]
+grade = 0
+punch_interval = 30
+[[he_dengcao]]
+grade = 1
+punch_interval = 28
+[[he_dengcao]]
+grade = 2
+punch_interval = 26
+[[he_dengcao]]
+grade = 3
+punch_interval = 24
+
+# 第四席叶停桨：站定以后来人贴在身前不出手，隔多久她出一桨（strike_interval）；
+# 劈空以后多快又劈空一下算追得太急（haste，越长越容易被她还一桨）。
+[[ye_tingjiang]]
+grade = 0
+strike_interval = 30
+haste = 40
+[[ye_tingjiang]]
+grade = 1
+strike_interval = 28
+haste = 44
+[[ye_tingjiang]]
+grade = 2
+strike_interval = 26
+haste = 48
+[[ye_tingjiang]]
+grade = 3
+strike_interval = 24
+haste = 52
+
+# 第三席关泊声：上一下落定以后多快又来一下算连击（chain，越长两着之间要等得越久）；
+# 贴在他身前不动手，隔多久他出一掌（strike_interval）。
+[[guan_bosheng]]
+grade = 0
+chain = 30
+strike_interval = 40
+[[guan_bosheng]]
+grade = 1
+chain = 33
+strike_interval = 37
+[[guan_bosheng]]
+grade = 2
+chain = 36
+strike_interval = 34
+[[guan_bosheng]]
+grade = 3
+chain = 39
+strike_interval = 31
+
+# 第二席姜照砚：接住她一掌以后多久之内打中她，算一着反抢。
+[[jiang_zhaoyan]]
+grade = 0
+window = 20
+[[jiang_zhaoyan]]
+grade = 1
+window = 19
+[[jiang_zhaoyan]]
+grade = 2
+window = 18
+[[jiang_zhaoyan]]
+grade = 3
+window = 17
+
+# 榜首费听潮：化开他一式以后多久之内打中他，算一着。
+[[fei_tingchao]]
+grade = 0
+window = 20
+[[fei_tingchao]]
+grade = 1
+window = 19
+[[fei_tingchao]]
+grade = 2
+window = 18
+[[fei_tingchao]]
+grade = 3
+window = 17

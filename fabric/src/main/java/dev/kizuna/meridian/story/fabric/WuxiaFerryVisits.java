@@ -206,6 +206,8 @@ final class WuxiaFerryVisits {
         speak(witness.get(), player, learned ? "nails.account" : "nails.again");
         if (learned) {
             compare(records, player);
+            // 头一回听她说完才记；再去一趟只是重说一遍。
+            StoryNotables.befriended(player, Contact.WITNESS.key, StoryNotables.NAILS_FAVOR);
         }
         visit.lingering = true;
         visit.until = now + LINGER;

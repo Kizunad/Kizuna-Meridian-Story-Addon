@@ -3,6 +3,7 @@ package dev.kizuna.meridian.story.fabric;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.story.fabric.client.ChatChoices;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fare;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
@@ -35,14 +36,16 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 第三席实拍：超平坦世界里在村钟西边放下用户搭的白苇馆（江湖布局用的同一份模板），院子定在馆中练武的空场。
  * 平常出身问剑、证钱已退，第五、第四席照正式擂约的结果记下；人到院子里，潜行找关泊声说话，他先说定收手规矩，
- * 真点 [依规矩比一场] 开场，拍一张；再隔开了打三下占第三席，跑一遍 /meridian progression jianghu，拍席次存档。
+ * 真点 [依规矩比一场] 开场，拍一张；再隔开了打三下占第三席，跑一遍 /meridian progression jianghu，拍席次存档
+ * （这一屏里有「榜上近况」：他败后在养伤）。然后再找他说话拍见面话，回钟边点钟拍传闻。
  */
 public final class WuxiaHallClient implements ClientModInitializer {
-    private enum Stage { PREPARE, ARRIVE, TALK, AGREE, FIGHT, WON, DONE }
+    private enum Stage { PREPARE, ARRIVE, TALK, AGREE, FIGHT, WON, GREET, BELL, DONE }
 
     private static final String SCENE = "wuxia_hall";
     private static final int LIMIT = 8000;
@@ -57,7 +60,8 @@ public final class WuxiaHallClient implements ClientModInitializer {
     private static final Identifier TEMPLATE = Identifier.parse("meridian_story:jianghu/baiwei_guan");
     private static final int VIEW_BACK = 3;
     private static final int BACK_OFF = 5;
-    private static final int APART = WuxiaHall.CHAIN + 10;
+    /** 隔开一串连击要等多久：新开的世界里他的成长等级是 0，照表里第 0 档的连击时限再多等 10 刻。 */
+    private static final int APART = SeatRules.defaults().tier(Master.GUAN_BOSHENG, 0).ticks(SeatRules.CHAIN) + 10;
     private final ChatChoices choices = new ChatChoices(WuxiaRoad.ACTION);
     private Stage stage = Stage.PREPARE;
     private boolean capturing;
@@ -67,6 +71,7 @@ public final class WuxiaHallClient implements ClientModInitializer {
     private int ticks;
     private int steady;
     private int wait;
+    private boolean rung;
 
     @Override
     public void onInitializeClient() {
@@ -150,7 +155,54 @@ public final class WuxiaHallClient implements ClientModInitializer {
                 }
                 steady = 0;
                 look(client);
-                capture(client, "ladder", () -> finish(client, ""));
+                // 席次存档那一屏里，「榜上近况」一行有他败后在养伤。
+                capture(client, "ladder", () -> {
+                    client.gui.hud.getChat().clearMessages(false /* clearSentHistory */);
+                    server.submit(this::talk).join();
+                    stage = Stage.GREET;
+                });
+            }
+            case GREET -> {
+                // 胜过他以后再找他说话：他记着这一场，先说一句见面话，再说不必再比。
+                look(client);
+                if (++steady < SETTLE) {
+                    return;
+                }
+                steady = 0;
+                capture(client, "greeting", () -> {
+                    client.gui.hud.getChat().clearMessages(false /* clearSentHistory */);
+                    server.submit(() -> scene.move(scene.village.bell().west(VIEW_BACK))).join();
+                    stage = Stage.BELL;
+                });
+            }
+            case BELL -> {
+                // 回钟边点钟：状态行后面是榜上近况和钟边听来的传闻。这口钟要先登记成村庄，点了才有回应。
+                var bell = scene.village.bell();
+                if (!rung) {
+                    if (!server.submit(() -> scene.ready()).join()) {
+                        return;
+                    }
+                    if (server.submit(() -> StoryNotables.rumors(server).isEmpty()).join()) {
+                        throw new IllegalStateException("胜过关泊声以后钟边没有传闻");
+                    }
+                    server.submit(() -> {
+                        scene.ringBell();
+                        scene.move(bell.west(VIEW_BACK));
+                    }).join();
+                    rung = true;
+                    steady = 0;
+                    return;
+                }
+                client.player.lookAt(Anchor.EYES, Vec3.atCenterOf(bell));
+                if (!client.levelRenderer.isSectionCompiledAndVisible(bell)) {
+                    steady = 0;
+                    return;
+                }
+                if (++steady < SETTLE) {
+                    return;
+                }
+                steady = 0;
+                capture(client, "rumor", () -> finish(client, ""));
             }
             default -> { }
         }

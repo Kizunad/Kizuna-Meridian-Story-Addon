@@ -2,9 +2,11 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
+import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.vanilla.fabric.LethalHitVeto;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
@@ -39,10 +41,6 @@ final class WuxiaFerryBout implements LethalHitVeto {
     static final double PRESS = 3.5;
     /** 退一级以后身形未定的一拍：这时出手只劈中空处。 */
     static final int MOVING = 20;
-    /** 劈空以后这么快又劈空一下，算追得太急。 */
-    static final int HASTE = 40;
-    /** 站定以后，来人贴在身前不出手，隔这么久她出一桨。 */
-    static final int STRIKE_INTERVAL = 30;
     private static final int NEVER = Integer.MIN_VALUE / 2;
 
     private static final class Match {
@@ -53,10 +51,15 @@ final class WuxiaFerryBout implements LethalHitVeto {
         private final QingjiangFerry.Site ferry;
         private int step;
         private int movingUntil;
-        private int strikeAt = STRIKE_INTERVAL;
+        /** 劈空以后这么快又劈空一下算追得太急；站定以后来人贴在身前不出手，隔这么久她出一桨。开场时按她的成长定下。 */
+        private final int haste;
+        private final int strikeInterval;
+        private int strikeAt;
         private int lastWhiff = NEVER;
         private boolean whiffed;
         private Outcome outcome;
+        /** 搅了这一场的场外玩家；不是玩家搅的为空。 */
+        private Optional<UUID> meddler = Optional.empty();
         private int ticks;
 
         private Match(ServerPlayer challenger, Mob witness, WuxiaVillage village, QingjiangFerry.Site ferry) {
@@ -65,6 +68,10 @@ final class WuxiaFerryBout implements LethalHitVeto {
             this.witness = witness.getUUID();
             this.village = village;
             this.ferry = ferry;
+            var tier = StorySeats.tier(server, Master.YE_TINGJIANG, this.challenger);
+            this.haste = tier.ticks(SeatRules.HASTE);
+            this.strikeInterval = tier.ticks(SeatRules.STRIKE_INTERVAL);
+            this.strikeAt = strikeInterval;
         }
 
         private boolean moving() {
@@ -105,6 +112,15 @@ final class WuxiaFerryBout implements LethalHitVeto {
 
     boolean active(UUID challenger) {
         return matches.containsKey(challenger);
+    }
+
+    /** 本场算追得太急的时限、她贴身出桨的间隔（开场时按她的成长定下的那一档）；不在场返回空。 */
+    Optional<Integer> haste(UUID challenger) {
+        return Optional.ofNullable(matches.get(challenger)).map(match -> match.haste);
+    }
+
+    Optional<Integer> strikeInterval(UUID challenger) {
+        return Optional.ofNullable(matches.get(challenger)).map(match -> match.strikeInterval);
     }
 
     boolean engaged(UUID witness) {
@@ -205,6 +221,7 @@ final class WuxiaFerryBout implements LethalHitVeto {
         LivingEntity attacker = event.attacker();
         if (!match.pair(target, attacker)) {
             match.outcome = Outcome.INTERRUPTED;
+            match.meddler = StoryNotables.meddler(attacker);
             return;
         }
         if (target.getUUID().equals(match.challenger)) {
@@ -248,7 +265,7 @@ final class WuxiaFerryBout implements LethalHitVeto {
         match.ticks++;
         if (match.whiffed) {
             match.whiffed = false;
-            boolean hasty = match.ticks - match.lastWhiff <= HASTE;
+            boolean hasty = match.ticks - match.lastWhiff <= match.haste;
             match.lastWhiff = match.ticks;
             if (hasty) {
                 narrate(player, "ferry.flank");
@@ -266,7 +283,7 @@ final class WuxiaFerryBout implements LethalHitVeto {
         if (!match.cornered() && player.distanceTo(witness) <= PRESS) {
             retreat(match, witness);
         } else if (match.ticks >= match.strikeAt && witness.isWithinMeleeAttackRange(player)) {
-            match.strikeAt = match.ticks + STRIKE_INTERVAL;
+            match.strikeAt = match.ticks + match.strikeInterval;
             strike(witness, player);
         }
     }
@@ -278,7 +295,7 @@ final class WuxiaFerryBout implements LethalHitVeto {
             hold(witness, match.feet());
         }
         match.movingUntil = match.ticks + MOVING;
-        match.strikeAt = match.movingUntil + STRIKE_INTERVAL;
+        match.strikeAt = match.movingUntil + match.strikeInterval;
     }
 
     private static void counter(Match match, Mob witness, ServerPlayer player) {
@@ -295,7 +312,7 @@ final class WuxiaFerryBout implements LethalHitVeto {
         strike(witness, player);
         hold(witness, match.feet());
         match.movingUntil = match.ticks + MOVING;
-        match.strikeAt = match.movingUntil + STRIKE_INTERVAL;
+        match.strikeAt = match.movingUntil + match.strikeInterval;
     }
 
     private static void strike(Mob witness, ServerPlayer player) {
@@ -333,6 +350,9 @@ final class WuxiaFerryBout implements LethalHitVeto {
         }
         visits.settled(match.challenger);
         var witness = witness(match);
+        StoryNotables.settled(match.server, Contact.WITNESS.key, match.challenger, outcome,
+                Optional.ofNullable(witness));
+        match.meddler.ifPresent(meddler -> StoryNotables.disrupted(match.server, Contact.WITNESS.key, meddler));
         if (witness == null) {
             return;
         }

@@ -6,6 +6,7 @@ import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.CrisisRules;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Progress;
+import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
@@ -194,6 +195,7 @@ final class RivalVisit {
 
     private void greet(ServerPlayer player, Mob rival, StoryStore.View view) {
         RivalDuel.face(rival, player);
+        StoryNotables.greet(player, rival, StoryNotables.CHEN_KE);
         if (view.progress().getGrave().getRivalWon()) {
             // 赢过的人再回冢，他来接着教，不再比。
             StoryChat.narrate(player, PREFIX + "resume_scene");
@@ -353,12 +355,23 @@ final class RivalVisit {
     private void ended(RivalDuel.Ended ended) {
         // 破架落「已赢待传」并记下认招的那一刻；散场记下这一刻并送客，改天再约。
         ended.player().ifPresent(player -> store.change(player, view -> settle(view, ended.result())));
+        // 破了他的架算他败；散场不算胜负。他还在场就把这一场练出来的经验读回账本。
+        ended.guest().ifPresent(rival -> StoryNotables.settled(rival.level().getServer(), StoryNotables.CHEN_KE,
+                ended.challenger(), outcome(ended.result()), ended.guest()));
         if (ended.result() == RivalDuel.Result.WON) {
             ended.player().ifPresent(player -> recognized.put(player.getUUID(), player.level().getGameTime()));
             return;
         }
         ended.guest().ifPresent(rival -> HumanoidVisitors.depart((ServerLevel) rival.level(), ended.rival()));
         ended.player().ifPresent(this::send);
+    }
+
+    private static Outcome outcome(RivalDuel.Result result) {
+        // 约剑只有破架和散场两种收场，对到江湖人物的账上就是「应约人胜」和「不算」。
+        if (result == RivalDuel.Result.WON) {
+            return Outcome.WON;
+        }
+        return Outcome.LEFT;
     }
 
     private static Progress settle(StoryStore.View view, RivalDuel.Result result) {

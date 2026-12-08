@@ -3,10 +3,12 @@ package dev.kizuna.meridian.story.fabric;
 import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.labels;
 import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.replied;
 
+import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaClimb;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
@@ -40,12 +42,17 @@ public final class WuxiaHallGameTest {
     private static final String HALL_COPY = "meridian_story_test:hall_copy";
     private static final String HALL_PAIR = "meridian_story_test:hall_pair";
     private static final String HALL_GIFT = "meridian_story_test:hall_gift";
+    private static final String HALL_GROWN = "meridian_story_test:hall_grown";
     /** 车道接在清江渡那些用例后面。 */
     private static final int LANE = 30;
     /** 打一下就退开这么远，出了他的手够得着的地方，仍在院子里。 */
     private static final int BACK_OFF = 5;
-    /** 隔开一串连击：多等一会儿再出手。 */
-    private static final int APART = WuxiaHall.CHAIN + 10;
+    /** 隔开一串连击：比连击的时限多等这么久再出手。时限按他这一场的档取，见 {@link #apart}。 */
+    private static final int CLEAR = 10;
+    /** 最高档的用例：比第 0 档的连击时限多等这么久，第 0 档已经算分开，最高档还在一串里。 */
+    private static final int JUST_PAST_BASE = 3;
+    /** 钉成长等级用的数：远超表里最后一档，用的就是上限那一档。 */
+    private static final int FAR_GROWN = 1_000;
     /** 连击：比原版受击无敌的 10 刻稍长，又在一串的时限内。 */
     private static final int QUICK = 12;
     private static final long OLD_DAY = 3;
@@ -87,6 +94,11 @@ public final class WuxiaHallGameTest {
         if (backOff) {
             v.scene.move(actor.blockPosition().east(BACK_OFF));
         }
+    }
+
+    /** 这名应约人这一场里，隔多久才算隔开一串连击：他此刻那一档的连击时限再多等一会儿。 */
+    private static int apart(Visit v) {
+        return StorySeats.tier(v.test.getLevel().getServer(), Master.GUAN_BOSHENG, v.id).ticks(SeatRules.CHAIN) + CLEAR;
     }
 
     /** 他（或别人）头顶说过这一句：只核键名，参数由程序填。 */
@@ -143,13 +155,13 @@ public final class WuxiaHallGameTest {
             strike(v, true /* backOff */);
         }).thenWaitUntil(() -> v.expect(StoryChat.wuxia.hall.touches(v.id).equals(Optional.of(1))
                 && StoryChat.wuxia.hall.guarding(v.id), "第一下没算一着或他没起架"))
-                .thenExecuteAfter(APART, () -> {
+                .thenExecuteAfter(apart(v), () -> {
                     v.expect(!StoryChat.wuxia.hall.guarding(v.id), "隔开了他还架着");
                     strike(v, true /* backOff */);
                 })
                 .thenWaitUntil(() -> v.expect(StoryChat.wuxia.hall.touches(v.id).equals(Optional.of(2)),
                         "隔开的第二下没算一着"))
-                .thenExecuteAfter(APART, () -> {
+                .thenExecuteAfter(apart(v), () -> {
             v.expect(v.journey().getSeat() == WuxiaRules.FOURTH_SEAT, "还差一着就占了席");
             v.expect(StoryScrollChecks.count(v.person.player(), StoryScrolls.GUAN_BOSHENG) == 0, "没胜就给了卷");
             strike(v, true /* backOff */);
@@ -202,6 +214,39 @@ public final class WuxiaHallGameTest {
                     v.expect(spoke(v, guan(v), "hall.bout.struck").isPresent(), "输后没说怎么输的");
                     var refusal = StoryChat.wuxia.hall.open(v.person.player(), guan(v));
                     v.expect(refusal.equals(Optional.of("hall.tomorrow")), "同日又能约第三席 " + refusal);
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = HALL_GROWN)
+    public void grownGuanStillGuardsWhereHeOnceHadLowered(GameTestHelper test) {
+        // 首胜难度随席主成长有界地涨：把这名应约人遇到的成长等级钉到远超上限，用的是表里最后一档。
+        // 落了一着以后，比第 0 档的连击时限多等几刻再来一下：第 0 档这时他早收了架、算新的一着；
+        // 最高档他还架着，这一下是连击的末拍，被接住、不算一着，他还一掌打实判输。
+        var v = new Visit(test);
+        StorySeats.pin(v.id, FAR_GROWN);
+        int base = SeatRules.defaults().tier(Master.GUAN_BOSHENG, 0).ticks(SeatRules.CHAIN);
+        int capped = StorySeats.cap(Master.GUAN_BOSHENG).ticks(SeatRules.CHAIN);
+        booked(v, 6, Path.SWORD).thenExecute(() -> {
+            var tier = StorySeats.tier(test.getLevel().getServer(), Master.GUAN_BOSHENG, v.id);
+            v.expect(tier.equals(StorySeats.cap(Master.GUAN_BOSHENG)), "成长等级远超上限，用的却不是最后一档 " + tier);
+            v.expect(capped > base + JUST_PAST_BASE + JUST_PAST_BASE, "最高档的连击时限 " + capped + " 没比第 0 档的 "
+                    + base + " 长出够用的余量，这条用例分不出两档");
+            strike(v, true /* backOff */);
+        }).thenWaitUntil(() -> v.expect(StoryChat.wuxia.hall.touches(v.id).equals(Optional.of(1))
+                && StoryChat.wuxia.hall.guarding(v.id), "第一下没算一着或他没起架"))
+                .thenExecuteAfter(base + JUST_PAST_BASE, () -> {
+                    v.expect(StoryChat.wuxia.hall.guarding(v.id), "最高档隔了 " + (base + JUST_PAST_BASE)
+                            + " 刻他就收了架，连击时限没有跟着成长变长：经过 " + StoryChat.wuxia.hall.trail(v.id));
+                    strike(v, false /* backOff */);
+                })
+                .thenWaitUntil(() -> v.expect(replied(v.person, "hall.caught"), "这一下没被当成连击的末拍接住：经过 "
+                        + StoryChat.wuxia.hall.trail(v.id)))
+                .thenExecute(() -> v.expect(StoryChat.wuxia.hall.touches(v.id).orElse(1) == 1, "连击的末拍也算了一着"))
+                .thenWaitUntil(() -> v.expect(lastMatch(v).isPresent(), "接住以后没还手收场"))
+                .thenExecute(() -> {
+                    v.expect(lastMatch(v).equals(Optional.of(Outcome.STRUCK.key)), "挨了还手没判输 " + lastMatch(v));
+                    StorySeats.unpin(v.id);
                     v.person.close();
                 }).thenSucceed();
     }
@@ -268,6 +313,9 @@ public final class WuxiaHallGameTest {
                     v.person.choose(offer, 0);
                     v.expect(spoke(v, guan(v), "hall.copy.recognized").isPresent(), "他没认字");
                     v.expect(replied(v.person, "copy.recognized"), "认字后没旁白落定");
+                    int favor = Notables.relation(test.getLevel().getServer(),
+                            StoryNotables.key(Master.GUAN_BOSHENG.key), v.id).orElseThrow().getFavor();
+                    v.expect(favor == StoryNotables.COPY_FAVOR, "当面出示抄件以后关泊声对这名玩家的好感是 " + favor);
                     var journey = v.journey();
                     v.expect(WuxiaRules.knows(journey, WuxiaRules.Fact.ALTERED_BY)
                             && WuxiaRules.knows(journey, WuxiaRules.Fact.ALTERED_LINE), "认字没记下 " + journey.getFerry());

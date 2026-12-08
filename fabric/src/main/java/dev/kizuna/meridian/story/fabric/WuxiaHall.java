@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Fact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
@@ -40,14 +41,12 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
     private static final int ELEVATION = 4;
     static final Ground GROUND = new Ground(Master.GUAN_BOSHENG, "wuxia_hall",
             new Vec3i(-FALLBACK, 0, 0), ARENA, ELEVATION);
-    /** 上一下落定以后这么快又来一下，算连击；末拍他接住。 */
-    static final int CHAIN = 30;
+    // 上一下落定以后多快又来一下算连击（末拍他接住）、贴在他身前不动手隔多久他出一掌：
+    // 这两个数在 meridian-story-seats.toml 里按他的成长分档，开场时定下，见 Match。
     /** 三着落实为胜。 */
     static final int TOUCHES = 3;
     /** 接住末拍以后隔这么久还一掌。 */
     static final int COUNTER_DELAY = 6;
-    /** 贴在他身前不动手，隔这么久他出一掌。 */
-    static final int STRIKE_INTERVAL = 40;
     /** 胜过他的人出示抄件的选项。 */
     static final String SHOW_COPY = "show_copy";
     private static final String GUARD = "meridian_basic_techniques:guard";
@@ -55,7 +54,9 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
     static final class Match extends WuxiaSeat.Bout {
         private int lastBeat = NEVER;
         private int counterAt = NEVER;
-        private int strikeAt = STRIKE_INTERVAL;
+        private final int chain = tier.ticks(SeatRules.CHAIN);
+        private final int strikeInterval = tier.ticks(SeatRules.STRIKE_INTERVAL);
+        private int strikeAt = strikeInterval;
         private boolean guarding;
 
         private Match(ServerPlayer challenger, Mob master, BlockPos post) {
@@ -63,7 +64,7 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
         }
 
         private boolean chained() {
-            return ticks - lastBeat <= CHAIN;
+            return ticks - lastBeat <= chain;
         }
     }
 
@@ -179,7 +180,7 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
                 match.guarding = false;
                 lower(mob);
                 strike(mob, player);
-                match.strikeAt = match.ticks + STRIKE_INTERVAL;
+                match.strikeAt = match.ticks + match.strikeInterval;
             }
             return;
         }
@@ -190,7 +191,7 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
             lower(mob);
         }
         if (!match.guarding && match.ticks >= match.strikeAt && mob.isWithinMeleeAttackRange(player)) {
-            match.strikeAt = match.ticks + STRIKE_INTERVAL;
+            match.strikeAt = match.ticks + match.strikeInterval;
             match.note("出掌");
             strike(mob, player);
         }
@@ -257,6 +258,8 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
         }
         speak(actor, player, "hall.copy.recognized");
         narrate(player, "copy.recognized");
+        // 同一件事只认一次（上面的 change 把关）。
+        StoryNotables.befriended(player, Master.GUAN_BOSHENG.key, StoryNotables.COPY_FAVOR);
         WuxiaRoad.rest(records, player, wasRested);
         // 旁白已经按先后说完，点击结果由席位选择入口统一回显。
         return Optional.of(Component.empty());

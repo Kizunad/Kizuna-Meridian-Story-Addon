@@ -8,7 +8,10 @@ import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaClimb;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
+import dev.kizuna.meridian.notables.fabric.Notables;
+import dev.kizuna.meridian.notables.server.NotableMood;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.story.server.WuxiaRules.Path;
@@ -40,7 +43,9 @@ public final class WuxiaTerraceGameTest {
     private static final String TERRACE_WIN = "meridian_story_test:terrace_win";
     private static final String TERRACE_BREAK = "meridian_story_test:terrace_break";
     private static final String TERRACE_REFUSE = "meridian_story_test:terrace_refuse";
+    private static final String TERRACE_GROWN = "meridian_story_test:terrace_grown";
     private static final String TERRACE_FALLEN = "meridian_story_test:terrace_fallen";
+    private static final String TERRACE_SLAIN = "meridian_story_test:terrace_slain";
     /** 车道接在白苇馆那些用例后面。 */
     private static final int LANE = 40;
 
@@ -253,6 +258,22 @@ public final class WuxiaTerraceGameTest {
                 }).thenSucceed();
     }
 
+    @GameTest(maxTicks = LIMIT, environment = TERRACE_GROWN)
+    public void theSecondSeatBoutTakesItsWindowFromTheKeepersGrowth(GameTestHelper test) {
+        // 把这名应约人遇到的成长等级钉到远超上限：石坪上开场用的是表里最后一档，接住以后反抢的窗口更短。
+        var v = new Visit(test);
+        var cap = StorySeats.cap(Master.JIANG_ZHAOYAN);
+        int base = SeatRules.defaults().tier(Master.JIANG_ZHAOYAN, 0).ticks(SeatRules.WINDOW);
+        StorySeats.pin(v.id, 1_000);
+        booked(v, 5, Path.SWORD).thenExecute(() -> {
+            v.expect(cap.ticks(SeatRules.WINDOW) < base, "最后一档的窗口没有比第 0 档短 " + cap);
+            var tier = StoryChat.wuxia.terrace.tier(v.id);
+            v.expect(tier.equals(Optional.of(cap)), "这一场用的不是最后一档 " + tier);
+            StorySeats.unpin(v.id);
+            v.person.close();
+        }).thenSucceed();
+    }
+
     @GameTest(maxTicks = LIMIT, environment = TERRACE_REFUSE)
     public void fourthSeatCannotSkipToTheSecond(GameTestHelper test) {
         // 负对照：坐第四席的人越级来约，她摇头、不给约战的选项，绕过聊天直接约也被拒；都不开场。
@@ -288,12 +309,44 @@ public final class WuxiaTerraceGameTest {
                 .thenExecute(() -> {
                     fallen[0] = jiang(v).getUUID();
                     jiang(v).kill(v.person.player().level());
+                    // 不是玩家打死的：江湖人物的账上不给在场的人记结仇。
+                    var account = Notables.relation(v.person.player().level().getServer(),
+                            StoryNotables.key(Master.JIANG_ZHAOYAN.key), v.id).orElseThrow();
+                    v.expect(!account.getGrudge() && account.getFavor() == 0, "没动手的人被记了仇 " + account);
                 })
                 .thenExecuteAfter(WuxiaSeat.SECOND * 4, () -> v.expect(master(v).isEmpty()
                         && v.person.player().level().getEntity(fallen[0]) == null, "席主被打死后原地再生"))
                 .thenExecute(() -> v.scene.move(center(v).east((int) WuxiaSeat.ARRIVE + 16)))
                 .thenExecuteAfter(WuxiaSeat.SECOND * 2, () -> v.scene.move(center(v).east(2)))
                 .thenWaitUntil(() -> v.expect(master(v).isPresent(), "都走开再回来她没回岗位"))
+                .thenExecute(() -> {
+                    release(v);
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = TERRACE_SLAIN)
+    public void aSeatMasterSlainByAPlayerHoldsAGrudgeAgainstThatPlayer(GameTestHelper test) {
+        // 席主在场外被这名玩家亲手打死：江湖人物的账上记这名玩家结仇、好感 −40，不算一场胜；她当天进养伤。
+        var v = new Visit(test);
+        String notable = StoryNotables.key(Master.JIANG_ZHAOYAN.key);
+        arrive(v, 4).thenExecute(() -> {
+            v.meet(Path.DEBT);
+            v.scene.move(center(v).east(2));
+        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近石坪她没到场 "))
+                .thenExecute(() -> {
+                    var player = v.person.player();
+                    var before = Notables.relation(player.level().getServer(), notable, v.id).orElseThrow();
+                    v.expect(!before.getGrudge() && before.getFavor() == 0, "还没动手账上就有事 " + before);
+                    jiang(v).hurtServer(player.level(), player.damageSources().playerAttack(player), Float.MAX_VALUE);
+                })
+                .thenWaitUntil(() -> {
+                    var server = v.person.player().level().getServer();
+                    var account = Notables.relation(server, notable, v.id).orElseThrow();
+                    v.expect(account.getGrudge() && account.getFavor() == -40, "亲手打死她，账上没记结仇 " + account);
+                    v.expect(account.getPlayerWins() == 0, "打死被记成了胜场");
+                    v.expect(Notables.mood(server, notable).orElseThrow() == NotableMood.RESTING, "被打死的当天她没有进养伤");
+                })
                 .thenExecute(() -> {
                     release(v);
                     v.person.close();

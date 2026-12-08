@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
@@ -24,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
  * 没有布局的老世界退到定白苇馆的那口村钟东南。约战只认坐第三席的人；她不说规矩，开场只说一句等你先动。
  * <p>
  * 她的打法：她不先出手。你挥空一下、打一下或一式收势以后，{@link #LUNGE} 刻她抢一步贴身一掌。这一掌被你的守式或原版盾接住，
- * 接下来 {@link #WINDOW} 刻内你打中她，算一着「反抢」；三着反抢为胜。她那一掌打实算输。窗口以外打她，她侧身让开，伤害不落。
+ * 接下来一小段窗口（首测 20 刻，随她的成长分档收紧，见 {@link SeatRules}）内你打中她，算一着「反抢」；三着反抢为胜。她那一掌打实算输。窗口以外打她，她侧身让开，伤害不落。
  * 手臂体力用 Human 现成的守式耐力：一直举着架子会被正式扣掉，耗尽就破防禁守，破防以后她下一次抢步就打得实。
  * 抢步看的是本人真实的挥手（客户端的挥手包，功法施放中的挥手被宿主拦下）和施放结束的回执；收起守式不算收势。
  */
@@ -41,8 +42,7 @@ final class WuxiaTerrace extends WuxiaSeat<WuxiaTerrace.Match> {
      * 架不起来，首测先放到 20 刻（待试玩再调）。
      */
     static final int LUNGE = 20;
-    /** 接住她一掌以后这么久之内打中她，算一着反抢。 */
-    static final int WINDOW = 20;
+    // 接住她一掌以后多久之内打中她算一着反抢：在 meridian-story-seats.toml 里按她的成长分档（首测 20 刻），开场时定下。
     /** 三着反抢为胜。 */
     static final int TOUCHES = 3;
     /** 她出掌以后这么久还没落到人身上（人退开了），算落空。 */
@@ -148,7 +148,7 @@ final class WuxiaTerrace extends WuxiaSeat<WuxiaTerrace.Match> {
                 return;
             }
             match.note("接住");
-            match.openUntil = match.ticks + WINDOW;
+            match.openUntil = match.ticks + match.tier.ticks(SeatRules.WINDOW);
             match.player().ifPresent(player -> narrate(player, "terrace.caught"));
             return;
         }
