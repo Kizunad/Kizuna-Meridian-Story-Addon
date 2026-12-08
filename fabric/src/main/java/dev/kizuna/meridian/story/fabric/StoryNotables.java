@@ -20,6 +20,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.MinecraftServer;
@@ -56,6 +57,13 @@ final class StoryNotables {
     static final List<String> CAST = List.of(Master.HE_DENGCAO.key, Master.YE_TINGJIANG.key, Master.GUAN_BOSHENG.key,
             Master.JIANG_ZHAOYAN.key, FEI_TINGCHAO, FERRY_CLERK, CHEN_KE);
     private static final String TEXT = "story.meridian_story.";
+    /** 约战入口因为他在养伤而回绝时，回话键尾的最后一段。 */
+    static final String RESTING = "resting";
+    /**
+     * 只给测试用：这些应约人约谁都当对方没在养伤。账本全服一份，一条用例刚把席主打败，
+     * 不该让同一个服务器上不相干的用例吃回绝。
+     */
+    private static final Set<UUID> UNHURT = ConcurrentHashMap.newKeySet();
     /** 人人都写了的见面话。 */
     private static final Set<Line> COMMON = EnumSet.of(Line.GRUDGE, Line.RESTING, Line.SPURRED, Line.WARM);
     /** 同一名玩家同一天见同一个人，见面话只说一回：玩家 UUID 加人物键 → 说过的那个世界日。不存盘，重启以后再说一回无妨。 */
@@ -179,17 +187,60 @@ final class StoryNotables {
     static List<Component> news(MinecraftServer server) {
         var news = new ArrayList<Component>();
         for (Master master : Master.values()) {
+            int left = restingLeft(server, master.key);
+            if (left > 0) {
+                // 养伤的不接比试：这一行带上从今天算起还要几日，玩家在钟边就知道哪天再去。
+                news.addFirst(Component.translatable(TEXT + "wuxia.status.news.resting", name(master.key), left));
+                continue;
+            }
             condition(server, master.key).ifPresent(condition ->
                     news.addFirst(Component.translatable(TEXT + "wuxia.status.news." + condition, name(master.key))));
         }
         return news;
     }
 
-    private static Optional<String> condition(MinecraftServer server, String character) {
-        NotableMood mood = Notables.mood(server, key(character)).orElse(NotableMood.NORMAL);
-        if (mood == NotableMood.RESTING) {
-            return Optional.of("resting");
+    /** 他从今天算起还要养几日伤（含今天），不在养伤是 0。 */
+    static int restingLeft(MinecraftServer server, String character) {
+        return Notables.restingLeft(server, key(character)).orElse(0);
+    }
+
+    /** 养伤的人不接比试：这名玩家此刻来约他，他是不是正养着伤。五席的约战入口开场前都先问这个。 */
+    static boolean laidUp(ServerPlayer challenger, String character) {
+        return !UNHURT.contains(challenger.getUUID()) && restingLeft(challenger.level().getServer(), character) > 0;
+    }
+
+    /** 只给测试用：这名应约人往后约谁，都当对方没在养伤。 */
+    static void overlookRest(UUID challenger) {
+        UNHURT.add(challenger);
+    }
+
+    /** 只给测试用：撤掉 {@link #overlookRest}，这名应约人照账本吃回绝。 */
+    static void regardRest(UUID challenger) {
+        UNHURT.remove(challenger);
+    }
+
+    /** 养伤回绝时的手势：说话那一组里摆手的一段（PA 的 {@code gesture_talk_wave}，村民骨架播 {@code _robed} 版）。 */
+    static final String WAVE_OFF = "talk_wave";
+
+    /**
+     * 约战被回绝以后调：回绝的缘由是养伤的话，他转过来对着你、收住摆着的姿态、摆一下手（不起拳架），
+     * 再补一句旁白，让玩家看得出大概还要等多久，不只吃一句闭门羹。
+     * refusal 是回话的键尾；别的缘由不动也不说话。
+     */
+    static void waitOut(ServerPlayer player, Mob actor, String character, String refusal) {
+        int left = restingLeft(player.level().getServer(), character);
+        if (left > 0 && (refusal.equals(RESTING) || refusal.endsWith("." + RESTING))) {
+            StoryPoses.face(actor, player.position());
+            StoryPoses.talk(actor);
+            actor.addTag(StoryScrolls.GESTURE + WAVE_OFF);
+            player.sendSystemMessage(Component.translatable(TEXT + "wuxia.resting.wait." + JianghuRumors.wait(left),
+                    name(character)).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
+    }
+
+    private static Optional<String> condition(MinecraftServer server, String character) {
+        // 养伤的那一行由 news 自己出（要带日数），这里只管其余三种。
+        NotableMood mood = Notables.mood(server, key(character)).orElse(NotableMood.NORMAL);
         var recent = Notables.recent(server, key(character), JianghuGreeting.GROWN_DAYS);
         if (recent.stream().anyMatch(event -> event.getKind() == Event.Kind.LEARNED)) {
             return Optional.of("learned");

@@ -7,6 +7,7 @@ import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.said;
 import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.JianghuRumors;
 import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
@@ -46,6 +47,7 @@ public final class WuxiaFerryGameTest {
     private static final int SETTLE = 2;
     private static final String P = WuxiaRoad.PREFIX;
     private static final String STEPS_WIN = "meridian_story_test:ferry_steps_win";
+    private static final String FERRY_RESTING = "meridian_story_test:ferry_resting";
     private static final String STEPS_HASTE = "meridian_story_test:ferry_steps_haste";
     private static final String STEPS_GROWN = "meridian_story_test:ferry_steps_grown";
     private static final String STEPS_NAILS = "meridian_story_test:ferry_steps_nails";
@@ -382,6 +384,33 @@ public final class WuxiaFerryGameTest {
                     v.expect(refusal.equals(Optional.of("ferry.tomorrow")), "同日又能约第四席 " + refusal);
                     v.person.close();
                 }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = FERRY_RESTING)
+    public void laidUpWitnessTurnsTheBoutDownUntilSheMends(GameTestHelper test) {
+        // 养伤的席主不接比试：坐着第五席的人来约，她回绝一句、旁白交代大概还要等多久，不给约第四席的选项，
+        // 绕过聊天直接约也不约下、她不离开钟边，身上的东西没动；伤好以后同一天照常约下（当日那一场没被回绝占掉）。
+        var v = new Visit(test);
+        String ye = StoryNotables.key(Contact.WITNESS.key);
+        arrive(v, 14).thenExecute(() -> {
+            v.meet(Path.KIN);
+            seat(v, WuxiaRules.FIFTH_SEAT);
+            int left = WuxiaGameTest.layUp(v, ye);
+            var witness = v.scene.actor(Contact.WITNESS);
+            var carried = WuxiaGameTest.carried(v);
+            v.scene.talk(Contact.WITNESS);
+            v.expect(said(v.person, witness, Component.translatable(P + "refuse.ferry.resting")), "她在养伤，来约她没回绝");
+            v.expect(WuxiaGameTest.wavedOff(witness), "回绝时她没摆手 " + witness.entityTags());
+            v.expect(replied(v.person, "resting.wait." + JianghuRumors.wait(left)), "回绝以后没交代大概还要等多久");
+            v.expect(!labels(v.latest()).contains(P + "ferry_challenge"), "养伤也给了约第四席的选项 " + labels(v.latest()));
+            var refusal = StoryChat.wuxia.ferryBouts.open(v.person.player(), witness, v.scene.village);
+            v.expect(refusal.equals(Optional.of("ferry.resting")), "养伤时直接约没被回绝 " + refusal);
+            v.expect(!StoryChat.wuxia.visits.active(v.id) && witness(v).isPresent(), "养伤也把她约走了");
+            v.expect(carried.equals(WuxiaGameTest.carried(v)), "被回绝还动了身上的东西 " + WuxiaGameTest.carried(v));
+            WuxiaGameTest.mend(v, ye);
+            challenge(v);
+            v.person.close();
+        }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)

@@ -22,6 +22,17 @@ public final class JianghuRumors {
         // 纯静态。
     }
 
+    /**
+     * 养伤的人还要养 left 日（含今天）时，旁人看得出的大概：今天是最后一日说「明日就行」，再有两三日说「还得几日」，
+     * 更久说「得多等些日子」。语言文件里的键是 resting.wait.<档>。
+     */
+    public static String wait(int left) {
+        if (left <= 1) {
+            return "soon";
+        }
+        return left <= 3 ? "days" : "long";
+    }
+
     /** 哪一类事会传开，各有几种说法。结交是两个人之间的事，不传。 */
     public enum Kind {
         LEVEL_UP(2), LEARNED(2), DEFEATED(2), PREVAILED(2), SLAIN(1), DISRUPTED(1);

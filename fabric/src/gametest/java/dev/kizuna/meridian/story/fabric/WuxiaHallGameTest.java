@@ -8,6 +8,7 @@ import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaClimb;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
+import dev.kizuna.meridian.story.server.JianghuRumors;
 import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
@@ -39,6 +40,7 @@ public final class WuxiaHallGameTest {
     private static final String HALL_WIN = "meridian_story_test:hall_win";
     private static final String HALL_CHAIN = "meridian_story_test:hall_chain";
     private static final String HALL_REFUSE = "meridian_story_test:hall_refuse";
+    private static final String HALL_RESTING = "meridian_story_test:hall_resting";
     private static final String HALL_COPY = "meridian_story_test:hall_copy";
     private static final String HALL_PAIR = "meridian_story_test:hall_pair";
     private static final String HALL_GIFT = "meridian_story_test:hall_gift";
@@ -247,6 +249,46 @@ public final class WuxiaHallGameTest {
                 .thenExecute(() -> {
                     v.expect(lastMatch(v).equals(Optional.of(Outcome.STRUCK.key)), "挨了还手没判输 " + lastMatch(v));
                     StorySeats.unpin(v.id);
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = HALL_RESTING)
+    public void laidUpGuanTurnsTheBoutDownUntilHeMends(GameTestHelper test) {
+        // 养伤的席主不接比试：坐着第四席的人来约，他回绝一句、旁白交代大概还要等多久，不给约战的选项，
+        // 绕过聊天直接约也不开场，身上的东西没动；伤好以后同一天照常说规矩、开场（当日那一场没被回绝占掉）。
+        var v = new Visit(test);
+        String guan = StoryNotables.key(Master.GUAN_BOSHENG.key);
+        int[] left = new int[1];
+        arrive(v, 7).thenExecute(() -> {
+            v.meet(Path.DEBT);
+            WuxiaFerryGameTest.seat(v, WuxiaRules.FOURTH_SEAT);
+            left[0] = WuxiaGameTest.layUp(v, guan);
+            v.scene.move(center(v).east(2));
+        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+                .thenExecute(() -> {
+                    var carried = WuxiaGameTest.carried(v);
+                    talk(v);
+                    v.expect(spoke(v, guan(v), "refuse.hall.resting").isPresent(), "他在养伤，来约他没回绝");
+                    v.expect(WuxiaGameTest.wavedOff(guan(v)), "回绝时他没摆手 " + guan(v).entityTags());
+                    v.expect(replied(v.person, "resting.wait." + JianghuRumors.wait(left[0])),
+                            "回绝以后没交代大概还要等多久");
+                    v.expect(v.person.offers(WuxiaRoad.ACTION).stream()
+                            .noneMatch(offer -> labels(offer).contains(P + "hall_challenge")), "养伤也给了约第三席的选项");
+                    var refusal = StoryChat.wuxia.hall.open(v.person.player(), guan(v));
+                    v.expect(refusal.equals(Optional.of("hall.resting")), "养伤时直接约没被回绝 " + refusal);
+                    v.expect(!StoryChat.wuxia.hall.active(v.id) && lastMatch(v).isEmpty(), "养伤也开了场");
+                    v.expect(carried.equals(WuxiaGameTest.carried(v)), "被回绝还动了身上的东西 "
+                            + WuxiaGameTest.carried(v));
+                    WuxiaGameTest.mend(v, guan);
+                    talk(v);
+                    v.expect(spoke(v, guan(v), "hall.terms").isPresent(), "伤好以后来约，他没说规矩");
+                    var offer = v.latest();
+                    v.expect(labels(offer).equals(List.of(P + "hall_challenge", P + "later")),
+                            "伤好以后没拿到约第三席的选项 " + labels(offer));
+                    v.person.choose(offer, 0);
+                    v.expect(replied(v.person, "hall.agreed") && StoryChat.wuxia.hall.active(v.id), "伤好以后点头没开场");
+                    StoryChat.wuxia.hall.leave(v.person.player());
                     v.person.close();
                 }).thenSucceed();
     }

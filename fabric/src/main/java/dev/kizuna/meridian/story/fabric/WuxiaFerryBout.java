@@ -144,7 +144,7 @@ final class WuxiaFerryBout implements LethalHitVeto {
     }
 
     /**
-     * 服务端复核后约下：本人正坐第五席、本在线日没和她打过；她和石阶都没被别人约走、清江渡已经修好由 visits 再核。
+     * 服务端复核后约下：本人正坐第五席、本在线日没和她打过、她没在养伤；她和石阶都没被别人约走、清江渡已经修好由 visits 再核。
      * 不受理时给回话的键尾。约下以后她先去清江渡，本人踏上石阶才开场。
      */
     Optional<String> open(ServerPlayer player, Mob witness, WuxiaVillage village) {
@@ -154,6 +154,10 @@ final class WuxiaFerryBout implements LethalHitVeto {
         }
         if (!WuxiaRules.challengeable(now.get().journey(), Contact.WITNESS, now.get().day())) {
             return Optional.of("ferry.tomorrow");
+        }
+        if (StoryNotables.laidUp(player, Contact.WITNESS.key)) {
+            // 她在养伤：不约，也不占这名玩家今天的那一场。
+            return Optional.of("ferry." + StoryNotables.RESTING);
         }
         if (active(player.getUUID()) || engaged(witness.getUUID())) {
             return Optional.of("ferry.busy");

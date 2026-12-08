@@ -206,12 +206,15 @@ public final class StoryNotablesGameTest {
                     "败了以后没进养伤");
             v.meet(Path.DEBT);
             v.scene.ringBell();
-            var resting = Component.translatable(TEXT + "wuxia.status.news.resting", StoryNotables.name(guan));
+            int left = Notables.restingLeft(server, StoryNotables.key(guan)).orElse(0);
+            v.expect(left > 0, "养伤的人问不出还要养几日");
+            var resting = Component.translatable(TEXT + "wuxia.status.news.resting", StoryNotables.name(guan), left);
             var news = v.person.chat().stream()
                     .filter(message -> message.getContents() instanceof TranslatableContents text
                             && text.getKey().equals(TEXT + "wuxia.status.news")).toList();
             v.expect(!news.isEmpty(), "有席主在养伤，状态行里却没有榜上近况");
-            v.expect(news.getLast().getSiblings().contains(resting), "榜上近况里没有关泊声在养伤 " + news.getLast());
+            v.expect(news.getLast().getSiblings().contains(resting), "榜上近况里没有关泊声在养伤、还要几日 "
+                    + news.getLast());
             v.person.close();
         }).thenSucceed();
     }

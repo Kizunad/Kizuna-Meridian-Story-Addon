@@ -46,6 +46,7 @@ public final class WuxiaTerraceGameTest {
     private static final String TERRACE_GROWN = "meridian_story_test:terrace_grown";
     private static final String TERRACE_FALLEN = "meridian_story_test:terrace_fallen";
     private static final String TERRACE_SLAIN = "meridian_story_test:terrace_slain";
+    private static final String TERRACE_RESTING = "meridian_story_test:terrace_resting";
     /** 车道接在白苇馆那些用例后面。 */
     private static final int LANE = 40;
 
@@ -292,6 +293,34 @@ public final class WuxiaTerraceGameTest {
                     var skip = StoryChat.wuxia.terrace.open(v.person.player(), jiang(v));
                     v.expect(skip.equals(Optional.of("terrace.unseated")), "第四席直接约第二席没被拒 " + skip);
                     v.expect(!StoryChat.wuxia.terrace.active(v.id) && lastMatch(v).isEmpty(), "越级也开了场");
+                    release(v);
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = TERRACE_RESTING)
+    public void laidUpJiangTurnsTheBoutDown(GameTestHelper test) {
+        // 养伤的席主不接比试（石坪这一处的最小验收，细的在白苇馆那条）：坐着第三席的人来约，她回绝一句、
+        // 不给约战的选项，绕过聊天直接约也不开场。收场把她治好，不留给后面的用例。
+        var v = new Visit(test);
+        String notable = StoryNotables.key(Master.JIANG_ZHAOYAN.key);
+        arrive(v, 6).thenExecute(() -> {
+            v.meet(Path.DEBT);
+            WuxiaFerryGameTest.seat(v, WuxiaRules.THIRD_SEAT);
+            WuxiaGameTest.layUp(v, notable);
+            v.scene.move(center(v).east(2));
+        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近石坪她没到场 "))
+                .thenExecute(() -> {
+                    talk(v);
+                    v.expect(WuxiaHallGameTest.spoke(v, jiang(v), "refuse.terrace.resting").isPresent(),
+                            "她在养伤，来约她没回绝");
+                    v.expect(WuxiaGameTest.wavedOff(jiang(v)), "回绝时她没摆手 " + jiang(v).entityTags());
+                    v.expect(v.person.offers(WuxiaRoad.ACTION).stream()
+                            .noneMatch(offer -> labels(offer).contains(P + "terrace_challenge")), "养伤也给了约第二席的选项");
+                    var refusal = StoryChat.wuxia.terrace.open(v.person.player(), jiang(v));
+                    v.expect(refusal.equals(Optional.of("terrace.resting")), "养伤时直接约没被回绝 " + refusal);
+                    v.expect(!StoryChat.wuxia.terrace.active(v.id) && lastMatch(v).isEmpty(), "养伤也开了场");
+                    WuxiaGameTest.mend(v, notable);
                     release(v);
                     v.person.close();
                 }).thenSucceed();

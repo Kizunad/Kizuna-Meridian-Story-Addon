@@ -338,13 +338,21 @@ final class WuxiaRoad {
         if (contact == Contact.FIGHTER) {
             spoke |= recall(player, actor, journey);
             if (WuxiaRules.challengeable(journey, contact, now.day())) {
-                options.add(CHALLENGE);
-                narrate(player, "terms.duel");
+                if (StoryNotables.laidUp(player, contact.key)) {
+                    spoke |= decline(player, actor, contact, StoryNotables.RESTING);
+                } else {
+                    options.add(CHALLENGE);
+                    narrate(player, "terms.duel");
+                }
             }
         }
         if (contact == Contact.WITNESS && WuxiaRules.challengeable(journey, contact, now.day())) {
-            options.add(FERRY_CHALLENGE);
-            narrate(player, "terms.ferry");
+            if (StoryNotables.laidUp(player, contact.key)) {
+                spoke |= decline(player, actor, contact, "ferry." + StoryNotables.RESTING);
+            } else {
+                options.add(FERRY_CHALLENGE);
+                narrate(player, "terms.ferry");
+            }
         }
         if (!decided) {
             options.add(Fare.REFUND.act);
@@ -362,6 +370,13 @@ final class WuxiaRoad {
         } else if (!spoke) {
             speak(actor, player, Component.translatable(PREFIX + "idle." + contact.key));
         }
+    }
+
+    private static boolean decline(ServerPlayer player, Mob actor, Contact contact, String refusal) {
+        // 本来约得了、只因他在养伤：不给约战的选项，他自己回绝一句，旁白再交代大概还要等多久。
+        speak(actor, player, Component.translatable(PREFIX + "refuse." + refusal));
+        StoryNotables.waitOut(player, actor, contact.key, refusal);
+        return true;
     }
 
     /** 船娘那边能办的渡口旧案：问渡、引见贺灯草、同去认船钉、补认抄件。 */
@@ -560,6 +575,7 @@ final class WuxiaRoad {
             case CHALLENGE -> {
                 var refusal = bouts.open(player, actor, village);
                 if (refusal.isPresent()) {
+                    StoryNotables.waitOut(player, actor, Contact.FIGHTER.key, refusal.get());
                     return Optional.of(text("refuse." + refusal.get()));
                 }
                 speak(actor, player, Component.translatable(PREFIX + "bout.begin"));
@@ -568,6 +584,7 @@ final class WuxiaRoad {
             case FERRY_CHALLENGE -> {
                 var refusal = ferryBouts.open(player, actor, village);
                 if (refusal.isPresent()) {
+                    StoryNotables.waitOut(player, actor, Contact.WITNESS.key, refusal.get());
                     return Optional.of(text("refuse." + refusal.get()));
                 }
                 return Optional.of(StoryChat.accepted(player, selection, label,

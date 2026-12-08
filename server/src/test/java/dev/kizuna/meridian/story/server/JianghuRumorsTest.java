@@ -107,4 +107,14 @@ public class JianghuRumorsTest {
                 new Item("meridian_story:ye_tingjiang", Kind.SLAIN, 99),
                 new Item("meridian_story:chen_ke", Kind.LEARNED, 99));
     }
+
+    @Test
+    public void theWaitIsToldInThreeRoughSpans() {
+        // 养伤还要几日（含今天）说成三档：只剩今天是「明日就行」，两三日是「还得几日」，再久是「多等些日子」。
+        assertEquals("soon", JianghuRumors.wait(1));
+        assertEquals("days", JianghuRumors.wait(2));
+        assertEquals("days", JianghuRumors.wait(3));
+        assertEquals("long", JianghuRumors.wait(4));
+        assertEquals("long", JianghuRumors.wait(8));
+    }
 }

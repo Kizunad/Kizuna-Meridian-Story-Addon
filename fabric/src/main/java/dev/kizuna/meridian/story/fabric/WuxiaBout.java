@@ -122,7 +122,7 @@ final class WuxiaBout implements LethalHitVeto {
     }
 
     /**
-     * 服务端复核后开场：本人见过首站、还没占席、本在线日没和他打过，他此刻没在别的擂上，村外借得到擂台。
+     * 服务端复核后开场：本人见过首站、还没占席、本在线日没和他打过，他此刻没在别的擂上、没在养伤，村外借得到擂台。
      * 不受理时返回贺灯草那句回话的键尾。
      */
     Optional<String> open(ServerPlayer player, Mob fighter, WuxiaVillage village) {
@@ -134,6 +134,10 @@ final class WuxiaBout implements LethalHitVeto {
                 .isPresent();
         if (!ready) {
             return Optional.of("tomorrow");
+        }
+        if (StoryNotables.laidUp(player, Contact.FIGHTER.key)) {
+            // 他在养伤：不开场，也不占这名玩家今天的那一场。
+            return Optional.of(StoryNotables.RESTING);
         }
         var ring = village.ring(player.level(), owner(player.getUUID()));
         if (ring.isEmpty()) {

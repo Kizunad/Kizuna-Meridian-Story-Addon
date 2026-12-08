@@ -3,6 +3,7 @@ package dev.kizuna.meridian.story.fabric;
 import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
+import dev.kizuna.meridian.story.server.JianghuRumors;
 import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
@@ -49,6 +50,9 @@ public final class WuxiaGameTest {
     private static final int LOWERED = 8;
     private static final int APTITUDE_50 = 2;
     private static final int LATER = 1;
+    private static final int RESTING_LANE = 77;
+    /** 往全服共用的账本里报败、再治好：单独一批跑，不和看账本心境的用例同时。 */
+    private static final String VILLAGE_RESTING = "meridian_story_test:village_resting";
     private static final String P = WuxiaRoad.PREFIX;
 
     static final class Visit {
@@ -61,6 +65,8 @@ public final class WuxiaGameTest {
             this.test = test;
             id = StoryPlayer.offered(test, PhysiqueScene.ORDINARY);
             person = StoryPlayer.join(test, id);
+            // 账本全服一份：别的用例刚把席主打败，不该让这条用例吃养伤的回绝。专测回绝的用例自己 regardRest。
+            StoryNotables.overlookRest(id);
         }
 
         /** 同一口钟前的另一名玩家，出身已经选好。 */
@@ -69,6 +75,7 @@ public final class WuxiaGameTest {
             this.person = person;
             this.scene = scene;
             id = person.player().getUUID();
+            StoryNotables.overlookRest(id);
         }
 
         GameTestSequence arrive(int lane) {
@@ -147,6 +154,35 @@ public final class WuxiaGameTest {
         Optional<WuxiaMatch> lastMatch() {
             return WuxiaRules.lastMatch(journey(), Contact.FIGHTER);
         }
+    }
+
+    /** 管理员指令让这位人物今天起不再养伤。账本全服一份：专测养伤的用例开头清一次、收场前再清一次。 */
+    static void mend(Visit v, String notable) {
+        var server = v.test.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
+                "meridian debug notables heal " + notable);
+        v.expect(Notables.restingLeft(server, notable).equals(Optional.of(0)), "治过以后还在养伤 " + notable);
+    }
+
+    /** 往账本报一场败让这位人物进养伤，并让这名应约人照账本吃回绝；返回他从今天算起还要养几日。 */
+    static int layUp(Visit v, String notable) {
+        var server = v.test.getLevel().getServer();
+        mend(v, notable);
+        StoryNotables.regardRest(v.id);
+        v.expect(Notables.defeated(server, notable, UUID.randomUUID()), "败场没记上");
+        int left = Notables.restingLeft(server, notable).orElse(0);
+        v.expect(left > 0, "败了以后没进养伤");
+        return left;
+    }
+
+    /** 身上带着的东西，一格一条：比前后有没有被动过。 */
+    /** 养伤回绝那一下的手势点上了没有：摆手，不是拳架。标签由 PA-Mobs 下一刻读走，所以要在回绝的同一刻查。 */
+    static boolean wavedOff(net.minecraft.world.entity.Entity actor) {
+        return actor.entityTags().contains(StoryScrolls.GESTURE + StoryNotables.WAVE_OFF);
+    }
+
+    static List<String> carried(Visit v) {
+        return v.person.player().getInventory().getNonEquipmentItems().stream().map(ItemStack::toString).toList();
     }
 
     static List<String> labels(StoryPlayer.Invitation invitation) {
@@ -378,6 +414,33 @@ public final class WuxiaGameTest {
                     v.expect(replied(v.person, "begin"), "次日不能再约");
                     v.person.close();
                 }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = VILLAGE_RESTING)
+    public void laidUpFighterTurnsTheBoutDownUntilHeMends(GameTestHelper test) {
+        // 养伤的席主不接比试：本来约得了贺灯草的人来找他，他回绝一句、旁白交代大概还要等多久，不给上擂的选项，
+        // 绕过聊天直接约也不开场，身上的东西没动；伤好以后同一天照常给选项、开场（当日那一场没被回绝占掉）。
+        var v = new Visit(test);
+        String he = StoryNotables.key(Contact.FIGHTER.key);
+        v.arrive(RESTING_LANE).thenExecute(() -> {
+            v.meet(Path.DEBT);
+            int left = layUp(v, he);
+            var fighter = v.scene.actor(Contact.FIGHTER);
+            var carried = carried(v);
+            v.scene.talk(Contact.FIGHTER);
+            v.expect(said(v.person, fighter, Component.translatable(P + "refuse.resting")), "他在养伤，来约他没回绝");
+            v.expect(wavedOff(fighter), "回绝时他没摆手 " + fighter.entityTags());
+            v.expect(replied(v.person, "resting.wait." + JianghuRumors.wait(left)), "回绝以后没交代大概还要等多久");
+            v.expect(!labels(v.latest()).contains(P + "challenge"), "养伤也给了上擂选项 " + labels(v.latest()));
+            var refusal = StoryChat.wuxia.bouts.open(v.person.player(), fighter, v.scene.village);
+            v.expect(refusal.equals(Optional.of("resting")), "养伤时直接约没被回绝 " + refusal);
+            v.expect(!StoryChat.wuxia.bouts.active(v.id) && v.lastMatch().isEmpty(), "养伤也开了场");
+            v.expect(carried.equals(carried(v)), "被回绝还动了身上的东西 " + carried(v));
+            mend(v, he);
+            v.challenge();
+            v.expect(replied(v.person, "begin"), "伤好以后没开场");
+            v.person.close();
+        }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)

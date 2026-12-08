@@ -45,6 +45,7 @@ public final class WuxiaRiverGameTest {
     private static final String RIVER_LEAVE = "meridian_story_test:river_leave";
     private static final String RIVER_REFUSE = "meridian_story_test:river_refuse";
     private static final String RIVER_GROWN = "meridian_story_test:river_grown";
+    private static final String RIVER_RESTING = "meridian_story_test:river_resting";
     /** 车道接在石坪那些用例后面。 */
     private static final int LANE = 50;
     private static final String STEP = "meridian_story:side_step";
@@ -346,6 +347,35 @@ public final class WuxiaRiverGameTest {
                     var skip = StoryChat.wuxia.river.open(v.person.player(), fei(v));
                     v.expect(skip.equals(Optional.of("river.unseated")), "第三席直接约榜首没被拒 " + skip);
                     v.expect(!StoryChat.wuxia.river.active(v.id) && lastMatch(v).isEmpty(), "越级也开了场");
+                    dismiss(v);
+                }).thenExecuteAfter(2, v.person::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = RIVER_RESTING)
+    public void laidUpFeiTurnsTheBoutDown(GameTestHelper test) {
+        // 养伤的席主不接比试（练武场这一处的最小验收，细的在白苇馆那条）：坐着第二席的人来约，他回绝一句、
+        // 不给约战的选项，绕过聊天直接约也不开场。收场把他治好，不留给后面的用例。
+        var v = new Visit(test);
+        String notable = StoryNotables.key(Master.FEI_TINGCHAO.key);
+        arrive(v, 6).thenExecute(() -> {
+            v.meet(Path.DEBT);
+            StoryChat.wuxia.records.change(v.person.player(), (journey, day) -> WuxiaRules.settle(journey,
+                    WuxiaRules.Fare.REFUND));
+            WuxiaFerryGameTest.seat(v, WuxiaRules.SECOND_SEAT);
+            WuxiaGameTest.layUp(v, notable);
+            v.scene.move(center(v).east(2));
+        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近练武场他没到场"))
+                .thenExecute(() -> {
+                    talk(v);
+                    v.expect(WuxiaHallGameTest.spoke(v, fei(v), "refuse.river.resting").isPresent(),
+                            "他在养伤，来约他没回绝");
+                    v.expect(WuxiaGameTest.wavedOff(fei(v)), "回绝时他没摆手 " + fei(v).entityTags());
+                    v.expect(v.person.offers(WuxiaRoad.ACTION).stream()
+                            .noneMatch(offer -> labels(offer).contains(P + "river_challenge")), "养伤也给了约榜首的选项");
+                    var refusal = StoryChat.wuxia.river.open(v.person.player(), fei(v));
+                    v.expect(refusal.equals(Optional.of("river.resting")), "养伤时直接约没被回绝 " + refusal);
+                    v.expect(!StoryChat.wuxia.river.active(v.id) && lastMatch(v).isEmpty(), "养伤也开了场");
+                    WuxiaGameTest.mend(v, notable);
                     dismiss(v);
                 }).thenExecuteAfter(2, v.person::close).thenSucceed();
     }

@@ -451,6 +451,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         var refusal = refusal(player, actor, snapshot.get());
         if (refusal.isPresent()) {
             speak(actor, player, "refuse." + refusal.get());
+            StoryNotables.waitOut(player, actor, ground.master.key, refusal.get());
             return;
         }
         speak(actor, player, part + ".terms");
@@ -480,6 +481,10 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         if (!WuxiaRules.challengeable(now.journey(), ground.master, now.day())) {
             return Optional.of(part + ".tomorrow");
+        }
+        if (StoryNotables.laidUp(player, ground.master.key)) {
+            // 他在养伤：不开场，也不占这名玩家今天的那一场。
+            return Optional.of(part + "." + StoryNotables.RESTING);
         }
         if (active(player.getUUID()) || engaged(actor.getUUID()) || !matches.isEmpty()) {
             return Optional.of(part + ".busy");
@@ -532,6 +537,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         var refusal = open(player, actor);
         if (refusal.isPresent()) {
+            StoryNotables.waitOut(player, actor, ground.master.key, refusal.get());
             return Optional.of(WuxiaRoad.text("refuse." + refusal.get()));
         }
         return Optional.of(StoryChat.accepted(player, click, label, WuxiaRoad.text(part + ".agreed")));

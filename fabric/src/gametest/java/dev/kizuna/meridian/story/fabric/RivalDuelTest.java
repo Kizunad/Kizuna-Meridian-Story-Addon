@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.human.fabric.YunxiPracticeBody;
 import dev.kizuna.meridian.human.server.HumanStamina;
+import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.origin.fabric.OriginNetworking;
 import dev.kizuna.meridian.protocol.pb.ActivityMessages.BodyActivity;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
@@ -337,8 +338,10 @@ public final class RivalDuelTest {
     @GameTest(maxTicks = TIMEOUT)
     public void rivalArrivesWithLevelFourGuard(GameTestHelper test) {
         // 不另定等级：陈恪到场时守架已是四级，起架挡掉的份额照四级倍率。
+        // 江湖人物账本全服一份、经验只升不降：别的用例把他的守架定到五级后会读回账本，这里在他到场的同一刻先清掉他的记录，
+        // 让他照档案重新建档，量到的才是档案里的四级。
         var holder = new Scene[1];
-        keeper(test, holder, Learned.BOTH)
+        keeper(test, holder, Learned.BOTH, () -> afresh(test))
                 .thenExecute(() -> {
                     var rival = holder[0].rival();
                     test.assertTrue(TechniqueFabric.service().known(rival.getUUID()).stream()
@@ -420,6 +423,23 @@ public final class RivalDuelTest {
     private enum Between { NOTHING, RELEASE, SWAP_SWORD }
 
     private static GameTestSequence keeper(GameTestHelper test, Scene[] holder, Learned learned) {
+        return keeper(test, holder, learned, () -> { });
+    }
+
+    /** 管理员指令清掉陈恪的账本记录：他下一次到场照档案从当天重新建档。 */
+    private static void afresh(GameTestHelper test) {
+        var server = test.getLevel().getServer();
+        String key = StoryNotables.key(StoryNotables.CHEN_KE);
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
+                "meridian debug notables forget " + key);
+        var forms = Notables.view(server, key).orElseThrow().getFormsMap();
+        test.assertTrue(forms.getOrDefault(RivalDuel.GUARD, 0L) == RIVAL_EXPERIENCE,
+                "清过以后陈恪账本里的守架经验 " + forms.get(RivalDuel.GUARD));
+    }
+
+    /** arriving 在陈恪到场的同一刻、落身体之前跑：中间不隔 tick，别的用例的读回插不进来。 */
+    private static GameTestSequence keeper(GameTestHelper test, Scene[] holder, Learned learned,
+                                           Runnable arriving) {
         // 正式出身入口定下守墓人，等剧情记录建好；再按需学剑，最后请陈恪到场并站到他面前。
         var seat = StoryPlayer.join(test, StoryPlayer.offered(test, GraveVisits.ORIGIN));
         var player = seat.player();
@@ -429,7 +449,10 @@ public final class RivalDuelTest {
                 .thenExecute(() -> seat.chooseOrigin(GraveVisits.ORIGIN))
                 .thenWaitUntil(() -> test.assertFalse(StoryProgress.read(new PhysiqueScene(player).body()).getGrave()
                         .getSwordSerial().isEmpty(), "等待守墓记录"))
-                .thenExecute(() -> holder[0] = scene(test, seat, learned));
+                .thenExecute(() -> {
+                    arriving.run();
+                    holder[0] = scene(test, seat, learned);
+                });
     }
 
     private static Scene scene(GameTestHelper test, StoryPlayer seat, Learned learned) {
