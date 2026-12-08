@@ -1,9 +1,12 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.human.fabric.HumanRevivalLines;
 import dev.kizuna.meridian.origin.fabric.Origins;
+import dev.kizuna.meridian.peddler.PeddlerVisits;
 import dev.kizuna.meridian.story.server.StoryLine;
 import dev.kizuna.meridian.story.server.StoryLine.Kind;
 import dev.kizuna.meridian.story.server.StoryProgress;
+import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
@@ -72,6 +75,12 @@ public final class StoryFabric implements ModInitializer {
         StoryChat.market = market;
         StoryChat.register(dialogue, forge, roadside, fate, rival);
         registerResources();
+        // 复活虚弱提示里守墓人、孤星各自的三句，和人体的通用句混着抽（用户 12-04 定）。
+        for (String origin : List.of("grave_keeper", "lone_star")) {
+            var id = Identifier.fromNamespaceAndPath("meridian_story", origin);
+            HumanRevivalLines.register(player -> Origins.chosen(player).filter(o -> o.id().equals(id)).isPresent(),
+                    List.of(1, 2, 3).stream().map(n -> "story.meridian_story.revival.weak." + origin + "." + n).toList());
+        }
         Origins.CHOSEN.register((player, origin) -> {
             ready(player, origin.id().toString());
             StoryChat.wuxia.chosen(player);
@@ -79,6 +88,11 @@ public final class StoryFabric implements ModInitializer {
         Origins.READY.register((player, origin) ->
                 ready(player, origin.map(value -> value.id().toString()).orElse("")));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            // 玩家亲手或用箭杀了货郎，记一笔品德；他的担和钱匣照原样掉落。
+            if (PeddlerVisits.peddler(entity) && source.getEntity() instanceof ServerPlayer killer) {
+                store.change(killer, view -> WuxiaDeeds.killedPeddler(view.progress(), entity.getUUID(),
+                        view.facts().ticks()));
+            }
             if (entity instanceof ServerPlayer player) {
                 StoryChat.wuxia.leave(player);
                 rival.leave(player);

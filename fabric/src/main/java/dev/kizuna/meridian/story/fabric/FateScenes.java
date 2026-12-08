@@ -1,5 +1,8 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.currency.CurrencyService;
+import dev.kizuna.meridian.currency.Price;
+import dev.kizuna.meridian.currency.TradeRejected;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.CrisisRaiders;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
@@ -40,9 +43,14 @@ final class FateScenes {
     static final Identifier ACTION = Identifier.parse("meridian_story:fate");
     static final String PREFIX = "story.meridian_story.fate.";
     static final String COMPANION = "meridian_story.fate_visitor.";
-    private static final Identifier COPPER = Identifier.parse("meridian_currency:copper_cash");
-    private static final Identifier ESCORT_BANNER = Identifier.withDefaultNamespace("red_banner");
     private static final int PRICE = 8;
+    /** 卦金：铜钱 PRICE 文，走 CurrencyService 报价结算。 */
+    private static final Price FEE = new Price(Identifier.parse("meridian_currency:copper"), PRICE);
+    private static final Identifier READING_FEE = Identifier.parse("meridian_story:reading_fee");
+    /** 算命人碗里攒下的卦钱：够给一块碎银找零（一百文减八文卦金）。 */
+    private static final Identifier COPPER = Identifier.parse("meridian_currency:copper_cash");
+    private static final int BOWL = 96;
+    private static final Identifier ESCORT_BANNER = Identifier.withDefaultNamespace("red_banner");
     private static final int RANGE = 6;
     // 批命、镖师两章里死了的人：本人走出这么远或换了章，才另请一位。
     private static final int FALLEN_RADIUS = 32;
@@ -259,6 +267,12 @@ final class FateScenes {
         if (reading) {
             // 算命人坐在火边烤手。
             around.ifPresent(fire -> StoryPoses.seat(level, actor, fire));
+            // 碗里有攒下的卦钱，客人拿碎银付卦金时找得开（走查 D16）。
+            var cash = BuiltInRegistries.ITEM.getValue(COPPER);
+            var bowl = dev.kizuna.meridian.inventory.MobInventories.open(actor);
+            for (int left = BOWL; left > 0; left -= cash.getDefaultMaxStackSize()) {
+                bowl.insert(new ItemStack(cash, Math.min(left, cash.getDefaultMaxStackSize())));
+            }
         }
         if (!reading) {
             actor.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(BuiltInRegistries.ITEM.getValue(ESCORT_BANNER)));
@@ -560,22 +574,23 @@ final class FateScenes {
     }
 
     private String answerReading(ServerPlayer player, StoryStore.View view, Mob mob, String action) {
-        var cash = BuiltInRegistries.ITEM.getValue(COPPER);
-        var inventory = player.getInventory();
-        boolean paying = action.equals("pay");
-        if (paying && inventory.countItem(cash) < PRICE) {
-            return "poor";
+        // 卦金走统一的付钱入口（走查 D16）：身上随身的铜钱、碎银都算，找零照规矩；同一次付款重试不重扣。
+        // 先报价，付不起就不推进；推进成功后才结算，推进失败不扣钱。
+        var money = CurrencyService.get(player.level().getServer());
+        var id = CurrencyService.operationId(player.getUUID(), mob.getUUID(), READING_FEE, 1);
+        CurrencyService.Quote fee = null;
+        if (action.equals("pay") && money.receipt(id).isEmpty()) {
+            try {
+                fee = money.quote(money.player(player), money.merchant(mob), FEE);
+            } catch (TradeRejected rejected) {
+                return "poor";
+            }
         }
         if (!advance(player, view, action, FateJourney.Builder::clearActor)) {
             return "";
         }
-        if (paying) {
-            int needed = PRICE;
-            for (int slot = 0; needed > 0 && slot < inventory.getContainerSize(); slot++) {
-                if (inventory.getItem(slot).is(cash)) {
-                    needed -= inventory.removeItem(slot, needed).getCount();
-                }
-            }
+        if (fee != null) {
+            money.settle(id, fee);
         }
         mob.discard();
         return action + ".after";

@@ -70,12 +70,21 @@ final class FateSites {
         return true;
     }
 
+    /**
+     * 命帖指的庙：复用半径内登记过的庙由近到远逐座认。区块没载上的先同步载上再认，免得玩家站在一座卸了区块的庙附近一直拿不到去处；
+     * 香案确实不在了（被拆）的注销登记，接着认下一座。一座都认不出就另起一座（{@link #placeTemple}）。
+     */
     static Optional<BlockPos> temple(ServerPlayer player) {
         var level = player.level();
         var markets = TempleMarkets.get(level);
-        var nearby = markets.nearby(player.blockPosition());
-        if (nearby.isPresent()) {
-            return nearby.filter(altar -> TempleMarkets.intact(level, markets.site(altar)));
+        for (var altar : markets.around(player.blockPosition())) {
+            // 香案前那格和它北邻的香案（烛在香案上）可能跨区块，两处都载。
+            level.getChunkAt(altar);
+            level.getChunkAt(altar.north());
+            if (TempleMarkets.intact(level, markets.site(altar))) {
+                return Optional.of(altar);
+            }
+            markets.forget(altar);
         }
         return placeTemple(player);
     }

@@ -56,6 +56,8 @@ dependencies {
             kizunaWorkspace.artifact('notables', 'server', false), kizunaWorkspace.artifact('notables', 'shared', false))
     // 陈恪的玩家骨架经 PA 的字节入口登记，只编译它的公开入口与实体动画协议。
     compileOnly files(kizunaWorkspace.artifact('players-animation', '', false))
+    // 杀货郎记品德：认货郎走千里腿的公开入口。
+    compileOnly files(kizunaWorkspace.artifact('peddler-legwork', 'fabric', false))
     // 「江湖」窗读 Meridian UI 收着的本人身体快照；只在客户端读取，不进服务端依赖。
     compileOnly files(kizunaWorkspace.artifact('ui', 'client', false))
     // E 背包里的「江湖」窗走界面框架的模块入口。

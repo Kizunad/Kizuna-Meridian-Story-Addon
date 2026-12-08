@@ -297,6 +297,32 @@ public final class GraveGameTest {
                 }).thenSucceed();
     }
 
+    @GameTest(maxTicks = TIMEOUT)
+    public void oldFriendArrivalIsNarratedOnceAndTalkingUsesTheApproachLine(GameTestHelper test) {
+        // 走查 D19：周前辈到场那一刻聊天栏有一句旁白（friend.scene），只说一次；
+        // 走上前说话时先出另一句旁白（friend.approach），不再重复「脚步声在身后停下」。
+        var owner = keeper(test);
+        friendArrives(test, owner, selected(test, owner).thenWaitUntil(() ->
+                test.assertTrue(record(owner).getDelivered() == GraveItems.GIFTS.size(), "等待开局")))
+                .thenExecuteAfter(SETTLE, () -> {
+                    test.assertTrue(heardCount(owner, "story.meridian_story.friend.scene") == 1,
+                            "周前辈到场的旁白不是一句：" + heardCount(owner, "story.meridian_story.friend.scene"));
+                    test.assertTrue(!owner.heard("story.meridian_story.friend.approach"), "还没说话就出了走近的旁白");
+                    var guest = actor(owner);
+                    move(owner, guest.blockPosition().east(1));
+                    StoryGameTest.use(owner, guest);
+                    test.assertTrue(owner.heard("story.meridian_story.friend.approach"), "说话时没有走近的旁白");
+                    test.assertTrue(heardCount(owner, "story.meridian_story.friend.scene") == 1, "说话时又重复了到场旁白");
+                    owner.close();
+                }).thenSucceed();
+    }
+
+    private static long heardCount(StoryPlayer owner, String key) {
+        return owner.chat().stream().filter(line -> line.getContents()
+                instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                && text.getKey().equals(key)).count();
+    }
+
     /** 走远、换成旧识签、过一天再回冢，等周前辈到场。 */
     private static GameTestSequence friendArrives(GameTestHelper test, StoryPlayer owner, GameTestSequence sequence) {
         var player = owner.player();

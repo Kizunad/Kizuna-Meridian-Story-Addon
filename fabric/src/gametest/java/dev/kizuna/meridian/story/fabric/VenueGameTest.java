@@ -21,6 +21,21 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 
 public final class VenueGameTest {
+    /*
+     * 车道：每个用例在 VENUES 往东 lane × SPACING 处开场，一条车道只给一个用例，同车道两场会互相占地、开不了场。
+     * 新用例拿下一个没登记的号，并在这里补一行。
+     *  0 twoWarrantsArriveAndSettleSeparately          11 fixedBoutPaysHouseAfterWhiteSashYields
+     *  1 originalCrateReturnedWithoutBanditShare       12 exposedLotsReturnRealDepositBeforeThanks
+     *  2 banditVictoryTransfersOnlyCartGoods           13 leavingPlatformForfeitsThreeBoutPrize
+     *  3 bankWitnessClaimsOnlyAfterBattle              14 cartCastStandsOnUserMarkers
+     *  4 bookmakerCannotAcceptUncoveredStake           15 escortCastWearsTheirSkins
+     *  5 masterCanYieldAliveAfterThreeRealBouts        16 ringRolesWearTheirOwnSkinsAndPoolPicksByIdentity
+     *  6 injuredChallengerYieldsToMaster               17 sidingWithBanditsGivesNoScroll
+     *  7 whiteSashPayoutUsesBothDeposits               18 ringPrizeScrollFollowsThirdWinOnce
+     *  8 chosenBanditsCanLoseWithoutPayment            19 escortVictoryHandsPatronAndGuardScrollsOnce
+     *  9 guardVictoryPaysAndKeepsOneEscort             20 guardScrollNeedsThreeGuardsStanding
+     * 10 bountyRequiresRealBanditVictory
+     */
     private static final BlockPos VENUES = new BlockPos(4096, 0, 4096);
     private static final int SPACING = 64;
     private static final int TIMEOUT = 600;
@@ -137,7 +152,7 @@ public final class VenueGameTest {
      */
     @GameTest(maxTicks = TIMEOUT)
     public void escortVictoryHandsPatronAndGuardScrollsOnce(GameTestHelper test) {
-        relogged(test, 15, VenueScene.GOOD, EscortCart.KIND, r -> {
+        relogged(test, 19, VenueScene.GOOD, EscortCart.KIND, r -> {
             var s = r.scene;
             var chief = s.role(r.c, "chief");
             var chiefPool = StoryScrolls.pool(StoryScrolls.ESCORT_CHIEF);
@@ -169,7 +184,7 @@ public final class VenueGameTest {
     /** 护车胜了，可镖师只剩两个还站着：镖头照给，镖师那一卷不给。 */
     @GameTest(maxTicks = TIMEOUT)
     public void guardScrollNeedsThreeGuardsStanding(GameTestHelper test) {
-        run(test, 16, VenueScene.GOOD, EscortCart.KIND, r -> {
+        run(test, 20, VenueScene.GOOD, EscortCart.KIND, r -> {
             var s = r.scene;
             var away = s.center.west(MountainEncounters.AWAY);
             s.role(r.c, "guard_3").snapTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(away));

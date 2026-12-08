@@ -207,9 +207,27 @@ public final class PhysiqueGameTest {
     }
 
     static GameTestSequence choose(GameTestHelper test, StoryPlayer actor, String id) {
+        // 场景测试的钱只算场景里的进出：出身进度当刻发的开局盘缠（走查 C）在这里收走，盘缠本身由 NewPlayerStartGameTest 验。
+        return chooseKeepingPurse(test, actor, id).thenExecute(() -> emptyStarterPurse(actor.player()));
+    }
+
+    static GameTestSequence chooseKeepingPurse(GameTestHelper test, StoryPlayer actor, String id) {
         // 经真实选择包进入宿主，不跳过出身就绪事件。
         return test.startSequence().thenWaitUntil(() -> test.assertTrue(!cards(actor).isEmpty(), "等待正式候选"))
                 .thenExecute(() -> actor.chooseOrigin(id)).thenWaitUntil(() -> selected(test, actor, id));
+    }
+
+    private static void emptyStarterPurse(ServerPlayer player) {
+        var inventory = player.getInventory();
+        for (String coin : List.of("copper_cash", "silver_fragment")) {
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath("meridian_currency", coin));
+            for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                if (inventory.getItem(slot).is(item)) {
+                    inventory.setItem(slot, ItemStack.EMPTY);
+                }
+            }
+        }
     }
 
     @GameTest(maxTicks = TIMEOUT)

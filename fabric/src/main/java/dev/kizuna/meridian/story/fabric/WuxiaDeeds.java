@@ -5,6 +5,7 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Deed;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * 旧案入品德账：各路遇收场和传功交佩时，按规划 40「品德」一节的分值表记一笔。
@@ -18,6 +19,10 @@ final class WuxiaDeeds {
     static final int SPARE_YOUTH = 10;
     static final int FULFIL_BEQUEST = 12;
     static final int ROB_SCROLL = -10;
+    /** 杀了行脚货郎、抢他的担（用户 12-04 定记进品德）：比抢伤者的卷（−10）、作伪证（−15）重，比杀已投降的证人（−25）轻。 */
+    static final int KILL_PEDDLER = -20;
+    static final String PEDDLER = "peddler";
+    static final String KILLED = "killed";
     private static final int ORIGINAL_JADE = 1;
     private static final String ROADSIDE = "roadside/";
     private static final String CRATE_OWNER = "owner";
@@ -52,6 +57,16 @@ final class WuxiaDeeds {
         }
         int delta = after.getBequest().getSerial() == ORIGINAL_JADE ? FULFIL_BEQUEST : 0;
         var deed = new Deed(ROADSIDE + after.getNumber(), DELIVERED, delta, LastRequest.KIND + "." + DELIVERED, "",
+                true /* quiet */);
+        return book(progress, deed, now);
+    }
+
+    /**
+     * 玩家杀了货郎：每个货郎一案（案号带他的 UUID），不受「同类三日只计一案」的限制，杀几个记几笔。
+     * 那条限制是防重复抽路遇刷善行的，货郎不是抽来的路遇。
+     */
+    static Progress killedPeddler(Progress progress, UUID peddler, long now) {
+        var deed = new Deed(PEDDLER + "/" + peddler, KILLED, KILL_PEDDLER, PEDDLER + "." + KILLED, "",
                 true /* quiet */);
         return book(progress, deed, now);
     }

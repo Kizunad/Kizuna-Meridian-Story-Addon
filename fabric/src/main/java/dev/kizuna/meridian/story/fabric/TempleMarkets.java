@@ -231,6 +231,27 @@ final class TempleMarkets extends SavedData {
                 .min(Comparator.comparingDouble(pos::distSqr));
     }
 
+    /** 复用半径内登记过的庙，近的在前。 */
+    List<BlockPos> around(BlockPos pos) {
+        return sites.keySet().stream().filter(altar -> altar.closerThan(pos, REUSE))
+                .sorted(Comparator.comparingDouble(pos::distSqr)).toList();
+    }
+
+    /**
+     * 注销一座已经拆掉的庙。只注销收市的：开着市或正在收市的，摊主还要按这条登记离场，等收完再说。
+     * 新地登记（{@link Footprints}）不动：那片地照旧算有人用过。
+     */
+    boolean forget(BlockPos altar) {
+        var site = sites.get(altar);
+        if (site == null || site.phase() != Phase.CLOSED) {
+            return false;
+        }
+        sites.remove(altar);
+        active.remove(altar);
+        setDirty();
+        return true;
+    }
+
     /** 开市前核前庭：第一版要有现搭两摊的平地；第二版核两摊之间的石板路和摊主、来客的站位都空着。 */
     static boolean room(ServerPlayer player, Site site) {
         var level = player.level();

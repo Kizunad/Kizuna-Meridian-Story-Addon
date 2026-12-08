@@ -215,10 +215,9 @@ final class FallenCultivator {
         // 主世界白天至黄昏、实际徒步进入未抽过的合格路肩时才抽一次签。
         var level = player.level();
         long now = view.facts().ticks();
-        long settled = Math.max(view.crisis().getRoadSettledAt(), view.crisis().getSettledAt());
         if (level.dimension() != Level.OVERWORLD || !player.isAlive() || player.isSpectator() || player.isCreative()
                 || !player.onGround() || player.isPassenger() || player.isInWater() || player.getAbilities().flying
-                || view.crisis().hasPending() || now - settled < LoneStarRoad.REST
+                || view.crisis().hasPending() || !LoneStarRoad.quiet(view, now)
                 || Math.floorMod(level.getOverworldClockTime(), DAY) >= LastRequest.NIGHT) {
             previous.remove(player.getUUID());
             return;

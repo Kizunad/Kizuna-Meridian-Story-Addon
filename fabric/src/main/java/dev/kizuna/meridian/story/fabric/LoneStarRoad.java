@@ -1,7 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
-import dev.kizuna.meridian.humanoid.server.CrisisRules;
+import dev.kizuna.meridian.humanoid.server.CrisisHeat;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadTravel;
 import dev.kizuna.meridian.story.server.StoryLine;
 import dev.kizuna.meridian.story.server.StoryProgress;
@@ -24,7 +24,8 @@ final class LoneStarRoad {
     static final String PURSUIT = "meridian_story:road_pursuit";
     static final int SECOND = 20;
     static final int DRAW = 6 * 60 * SECOND;
-    static final long REST = 2 * CrisisRules.DAY_TICKS;
+    /** 两场路遇之间隔多久；规则本身在生人仓 {@link CrisisHeat#roadQuiet}，这里给测试拨钟用。 */
+    static final long REST = CrisisHeat.ROAD_REST_TICKS;
     private static final int RADIUS = 64;
     private static final int TILE = 16;
     private static final int TILE_LIMIT = 4 * SECOND;
@@ -36,6 +37,11 @@ final class LoneStarRoad {
     private static final int PERCENT = 100;
     private static final long DRAW_SALT = 0x9E3779B97F4A7C15L;
     private static final long FOOTMAN_SALT = ~DRAW_SALT;
+    /** 路遇能不能来：开局在线满 10 分钟，之后离上一场（路遇或来犯）满两日。 */
+    static boolean quiet(StoryStore.View view, long now) {
+        return CrisisHeat.roadQuiet(now, view.crisis().getRoadSettledAt(), view.crisis().getSettledAt());
+    }
+
     /** 蹲在篝火旁多久算坐下烤火。 */
     static final int SIT = 3 * SECOND;
     /** 篝火离脚下几格之内算「在火旁」，上下各一格。 */
@@ -135,9 +141,8 @@ final class LoneStarRoad {
         fireside(player);
         RoadFootman.tick(player, view);
         var road = view.progress().getRoad();
-        long last = Math.max(view.crisis().getRoadSettledAt(), view.crisis().getSettledAt());
         if (player.isCreative() || !player.onGround() || player.isPassenger() || player.isInWater()
-                || player.getAbilities().flying || view.crisis().hasPending() || view.facts().ticks() - last < REST
+                || player.getAbilities().flying || view.crisis().hasPending() || !quiet(view, view.facts().ticks())
                 || !outside(player, road)) {
             previous.remove(player.getUUID());
             return;

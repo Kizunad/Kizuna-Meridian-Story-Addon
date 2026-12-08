@@ -1,0 +1,11 @@
+{
+  "criteria": {
+    "chosen": {
+      "trigger": "meridian_origin:chosen",
+      "conditions": {"origin": "meridian_story:lone_star"}
+    }
+  },
+  "rewards": {
+    "loot": ["meridian_story:starter_purse/lone_star"]
+  }
+}

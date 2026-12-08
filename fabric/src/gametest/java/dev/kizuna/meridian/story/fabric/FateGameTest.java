@@ -29,9 +29,15 @@ public final class FateGameTest {
     private static final int LIMIT = 1400;
     private static final int SECOND = 20;
     private static final int SCROLL_SEARCH = 64;
-    private static final int AWAY = 360;
-    private static final int APART = 144;
+    /**
+     * 各用例的路段落在固定远处、相隔 2048 格（大于庙的复用半径 768 的两倍）。原先按本用例原点外推 360 格、
+     * 相隔 144 格：原点随整仓用例多少而挪，收煞、镇煞两条会落到一处，搜命帖时找到对方的庙（对方区块已卸、
+     * 认不出庙，卡在 search），或两人进同一座庙、地上落两卷。
+     */
+    private static final BlockPos REGION = new BlockPos(-30_000, 0, -30_000);
+    private static final int APART = 2048;
     private static final int PRICE = 8;
+    private static final int SILVER_FRAGMENT = 100;
     private static final int OUTSIDE_TALK_RANGE = 8;
     private static final int BEHIND_WALL = 3;
     private static final int READING_OPTIONS = 2;
@@ -151,6 +157,25 @@ public final class FateGameTest {
     }
 
     @GameTest(maxTicks = LIMIT)
+    public void readingFeeGoesThroughTheCurrencyServiceWithChange(GameTestHelper test) {
+        // 走查 D16：身上只有一块碎银（一百文）也能付八文卦金，找回九十二文；原来只认实物铜钱，会说付不起。
+        var run = new Case(test, 7, PhysiqueScene.LONE);
+        var sequence = run.start();
+        run.approach(sequence, "reading", "reading");
+        sequence.thenExecute(() -> {
+            var inventory = run.owner.player().getInventory();
+            Item silver = BuiltInRegistries.ITEM.getValue(Identifier.parse("meridian_currency:silver_fragment"));
+            Item cash = BuiltInRegistries.ITEM.getValue(Identifier.parse("meridian_currency:copper_cash"));
+            inventory.add(new ItemStack(silver));
+            run.talk(0);
+            int value = inventory.countItem(cash) + SILVER_FRAGMENT * inventory.countItem(silver);
+            test.assertTrue(inventory.countItem(silver) == 0 && value == SILVER_FRAGMENT - PRICE,
+                    "碎银付卦金没找对零：铜钱 " + inventory.countItem(cash) + "，碎银 " + inventory.countItem(silver));
+            test.assertTrue(!run.owner.heard(FateScenes.PREFIX + "poor"), "身上有碎银还说付不起");
+        }).thenExecute(run.owner::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
     public void strikeReadingAndProtectEscortAtGate(GameTestHelper test) {
         var run = new Case(test, 2, PhysiqueScene.LONE);
         var sequence = run.start();
@@ -207,7 +232,7 @@ public final class FateGameTest {
             owner = StoryPlayer.join(test, StoryPlayer.offered(test, origin));
             road = new RoadScene(owner.player());
             scene = new FateScene(owner.player());
-            trail = test.absolutePos(BlockPos.ZERO).offset(AWAY + index * APART, 0, AWAY);
+            trail = REGION.east(index * APART);
         }
 
         GameTestSequence start() {
@@ -261,6 +286,27 @@ public final class FateGameTest {
             var repeatedOffers = owner.offers(FateScenes.ACTION);
             test.assertTrue(repeatedOffers.size() == rowCount + 1, key + " 潜行重谈应补发一行按钮");
             test.assertTrue(narrationCount(key) == 1, key + " 开场旁白应只发送一次");
+        }
+
+        /** 最后收到的一句批命线旁白键（失败信息用：卡住时看是 no_site 还是没回话）。 */
+        String lastLine() {
+            return owner.chat().reversed().stream()
+                    .map(message -> message.getContents() instanceof
+                            net.minecraft.network.chat.contents.TranslatableContents t ? t.getKey() : "")
+                    .filter(key -> key.startsWith(FateScenes.PREFIX)).findFirst().orElse("（无）");
+        }
+
+        /** 卡在 search 时的现场：最近三句聊天全文（选项回执里套着的 no_site、choice_unavailable 在这里看得见），和附近登记的庙。 */
+        String searchScene() {
+            var chat = owner.chat();
+            var recent = chat.subList(Math.max(0, chat.size() - 3), chat.size()).stream()
+                    .map(Component::getString).toList();
+            var markets = TempleMarkets.get(owner.player().level());
+            var temples = markets.around(owner.player().blockPosition()).stream()
+                    .map(altar -> altar.toShortString() + (TempleMarkets.intact(owner.player().level(),
+                            markets.site(altar)) ? "" : "（认不出）")).toList();
+            return "最近聊天 " + recent + "；玩家 " + owner.player().blockPosition().toShortString()
+                    + "；附近登记的庙 " + temples;
         }
 
         long narrationCount(String key) {
@@ -348,7 +394,8 @@ public final class FateGameTest {
             walkUntil(sequence, FateRoad.HIRED);
             sequence.thenExecute(road::win).thenWaitUntil(() -> at("search"))
                     .thenExecute(() -> scene.fallSite("slip")).thenExecuteAfter(SECOND * 2, () -> choose(0))
-                    .thenWaitUntil(() -> at("directions"))
+                    .thenWaitUntil(() -> test.assertTrue(scene.chapter().equals("directions"),
+                            "等候 directions，实际 " + scene.chapter() + "，最后一句 " + lastLine() + "；" + searchScene()))
                     .thenExecute(() -> {
                         scene.read("slip");
                         var temple = BlockPos.of(scene.progress().getFate().getTemple());

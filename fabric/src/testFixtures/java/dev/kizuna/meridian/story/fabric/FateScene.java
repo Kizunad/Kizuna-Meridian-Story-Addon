@@ -82,7 +82,8 @@ record FateScene(ServerPlayer player) {
         player.setPos(claim.getX(), claim.getY(), claim.getZ());
         if (reward.equals("slip")) {
             // 庙在剧情里只落在视距外的新地上，要几刻选址；测试里在落命帖处旁边直接起好，命帖照常签发。
-            MidnightScene.raiseTemple(player);
+            MidnightScene.raiseTemple(player)
+                    .orElseThrow(() -> new IllegalStateException("命帖落处四周放不下庙 " + player.blockPosition()));
         } else {
             MidnightScene.loadTempleGround(player);
         }

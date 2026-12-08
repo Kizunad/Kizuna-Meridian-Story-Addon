@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.peddler.PeddlerVisits;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Bequest;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Progress;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
@@ -10,8 +11,14 @@ import dev.kizuna.meridian.story.server.WuxiaRules.Path;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
+import net.minecraft.world.phys.AABB;
 
 public final class WuxiaLedgerTest {
     private static final int LIMIT = 1200;
@@ -90,6 +97,53 @@ public final class WuxiaLedgerTest {
                             && back.getLedgerCount() == 3 && back.containsLedger(spared[0]), "重登后账变了 " + back);
                     person[0].close();
                 })).thenSucceed();
+    }
+
+    // ---- 杀货郎入账：每个货郎一笔，原版流浪商人和不是玩家杀的不算 ----
+
+    @GameTest(maxTicks = LIMIT)
+    public void killingThePeddlerCostsMorality(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        PhysiqueGameTest.choose(test, person, PhysiqueScene.ORDINARY)
+                .thenWaitUntil(() -> test.assertTrue(journey(person.player()).isPresent(), "等待剧情进度"))
+                .thenExecute(() -> guard(test, () -> {
+                    var player = person.player();
+                    var level = test.getLevel();
+                    int before = journey(player).orElseThrow().getMorality();
+                    // 原版流浪商人：玩家杀了不记。
+                    var plain = EntityTypes.WANDERING_TRADER.create(level, EntitySpawnReason.COMMAND);
+                    plain.snapTo(test.absolutePos(new BlockPos(1, 1, 1)), 0, 0);
+                    level.addFreshEntity(plain);
+                    plain.hurtServer(level, level.damageSources().playerAttack(player), Float.MAX_VALUE);
+                    test.assertTrue(journey(player).orElseThrow().getMorality() == before, "杀原版流浪商人记了品德");
+                    // 货郎不是玩家杀的（摔死、怪打死）：不记。
+                    var fell = peddler(test, 2);
+                    fell.hurtServer(level, level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+                    test.assertTrue(journey(player).orElseThrow().getMorality() == before, "货郎不是玩家杀的也记了");
+                    // 玩家杀了货郎：记 −20，缘由是杀货郎。
+                    var first = peddler(test, 3);
+                    first.hurtServer(level, level.damageSources().playerAttack(player), Float.MAX_VALUE);
+                    var once = journey(player).orElseThrow();
+                    String key = WuxiaDeeds.PEDDLER + "/" + first.getUUID() + "/" + WuxiaDeeds.KILLED;
+                    test.assertTrue(once.getMorality() == before + WuxiaDeeds.KILL_PEDDLER
+                            && once.containsLedger(key)
+                            && once.getRecent(once.getRecentCount() - 1).getReason().equals("peddler.killed"),
+                            "杀货郎没有按 −20 入账 " + once);
+                    // 再杀一个：同样记一笔，不受同类三日一案的限制。
+                    var second = peddler(test, 4);
+                    second.hurtServer(level, level.damageSources().playerAttack(player), Float.MAX_VALUE);
+                    test.assertTrue(journey(player).orElseThrow().getMorality() == before + 2 * WuxiaDeeds.KILL_PEDDLER,
+                            "第二个货郎没记");
+                    level.getEntitiesOfClass(ItemEntity.class, test.getBounds()).forEach(ItemEntity::discard);
+                    person.close();
+                })).thenSucceed();
+    }
+
+    private static WanderingTrader peddler(GameTestHelper test, int x) {
+        var spot = test.absolutePos(new BlockPos(x, 1, 1));
+        test.assertTrue(PeddlerVisits.arrive(test.getLevel(), spot), "货郎落不了脚");
+        return test.getLevel().getEntitiesOfClass(WanderingTrader.class, new AABB(spot), PeddlerVisits::peddler)
+                .getFirst();
     }
 
     // ---- 首段旧档迁入正式账 ----

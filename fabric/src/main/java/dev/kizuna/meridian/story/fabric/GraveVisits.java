@@ -343,7 +343,11 @@ final class GraveVisits {
                         Component.translatable("story.meridian_story.friend.name"))
                         .ifPresent(friend -> {
                             StorySkins.dress(friend, "friend_zhou");
-                            friend.addTag(FRIEND);
+                            // 每次巡看都会拿回同一个在场的旧识；只在他头一回挂上标记、真正到场那一刻说一句旁白（走查 D19）。
+                            // 走上前说话时另有一句 friend.approach。
+                            if (friend.addTag(FRIEND)) {
+                                StoryChat.narrate(player, "story.meridian_story.friend.scene");
+                            }
                             if (!friend.entityTags().contains(StoryPoses.PREFIX + StoryPoses.ARMS_CROSSED)) {
                                 StoryPoses.pose(friend, StoryPoses.HANDS_BEHIND);
                             }
