@@ -3,8 +3,10 @@ package dev.kizuna.meridian.story.fabric;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.story.fabric.client.ChatChoices;
 import dev.kizuna.meridian.story.fabric.client.StoryInventory;
+import dev.kizuna.inventoryui.client.InventoryUiClient;
 import dev.kizuna.inventoryui.client.status.StatusIcons;
 import dev.kizuna.inventoryui.status.StatusArrangement;
+import dev.kizuna.inventoryui.workspace.UiVersion;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -59,6 +61,8 @@ public final class GraveClientTest implements ClientModInitializer {
     private BlockPos landmark;
     /** 本镜位要拿在手里的东西已挪到的快捷栏格；-1 表示还没挪。 */
     private int held = -1;
+    /** 拍出身卡前玩家用的那一版界面；拍完切回去，没切过是 null。 */
+    private UiVersion usual;
     private static final int COURTYARD_EDGE = 8;
     private static final int CARD = 4;
     private static final int BOOK = 5;
@@ -109,6 +113,12 @@ public final class GraveClientTest implements ClientModInitializer {
                 card(client);
                 return;
             }
+            if (usual != null) {
+                // 出身卡拍完了：合上它，切回玩家缺省的那一版，后面的旧札、心绪图标照旧按那一版拍。
+                client.gui.setScreen(null);
+                InventoryUiClient.runtime().uiVersion(usual);
+                usual = null;
+            }
             if (frame >= BOOK) {
                 if (frame == FRAGMENT) {
                     fragment(client);
@@ -150,7 +160,9 @@ public final class GraveClientTest implements ClientModInitializer {
 
     private void card(Minecraft client) {
         if (!placed) {
+            // 这一镜拍的是旧版出身界面的只读卡，而玩家缺省用新版（签筒）：先切到旧版再让服务端发卡。
             client.gui.setScreen(null);
+            usual = StoryOriginCards.useClassic(client);
             client.player.connection.sendCommand("meridian body origin");
             placed = true;
         }

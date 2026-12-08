@@ -1,7 +1,10 @@
 package dev.kizuna.meridian.story.fabric.client;
 
+import dev.kizuna.inventoryui.client.InventoryUiClient;
+import dev.kizuna.inventoryui.workspace.UiVersion;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.origin.fabric.client.OriginScreen;
+import dev.kizuna.meridian.origin.fabric.client.StoryOriginCards;
 import dev.kizuna.meridian.story.fabric.RebornScene;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +31,7 @@ public final class RebornClientTest implements ClientModInitializer {
 
     private final ChatChoices choices = new ChatChoices();
     private Stage stage = Stage.START;
+    private UiVersion usual;
     private RebornScene scene;
     private int ticks;
     private int steady;
@@ -77,6 +81,8 @@ public final class RebornClientTest implements ClientModInitializer {
             case START -> start(client);
             case ORIGIN -> {
                 if (onServer(client, () -> scene.watching("roll"))) {
+                    // 这一张按旧版出身界面截；截完切回玩家原来用的那一版，后面的界面照旧。
+                    usual = StoryOriginCards.useClassic(client);
                     client.player.connection.sendCommand("meridian body origin");
                     stage = Stage.CARD;
                 }
@@ -89,6 +95,7 @@ public final class RebornClientTest implements ClientModInitializer {
             }
             case SCHEDULE -> {
                 client.gui.setScreen(null);
+                InventoryUiClient.runtime().uiVersion(usual);
                 act(client, () -> scene.watching("roll"), scene::schedule, Stage.NOTE);
             }
             case NOTE -> take(client, RebornScene.NOTE, Stage.NOTE_VIEW);

@@ -39,6 +39,7 @@ public final class PhysiqueClientTest implements ClientModInitializer {
     private int frames;
     private int steady;
     private boolean capturing;
+    private boolean classic;
     private UiWindowManager.WindowKey window;
 
     @Override
@@ -75,6 +76,11 @@ public final class PhysiqueClientTest implements ClientModInitializer {
     }
 
     private void origin(Minecraft client) {
+        if (!classic) {
+            // 出身卡这几张按旧版界面截；后面开经脉窗口本来也切旧版，所以这里切过去就不再切回。
+            classic = true;
+            StoryOriginCards.useClassic(client);
+        }
         switch (stage) {
             case CANDIDATES -> card(client, "01-candidates", Stage.CHOOSE);
             case CHOOSE -> {

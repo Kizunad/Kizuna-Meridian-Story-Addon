@@ -1,13 +1,31 @@
 package dev.kizuna.meridian.origin.fabric.client;
 
+import dev.kizuna.inventoryui.client.InventoryUiClient;
+import dev.kizuna.inventoryui.workspace.UiVersion;
 import dev.kizuna.meridian.story.fabric.PhysiqueScene;
 import java.util.Set;
 import java.util.stream.Collectors;
+import net.minecraft.client.Minecraft;
 
 /** 通过正式出身界面的挑选和确认回调操作，截图前核实屏幕上的卡片。 */
 public final class StoryOriginCards {
     private StoryOriginCards() {
         // 复用当前屏幕里的候选与按钮。
+    }
+
+    /**
+     * 这几个场景操作和截的都是旧版出身界面，而玩家缺省用新版（签筒）：切到旧版。候选要是已经按新版弹出来，
+     * 合上它，让服务端把同一批再发一遍，这回开的是旧版。交回切之前用的那一版，后面还要看别的界面的场景拿它切回去。
+     */
+    public static UiVersion useClassic(Minecraft client) {
+        var runtime = InventoryUiClient.runtime();
+        UiVersion before = runtime.uiVersion();
+        runtime.uiVersion(UiVersion.CLASSIC);
+        if (client.gui.screen() instanceof OriginLotsScreen) {
+            client.gui.setScreen(null);
+            client.player.connection.sendCommand("meridian body origin");
+        }
+        return before;
     }
 
     public static boolean ordinaryAndLoneStar(OriginScreen screen) {
