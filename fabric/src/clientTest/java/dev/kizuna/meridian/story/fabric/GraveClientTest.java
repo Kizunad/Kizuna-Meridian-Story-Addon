@@ -12,6 +12,9 @@ import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.client.gui.components.ChatComponent.ChatMethod;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.Item;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
 import net.minecraft.world.entity.LivingEntity;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -54,6 +57,8 @@ public final class GraveClientTest implements ClientModInitializer {
     private boolean capturing;
     private boolean done;
     private BlockPos landmark;
+    /** 本镜位要拿在手里的东西已挪到的快捷栏格；-1 表示还没挪。 */
+    private int held = -1;
     private static final int COURTYARD_EDGE = 8;
     private static final int CARD = 4;
     private static final int BOOK = 5;
@@ -65,7 +70,6 @@ public final class GraveClientTest implements ClientModInitializer {
     private static final int ICON_HALF = 12;
     private static final int ABSENT_DAYS = 5;
     private static final int AWAY = 45;
-    private static final int GUIDE_SLOT = 2;
 
     @Override
     public void onInitializeClient() {
@@ -163,11 +167,11 @@ public final class GraveClientTest implements ClientModInitializer {
         if (!placed) {
             client.gui.setScreen(null);
             if (frame == BOOK) {
-                server.submit(() -> {
-                    player.getInventory().setSelectedSlot(1);
-                    player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket(1));
-                    GraveItems.NOTES.use(player.level(), player, InteractionHand.MAIN_HAND);
-                }).join();
+                // 像玩家那样：先把旧札拿到手上，再右键翻开。遗物按空格发放，开局别的东西会把它挤到别的格。
+                if (!wield(client, GraveItems.NOTES, "旧札")) {
+                    return;
+                }
+                client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
             } else if (frame == VISITOR) {
                 if (!server.submit(() -> greet(player)).join()) {
                     return;
@@ -248,7 +252,9 @@ public final class GraveClientTest implements ClientModInitializer {
     private void directions(Minecraft client) {
         if (!placed) {
             client.gui.setScreen(null);
-            client.player.getInventory().setSelectedSlot(GUIDE_SLOT);
+            if (!wield(client, GraveItems.GUIDE, "路引")) {
+                return;
+            }
             client.gameMode.useItem(client.player, InteractionHand.MAIN_HAND);
             placed = true;
         }
@@ -259,6 +265,43 @@ public final class GraveClientTest implements ClientModInitializer {
         if (choices.received(expected) && ++wait >= SETTLE) {
             capture(client);
         }
+    }
+
+    /** 服务端在背包里找到这样东西，不在快捷栏就和当前选中格对调，再选中它；等客户端手上同步成它才算拿好。 */
+    private boolean wield(Minecraft client, Item item, String name) {
+        if (held < 0) {
+            var server = client.getSingleplayerServer();
+            var who = client.player.getUUID();
+            held = server.submit(() -> carry(server.getPlayerList().getPlayer(who), item, name)).join();
+            return false;
+        }
+        return client.player.getInventory().getSelectedSlot() == held && client.player.getMainHandItem().is(item);
+    }
+
+    private static int carry(ServerPlayer player, Item item, String name) {
+        var inventory = player.getInventory();
+        int slot = -1;
+        for (int i = 0; i < inventory.getContainerSize() && slot < 0; i++) {
+            if (inventory.getItem(i).is(item)) {
+                slot = i;
+            }
+        }
+        String before = name + "在第 " + slot + " 格，选中第 " + inventory.getSelectedSlot() + " 格，手里是 "
+                + player.getMainHandItem();
+        System.out.println("[grave-client] " + before);
+        if (slot < 0) {
+            throw new IllegalStateException(name + "不在身上：" + before);
+        }
+        int target = slot;
+        if (!Inventory.isHotbarSlot(slot)) {
+            target = inventory.getSelectedSlot();
+            var moved = inventory.getItem(slot);
+            inventory.setItem(slot, inventory.getItem(target));
+            inventory.setItem(target, moved);
+        }
+        inventory.setSelectedSlot(target);
+        player.connection.send(new ClientboundSetHeldSlotPacket(target));
+        return target;
     }
 
     private void approach(ServerPlayer player) {
@@ -346,6 +389,7 @@ public final class GraveClientTest implements ClientModInitializer {
                 client.execute(() -> {
                     frame++;
                     wait = 0;
+                    held = -1;
                     placed = false;
                     capturing = false;
                 });
