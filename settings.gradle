@@ -10,7 +10,7 @@ pluginManagement {
 apply from: new File(rootDir.parentFile, 'Kizuna-Meridian-Mod-Framework/scripts/workspace.gradle')
 
 rootProject.name = 'kizuna-meridian-story-addon'
-include 'shared', 'server', 'fabric'
+include 'shared', 'server', 'fabric', 'client'
 
 kizunaWorkspace.includeSource('framework', [
         client: ['local.meridian:client', 'dev.kizuna.meridian:client'],

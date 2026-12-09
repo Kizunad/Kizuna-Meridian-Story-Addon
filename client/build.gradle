@@ -1,0 +1,9 @@
+description = '只在客户端加载的嵌套模组：替剧情声明两个界面模组的硬依赖，专用服务端不装界面模组也能起。'
+
+// 只有 fabric.mod.json，没有类；剧情的客户端代码仍在 fabric 模组里，由 Fabric 按 environment 只在客户端调用。
+tasks.named('processResources') {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand([version: project.version])
+    }
+}

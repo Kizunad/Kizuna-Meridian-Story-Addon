@@ -37,17 +37,17 @@ subprojects {
 }
 
 tasks.named('assemble') {
-    dependsOn ':shared:assemble', ':server:assemble', ':fabric:assemble'
+    dependsOn ':shared:assemble', ':server:assemble', ':fabric:assemble', ':client:assemble'
 }
 tasks.named('check') {
-    dependsOn ':shared:check', ':server:check', ':fabric:check', 'checkDocs'
+    dependsOn ':shared:check', ':server:check', ':fabric:check', ':client:check', 'checkDocs'
 }
 tasks.named('clean') {
-    dependsOn ':shared:clean', ':server:clean', ':fabric:clean'
+    dependsOn ':shared:clean', ':server:clean', ':fabric:clean', ':client:clean'
 }
 tasks.register('test') {
     group = 'verification'
-    dependsOn ':shared:test', ':server:test', ':fabric:test'
+    dependsOn ':shared:test', ':server:test', ':fabric:test', ':client:test'
 }
 tasks.register('checkDocs', Exec) {
     group = 'verification'

@@ -23,6 +23,8 @@ dependencies {
     implementation project(':server')
     include project(':server')
     include project(':shared')
+    // 界面模组只有客户端 JAR：对它们的硬依赖写在只在客户端加载的嵌套模组里，专用服务端跳过它，主模组不依赖界面模组。
+    include project(':client')
     // 五席首胜规则的分档表写在 TOML，安装 JAR 自带解析库；版本目录条目是 Provider，嵌套声明单独写。
     implementation libs.tomlj
     include libs.tomlj

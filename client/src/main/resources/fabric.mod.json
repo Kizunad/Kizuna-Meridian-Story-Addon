@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "meridian_story_client",
+  "version": "${version}",
+  "name": "Kizuna's Meridian Story - Client",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "environment": "client",
+  "custom": {
+    "modmenu": {"badges": ["library"], "parent": "meridian_story"}
+  },
+  "depends": {
+    "meridian_story": "*",
+    "kizuna_inventory_ui": "*",
+    "meridian_ui": "*"
+  }
+}
