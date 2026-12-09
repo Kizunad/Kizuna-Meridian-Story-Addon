@@ -1,0 +1,292 @@
+{
+  "title": "technique.meridian_story.wind_thrust",
+  "camera": {
+    "yaw": 18,
+    "pitch": 12,
+    "zoom": 1.2,
+    "focus": [
+      2.9,
+      1.55,
+      1.5
+    ]
+  },
+  "blocks": [
+    {
+      "at": [
+        1,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        1,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        1,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    }
+  ],
+  "actors": [
+    {
+      "id": "hero",
+      "type": "player",
+      "at": [
+        2.0,
+        1,
+        1.5
+      ],
+      "yaw": -90,
+      "main_hand": "minecraft:iron_sword"
+    },
+    {
+      "id": "target",
+      "type": "minecraft:armor_stand",
+      "at": [
+        3.5,
+        1,
+        1.5
+      ],
+      "yaw": 90
+    }
+  ],
+  "steps": [
+    {
+      "text": "demo.meridian_story.wind_thrust.stance",
+      "ticks": 30,
+      "actions": [
+        {
+          "do": "key",
+          "key": "key.meridian_combat.stance",
+          "label": "demo.meridian_story.wind_thrust.label.stance",
+          "press_at": 0.5
+        },
+        {
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_wind_thrust",
+          "do": "pose",
+          "progress": [
+            0,
+            0
+          ],
+          "from": 0.5
+        }
+      ]
+    },
+    {
+      "text": "demo.meridian_story.wind_thrust.slow",
+      "ticks": 60,
+      "actions": [
+        {
+          "do": "key",
+          "key": "$technique_key",
+          "label": "$technique_slot",
+          "press_at": 0.1
+        },
+        {
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_wind_thrust",
+          "do": "pose",
+          "progress": [
+            0,
+            1
+          ],
+          "from": 0.1,
+          "to": 0.9
+        },
+        {
+          "do": "highlight",
+          "box": [
+            3,
+            1,
+            1,
+            3,
+            2,
+            1
+          ],
+          "tone": "note",
+          "label": "demo.meridian_story.wind_thrust.label.hit",
+          "from": 0.455,
+          "to": 0.9
+        },
+        {
+          "do": "particles",
+          "kind": "spark",
+          "at": [
+            3.25,
+            2.25,
+            1.5
+          ],
+          "spread": [
+            0.15,
+            0.15,
+            0.15
+          ],
+          "count": 8,
+          "from": 0.455,
+          "to": 0.62
+        }
+      ],
+      "detail": "demo.meridian_story.wind_thrust.slow.detail"
+    },
+    {
+      "text": "demo.meridian_story.wind_thrust.full",
+      "ticks": 40,
+      "actions": [
+        {
+          "do": "key",
+          "key": "$technique_key",
+          "label": "$technique_slot",
+          "press_at": 0.25
+        },
+        {
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_wind_thrust",
+          "do": "pose",
+          "progress": [
+            0,
+            1
+          ],
+          "from": 0.25,
+          "to": 0.475
+        },
+        {
+          "do": "highlight",
+          "box": [
+            3,
+            1,
+            1,
+            3,
+            2,
+            1
+          ],
+          "tone": "note",
+          "from": 0.35,
+          "to": 0.6
+        },
+        {
+          "do": "particles",
+          "kind": "spark",
+          "at": [
+            3.25,
+            2.25,
+            1.5
+          ],
+          "spread": [
+            0.15,
+            0.15,
+            0.15
+          ],
+          "count": 8,
+          "from": 0.35,
+          "to": 0.5
+        }
+      ],
+      "detail": "demo.meridian_story.wind_thrust.full.detail"
+    },
+    {
+      "text": "demo.meridian_story.wind_thrust.reach",
+      "ticks": 50,
+      "actions": [
+        {
+          "do": "highlight",
+          "box": [
+            2,
+            1,
+            1,
+            4,
+            1,
+            1
+          ],
+          "tone": "place",
+          "label": "demo.meridian_story.wind_thrust.label.reach"
+        }
+      ],
+      "detail": "demo.meridian_story.wind_thrust.reach.detail"
+    }
+  ]
+}

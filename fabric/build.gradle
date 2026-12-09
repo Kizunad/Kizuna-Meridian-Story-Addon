@@ -189,6 +189,8 @@ loom {
             if (providers.gradleProperty('storyFramesDir').isPresent()) {
                 vmArg "-Dmeridian.story.frames=${providers.gradleProperty('storyFramesDir').get()}"
             }
+            // 示范巡检（-PstoryScene=codex-gallery）只放一部分时用：命名空间、完整的式 ID 或 books，逗号隔开。
+            vmArg "-Dmeridian.story.gallery=${providers.gradleProperty('storyGallery').getOrElse('')}"
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
             def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'npc-skins2', 'weapon-reach', 'grave-terrain', 'leitai-terrain',
                             'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground']

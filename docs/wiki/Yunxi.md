@@ -45,6 +45,10 @@
 
 功法谱新版界面在每式下面写等级、累计经验和下一档倍率。
 
+三式在功法谱里各有一段立体示范（`assets/meridian_story/scene_demos/technique/<式名>.json`）。追风直刺：假人持铁剑对着一个盔甲架，先进架势，再慢放和原速各使一遍，标出槽位键、按下后 0.2 秒刺中、2.9 格的距离。月弧轻撩照同样的排法；瞬息格剑对面站的是一只僵尸，标出架住的那一刻。按键照当场的战斗槽写：这一式装在哪个槽就画那个槽的键、写「第 N 槽」，没装时只说「这一式的槽位」（数据里写占位名 `$technique_key`、`$technique_slot`，由功法谱替换）。时间和距离是照上表抄的，改了目录里的数要跟着改示范和 `demo.meridian_story.<式名>.*` 的字。
+
+客户端验收 `-PstoryScene=codex-gallery`（`CodexGalleryClientTest`）把装上的各功法包里写了示范的式在功法谱里逐式放一遍、逐帧拍图，核对画面不空、假人摆过招式、按键提示照槽位写；接着照图书管理员那单交易造一本《生人见闻录》，翻开点书页上的「示范」，六段逐一放一遍。图和每式一行的小结在 `fabric/build/codex-gallery/`。只放一部分：`-PstoryGallery=<命名空间或式 ID 或 books>`，逗号隔开。
+
 ## 音效来源
 
 云溪的起手、命中、破架音效（`assets/meridian_story/sounds/yunxi_*.ogg`）由本仓用 FFmpeg 的 `sine` 与 `afade` 滤镜程序合成，没有引用第三方录音或采样，随本仓按 PolyForm Noncommercial 1.0.0 发布。这段说明原来放在 `sounds/README.txt`，那个文件名不是合法的资源路径，游戏加载资源包时会报警告，所以挪到这里。

@@ -20,6 +20,7 @@
       "dev.kizuna.meridian.story.fabric.FreshGroundRecording"
     ],
     "client": [
+      "dev.kizuna.meridian.ui.client.CodexGalleryClientTest",
       "dev.kizuna.meridian.story.fabric.client.DialogueClientTest",
       "dev.kizuna.meridian.story.fabric.client.RebornClientTest",
       "dev.kizuna.meridian.story.fabric.GraveClientTest",

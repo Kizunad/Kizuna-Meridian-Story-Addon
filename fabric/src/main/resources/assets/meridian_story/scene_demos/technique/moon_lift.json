@@ -1,0 +1,292 @@
+{
+  "title": "technique.meridian_story.moon_lift",
+  "camera": {
+    "yaw": 18,
+    "pitch": 12,
+    "zoom": 1.2,
+    "focus": [
+      2.75,
+      1.55,
+      1.5
+    ]
+  },
+  "blocks": [
+    {
+      "at": [
+        1,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        1,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        1,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    }
+  ],
+  "actors": [
+    {
+      "id": "hero",
+      "type": "player",
+      "at": [
+        2.0,
+        1,
+        1.5
+      ],
+      "yaw": -90,
+      "main_hand": "minecraft:iron_sword"
+    },
+    {
+      "id": "target",
+      "type": "minecraft:armor_stand",
+      "at": [
+        3.2,
+        1,
+        1.5
+      ],
+      "yaw": 90
+    }
+  ],
+  "steps": [
+    {
+      "text": "demo.meridian_story.moon_lift.stance",
+      "ticks": 30,
+      "actions": [
+        {
+          "do": "key",
+          "key": "key.meridian_combat.stance",
+          "label": "key.meridian_combat.stance",
+          "press_at": 0.5
+        },
+        {
+          "do": "pose",
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_moon_lift",
+          "progress": [
+            0,
+            0
+          ],
+          "from": 0.5
+        }
+      ]
+    },
+    {
+      "text": "demo.meridian_story.moon_lift.slow",
+      "ticks": 48,
+      "actions": [
+        {
+          "do": "key",
+          "key": "$technique_key",
+          "label": "$technique_slot",
+          "press_at": 0.125
+        },
+        {
+          "do": "pose",
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_moon_lift",
+          "progress": [
+            0,
+            1.0
+          ],
+          "from": 0.125,
+          "to": 0.875
+        },
+        {
+          "do": "highlight",
+          "box": [
+            3,
+            1,
+            1,
+            3,
+            2,
+            1
+          ],
+          "tone": "note",
+          "label": "demo.meridian_story.moon_lift.label.hit",
+          "from": 0.375,
+          "to": 0.938
+        },
+        {
+          "do": "particles",
+          "kind": "spark",
+          "at": [
+            2.95,
+            2.25,
+            1.5
+          ],
+          "spread": [
+            0.15,
+            0.15,
+            0.15
+          ],
+          "count": 8,
+          "from": 0.375,
+          "to": 0.575
+        }
+      ],
+      "detail": "demo.meridian_story.moon_lift.slow.detail"
+    },
+    {
+      "text": "demo.meridian_story.moon_lift.press",
+      "ticks": 38,
+      "actions": [
+        {
+          "do": "key",
+          "key": "$technique_key",
+          "label": "$technique_slot",
+          "press_at": 0.263
+        },
+        {
+          "do": "pose",
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_moon_lift",
+          "progress": [
+            0,
+            1.0
+          ],
+          "from": 0.263,
+          "to": 0.579
+        },
+        {
+          "do": "highlight",
+          "box": [
+            3,
+            1,
+            1,
+            3,
+            2,
+            1
+          ],
+          "tone": "note",
+          "from": 0.368,
+          "to": 0.605
+        },
+        {
+          "do": "particles",
+          "kind": "spark",
+          "at": [
+            2.95,
+            2.25,
+            1.5
+          ],
+          "spread": [
+            0.15,
+            0.15,
+            0.15
+          ],
+          "count": 8,
+          "from": 0.368,
+          "to": 0.453
+        }
+      ],
+      "detail": "demo.meridian_story.moon_lift.press.detail"
+    },
+    {
+      "text": "demo.meridian_story.moon_lift.reach",
+      "ticks": 50,
+      "actions": [
+        {
+          "do": "highlight",
+          "box": [
+            2,
+            1,
+            1,
+            3,
+            1,
+            1
+          ],
+          "tone": "place",
+          "label": "demo.meridian_story.moon_lift.label.reach"
+        }
+      ],
+      "detail": "demo.meridian_story.moon_lift.reach.detail"
+    }
+  ]
+}

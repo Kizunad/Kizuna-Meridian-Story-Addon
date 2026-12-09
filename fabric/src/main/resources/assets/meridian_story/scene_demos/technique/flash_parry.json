@@ -1,0 +1,277 @@
+{
+  "title": "technique.meridian_story.flash_parry",
+  "camera": {
+    "yaw": 18,
+    "pitch": 12,
+    "zoom": 1.2,
+    "focus": [
+      2.85,
+      1.55,
+      1.5
+    ]
+  },
+  "blocks": [
+    {
+      "at": [
+        1,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        1,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        1,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        2,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        3,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        0
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        1
+      ],
+      "state": "minecraft:smooth_stone"
+    },
+    {
+      "at": [
+        4,
+        0,
+        2
+      ],
+      "state": "minecraft:smooth_stone"
+    }
+  ],
+  "actors": [
+    {
+      "id": "hero",
+      "type": "player",
+      "at": [
+        2.0,
+        1,
+        1.5
+      ],
+      "yaw": -90,
+      "main_hand": "minecraft:iron_sword"
+    },
+    {
+      "id": "foe",
+      "type": "minecraft:zombie",
+      "at": [
+        3.7,
+        1,
+        1.5
+      ],
+      "yaw": 90
+    }
+  ],
+  "steps": [
+    {
+      "text": "demo.meridian_story.flash_parry.stance",
+      "ticks": 30,
+      "actions": [
+        {
+          "do": "key",
+          "key": "key.meridian_combat.stance",
+          "label": "key.meridian_combat.stance",
+          "press_at": 0.5
+        },
+        {
+          "do": "pose",
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_flash_parry",
+          "progress": [
+            0,
+            0
+          ],
+          "from": 0.5
+        }
+      ]
+    },
+    {
+      "text": "demo.meridian_story.flash_parry.slow",
+      "ticks": 54,
+      "actions": [
+        {
+          "do": "key",
+          "key": "$technique_key",
+          "label": "$technique_slot",
+          "press_at": 0.111
+        },
+        {
+          "do": "pose",
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_flash_parry",
+          "progress": [
+            0,
+            1.0
+          ],
+          "from": 0.111,
+          "to": 0.889
+        },
+        {
+          "do": "highlight",
+          "box": [
+            2,
+            1,
+            1,
+            2,
+            2,
+            1
+          ],
+          "tone": "note",
+          "label": "demo.meridian_story.flash_parry.label.guard",
+          "from": 0.556
+        },
+        {
+          "do": "particles",
+          "kind": "spark",
+          "at": [
+            2.6,
+            2.4,
+            1.5
+          ],
+          "spread": [
+            0.15,
+            0.15,
+            0.15
+          ],
+          "count": 8,
+          "from": 0.556,
+          "to": 0.778
+        }
+      ],
+      "detail": "demo.meridian_story.flash_parry.slow.detail"
+    },
+    {
+      "text": "demo.meridian_story.flash_parry.press",
+      "ticks": 40,
+      "actions": [
+        {
+          "do": "key",
+          "key": "$technique_key",
+          "label": "$technique_slot",
+          "press_at": 0.25
+        },
+        {
+          "do": "pose",
+          "actor": "hero",
+          "driver": "player_animation",
+          "animation": "yunxi_flash_parry",
+          "progress": [
+            0,
+            1.0
+          ],
+          "from": 0.25,
+          "to": 0.6
+        },
+        {
+          "do": "highlight",
+          "box": [
+            2,
+            1,
+            1,
+            2,
+            2,
+            1
+          ],
+          "tone": "note",
+          "label": "demo.meridian_story.flash_parry.label.guard",
+          "from": 0.45
+        },
+        {
+          "do": "particles",
+          "kind": "spark",
+          "at": [
+            2.6,
+            2.4,
+            1.5
+          ],
+          "spread": [
+            0.15,
+            0.15,
+            0.15
+          ],
+          "count": 8,
+          "from": 0.45,
+          "to": 0.55
+        }
+      ],
+      "detail": "demo.meridian_story.flash_parry.press.detail"
+    },
+    {
+      "text": "demo.meridian_story.flash_parry.note",
+      "detail": "demo.meridian_story.flash_parry.note.detail",
+      "ticks": 50,
+      "actions": []
+    }
+  ]
+}
