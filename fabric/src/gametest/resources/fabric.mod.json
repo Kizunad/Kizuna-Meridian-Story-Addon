@@ -49,7 +49,8 @@
       "dev.kizuna.meridian.story.fabric.RivalDuelTest",
       "dev.kizuna.meridian.story.fabric.PracticeGameTest",
       "dev.kizuna.meridian.story.fabric.RivalVisitTest",
-      "dev.kizuna.meridian.story.fabric.RivalLessonTest"
+      "dev.kizuna.meridian.story.fabric.RivalLessonTest",
+      "dev.kizuna.meridian.story.fabric.GhostRelicsGameTest"
     ]
   }
 }

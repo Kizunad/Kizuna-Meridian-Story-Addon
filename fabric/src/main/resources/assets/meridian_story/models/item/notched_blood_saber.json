@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "meridian_story:item/notched_blood_saber"
+  }
+}

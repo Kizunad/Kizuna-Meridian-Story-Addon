@@ -45,6 +45,7 @@ public final class StoryFabric implements ModInitializer {
         GraveSite.registerCommand();
         LeitaiSites.registerCommand();
         GraveItems.initialize();
+        GhostRelics.initialize();
         GraveMood.initialize();
         GrittedCounter.initialize();
         YunxiCombo.register();

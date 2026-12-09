@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "meridian_story:item/ownerless_mountain_axe"
+  }
+}

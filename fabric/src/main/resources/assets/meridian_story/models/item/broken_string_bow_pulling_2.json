@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/bow",
+  "textures": {
+    "layer0": "meridian_story:item/broken_string_bow_pulling_2"
+  }
+}
