@@ -11,6 +11,8 @@ import dev.kizuna.meridian.protocol.pb.ActivityMessages.BodyActivity;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
 import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostRequest;
 import dev.kizuna.meridian.protocol.pb.HealthHostMessages.HealthHostResponse;
+import dev.kizuna.meridian.protocol.pb.HealthMessages.FatigueRelief;
+import dev.kizuna.meridian.protocol.pb.HealthMessages.RestoreFatigue;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.BodyCommand;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.RequestEnvelope;
 import dev.kizuna.meridian.server.BodyActivityHost;
@@ -54,6 +56,38 @@ final class StoryBodies {
             }
         }
         return Optional.empty();
+    }
+
+    boolean restore(ServerPlayer player, BodySnapshot body, String source, List<FatigueRelief> doses) {
+        // 主动卸疲劳走健康宿主的 RestoreFatigue：固定读到的身体版本，宿主拒绝就是失败，不换宿主重发。
+        if (doses.isEmpty()) {
+            return true;
+        }
+        String requestId = UUID.randomUUID().toString();
+        var command = BodyCommand.newBuilder()
+                .setBodyId(body.getId())
+                .setExpectedRevision(body.getRevision())
+                .setRestoreFatigue(RestoreFatigue.newBuilder().setSourceId(source).addAllDoses(doses))
+                .build();
+        RequestEnvelope envelope = RequestEnvelope.newBuilder()
+                .setProtocolVersion(MeridianProtocol.VERSION)
+                .setRequestId(requestId)
+                .setBodyCommand(command)
+                .build();
+        byte[] payload = HealthHostProtobuf.encodeRequest(HealthHostRequest.newBuilder()
+                .setProtocolVersion(MeridianProtocol.VERSION)
+                .setRequestId(requestId)
+                .setSubjectId(player.getStringUUID())
+                .setEffect(envelope)
+                .build());
+        for (BodyHealthHost host : healthHosts) {
+            HealthHostResponse response = HealthHostProtobuf.decodeResponse(host.exchange(payload));
+            if (response.hasUnbound()) {
+                continue;
+            }
+            return response.getRequestId().equals(requestId) && !response.hasFailure() && response.hasBody();
+        }
+        return false;
     }
 
     boolean write(ServerPlayer player, BodySnapshot body, Progress record) {

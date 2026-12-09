@@ -17,6 +17,7 @@
   "environment": "*",
   "mixins": ["meridian_story.mixins.json"],
   "custom": {
+    "bs3d:item_registries": ["bs3d/story/items.txtpb"],
     "meridian_technique:catalogs": [
       "data/meridian_story/technique_catalog.txtpb",
       "data/meridian_story/yunxi_lower.txtpb",
@@ -60,6 +61,7 @@
     "meridian_wayfarer": "*",
     "meridian_peddler": "*",
     "kizuna_players_animation": "*",
-    "kizuna_players_animation_mobs": "*"
+    "kizuna_players_animation_mobs": "*",
+    "backpack_storage_3d": "*"
   }
 }

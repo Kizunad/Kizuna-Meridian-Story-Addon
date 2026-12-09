@@ -144,6 +144,12 @@ final class StoryDialogue {
         if (!chapter.greeting().isEmpty()) {
             HumanoidSpeech.SPOKE.invoker().spoke(actor, player, Component.translatable(chapter.greeting()));
         }
+        if (first.line().equals(GraveVisits.LINE) && store.read(player)
+                .filter(view -> GraveScabbard.cracked(player, view.progress().getGrave().getSwordSerial())).isPresent()) {
+            // 本人的旧剑剩不到两成：周前辈多一句提醒（不说次数，只说剑）。
+            HumanoidSpeech.SPOKE.invoker().spoke(actor, player,
+                    Component.translatable("story.meridian_story.friend.blade_worn"));
+        }
         player.sendSystemMessage(buttons(conversation));
     }
 

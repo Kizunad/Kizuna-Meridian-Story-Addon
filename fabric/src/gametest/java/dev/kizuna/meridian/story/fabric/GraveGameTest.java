@@ -489,25 +489,27 @@ public final class GraveGameTest {
     }
 
     private static void verifyForge(GameTestHelper test, StoryPlayer owner) {
+        // 碑前不再修剑（改用磨石）：只剩断剑用一枚碎片重铸（剑号不变），和路引用一枚碎片补发（换新剑号），都不要铁锭。
         var player = owner.player();
         var inventory = player.getInventory();
         var serial = record(owner).getSwordSerial();
-        var sword = GraveItems.gift(GraveItems.SWORD, serial);
+        var broken = GraveItems.gift(GraveItems.BROKEN_SWORD, serial);
         var stone = GraveSite.get(player.level()).anchor().orElseThrow();
         move(owner, stone.south(1));
         inventory.setSelectedSlot(0);
-        inventory.setItem(0, sword);
+        inventory.setItem(0, broken);
         inventory.setItem(1, new ItemStack(GraveItems.FRAGMENT, 2));
-        inventory.setItem(2, new ItemStack(Items.IRON_INGOT));
-        sword.setDamageValue(sword.getMaxDamage() - 1);
-        int before = sword.getDamageValue();
         forge(test, owner, stone);
-        test.assertTrue(sword.getDamageValue() == before - sword.getMaxDamage() / 4, "碑前修剑未扣碎片补耐久");
+        var reforged = inventory.getItem(0);
+        test.assertTrue(GraveItems.bound(reforged, GraveItems.SWORD, serial), "断剑重铸后不是同号旧剑");
+        test.assertTrue(reforged.getDamageValue() == 0, "重铸出来的剑带着旧损耗");
+        test.assertTrue(inventory.countItem(GraveItems.FRAGMENT) == 1, "断剑重铸未收一枚碎片");
         inventory.setItem(0, new ItemStack(GraveItems.GUIDE));
         forge(test, owner, stone);
-        test.assertTrue(inventory.contains(stack -> stack.is(GraveItems.SWORD)), "重铸后未收到旧剑");
-        test.assertTrue(!inventory.contains(stack -> stack.is(GraveItems.FRAGMENT) || stack.is(Items.IRON_INGOT)),
-                "重铸未收材料");
+        var renewed = record(owner).getSwordSerial();
+        test.assertTrue(!renewed.equals(serial), "路引补发未换剑号");
+        test.assertTrue(inventory.contains(stack -> GraveItems.bound(stack, GraveItems.SWORD, renewed)), "补发后未收到旧剑");
+        test.assertTrue(!inventory.contains(stack -> stack.is(GraveItems.FRAGMENT)), "补发未收碎片");
         owner.close();
     }
 
@@ -520,7 +522,7 @@ public final class GraveGameTest {
                 .interact(player, player.level(), InteractionHand.MAIN_HAND, hit);
         player.setShiftKeyDown(false /* sneaking */);
         var messages = owner.chat();
-        test.assertTrue(!messages.isEmpty(), "碑前未收到修剑确认");
+        test.assertTrue(!messages.isEmpty(), "碑前未收到重铸确认");
         var event = messages.getLast().getStyle().getClickEvent();
         test.assertTrue(event instanceof net.minecraft.network.chat.ClickEvent.Custom, "碑前确认缺少按钮");
         var click = (net.minecraft.network.chat.ClickEvent.Custom) event;

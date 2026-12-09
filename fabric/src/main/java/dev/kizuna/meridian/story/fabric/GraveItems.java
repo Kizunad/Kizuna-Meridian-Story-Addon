@@ -1,5 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.human.fabric.HumanWhetstone;
+import dev.kizuna.meridian.story.server.GraveScabbardRules;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
 import java.util.List;
 import java.util.function.Function;
@@ -43,6 +45,8 @@ final class GraveItems {
         return new WrittenBookItem(properties.stacksTo(1).component(DataComponents.WRITTEN_BOOK_CONTENT, book));
     });
     static final Item FRAGMENT = register("grave_fragment", Item::new);
+    /** 旧剑断在交手里留下的半截，仍带本人剑号；不能磨、不能附魔、不能上铁砧，只能重铸。 */
+    static final Item BROKEN_SWORD = register("broken_grave_sword", properties -> new Item(properties.stacksTo(1)));
     static final Item GUIDE = register("grave_guide", Guide::new);
     /** 传功山洞老人托付的青玉佩（旧绳玉佩）。原先是改名的绿宝石，会被当钱拿去跟村民换东西，改成剧情自己的物品。 */
     static final Item OLD_JADE = register("old_jade", properties -> new Item(properties.stacksTo(1)));
@@ -86,7 +90,10 @@ final class GraveItems {
             output.accept(MARKER);
             output.accept(FRAGMENT);
             GIFTS.forEach(output::accept);
+            output.accept(BROKEN_SWORD);
         });
+        // 磨石补旧剑用剧情自己的基准（用户 12-06：旧剑补四分之一），每次照磨石配置递减。
+        HumanWhetstone.registerBase(SWORD, () -> GraveScabbardRules.configured().sharpenBase());
     }
 
     private static Item register(String name, Function<Item.Properties, Item> factory) {

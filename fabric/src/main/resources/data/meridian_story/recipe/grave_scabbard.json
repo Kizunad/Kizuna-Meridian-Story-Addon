@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [
+    "minecraft:leather",
+    "minecraft:leather",
+    "#minecraft:planks",
+    "#minecraft:planks",
+    "minecraft:iron_ingot"
+  ],
+  "result": {
+    "id": "meridian_story:grave_scabbard",
+    "count": 1
+  }
+}

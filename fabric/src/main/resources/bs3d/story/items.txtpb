@@ -1,0 +1,25 @@
+# 剧情附属的挂件：剑冢守墓人的剑鞘（用户 12-06：剑鞘自己做，收旧剑佩在身上）。
+# 一格，只收养父的旧剑（完好的、断裂的，标签 meridian_story:scabbard_blades）；别人做出来只是个普通剑鞘。
+# 斜背（用户 12-08 改，orch 05:21 定）：和 Quickbar 的剑匣同一挂法，右肩→左腰，剑柄在右肩后上方，右手过肩拔剑。
+# 骨名用 BS3D 挂件骨表；偏移单位为方块，旋转为度（ZYX）。数值跟剑匣，等 orch 看过第 5 刀实拍再定。
+# 模型按 raw_segments 分顶层组：sheath（鞘，总画）、sword（剑柄）、sword_cracked（带裂口的剑柄）、broken（半截断剑），
+# 画哪几段由服务端按格里的剑算（GraveScabbard.segments）。
+version: 1
+items {
+  id: "meridian_story:grave_scabbard"
+  accessory {
+    title: "剑鞘"
+    model: "meridian_story:grave_scabbard"
+    binding { layer: "acc_back_right" bone: "chest" offset { y: -0.094 z: 0.156 } rotation { z: 34 } }
+    offset_with_pack { y: -0.094 z: 0.531 }
+    slots { filter { tag: "meridian_story:scabbard_blades" } max_count: 1 outline: "meridian_story:slot/grave_scabbard" }
+    color: "#8C6A3F"
+    icon: "meridian_story:group/grave_scabbard"
+    draw_ticks: 20
+    draw_animation: "meridian_story:grave_scabbard_draw"
+    draw_muscles: "right_brachioradialis"
+    draw_muscles: "right_biceps_brachii"
+    draw_muscles: "right_triceps_brachii"
+    asset { file: "grave_scabbard.bbmodel" open_animation: "" close_animation: "" mode: MODEL_RENDER_MODE_RAW_SEGMENTS }
+  }
+}

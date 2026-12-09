@@ -1,0 +1,58 @@
+{
+  "type": "minecraft:notice",
+  "title": {
+    "translate": "guide.meridian_story.heirloom.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "translate": "guide.meridian_story.heirloom.how_to"
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:grave_scabbard",
+        "components": {
+          "minecraft:item_model": "meridian_story:guide/grave_scabbard"
+        }
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.grave_scabbard",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.grave_scabbard.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:broken_grave_sword",
+        "components": {
+          "minecraft:item_model": "meridian_story:guide/broken_grave_sword"
+        }
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.broken_grave_sword",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.broken_grave_sword.description"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

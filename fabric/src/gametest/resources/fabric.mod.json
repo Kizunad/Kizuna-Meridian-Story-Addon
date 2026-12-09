@@ -10,6 +10,8 @@
       "dev.kizuna.meridian.story.fabric.StoryGameTest",
       "dev.kizuna.meridian.story.fabric.ChatChoiceTest",
       "dev.kizuna.meridian.story.fabric.GraveGameTest",
+      "dev.kizuna.meridian.story.fabric.GraveHeirloomGameTest",
+      "dev.kizuna.meridian.story.fabric.GraveScabbardGameTest",
       "dev.kizuna.meridian.story.fabric.GraveSiteTest",
       "dev.kizuna.meridian.story.fabric.FreshGroundTest",
       "dev.kizuna.meridian.story.fabric.JianghuGameTest",

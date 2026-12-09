@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:smithing_transform",
+  "base": "meridian_story:broken_grave_sword",
+  "addition": "minecraft:netherite_ingot",
+  "result": {
+    "id": "meridian_story:grave_sword"
+  }
+}

@@ -41,6 +41,7 @@ dependencies {
             kizunaWorkspace.artifact('players-animation-mobs', '', false))
     compileOnly('dev.kizuna.meridian.human:server') { transitive = false }
     compileOnly('dev.kizuna.meridian.human:shared') { transitive = false }
+    compileOnly('dev.kizuna.backpack3d:server') { transitive = false }
     compileOnly files(kizunaWorkspace.artifact('vanilla-healing', 'server', false))
     compileOnly files(kizunaWorkspace.artifact('undead-threatening', 'fabric', false),
             kizunaWorkspace.artifact('currency', '', false),

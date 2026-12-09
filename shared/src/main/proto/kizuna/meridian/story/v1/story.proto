@@ -196,6 +196,10 @@ message GraveKeeper {
   RivalRefusal rival_refusal = 14;
   // 陈恪首次祭扫后来冢前露过一面、约好「练成再来」（用户 12-04 勾定，走查 4G）。老档为假，下一次回冢补见。
   bool rival_met = 15;
+  // 剑鞘佩剑残血效果最近一次触发时的在线 tick；没触发过不写。
+  optional int64 scabbard_triggered = 16;
+  // 鞘里的剑耐久已扣到底：效果结束后的下一次交手断。
+  bool sword_breaking = 17;
 }
 
 // 通用路上事件：场次号、冷却、已抽签的网格，以及进行中的一场和同案门人追查。

@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.human.fabric.HumanRevivalLines;
+import dev.kizuna.meridian.story.server.GraveScabbardRules;
 import dev.kizuna.meridian.origin.fabric.Origins;
 import dev.kizuna.meridian.peddler.PeddlerVisits;
 import dev.kizuna.meridian.story.server.StoryLine;
@@ -11,6 +12,7 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -49,6 +51,9 @@ public final class StoryFabric implements ModInitializer {
         GraveItems.initialize();
         GhostRelics.initialize();
         GraveMood.initialize();
+        GraveResolve.initialize();
+        GraveScabbardRules.configure(FabricLoader.getInstance().getConfigDir()
+                .resolve(GraveScabbardRules.FILE_NAME));
         GrittedCounter.initialize();
         YunxiCombo.register();
         RivalSwordsman.register();
@@ -64,6 +69,7 @@ public final class StoryFabric implements ModInitializer {
         rival.registerCommand();
         graves = new GraveVisits(store, rival);
         graves.register();
+        GraveScabbard.register(store, new StoryBodies());
         road = new LoneStarRoad(store);
         RoadCamps.road = road;
         RoadFootman.register();
@@ -124,6 +130,7 @@ public final class StoryFabric implements ModInitializer {
             rival.leave(player);
             graves.leave(player);
             goals.leave(player);
+            GraveScabbard.leave(player);
             store.leave(player);
             dialogue.leave(player);
         });
@@ -131,6 +138,7 @@ public final class StoryFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, roadPhase);
         ServerTickEvents.END_SERVER_TICK.register(roadPhase, server -> {
             server.getPlayerList().getPlayers().forEach(graves::trackPosition);
+            server.getPlayerList().getPlayers().forEach(GraveScabbard::watch);
             LeitaiSites.get(server.overworld()).tick(server.overworld());
             if (server.getTickCount() % INTERVAL == 0) {
                 TempleMarkets.get(server.overworld()).tick(server.overworld());

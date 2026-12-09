@@ -15,20 +15,22 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 
 final class GraveForge {
     static final Identifier ACTION = Identifier.parse("meridian_story:grave_forge");
     private static final int LIFETIME = 600;
     private static final int RADIUS = 5;
-    private static final int REPAIR_DIVISOR = 4;
     private static final String PREFIX = "story.meridian_story.tomb.";
     private final Map<UUID, Offer> offers = new HashMap<>();
     private final StoryStore store;
 
+    /**
+     * 碑前只剩两样（用户 12-06：修补改用磨石，碑前不再修）：手持同号断剑用一枚旧剑碎片重铸（剑号不变）；
+     * 剑彻底丢了，手持路引用一枚碎片补发（换新剑号，旧剑作废）。另一条重铸路是锻造台上的下界合金锭，见数据包配方。
+     */
     private enum Work {
-        MEND("repair", "repaired"), REFORGE("reforge", "reforged");
+        REFORGE("reforge_broken", "reforged_broken"), REISSUE("reforge", "reforged");
         final String offer;
         final String done;
         Work(String offer, String done) {
@@ -60,9 +62,9 @@ final class GraveForge {
             return false;
         }
         var grave = view.get().progress().getGrave();
-        Work work = Work.MEND;
+        Work work = Work.REFORGE;
         if (player.getMainHandItem().is(GraveItems.GUIDE)) {
-            work = Work.REFORGE;
+            work = Work.REISSUE;
         }
         if (!materials(player, grave, work)) {
             return false;
@@ -101,26 +103,30 @@ final class GraveForge {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         var fragment = ingredient(player, GraveItems.FRAGMENT);
-        if (offer.work() == Work.MEND) {
-            var sword = player.getMainHandItem();
-            int repair = sword.getMaxDamage() / REPAIR_DIVISOR;
-            sword.setDamageValue(Math.max(0, sword.getDamageValue() - repair));
+        if (offer.work() == Work.REFORGE) {
+            // 断剑原处换回完好的同号旧剑，「将断」清掉，磨过几次从头算。
+            fragment.shrink(1);
+            player.setItemInHand(InteractionHand.MAIN_HAND, GraveItems.gift(GraveItems.SWORD, offer.serial()));
+            store.change(player, current -> {
+                var keeper = current.progress().getGrave().toBuilder().setSwordBreaking(false).build();
+                return current.progress().toBuilder().setGrave(keeper).build();
+            });
         } else {
-            var iron = ingredient(player, Items.IRON_INGOT);
             String serial = UUID.randomUUID().toString();
             if (!store.change(player, current -> {
                 if (!valid(player, current, offer)) {
                     return current.progress();
                 }
-                var updated = current.progress().getGrave().toBuilder().setSwordSerial(serial).build();
+                var updated = current.progress().getGrave().toBuilder().setSwordSerial(serial)
+                        .setSwordBreaking(false).build();
                 return current.progress().toBuilder().setGrave(updated).build();
             })) {
                 return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
             }
-            iron.shrink(1);
+            // 先收碎片再放剑：包满时碎片那一格正好空出来给剑，不掉在地上。
+            fragment.shrink(1);
             player.getInventory().placeItemBackInInventory(GraveItems.gift(GraveItems.SWORD, serial));
         }
-        fragment.shrink(1);
         Component label = Component.translatable(PREFIX + offer.work().offer);
         Component consequence = Component.translatable(PREFIX + offer.work().done);
         return Optional.of(StoryChat.accepted(player, selection, label, consequence));
@@ -137,10 +143,10 @@ final class GraveForge {
             return false;
         }
         var hand = player.getMainHandItem();
-        if (work == Work.MEND) {
-            return GraveItems.bound(hand, GraveItems.SWORD, grave.getSwordSerial()) && hand.isDamaged();
+        if (work == Work.REFORGE) {
+            return GraveItems.bound(hand, GraveItems.BROKEN_SWORD, grave.getSwordSerial());
         }
-        return hand.is(GraveItems.GUIDE) && !ingredient(player, Items.IRON_INGOT).isEmpty();
+        return hand.is(GraveItems.GUIDE);
     }
 
     private static ItemStack ingredient(ServerPlayer player, Item item) {
