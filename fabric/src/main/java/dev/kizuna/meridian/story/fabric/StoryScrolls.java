@@ -147,10 +147,19 @@ final class StoryScrolls {
         try {
             ordered.forEach(id -> service.learn(mob.getUUID(), id));
             return true;
-        } catch (IllegalArgumentException | IllegalStateException refused) {
+        } catch (IllegalArgumentException | IllegalStateException | TechniqueService.NoHostException refused) {
+            // 宿主还没认领他（刚生成、实体分段没接上）也只记一笔：剧情照走，不让异常冒到服务器 tick 外。
             LOGGER.warn("剧情人物 {} 学不了 {}：{}", mob.getUUID(), volume.get().getId(), refused.getMessage());
             return false;
         }
+    }
+
+    /**
+     * 功法宿主眼下认不认得这个剧情人物。刚请来的人在实体分段接上之前原版查不到，宿主也认不出，
+     * 这时学式会抛 {@link TechniqueService.NoHostException}；先问这一句，认不出就下一刻再来。
+     */
+    static boolean hosted(Mob mob) {
+        return TechniqueFabric.running() && TechniqueFabric.service().statusHost(mob.getUUID()).isPresent();
     }
 
     private static void collect(String id, java.util.function.Function<String, List<String>> prerequisites,

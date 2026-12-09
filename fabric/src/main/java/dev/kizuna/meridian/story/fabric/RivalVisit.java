@@ -8,6 +8,7 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Progress;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.meridian.technique.server.TechniqueService;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
 import java.util.HashMap;
@@ -280,16 +281,39 @@ final class RivalVisit {
     /** 陈恪的已学式按档案四级起步；他口授的寻隙三式自己没学，只有守架。 */
     private static final int PRACTICE_LEVEL = 4;
 
-    /** 在落脚点请来陈恪（已在场则沿用），学会他的守架、按档案定等级并让他持剑。 */
+    /**
+     * 在落脚点请来陈恪（已在场则沿用），学会他的守架、按档案定等级并让他持剑。
+     * 功法宿主还认不出他时为空，人留在原地，发起方下一刻再请就接着学（见 {@link #equip}）。
+     */
     static Optional<RivalSwordsman> arrive(ServerLevel level, BlockPos feet, UUID visit) {
+        // 刚传送到冢前时区块已载、实体分段还没接上：这时生成的人原版查不到，功法宿主也就认不出他（12-10 崩服）。
+        if (!level.isPositionEntityTicking(feet)) {
+            return Optional.empty();
+        }
         var name = Component.translatable(PREFIX + "name");
         var rival = HumanoidVisitors.arrive(level, feet, visit, name, RivalSwordsman.type());
-        rival.ifPresent(RivalVisit::equip);
-        return rival;
+        return rival.filter(RivalVisit::equip);
     }
 
-    private static void equip(Mob rival) {
+    /** 学式、定级、持剑；功法宿主还没接上他时什么也不做、返回假，等下一刻。 */
+    private static boolean equip(Mob rival) {
         // 学式要读身体，第一次读会按物种出生身体；必须持兵器，徒手格挡几下就把前臂打废。
+        if (!StoryScrolls.hosted(rival)) {
+            return false;
+        }
+        try {
+            learnGuard(rival);
+        } catch (TechniqueService.NoHostException notYet) {
+            // 宿主在这两步之间走掉（区块恰好卸下）：下一刻再来，不让异常冒到服务器 tick 外。
+            return false;
+        }
+        if (!rival.getMainHandItem().is(Items.IRON_SWORD)) {
+            rival.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        }
+        return true;
+    }
+
+    private static void learnGuard(Mob rival) {
         var service = TechniqueFabric.service();
         boolean known = service.known(rival.getUUID()).stream()
                 .anyMatch(entry -> entry.technique().getId().equals(RivalDuel.GUARD));
@@ -303,9 +327,6 @@ final class RivalVisit {
         service.raisePractice(rival.getUUID(), forms, PRACTICE_LEVEL);
         // 账本里他练得更高的、这些日子长的训练成长，接着落上去。
         StoryNotables.embody(rival, StoryNotables.CHEN_KE);
-        if (!rival.getMainHandItem().is(Items.IRON_SWORD)) {
-            rival.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-        }
     }
 
     private void greet(ServerPlayer player, Mob rival, StoryStore.View view) {

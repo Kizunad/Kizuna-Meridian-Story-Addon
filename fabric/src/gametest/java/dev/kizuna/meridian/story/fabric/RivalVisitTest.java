@@ -1,6 +1,8 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.human.fabric.YunxiPracticeBody;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidEntityAccess;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.origin.fabric.OriginNetworking;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
@@ -10,6 +12,7 @@ import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -21,10 +24,12 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
@@ -43,6 +48,7 @@ public final class RivalVisitTest {
     private static final int STAY_ON = 60;
     private static final int DISTANT = 100;
     private static final int SETTLE = 40;
+    private static final BlockPos HOSTLESS_FEET = new BlockPos(3, 2, 5);
 
     @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:rival_visit")
     public void swordsmanArrivesInvitesAndChecksAcceptance(GameTestHelper test) {
@@ -123,6 +129,42 @@ public final class RivalVisitTest {
                     owner.choose(owner.offers().getLast(), 0);
                     test.assertTrue(RivalDuel.active(player.getUUID()), "这次回冢的邀请未开场");
                     owner.close();
+                })
+                .thenSucceed();
+    }
+
+    /**
+     * 12-10 崩服回归：陈恪人已在场、功法宿主却还认不出他（刚生成时实体分段没接上就是这样）。
+     * 这时请他到场不许抛 NoHostException，也先不算到场、不学守架；宿主接上后下一刻再请，守架、剑都补上。
+     */
+    @GameTest(maxTicks = TIMEOUT)
+    public void unhostedSwordsmanArrivesWithoutCrashing(GameTestHelper test) {
+        var level = test.getLevel();
+        var feet = test.absolutePos(HOSTLESS_FEET);
+        level.setBlockAndUpdate(feet.below(), Blocks.STONE.defaultBlockState());
+        var visit = UUID.randomUUID();
+        var body = new AtomicReference<RivalSwordsman>();
+        test.startSequence()
+                .thenExecute(() -> {
+                    body.set(HumanoidVisitors.arrive(level, feet, visit, Component.literal("陈恪"),
+                            RivalSwordsman.type()).orElseThrow());
+                    // 宿主对「正在读档」的人回未认领，和实体分段没接上时一样认不出他。
+                    ((HumanoidEntityAccess) (Mob) body.get()).meridian$beginHumanoidLoading();
+                    test.assertFalse(StoryScrolls.hosted(body.get()), "测试没能让宿主认不出陈恪");
+                    var waiting = RivalVisit.arrive(level, feet, visit);
+                    test.assertTrue(waiting.isEmpty(), "宿主认不出时陈恪不该算到场");
+                    test.assertTrue(level.getEntity(visit) == body.get(), "等宿主时陈恪被换了一个人");
+                    test.assertFalse(body.get().getMainHandItem().is(Items.IRON_SWORD), "宿主认不出时就先给了剑");
+                    ((HumanoidEntityAccess) (Mob) body.get()).meridian$finishHumanoidLoading();
+                })
+                .thenExecuteAfter(1, () -> {
+                    var rival = RivalVisit.arrive(level, feet, visit);
+                    test.assertTrue(rival.isPresent() && rival.get() == body.get(), "宿主接上后陈恪没到场");
+                    test.assertTrue(TechniqueFabric.service().known(visit).stream()
+                            .anyMatch(entry -> entry.technique().getId().equals(RivalDuel.GUARD)),
+                            "宿主接上后陈恪没学会守架");
+                    test.assertTrue(body.get().getMainHandItem().is(Items.IRON_SWORD), "宿主接上后陈恪手里没剑");
+                    body.get().discard();
                 })
                 .thenSucceed();
     }

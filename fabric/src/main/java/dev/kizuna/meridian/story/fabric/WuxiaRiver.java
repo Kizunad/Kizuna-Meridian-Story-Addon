@@ -10,6 +10,7 @@ import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastPractice;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastRequest;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueReference;
 import dev.kizuna.meridian.technique.server.TechniquePractice;
+import dev.kizuna.meridian.technique.server.TechniqueService;
 import dev.kizuna.meridian.technique.server.TechniqueState;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric.DamageEvent;
 import java.util.HashSet;
@@ -29,6 +30,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * 第一席费听潮坐镇河湾练武场。场地、到场、约战与收场照 {@link WuxiaSeat}：有江湖布局的世界取布局里练武场的中心，
@@ -48,6 +51,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     static final int FALLBACK = 7;
     /** 练武场半径与上下高差：他要从 6 格外起手，场子放大些。 */
     static final int ARENA = 10;
+    private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story/wuxia");
     private static final int ELEVATION = 4;
     static final Ground GROUND = new Ground(Master.FEI_TINGCHAO, "wuxia_river",
             new Vec3i(-FALLBACK, 0, FALLBACK), ARENA, ELEVATION);
@@ -158,6 +162,22 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     }
 
     private static void equip(Mob master) {
+        // 席位只在岗位实体在跑时请人，宿主照说接得上；万一认不出，这一场他不会剑也不崩服（12-10 陈恪那一次）。
+        if (!StoryScrolls.hosted(master)) {
+            LOGGER.warn("第一席费听潮 {} 到场时功法宿主还没认领，先不教剑", master.getUUID());
+        } else {
+            try {
+                learnForms(master);
+            } catch (TechniqueService.NoHostException lost) {
+                LOGGER.warn("第一席费听潮 {} 学剑时功法宿主走了", master.getUUID());
+            }
+        }
+        if (!master.getMainHandItem().is(Items.IRON_SWORD)) {
+            master.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        }
+    }
+
+    private static void learnForms(Mob master) {
         var service = TechniqueFabric.service();
         var known = service.known(master.getUUID()).stream().map(entry -> entry.technique().getId()).toList();
         for (String id : List.of(THRUST, LIFT)) {
@@ -166,9 +186,6 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
             }
         }
         service.raisePractice(master.getUUID(), List.of(THRUST, LIFT), PRACTICE_LEVEL);
-        if (!master.getMainHandItem().is(Items.IRON_SWORD)) {
-            master.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-        }
     }
 
     // ---- 打法 ----

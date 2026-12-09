@@ -7,9 +7,12 @@ import dev.kizuna.meridian.peddler.PeddlerVisits;
 import dev.kizuna.meridian.story.server.StoryLine;
 import dev.kizuna.meridian.story.server.StoryLine.Kind;
 import dev.kizuna.meridian.story.server.StoryProgress;
+import dev.kizuna.meridian.technique.server.TechniqueService;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.loader.api.FabricLoader;
@@ -30,6 +33,8 @@ import org.slf4j.LoggerFactory;
 
 public final class StoryFabric implements ModInitializer {
     private static final int INTERVAL = 20;
+    /** 剧情推进撞上过「没有功法宿主」、还没恢复的玩家，只为不刷屏。 */
+    private final Set<UUID> hostFaults = new HashSet<>();
     private Map<String, StoryLine> lines = Map.of();
     private final Map<UUID, Map<String, String>> shown = new HashMap<>();
     private StoryStore store;
@@ -122,6 +127,7 @@ public final class StoryFabric implements ModInitializer {
         ServerPlayerEvents.LEAVE.register(departure, player -> {
             StoryChat.wuxia.leave(player);
             shown.remove(player.getUUID());
+            hostFaults.remove(player.getUUID());
             market.leave(player);
             forge.leave(player);
             fate.leave(player);
@@ -142,7 +148,7 @@ public final class StoryFabric implements ModInitializer {
             LeitaiSites.get(server.overworld()).tick(server.overworld());
             if (server.getTickCount() % INTERVAL == 0) {
                 TempleMarkets.get(server.overworld()).tick(server.overworld());
-                server.getPlayerList().getPlayers().forEach(this::tick);
+                server.getPlayerList().getPlayers().forEach(this::guardedTick);
             }
         });
         registerInteractions();
@@ -219,6 +225,23 @@ public final class StoryFabric implements ModInitializer {
         store.ready(player, origin);
         if (!lines.isEmpty()) {
             tick(player);
+        }
+    }
+
+    /**
+     * 剧情里请来的人刚生成时功法宿主可能还认不出他，学式会抛 {@link TechniqueService.NoHostException}。
+     * 各处已先问宿主再学；这里再兜一层：这名玩家这一刻的剧情作罢、下一刻重来，不让它冒到服务器 tick 外崩服（12-10 冢前陈恪）。
+     * 同一名玩家连着出错只在头一次记下整段栈。
+     */
+    private void guardedTick(ServerPlayer player) {
+        try {
+            tick(player);
+            hostFaults.remove(player.getUUID());
+        } catch (TechniqueService.NoHostException notHosted) {
+            if (hostFaults.add(player.getUUID())) {
+                LoggerFactory.getLogger("meridian_story").error("剧情推进时功法宿主没认领实体，这一刻作罢：{}",
+                        player.getScoreboardName(), notHosted);
+            }
         }
     }
 
