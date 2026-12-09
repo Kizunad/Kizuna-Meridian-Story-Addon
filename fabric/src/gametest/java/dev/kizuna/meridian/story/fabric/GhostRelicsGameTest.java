@@ -42,6 +42,13 @@ public final class GhostRelicsGameTest {
     private static final double HAMMER_TOTAL_DAMAGE = 9.0;
     private static final double HAMMER_ATTACKS_PER_SECOND = 0.8;
     private static final double EPSILON = 1.0E-6;
+    /** Humanoid 的公开排除标签（Persistence.md）：出生配装一律不发里面的物品。 */
+    private static final String NEVER_ISSUED_AT_BIRTH = "meridian_humanoid:never_issued_at_birth";
+    /** 功法和出生配装按这些标签认兵器；Story 自家物品挂进任何一个，都要进排除标签。 */
+    private static final List<String> WEAPON_TAGS = List.of(
+            "minecraft:swords", "minecraft:spears", "minecraft:axes", "minecraft:enchantable/weapon",
+            "minecraft:enchantable/bow", "minecraft:enchantable/mace",
+            "meridian_door_breaker:axes", "meridian_wayfarer:bows", "meridian_story:scabbard_blades");
     /** 名字、模型和说明是各自的，其余组件要和对照的原版铁档兵器一模一样。 */
     private static final Set<DataComponentType<?>> OWN = Set.of(
             DataComponents.ITEM_NAME, DataComponents.ITEM_MODEL, DataComponents.LORE);
@@ -140,6 +147,24 @@ public final class GhostRelicsGameTest {
     }
 
     @GameTest
+    public void uniqueWeaponsAreNeverIssuedAtBirth(GameTestHelper test) {
+        // 类人出生配兵器时先剔掉 Humanoid 的排除标签：五件鬼市兵器、养父的旧剑和它断了的半截点名在里面。
+        var unique = new java.util.ArrayList<Item>(GhostRelics.WEAPONS);
+        unique.add(GraveItems.SWORD);
+        unique.add(GraveItems.BROKEN_SWORD);
+        unique.forEach(item -> tagged(test, item, NEVER_ISSUED_AT_BIRTH));
+        // 往后 Story 再往兵器类标签里挂自家东西，也得一起进排除标签，不然路人出生就可能拿到。
+        var missing = BuiltInRegistries.ITEM.stream()
+                .filter(item -> "meridian_story".equals(BuiltInRegistries.ITEM.getKey(item).getNamespace()))
+                .filter(item -> WEAPON_TAGS.stream().anyMatch(tag -> inTag(item, tag)))
+                .filter(item -> !inTag(item, NEVER_ISSUED_AT_BIRTH))
+                .map(item -> BuiltInRegistries.ITEM.getKey(item).toString())
+                .toList();
+        test.assertTrue(missing.isEmpty(), "挂了兵器类标签却不在 #" + NEVER_ISSUED_AT_BIRTH + "：" + missing);
+        test.succeed();
+    }
+
+    @GameTest
     public void booksOpenToTheirOwnPage(GameTestHelper test) {
         // 每本书一页，正文是这本书自己的翻译键。
         for (var book : GhostRelics.BOOKS) {
@@ -172,8 +197,11 @@ public final class GhostRelicsGameTest {
     }
 
     private static void tagged(GameTestHelper test, Item item, String tag) {
-        var key = TagKey.create(Registries.ITEM, Identifier.parse(tag));
-        test.assertTrue(new ItemStack(item).is(key), item + " 不在 #" + tag);
+        test.assertTrue(inTag(item, tag), item + " 不在 #" + tag);
+    }
+
+    private static boolean inTag(Item item, String tag) {
+        return new ItemStack(item).is(TagKey.create(Registries.ITEM, Identifier.parse(tag)));
     }
 
     private static double mainHand(Player player, ItemStack stack,
