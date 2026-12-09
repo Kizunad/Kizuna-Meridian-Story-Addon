@@ -367,3 +367,16 @@
 - 五席的名录在 `WuxiaRules.Master`：人物键、席次、坐镇的据点键、是否已有人应约。五席都已有人到场应约。
 
 规则在 `server` 的 `WuxiaRules`，只算消息不碰世界。村钟、交谈和选项在 `fabric` 的 `WuxiaRoad`，三人与擂台在 `WuxiaVillage`，擂上判定在 `WuxiaBout`，旧案分值表在 `WuxiaDeeds`，「江湖」小窗在 `client` 的 `JianghuModule`（入口和窗口）、`JianghuPanel`（排版）、`JianghuSections`（分段登记）、`JianghuSheet`（品德这一段）。清江渡的选址、铺设和锚点在 `QingjiangFerry`，她去清江渡、现身和回钟边在 `WuxiaFerryVisits`，石阶上的第四席在 `WuxiaFerryBout`，抄件在 `WuxiaCopy`，事件 8 的提及在 `FathersDebt`。据点高手共用的场地、到场、交谈、约战与收场在 `WuxiaSeat`，白苇馆关泊声的打法和认字在 `WuxiaHall`，石坪姜照砚的打法在 `WuxiaTerrace`（挥手包经 `PlayerSwingMixin` 转进来），河湾练武场费听潮的两场与组招在 `WuxiaRiver`，席次存档的折算在 `WuxiaRules.ladder`，读写入口 `WuxiaRecord` 读出时就先折算好。
+
+## 别的仓读江湖布局
+
+`fabric` 的公开包 `dev.kizuna.meridian.story.api` 只有一个类 `JianghuSites`，给铺路这类附属读江湖布局用，实现在 `JianghuSitesReader`。读数约定：
+
+- `JianghuSites.of(level)` 只在服务端主线程调。布局还没定下时返回空，读的一方下一刻再问，不要自己触发选位。
+- 只读。返回的记录是那一刻的抄件，改不回布局；选位、放置、铺设都不经过这里。
+- `sites` 共七处，键为 `start`（起点村，没有占地，`bounds` 为空，`anchor` 取村钟附近定下的起点）、`hui_zhan`、`qingjiang`、`mingting_hui`、`river_training`、`baiwei_guan`、`cave_terrace`。`anchor` 是占地中心的地面那一格；`bounds` 含整地外沿，清江渡取三块拼起来的范围。`built` 为真才表示建筑已铺完。
+- `links` 的 `a`、`b` 是 `sites` 的下标；`trunk` 为真的只有起点村到灰栈那一条，算官道主干。
+- `waysides` 是连线上的路亭（`pavilion`）和土地庙（`shrine`），`link` 是 `links` 的下标；`abandoned` 为真的那件不会放，别在那里留空地。
+- `posts` 是已立好的路标，`site` 是 `sites` 的下标。
+- 名字取路标上那一份（「灰栈」「村子」），给别的仓拿来写路牌，不另起名。
+- 定向测试 `JianghuSitesGameTest`（过滤 `'*:jianghu_sites_*'`）核对抄出来的下标、主干和路亭与存档一致。
