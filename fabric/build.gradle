@@ -186,6 +186,9 @@ loom {
             runDir 'build/clienttest'
             vmArg "-Dmeridian.story.scene=${providers.gradleProperty('storyScene').getOrElse('dialogue')}"
             vmArg "-Dmeridian.story.shots=${clientShots}"
+            if (providers.gradleProperty('storyFramesDir').isPresent()) {
+                vmArg "-Dmeridian.story.frames=${providers.gradleProperty('storyFramesDir').get()}"
+            }
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
             def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'npc-skins2', 'weapon-reach', 'grave-terrain', 'leitai-terrain',
                             'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground']

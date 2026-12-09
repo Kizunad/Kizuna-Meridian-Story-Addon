@@ -62,6 +62,9 @@ public final class StorySkins {
             Identifier.fromNamespaceAndPath(NAMESPACE, "skin"), builder -> builder.persistent(Codec.STRING)
                     .syncWith(ByteBufCodecs.STRING_UTF8, AttachmentSyncPredicate.all()));
 
+    /** PA-Mobs 的「换了玩家骨架」标签：穿专属皮肤的村民、流浪商人按玩家几何画，必须播不带 _robed 的玩家版剪辑。 */
+    public static final String PLAYER_SKELETON_TAG = "kizuna_players_animation_mobs.skeleton.player";
+
     private StorySkins() {
         // 只有静态方法。
     }
@@ -104,6 +107,13 @@ public final class StorySkins {
         if (!character.equals(mob.getAttached(SKIN))) {
             mob.setAttached(SKIN, character);
         }
+        mob.addTag(PLAYER_SKELETON_TAG);
+    }
+
+    /** 脱下专属皮肤，同时摘掉玩家骨架标签，村民回到袍子版剪辑。 */
+    public static void undress(Mob mob) {
+        mob.removeAttached(SKIN);
+        mob.removeTag(PLAYER_SKELETON_TAG);
     }
 
     /** 池里这张的性别（男/女）。 */
@@ -129,6 +139,7 @@ public final class StorySkins {
     public static String dressPasserby(Mob mob, String sex, String age) {
         String worn = mob.getAttached(SKIN);
         if (worn != null) {
+            mob.addTag(PLAYER_SKELETON_TAG);
             return worn;
         }
         var nearby = mob.level().getEntitiesOfClass(Mob.class, mob.getBoundingBox().inflate(CROWD_RADIUS),
@@ -136,6 +147,7 @@ public final class StorySkins {
         var taken = nearby.stream().map(other -> other.getAttached(SKIN)).toList();
         String pick = passerby(mob.getUUID(), taken, sex, age);
         mob.setAttached(SKIN, pick);
+        mob.addTag(PLAYER_SKELETON_TAG);
         return pick;
     }
 

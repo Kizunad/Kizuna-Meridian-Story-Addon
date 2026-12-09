@@ -95,6 +95,38 @@ public final class VenueGameTest {
                 }).thenSucceed();
     }
 
+    /**
+     * 穿专属皮肤的人都要带 PA-Mobs 的玩家骨架标签（否则村民、流浪商人会被挑 _robed 剪辑，客户端却按玩家几何画）；
+     * 脱皮肤时摘掉；标签是实体标签，随实体存档，重登和区块重载后仍在。
+     */
+    @GameTest
+    public void dressedNpcsCarryPlayerSkeletonTag(GameTestHelper test) {
+        var tag = StorySkins.PLAYER_SKELETON_TAG;
+        var villager = test.spawn(EntityTypes.VILLAGER, 1, 1, 1);
+        var trader = test.spawn(EntityTypes.WANDERING_TRADER, 2, 1, 1);
+        var escort = test.spawn(EntityTypes.PILLAGER, 3, 1, 1);
+        var thug = test.spawn(EntityTypes.VINDICATOR, 4, 1, 1);
+        var crowd = test.spawn(EntityTypes.VILLAGER, 5, 1, 1);
+        StorySkins.dress(villager, "blind_seer");
+        StorySkins.dress(trader, StorySkins.CHARACTERS.getFirst());
+        StorySkins.dress(escort, "escort_guard");
+        StorySkins.dress(thug, "bandit");
+        StorySkins.dressPasserby(crowd, "男", "壮");
+        for (var mob : java.util.List.of(villager, trader, escort, thug, crowd)) {
+            test.assertTrue(mob.entityTags().contains(tag), mob.getType() + " 穿了皮肤没打玩家骨架标签");
+        }
+        StorySkins.dress(villager, "blind_seer");
+        test.assertTrue(villager.entityTags().stream().filter(tag::equals).count() == 1, "重复穿，标签重复");
+        var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+                net.minecraft.util.ProblemReporter.DISCARDING, villager.registryAccess());
+        villager.saveWithoutId(output);
+        test.assertTrue(output.buildResult().toString().contains(tag), "标签没进存档");
+        StorySkins.undress(villager);
+        test.assertTrue(!villager.entityTags().contains(tag) && !villager.hasAttached(StorySkins.SKIN),
+                "脱皮肤后标签和皮肤没摘净");
+        test.succeed();
+    }
+
     /** 登记进 CHARACTERS 的每个人物都要有自己的 64×64 皮肤文件（审查 12-04：缺图会在游戏里显示紫黑格），且各不相同。 */
     @GameTest
     public void everyRegisteredSkinHasItsOwnPng(GameTestHelper test) throws java.io.IOException {

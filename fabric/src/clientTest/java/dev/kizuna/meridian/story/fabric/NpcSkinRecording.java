@@ -39,7 +39,7 @@ import static org.apache.commons.lang3.Validate.isTrue;
  */
 public final class NpcSkinRecording implements FabricClientGameTest {
     private static final String SCENE = "npc-skins";
-    private static final Path FRAMES = Path.of("../npc-skin-frames");
+    private static final Path FRAMES = Path.of(System.getProperty("meridian.story.frames", "../npc-skin-frames"));
     private static final int WIDTH = 1280;
     private static final int HEIGHT = 720;
     private static final int GROUND_Y = 65;
@@ -80,6 +80,8 @@ public final class NpcSkinRecording implements FabricClientGameTest {
             new Seat("", EntityTypes.VILLAGER), new Seat("", EntityTypes.WANDERING_TRADER));
     private static final int FIGHTER = 0;
     private static final int WALKER = 3;
+    private static final int TALKER = 7;
+    private static final int TALK_TICKS = 80;
     private static final int CONTROL = 8;
     private static final int SKINNED = 8;
 
@@ -112,6 +114,7 @@ public final class NpcSkinRecording implements FabricClientGameTest {
             pan(context, host, ids, "pan-back", ROW_Z - PAN_DISTANCE);
             techniques(context, host, ids);
             walk(context, host, ids);
+            talk(context, host, ids);
             undress(context, host, ids);
             Files.writeString(Path.of("../clienttest-results.txt"), "success=true\n");
         } catch (IOException error) {
@@ -251,6 +254,24 @@ public final class NpcSkinRecording implements FabricClientGameTest {
                 server -> place(server.overworld().getEntity(walker), fromX + WALK_STEP * (tick + 1), WALK_Z,
                         FACING_EAST)));
         isTrue(seen.contains("walk"), "姜照砚走动时自动层没播 walk，实播 %s", seen);
+        isTrue(seen.stream().noneMatch(clip -> clip.endsWith("_robed")), "穿皮肤的村民播了袍子版剪辑：%s", seen);
+    }
+
+    private static void talk(ClientGameTestContext context, TestServerContext host, List<Integer> ids)
+            throws IOException {
+        // 穿皮肤的村民（白苇馆主）摆叉腰，搭话时一次性的交谈打断；玩家骨架标签让他播玩家版而不是 _robed。
+        int speaker = ids.get(TALKER);
+        host.runOnServer(server -> StoryPoses.pose(server.overworld().getEntity(speaker), StoryPoses.AKIMBO));
+        double x = seatX(TALKER);
+        Shot shot = new Shot(x + 1.6, EYE_Y, ROW_Z + 3.2, x, LOOK_Y, ROW_Z);
+        look(context, host, shot);
+        var seen = record(context, host, "talk", TALK_TICKS, List.of(speaker), tick -> shot, tick -> {
+            if (tick == TALK_TICKS / 4) {
+                host.runOnServer(server -> StoryPoses.talk(server.overworld().getEntity(speaker)));
+            }
+        });
+        isTrue(seen.stream().noneMatch(clip -> clip.endsWith("_robed")), "穿皮肤的村民说话播了袍子版剪辑：%s", seen);
+        isTrue(!seen.isEmpty(), "白苇馆主没播任何剪辑");
     }
 
     private static void place(Entity entity, double x, double z, float yaw) {
