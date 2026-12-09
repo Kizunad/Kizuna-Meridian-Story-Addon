@@ -2,9 +2,13 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
+import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.List;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -12,12 +16,14 @@ import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -212,6 +218,64 @@ public final class FateGameTest {
         new Case(test, 4, PhysiqueScene.LONE).finish(FateRoad.Grade.STILLED);
     }
 
+    @GameTest(maxTicks = LIMIT)
+    public void templeScrollCountSkipsOtherPlayersDrops(GameTestHelper test) {
+        // 两场批命的邪修可能倒在同一处：别人那卷落在旁边，不能算进本人的数。
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var player = owner.player();
+        var scroll = StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.TEMPLE_MASTER), 0L).orElseThrow();
+        test.assertTrue(templeScrolls(player) == 0, "还没落卷就数到了");
+        var drops = new ArrayList<ItemEntity>();
+        // 刚放下的落地物要等所在区段可见才查得到（整仓跑时测试场地多、开得慢），每回等全看得见再数。
+        test.startSequence().thenExecute(() -> {
+            drops.add(dropScroll(player, scroll, UUID.randomUUID()));
+            drops.add(dropScroll(player, scroll, null));
+        }).thenWaitUntil(() -> test.assertTrue(visible(player, drops) == 2, "别人那卷、无主的卷还没落地可见"))
+                .thenExecute(() -> {
+                    test.assertTrue(templeScrolls(player) == 0, "别人那卷、无主的卷算进了本人");
+                    drops.add(dropScroll(player, scroll, player.getUUID()));
+                }).thenWaitUntil(() -> test.assertTrue(visible(player, drops) == 3, "本人那卷还没落地可见"))
+                .thenExecute(() -> {
+                    test.assertTrue(templeScrolls(player) == 1, "本人那卷没数到");
+                    drops.forEach(Entity::discard);
+                    owner.close();
+                }).thenSucceed();
+    }
+
+    private static ItemEntity dropScroll(ServerPlayer player, Item scroll, UUID target) {
+        // 拣不起来：只看计数认不认主，不让测试玩家把本人那卷拣进背包。
+        var dropped = new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(),
+                new ItemStack(scroll), 0, 0, 0);
+        dropped.setTarget(target);
+        dropped.setUnlimitedLifetime();
+        dropped.setNeverPickUp();
+        player.level().addFreshEntity(dropped);
+        return dropped;
+    }
+
+    /** 刚放下的几卷里，按范围查得到的有几卷；别的测试落在附近的卷不算。 */
+    private static int visible(ServerPlayer player, List<ItemEntity> drops) {
+        return player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(SCROLL_SEARCH),
+                drops::contains).size();
+    }
+
+    /** 庙中邪修那一卷：地上落给本人的（只有本人拣得起）和本人身上加起来几份。 */
+    static int templeScrolls(ServerPlayer player) {
+        var pool = StoryScrolls.pool(StoryScrolls.TEMPLE_MASTER);
+        int ground = player.level().getEntitiesOfClass(ItemEntity.class,
+                player.getBoundingBox().inflate(SCROLL_SEARCH),
+                item -> item.getItem().is(pool) && player.getUUID().equals(pickupTarget(item))).stream()
+                .mapToInt(item -> item.getItem().getCount()).sum();
+        return ground + StoryScrollChecks.count(player, StoryScrolls.TEMPLE_MASTER);
+    }
+
+    /** 落地物只许谁拣（ItemEntity 没有公开的读法，取存档里的 Owner）。 */
+    private static UUID pickupTarget(ItemEntity item) {
+        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, item.level().registryAccess());
+        item.saveWithoutId(output);
+        return output.buildResult().read("Owner", UUIDUtil.CODEC).orElse(null);
+    }
+
     private static final class Case {
         final GameTestHelper test;
         final String origin;
@@ -250,7 +314,8 @@ public final class FateGameTest {
         void meet(GameTestSequence sequence, String chapter) {
             sequence.thenWaitUntil(() -> {
                 at(chapter);
-                test.assertTrue(scene.actor() != null, "等待 " + chapter + " 现场演员");
+                var actor = scene.actor();
+                test.assertTrue(actor != null, actor != null ? "" : "等待 " + chapter + " 现场演员；" + actorScene());
             });
         }
 
@@ -307,6 +372,24 @@ public final class FateGameTest {
                             markets.site(altar)) ? "" : "（认不出）")).toList();
             return "最近聊天 " + recent + "；玩家 " + owner.player().blockPosition().toShortString()
                     + "；附近登记的庙 " + temples;
+        }
+
+        /** 现场演员迟迟不出时的现场：记的演员还在不在、有没有待决的危机、离庙多远、庙前有没有落脚处。 */
+        String actorScene() {
+            var player = owner.player();
+            var fate = scene.progress().getFate();
+            String recorded = fate.getActor().isEmpty() ? "无"
+                    : fate.getActor() + (player.level().getEntity(UUID.fromString(fate.getActor())) == null
+                            ? "（实体不在）" : "（在）");
+            String temple = "未记庙址";
+            if (fate.hasTemple()) {
+                var site = BlockPos.of(fate.getTemple());
+                temple = site.toShortString() + "，离庙 " + (int) Math.sqrt(player.blockPosition().distSqr(site))
+                        + "，落脚 " + FateSites.feet(player.level(), site).map(BlockPos::toShortString).orElse("无");
+            }
+            return "记的演员 " + recorded + "；危机 " + (CrisisEncounters.current(player).isPresent() ? "待决" : "无")
+                    + "；轮次 " + fate.getRequest() + "/" + FateRoad.state(scene.progress()).getRevision()
+                    + "；庙 " + temple + "；" + searchScene();
         }
 
         long narrationCount(String key) {
@@ -447,14 +530,8 @@ public final class FateGameTest {
                     }).thenWaitUntil(() -> checkBody(expected)).thenExecute(owner::close).thenSucceed();
         }
 
-        /** 庙中邪修那一卷：地上（只有本人拣得起）和本人身上加起来几份。 */
         int templeScrolls() {
-            var player = owner.player();
-            var pool = StoryScrolls.pool(StoryScrolls.TEMPLE_MASTER);
-            int ground = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
-                    player.getBoundingBox().inflate(SCROLL_SEARCH), item -> item.getItem().is(pool)).stream()
-                    .mapToInt(item -> item.getItem().getCount()).sum();
-            return ground + StoryScrollChecks.count(player, StoryScrolls.TEMPLE_MASTER);
+            return FateGameTest.templeScrolls(owner.player());
         }
 
         void checkBody(FateRoad.Grade expected) {
