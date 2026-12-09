@@ -3,7 +3,10 @@ description = '只在客户端加载的嵌套模组：替剧情声明两个界�
 // 只有 fabric.mod.json，没有类；剧情的客户端代码仍在 fabric 模组里，由 Fabric 按 environment 只在客户端调用。
 tasks.named('processResources') {
     inputs.property 'version', project.version
+    // 和 fabric/build.gradle 一样保留 JSON 转义：description 里的 \n 不能被展开成裸换行。
+    def preserveJsonEscapes = true
+    inputs.property 'preserveJsonEscapes', preserveJsonEscapes
     filesMatching('fabric.mod.json') {
-        expand([version: project.version])
+        expand([version: project.version]) { escapeBackslash = preserveJsonEscapes }
     }
 }
