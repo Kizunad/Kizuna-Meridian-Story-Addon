@@ -142,7 +142,7 @@ final class LoneStarRoad {
         RoadFootman.tick(player, view);
         var road = view.progress().getRoad();
         if (player.isCreative() || !player.onGround() || player.isPassenger() || player.isInWater()
-                || player.getAbilities().flying || view.crisis().hasPending() || !quiet(view, view.facts().ticks())
+                || player.getAbilities().flying || CrisisSlot.occupied(view.crisis()) || !quiet(view, view.facts().ticks())
                 || !outside(player, road)) {
             previous.remove(player.getUUID());
             return;

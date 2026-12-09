@@ -27,7 +27,8 @@ import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.level.Level;
 
 final class GraveItems {
-    private static final float SWORD_DAMAGE = 2;
+    // 和原版铁剑同伤（用户 12-04 勾定，走查 W11）：原版铁剑是 sword(IRON, 3, -2.4)。
+    private static final float SWORD_DAMAGE = 3;
     private static final float SWORD_SPEED = -2.4F;
     private static final int DURABILITY_NUMERATOR = 3;
     private static final int DURABILITY_DENOMINATOR = 4;

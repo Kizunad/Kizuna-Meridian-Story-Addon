@@ -76,7 +76,7 @@ final class BequestPromise {
                     StoryChat.narrate(player, LastRequest.KEY + "overdue");
                 }
             } else if (c.getEnding().equals("notes_left") && !c.getBequest().getWitnessedNote()
-                    && now >= c.getReturnAt() && !view.crisis().hasPending()
+                    && now >= c.getReturnAt() && !CrisisSlot.occupied(view.crisis())
                     && !view.progress().getRoadside().hasCurrent()) {
                 returnToCave(player, c);
             }

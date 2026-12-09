@@ -44,12 +44,6 @@ final class FateSites {
                 && level.getBlockState(p).isAir() && level.getBlockState(p.above()).isAir();
     }
 
-    static Optional<BlockPos> fire(ServerPlayer player) {
-        var level = player.level();
-        return BlockPos.findClosestMatch(player.blockPosition(), SEARCH * 2, SEARCH,
-                pos -> level.isLoaded(pos) && level.getBlockState(pos).is(BlockTags.CAMPFIRES));
-    }
-
     static boolean directlyWalkable(ServerLevel level, BlockPos from, BlockPos target) {
         if (from.getY() != target.getY()) {
             return false;

@@ -7,6 +7,7 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.taunts.fabric.BubblePayload;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -53,8 +54,9 @@ public final class RivalVisitTest {
                 .thenWaitUntil(() -> test.assertTrue(said(owner, "invite"), "陈恪未约剑"))
                 .thenExecute(() -> {
                     test.assertTrue(narrated(owner, "scene"), "到场没有旁白");
-                    test.assertTrue(StoryPoseChecks.poses(rival(owner)).equals(Set.of(StoryPoses.ARMS_CROSSED)),
-                            "等应约时陈恪没有只抱臂，实际 " + StoryPoseChecks.poses(rival(owner)));
+                    test.assertTrue(StoryPoseChecks.poses(rival(owner)).equals(Set.of(RivalVisit.WAIT)),
+                            "等应约时陈恪不是抱剑等人，实际 " + StoryPoseChecks.poses(rival(owner)));
+                    test.assertTrue(StoryPoses.acted(rival(owner)).contains(RivalVisit.RECOGNIZE), "到场没有认剑的手势");
                     test.assertTrue(((RivalSwordsman) rival(owner)).getMainHandItem().is(Items.IRON_SWORD),
                             "陈恪手里没剑");
                     owner.choose(owner.offers().getLast(), 0);
@@ -69,7 +71,7 @@ public final class RivalVisitTest {
                 })
                 .thenExecuteAfter(GUARD_READY, () -> {
                     test.assertTrue(rival(owner) instanceof RivalSwordsman, "成架前陈恪离场 " + diagnose(owner));
-                    test.assertTrue(StoryPoseChecks.poses(rival(owner)).isEmpty(), "比试中陈恪还摆着抱臂");
+                    test.assertTrue(StoryPoseChecks.poses(rival(owner)).isEmpty(), "比试中陈恪还摆着等人的姿态");
                     test.assertTrue(TechniqueFabric.service().activeGuard(rival(owner).getUUID()).isPresent(),
                             "陈恪未成架");
                     test.assertTrue(said(owner, "ready"), "成架后没说好了");
@@ -120,6 +122,53 @@ public final class RivalVisitTest {
                     test.assertFalse(RivalDuel.active(player.getUUID()), "上一次回冢的邀请仍然开了场");
                     owner.choose(owner.offers().getLast(), 0);
                     test.assertTrue(RivalDuel.active(player.getUUID()), "这次回冢的邀请未开场");
+                    owner.close();
+                })
+                .thenSucceed();
+    }
+
+    /** 走查 4G（12-04）：首次祭扫后回冢，没练成的守墓人先见陈恪一面：他向碑行礼、跟你约好练成再来，然后走，不约剑。 */
+    @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:rival_intro")
+    public void swordsmanFirstBowsAtTheStoneAndPromisesToReturn(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, GraveVisits.ORIGIN));
+        var player = owner.player();
+        var seen = new AtomicReference<Entity>();
+        settled(test, owner)
+                .thenExecute(() -> {
+                    test.assertFalse(RivalVisit.ready(player), "测试守墓人一开始就练成了");
+                    test.assertFalse(record(owner).getRivalMet(), "没见过面就记了见过");
+                    sweep(test, owner);
+                    move(owner, GraveSite.get(player.level()).guest().east(DISTANT));
+                })
+                .thenExecuteAfter(SETTLE, () -> approach(owner))
+                .thenWaitUntil(() -> test.assertTrue(rival(owner) instanceof RivalSwordsman,
+                        "首次祭扫后陈恪没来露面 " + diagnose(owner)))
+                .thenExecute(() -> {
+                    seen.set(rival(owner));
+                    test.assertTrue(narrated(owner, "first.scene"), "露面没有旁白");
+                    test.assertTrue(record(owner).getRivalMet(), "露面没记下见过");
+                    test.assertTrue(StoryPoses.acted(seen.get()).contains(RivalVisit.TOMB_BOW), "陈恪没向碑行礼");
+                })
+                .thenWaitUntil(() -> test.assertTrue(said(owner, "first.promise"), "陈恪没跟你约好练成再来"))
+                .thenExecute(() -> {
+                    test.assertTrue(said(owner, "first.greeting") && said(owner, "first.ask"), "露面的几句话缺了");
+                    test.assertTrue(StoryPoses.acted(seen.get()).equals(List.of(RivalVisit.TOMB_BOW, RivalVisit.RECOGNIZE,
+                            RivalVisit.ASK, RivalVisit.PROMISE)),
+                            "陈恪的动作不对：" + StoryPoses.acted(seen.get()));
+                })
+                .thenWaitUntil(() -> test.assertTrue(rival(owner) == null, "约好以后陈恪没走"))
+                .thenExecute(() -> {
+                    test.assertTrue(narrated(owner, "first.leave"), "陈恪走时没有旁白");
+                    test.assertFalse(said(owner, "invite"), "露面那一次就约了剑");
+                    move(owner, GraveSite.get(player.level()).guest().east(DISTANT));
+                })
+                .thenExecuteAfter(SETTLE, () -> approach(owner))
+                .thenExecuteAfter(STAY_ON, () -> {
+                    // 见过了、还没练成：再回冢他不再来露面。
+                    test.assertTrue(rival(owner) == null, "见过以后没练成他又来了 " + diagnose(owner));
+                    test.assertTrue(owner.chat().stream().filter(message -> message.getContents()
+                            instanceof TranslatableContents text && text.getKey().equals(PREFIX + "first.scene"))
+                            .count() == 1, "露面演了不止一次");
                     owner.close();
                 })
                 .thenSucceed();

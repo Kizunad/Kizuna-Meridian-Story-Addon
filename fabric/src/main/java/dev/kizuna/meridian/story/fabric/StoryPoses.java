@@ -1,7 +1,12 @@
 package dev.kizuna.meridian.story.fabric;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.WeakHashMap;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -12,7 +17,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 剧情演员的日常姿态：给 PA-Mobs 的姿态控制写实体标签（本仓不引用那边的类），火边的人按规格的距离坐到营火前。
- * 标签的意思见 PA-Mobs 的 MobIdlePoses：idle.&lt;姿态&gt; 只摆这几种，idle.sleeves 抱袖，idle.talk 一次性的交谈打断。
+ * 标签的意思见 PA-Mobs 的 docs/npc-poses-cookbook.md：idle.&lt;姿态&gt; 只摆这几种，idle.sleeves 抱袖，idle.talk 一次性的交谈打断，
+ * grounded 交谈、交易不退出活计，gesture.&lt;名&gt; 一次性手势（按到达顺序排着播，不截断）。
  */
 final class StoryPoses {
     static final String AKIMBO = "akimbo";
@@ -23,10 +29,21 @@ final class StoryPoses {
     static final String PREFIX = "kizuna_players_animation_mobs.idle.";
     static final String SLEEVES = PREFIX + "sleeves";
     static final String TALK = PREFIX + "talk";
+    static final String ACT = "kizuna_players_animation_mobs.gesture.";
+    /** 坐在地上摆活计的（盘腿摆卦）：交谈、交易不起身。 */
+    static final String GROUNDED = "kizuna_players_animation_mobs.grounded";
+    /** 穿专属皮肤（玩家模型）的村民播玩家骨架版剪辑，不播 {@code _robed}（PA-Mobs 的约定）。 */
+    static final String PLAYER_SKELETON = "kizuna_players_animation_mobs.skeleton.player";
     // 规格：火堆近面在演员中心前 10 px，营火方块中心再往前半格，共 18 px。
     static final double SEAT_DISTANCE = 18.0 / 16;
     private static final float DEGREES_PER_RADIAN = (float) (180 / Math.PI);
     private static final float FACING_OFFSET = 90;
+
+    /** 弱引用：演员没了记录随之回收。 */
+    private static final Map<Entity, List<String>> ACTED = new WeakHashMap<>();
+    private static final Map<Entity, List<Cue>> CUES = new WeakHashMap<>();
+
+    private record Cue(long at, String gesture) { }
 
     private StoryPoses() { }
 
@@ -44,6 +61,18 @@ final class StoryPoses {
     static void tend(Mob seller, BlockPos counter) {
         face(seller, Vec3.atBottomCenterOf(counter));
         pose(seller, LEAN_COUNTER, AKIMBO);
+    }
+
+    /** 坐在地上摆这一种活计，交谈、交易都不起身。 */
+    static void ground(Entity actor, String pose) {
+        actor.addTag(GROUNDED);
+        pose(actor, pose);
+    }
+
+    /** 收起坐地的活计：播起身段，之后交谈照常打断。 */
+    static void rise(Entity actor, String pose) {
+        drop(actor, pose);
+        actor.removeTag(GROUNDED);
     }
 
     /** 坐在火边的把手收进袖里，之后一直抱着袖。 */
@@ -98,4 +127,50 @@ final class StoryPoses {
         actor.setYHeadRot(yaw);
         actor.setXRot(0);
     }
+
+    /**
+     * 一次性的专属动作（PA-Mobs 的手势通道）：加 gesture.&lt;名&gt; 标签，PA-Mobs 读到就移除并播 gesture_&lt;名&gt;，
+     * 播完接回原来的循环。算命人生火、拨火、侧耳，陈恪向碑行礼、约定都走这里。
+     */
+    static void gesture(Entity actor, String gesture) {
+        actor.addTag(ACT + gesture);
+        ACTED.computeIfAbsent(actor, ignored -> new ArrayList<>()).add(gesture);
+    }
+
+    /**
+     * 过 delay 刻再做这个手势（一句话里接连几个动作：侧耳、念卦、推碗）。PA-Mobs 把手势按到达顺序排着播、不截断，
+     * 同一刻到的按名字排，所以要分先后的至少隔一刻；要和台词对上的按台词的时刻排。
+     */
+    static void cue(Entity actor, String gesture, int delay) {
+        CUES.computeIfAbsent(actor, ignored -> new ArrayList<>())
+                .add(new Cue(actor.level().getGameTime() + delay, gesture));
+    }
+
+    /** 每刻把到点的手势写出去；演员没了就丢掉。 */
+    static void register() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var iterator = CUES.entrySet().iterator();
+            while (iterator.hasNext()) {
+                var entry = iterator.next();
+                var actor = entry.getKey();
+                if (actor.isRemoved()) {
+                    iterator.remove();
+                    continue;
+                }
+                long now = actor.level().getGameTime();
+                var due = entry.getValue().stream().filter(cue -> cue.at() <= now).toList();
+                due.forEach(cue -> gesture(actor, cue.gesture()));
+                entry.getValue().removeAll(due);
+                if (entry.getValue().isEmpty()) {
+                    iterator.remove();
+                }
+            }
+        });
+    }
+
+    /** 这个演员做过的一次性手势，按先后。PA-Mobs 接到手势标签当刻就摘掉，核对时看这里。 */
+    static List<String> acted(Entity actor) {
+        return List.copyOf(ACTED.getOrDefault(actor, List.of()));
+    }
+
 }

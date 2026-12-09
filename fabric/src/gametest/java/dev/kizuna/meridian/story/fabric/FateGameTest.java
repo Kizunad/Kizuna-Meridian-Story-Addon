@@ -4,10 +4,12 @@ import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,6 +19,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -32,7 +35,8 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.Vec3;
 
 public final class FateGameTest {
-    private static final int LIMIT = 1400;
+    /** 算命人从视线外走来最多半分钟、生火四秒半，留足。 */
+    private static final int LIMIT = 2400;
     private static final int SECOND = 20;
     private static final int SCROLL_SEARCH = 64;
     /**
@@ -95,11 +99,16 @@ public final class FateGameTest {
     public void readingAndEscortOpenOnceWhenVisible(GameTestHelper test) {
         var run = new Case(test, 5, PhysiqueScene.LONE);
         var sequence = run.start();
-        run.meet(sequence, "reading");
-        sequence.thenExecute(() -> {
-            var distant = run.scene.actor().position().add(0, 0, OUTSIDE_TALK_RANGE);
-            run.owner.player().setPos(distant);
-        })
+        // 他坐定的那一刻就会开场，所以趁他还在走来、生火时先退到范围外（量火堆，他就坐在火边）。
+        sequence.thenWaitUntil(() -> {
+            run.at("reading");
+            test.assertTrue(run.scene.actor() != null && FateSeer.hearth(run.scene.actor()).isPresent(),
+                    "等待 reading 现场演员");
+        }).thenExecute(() -> {
+            var hearth = Vec3.atBottomCenterOf(FateSeer.hearth(run.scene.actor()).orElseThrow());
+            run.owner.player().setPos(hearth.add(0, 0, OUTSIDE_TALK_RANGE + 2));
+        }).thenWaitUntil(() -> test.assertTrue(run.scene.actor().entityTags().contains(FateSeer.SETTLED),
+                "等待算命人生火坐定"))
                 .thenExecuteAfter(SECOND, () -> {
                     test.assertTrue(run.owner.offers(FateScenes.ACTION).isEmpty(), "批命在范围外提前开场");
                     run.hideReadingBehindWall();
@@ -109,11 +118,11 @@ public final class FateGameTest {
                 }).thenWaitUntil(() -> test.assertTrue(
                         !run.owner.offers(FateScenes.ACTION).isEmpty(), "批命未自动开场"));
         sequence.thenExecuteAfter(SECOND, () -> {
-            // 算命人坐在火边，开场那句把烤着的手收进袖里。
-            StoryPoseChecks.seatedAtFire(test, run.scene.actor());
+            // 算命人坐在自己生的火边摆卦，开场那一刻侧耳听你。
+            StoryPoseChecks.seatedAtFire(test, run.scene.actor(), FateSeer.DIVINE);
             String seer = run.scene.actor().getAttached(StorySkins.SKIN);
             test.assertTrue("blind_seer".equals(seer), "算命人穿的是 " + seer);
-            test.assertTrue(run.scene.actor().entityTags().contains(StoryPoses.SLEEVES), "批命开场时算命人没有收手入袖");
+            test.assertTrue(StoryPoses.acted(run.scene.actor()).contains(FateSeer.LISTEN), "批命开场时算命人没有侧耳");
             run.checkOpening("reading", READING_OPTIONS, 1);
             run.choose(1);
         });
@@ -125,6 +134,47 @@ public final class FateGameTest {
                     "年轻镖师穿的是 " + escort);
             run.owner.close();
         }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void blindSeerWalksInLightsHisOwnFireAndTakesItAway(GameTestHelper test) {
+        // 走查 4D（12-04）：玩家不用生篝火。算命人从看不见的地方走来，在玩家前方蹲下生火、坐下摆卦；收摊时火跟着收走。
+        var run = new Case(test, 6, PhysiqueScene.LONE);
+        var hearth = new BlockPos[1];
+        var seer = new Mob[1];
+        run.start().thenWaitUntil(() -> {
+            run.at("reading");
+            test.assertTrue(run.scene.actor() != null, "算命人没来");
+        }).thenExecute(() -> {
+            seer[0] = run.scene.actor();
+            var player = run.owner.player();
+            test.assertTrue(!FateSeer.seen(player, seer[0].getEyePosition()), "算命人在玩家眼前凭空出现");
+            test.assertTrue(seer[0].distanceTo(player) >= 17, "算命人出现得太近：" + seer[0].distanceTo(player));
+            hearth[0] = FateSeer.hearth(seer[0]).orElseThrow();
+            test.assertTrue(player.level().getBlockState(hearth[0]).isAir(), "算命人还没到，火已经在了");
+            test.assertTrue(BlockPos.findClosestMatch(player.blockPosition(), 3, 2,
+                    pos -> player.level().getBlockState(pos).is(BlockTags.CAMPFIRES)).isEmpty(), "场地上有现成的篝火");
+        }).thenWaitUntil(() -> test.assertTrue(StoryPoses.acted(seer[0]).contains(FateSeer.KINDLE),
+                "算命人没有走到火堆前蹲下生火，还在 " + seer[0].blockPosition() + "，火堆 " + hearth[0]))
+                .thenExecute(() -> test.assertTrue(seer[0].position().distanceTo(Vec3.atBottomCenterOf(hearth[0])) < 2,
+                        "生火时离火堆太远"))
+                .thenWaitUntil(() -> test.assertTrue(seer[0].entityTags().contains(FateSeer.SETTLED), "算命人没坐定"))
+                .thenExecute(() -> {
+                    var level = run.owner.player().level();
+                    test.assertTrue(level.getBlockState(hearth[0]).is(Blocks.CAMPFIRE), "算命人生的火不在");
+                    StoryPoseChecks.seatedAtFire(test, seer[0], FateSeer.DIVINE);
+                    test.assertTrue(seer[0].entityTags().contains(StoryPoses.GROUNDED), "摆卦的算命人没标坐地，交谈会让他起身");
+                    test.assertTrue(seer[0].entityTags().contains(StoryPoses.PLAYER_SKELETON),
+                            "穿专属皮肤的算命人没标玩家骨架，会去播村民袍子版");
+                    FateSeer.rise(seer[0]);
+                    test.assertTrue(!seer[0].entityTags().contains(StoryPoses.GROUNDED)
+                            && !seer[0].entityTags().contains(StoryPoses.PREFIX + FateSeer.DIVINE), "收起摆卦后坐地标签还在");
+                    seer[0].discard();
+                }).thenExecuteAfter(1, () -> {
+                    test.assertTrue(!run.owner.player().level().getBlockState(hearth[0]).is(BlockTags.CAMPFIRES),
+                            "算命人收摊后火还留着");
+                    run.owner.close();
+                }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -317,6 +367,11 @@ public final class FateGameTest {
                 var actor = scene.actor();
                 test.assertTrue(actor != null, actor != null ? "" : "等待 " + chapter + " 现场演员；" + actorScene());
             });
+            if (chapter.equals("reading")) {
+                // 算命人先走来生火，坐定了才算到场。
+                sequence.thenWaitUntil(() -> test.assertTrue(
+                        scene.actor().entityTags().contains(FateSeer.SETTLED), "等待算命人生火坐定"));
+            }
         }
 
         void approach(GameTestSequence sequence, String chapter, String prompt) {
@@ -328,16 +383,28 @@ public final class FateGameTest {
         void hideReadingBehindWall() {
             var actor = scene.actor();
             var level = actor.level();
-            var wall = actor.blockPosition().south();
+            var side = awayFromFire(actor);
+            var wall = actor.blockPosition().relative(side);
             level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
             level.setBlockAndUpdate(wall.above(), Blocks.STONE.defaultBlockState());
-            owner.player().setPos(actor.position().add(0, 0, BEHIND_WALL));
+            var step = new Vec3(side.getStepX(), 0, side.getStepZ());
+            owner.player().setPos(actor.position().add(step.scale(BEHIND_WALL)));
+        }
+
+        /** 算命人坐在自己生的火边：墙砌在背离火堆的一侧，不压在火上。 */
+        private static Direction awayFromFire(Mob actor) {
+            var fire = FateSeer.hearth(actor).map(Vec3::atBottomCenterOf).orElse(actor.position());
+            var away = actor.position().subtract(fire);
+            return Direction.Plane.HORIZONTAL.stream()
+                    .max(Comparator.comparingDouble(side -> side.getStepX() * away.x
+                            + side.getStepZ() * away.z))
+                    .orElse(Direction.SOUTH);
         }
 
         void clearReadingWall() {
             var actor = scene.actor();
             var level = actor.level();
-            var wall = actor.blockPosition().south();
+            var wall = actor.blockPosition().relative(awayFromFire(actor));
             level.setBlockAndUpdate(wall, Blocks.AIR.defaultBlockState());
             level.setBlockAndUpdate(wall.above(), Blocks.AIR.defaultBlockState());
             owner.player().setPos(actor.position());

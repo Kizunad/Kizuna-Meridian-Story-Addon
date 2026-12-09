@@ -12,11 +12,9 @@ import dev.kizuna.meridian.story.server.WuxiaRules.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -56,7 +54,8 @@ final class WuxiaRoad {
     private static final double STRAY = 8;
     private final Map<UUID, Offer> offers = new HashMap<>();
     // 选完出身卡、等身体和剧情进度读得到再问取向的人。
-    private final Set<UUID> pendingPath = new HashSet<>();
+    /** 等着问取向的人和开场那一句旁白的键：选出身时是 ask.path.origin，守墓人首次祭扫后离冢时是 ask.path.grave。 */
+    private final Map<UUID, String> pendingPath = new HashMap<>();
     private static final int SECOND = 20;
     final WuxiaRecord records;
     final WuxiaBout bouts;
@@ -112,7 +111,7 @@ final class WuxiaRoad {
             if (server.getTickCount() % SECOND != 0 || pendingPath.isEmpty()) {
                 return;
             }
-            for (UUID id : List.copyOf(pendingPath)) {
+            for (UUID id : List.copyOf(pendingPath.keySet())) {
                 var player = server.getPlayerList().getPlayer(id);
                 if (player == null) {
                     pendingPath.remove(id);
@@ -430,7 +429,19 @@ final class WuxiaRoad {
 
     /** 选完出身卡后给一次取向入口：不用到村钟，选定后照首站指路；已选过取向的不再问，旧角色仍在村钟补选。 */
     void chosen(ServerPlayer player) {
-        pendingPath.add(player.getUUID());
+        ask(player, "ask.path.origin");
+    }
+
+    /**
+     * 守墓人不在选出身时问取向（用户 12-04 勾定，走查 4G）：首次祭扫过、那一趟离冢时问一次，开场旁白换成冢前离开的口吻。
+     * 「以后再说」和别的出身一样，往后到村钟补选。
+     */
+    void afterVigil(ServerPlayer player) {
+        ask(player, "ask.path.grave");
+    }
+
+    private void ask(ServerPlayer player, String prompt) {
+        pendingPath.put(player.getUUID(), prompt);
         offerPath(player);
     }
 
@@ -440,11 +451,11 @@ final class WuxiaRoad {
         if (snapshot.isEmpty()) {
             return;
         }
-        pendingPath.remove(player.getUUID());
-        if (!snapshot.get().journey().getPath().isEmpty()) {
+        String prompt = pendingPath.remove(player.getUUID());
+        if (prompt == null || !snapshot.get().journey().getPath().isEmpty()) {
             return;
         }
-        narrate(player, "ask.path.origin");
+        narrate(player, prompt);
         show(player, new Offer(nonce(), Page.PATH, null, null, null, pathKeys(), expiry(player)));
     }
 

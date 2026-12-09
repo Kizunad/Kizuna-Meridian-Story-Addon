@@ -62,6 +62,7 @@ final class FateScenes {
     private static final double WALK_SPEED = 0.75;
     private static final int MIN_PACES = 1;
     private final StoryStore store;
+    private final FateSeer seer = new FateSeer();
     private final Map<UUID, Offer> offers = new HashMap<>();
     private final Map<UUID, UUID> opened = new HashMap<>();
     private StoryLine definition;
@@ -85,6 +86,7 @@ final class FateScenes {
     }
 
     void register() {
+        seer.register();
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
             if (entity instanceof Villager escort
                     && escort.entityTags().stream().anyMatch(tag -> tag.startsWith(COMPANION))) {
@@ -166,10 +168,11 @@ final class FateScenes {
         if (chapter(view).equals("reading")) {
             if (advance(player, view, "strike", data -> data.clearActor())) {
                 narrate(player, "strike.after");
+                FateSeer.rise(mob);
                 mob.removeTag(COMPANION + player.getStringUUID());
                 mob.setNoAi(false /* noAi */);
             }
-        } else if (chapter(view).equals("temple") && !view.crisis().hasPending()) {
+        } else if (chapter(view).equals("temple") && !CrisisSlot.occupied(view.crisis())) {
             CrisisEncounters.challenge(player, FateRoad.MASTER, mob);
         }
     }
@@ -210,7 +213,7 @@ final class FateScenes {
             fallen.put(owner.getUUID(), new Fallen(chapter(view), owner.blockPosition()));
             return;
         }
-        if (fate.getActor().isEmpty() && !view.crisis().hasPending()) {
+        if (fate.getActor().isEmpty() && !CrisisSlot.occupied(view.crisis())) {
             var mark = fallen.get(owner.getUUID());
             if (mark != null && mark.chapter().equals(chapter(view))
                     && owner.blockPosition().closerThan(mark.at(), FALLEN_RADIUS)) {
@@ -221,13 +224,18 @@ final class FateScenes {
             return;
         }
         var guest = actor(owner, fate);
+        boolean reading = chapter(view).equals("reading");
+        // 算命人走来、生火、坐定以前不开场。
+        if (guest != null && reading && !seer.settle(owner, guest)) {
+            return;
+        }
         if (guest != null && !opened(owner, guest) && personal(owner, view, guest) && owner.hasLineOfSight(guest)) {
             opened.put(owner.getUUID(), guest.getUUID());
-            String prompt = chapter(view).equals("reading") ? "reading" : "escort.scene";
+            String prompt = reading ? "reading" : "escort.scene";
             narrate(owner, prompt);
-            if (prompt.equals("reading")) {
-                // 算命人听见脚步，把烤到一半的手收进袖里。
-                StoryPoses.sleeves(guest);
+            if (reading) {
+                // 算命人听见脚步，手停在卦钱上，侧耳朝你。
+                FateSeer.listen(guest);
             }
             present(owner, view, guest.getStringUUID());
         }
@@ -244,29 +252,25 @@ final class FateScenes {
         }
         var level = player.level();
         boolean reading = chapter(view).equals("reading");
-        var around = Optional.of(player.blockPosition().relative(player.getDirection(), RANGE));
+        Optional<? extends Mob> guest;
         if (reading) {
+            // 白天走到村边就来：他自己带火，从你看不见的地方走来（FateSeer），不再要你生篝火。
             if (CrisisArrival.nightfall(level.getOverworldClockTime())) {
                 return;
             }
-            around = FateSites.fire(player);
+            guest = seer.arrive(player, Component.translatable(PREFIX + "seer"));
+        } else {
+            guest = FateSites.feet(level, player.blockPosition().relative(player.getDirection(), RANGE))
+                    .flatMap(spot -> HumanoidVisitors.arrive(level, spot, UUID.randomUUID(),
+                            Component.translatable(PREFIX + "escort")));
         }
-        var spot = around.flatMap(pos -> FateSites.feet(level, pos));
-        if (spot.isEmpty()) {
-            return;
-        }
-        String name = reading ? "seer" : "escort";
-        var guest = HumanoidVisitors.arrive(level, spot.get(), UUID.randomUUID(),
-                Component.translatable(PREFIX + name));
         if (guest.isEmpty()) {
             return;
         }
-        var actor = guest.get();
+        Mob actor = guest.get();
         actor.addTag(COMPANION + player.getStringUUID());
         StorySkins.dress(actor, reading ? "blind_seer" : "young_escort");
         if (reading) {
-            // 算命人坐在火边烤手。
-            around.ifPresent(fire -> StoryPoses.seat(level, actor, fire));
             // 碗里有攒下的卦钱，客人拿碎银付卦金时找得开（走查 D16）。
             var cash = BuiltInRegistries.ITEM.getValue(COPPER);
             var bowl = dev.kizuna.meridian.inventory.MobInventories.open(actor);
@@ -305,7 +309,7 @@ final class FateScenes {
         }
         var gate = BlockPos.of(fate.getGate());
         if (owner.blockPosition().closerThan(gate, RANGE) && escort.blockPosition().closerThan(gate, RANGE)
-                && !view.crisis().hasPending()) {
+                && !CrisisSlot.occupied(view.crisis())) {
             if (advance(owner, view, "gate", FateJourney.Builder::clearActor)) {
                 escort.discard();
                 String line = "quiet";
@@ -346,7 +350,7 @@ final class FateScenes {
 
     private void temple(ServerPlayer player, StoryStore.View view) {
         var fate = view.progress().getFate();
-        if (!fate.hasTemple() || view.crisis().hasPending()) {
+        if (!fate.hasTemple() || CrisisSlot.occupied(view.crisis())) {
             return;
         }
         var site = BlockPos.of(fate.getTemple());
@@ -563,7 +567,7 @@ final class FateScenes {
                 }
             }
             case "retreat" -> {
-                if (view.crisis().hasPending()) {
+                if (CrisisSlot.occupied(view.crisis())) {
                     return "";
                 }
                 return "retreat.after";
@@ -598,7 +602,7 @@ final class FateScenes {
 
     private String dismiss(ServerPlayer player, StoryStore.View view, Mob mob) {
         var exit = FateSites.feet(player.level(), mob.blockPosition().relative(player.getDirection(), RANGE));
-        if (view.crisis().hasPending() || exit.isEmpty()
+        if (CrisisSlot.occupied(view.crisis()) || exit.isEmpty()
                 || !FateSites.directlyWalkable(player.level(), mob.blockPosition(), exit.get())) {
             return "";
         }

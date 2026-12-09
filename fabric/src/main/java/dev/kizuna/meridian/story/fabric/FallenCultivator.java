@@ -217,7 +217,7 @@ final class FallenCultivator {
         long now = view.facts().ticks();
         if (level.dimension() != Level.OVERWORLD || !player.isAlive() || player.isSpectator() || player.isCreative()
                 || !player.onGround() || player.isPassenger() || player.isInWater() || player.getAbilities().flying
-                || view.crisis().hasPending() || !LoneStarRoad.quiet(view, now)
+                || CrisisSlot.occupied(view.crisis()) || !LoneStarRoad.quiet(view, now)
                 || Math.floorMod(level.getOverworldClockTime(), DAY) >= LastRequest.NIGHT) {
             previous.remove(player.getUUID());
             return;

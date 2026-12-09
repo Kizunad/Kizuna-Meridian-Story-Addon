@@ -183,6 +183,8 @@ message GraveKeeper {
   optional int64 rival_setback = 12;
   int32 rival_taught = 13;
   RivalRefusal rival_refusal = 14;
+  // 陈恪首次祭扫后来冢前露过一面、约好「练成再来」（用户 12-04 勾定，走查 4G）。老档为假，下一次回冢补见。
+  bool rival_met = 15;
 }
 
 // 通用路上事件：场次号、冷却、已抽签的网格，以及进行中的一场和同案门人追查。

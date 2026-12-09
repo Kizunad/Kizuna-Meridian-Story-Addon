@@ -51,6 +51,8 @@ final class GraveVisits {
     private final RivalVisit rival;
     private final StoryBodies bodies = new StoryBodies();
     private final Set<UUID> spoken = new HashSet<>();
+    /** 这一趟回冢里刚首次祭扫过、离冢时要问江湖路取向的人（只记在内存里；崩服丢了照旧能在村钟补选）。 */
+    private final Set<UUID> pathAfterVigil = new HashSet<>();
 
     GraveVisits(StoryStore store, RivalVisit rival) {
         this.store = store;
@@ -134,7 +136,15 @@ final class GraveVisits {
         var anchor = GraveSite.get(player.level()).anchor();
         if (!player.isAlive() || anchor.isEmpty()
                 || !inside(player.level().dimension(), player.blockPosition(), anchor.get())) {
+            walkedOut(player);
             leave(player);
+        }
+    }
+
+    /** 活着走出冢区（不是下线、死亡）：首次祭扫过的这一趟，离冢时问一次江湖路取向（用户 12-04 勾定，走查 4G）。 */
+    private void walkedOut(ServerPlayer player) {
+        if (player.isAlive() && pathAfterVigil.remove(player.getUUID())) {
+            StoryChat.wuxia.afterVigil(player);
         }
     }
 
@@ -203,6 +213,7 @@ final class GraveVisits {
         }
         reconcileMood(player, view, mood);
         if (!inside(player.level().dimension(), player.blockPosition(), stone)) {
+            walkedOut(player);
             leave(player);
             return;
         }
@@ -222,6 +233,9 @@ final class GraveVisits {
                     .build();
             if (put(player, view, swept)) {
                 StoryChat.narrate(player, "story.meridian_story.tomb.swept");
+                if (!grave.getFirstSwept()) {
+                    pathAfterVigil.add(player.getUUID());
+                }
             }
             return;
         }

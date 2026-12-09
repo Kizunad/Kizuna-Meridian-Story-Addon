@@ -28,8 +28,7 @@ record FateScene(ServerPlayer player) {
         var gate = feet.east(GATE);
         level.setBlockAndUpdate(gate.below(), Blocks.COBBLESTONE.defaultBlockState());
         level.setBlockAndUpdate(gate, Blocks.BELL.defaultBlockState());
-        level.setBlockAndUpdate(feet.north().below(), Blocks.COBBLESTONE.defaultBlockState());
-        level.setBlockAndUpdate(feet.north(), Blocks.CAMPFIRE.defaultBlockState());
+        // 算命人自己带火（12-04），场地上不预先放篝火。
         var server = level.getServer();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set day");
         return gate;

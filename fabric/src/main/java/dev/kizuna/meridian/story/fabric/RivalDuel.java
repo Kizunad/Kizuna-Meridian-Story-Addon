@@ -44,6 +44,8 @@ import net.minecraft.world.level.Level;
  */
 final class RivalDuel {
     static final String GUARD = "meridian_story:rival_guard";
+    /** 架子被拆：退半步拍腿笑骂（陈恪自己的手势，剪辑由 opus-npc-acts 做）。 */
+    static final String LAUGH_CURSE = "chenke_laugh_curse";
     private static final String PREFIX = "story.meridian_story.rival.";
     private static final int ARENA_RADIUS = 8;
     private static final int ARENA_ELEVATION = 4;
@@ -160,8 +162,8 @@ final class RivalDuel {
         }
         var match = new Match(challenger, rival.getUUID(), arena, hand.orElseThrow());
         matches.put(id, match);
-        // 开场就收起等人时的抱臂，出招之间回到架势。
-        StoryPoses.drop(rival, StoryPoses.ARMS_CROSSED);
+        // 开场就收起等人的姿态，出招之间回到架势。
+        StoryPoses.drop(rival, RivalVisit.WAIT);
         face(rival, challenger);
         raise(rival, match);
         return Optional.empty();
@@ -357,6 +359,8 @@ final class RivalDuel {
         matches.remove(match.challenger);
         if (rival != null && challenger != null) {
             if (result == Result.WON) {
+                // 架子被拆：退半步拍腿笑骂（12-04 动作表）。
+                StoryPoses.gesture(rival, LAUGH_CURSE);
                 speak(rival, challenger, "recognized");
             } else {
                 lower(rival);

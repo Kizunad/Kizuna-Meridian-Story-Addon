@@ -104,7 +104,7 @@ final class MidnightMarket {
 
     private static boolean free(StoryStore.View view) {
         var road = view.progress().getRoadside();
-        return !view.crisis().hasPending() && !road.hasCurrent() && road.getInquiryTicket() == 0;
+        return !CrisisSlot.occupied(view.crisis()) && !road.hasCurrent() && road.getInquiryTicket() == 0;
     }
 
     private enum Movement { WALKING, STILL }

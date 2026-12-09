@@ -572,7 +572,7 @@ final class MountainEncounters {
         String key = "meridian_story:mountain/" + c.getActor();
         String party = c.getReturnParty();
         if (c.getTicket() == 0) {
-            if (crisis.hasPending()) {
+            if (CrisisSlot.occupied(crisis)) {
                 return true;
             }
             long ticket = Math.max(crisis.getRoadRequest(), view.progress().getRoad().getDraws()) + 1;

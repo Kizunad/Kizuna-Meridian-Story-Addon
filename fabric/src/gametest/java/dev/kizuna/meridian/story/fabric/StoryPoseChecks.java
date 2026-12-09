@@ -30,12 +30,17 @@ final class StoryPoseChecks {
 
     /** 坐在营火边：只指定了火边，中心离火 18 px，面朝火。 */
     static void seatedAtFire(GameTestHelper test, Mob actor) {
+        seatedAtFire(test, actor, StoryPoses.CAMPFIRE);
+    }
+
+    /** 坐在营火边摆的是 pose（例如算命人盘腿摆卦）：只指定了这一种，中心离火 18 px，面朝火。 */
+    static void seatedAtFire(GameTestHelper test, Mob actor, String pose) {
         var fire = BlockPos.findClosestMatch(actor.blockPosition(), FIRE_SEARCH, 1,
                 pos -> actor.level().getBlockState(pos).is(BlockTags.CAMPFIRES));
         test.assertTrue(fire.isPresent(), "演员身边没有营火");
         var center = Vec3.atBottomCenterOf(fire.orElseThrow());
         double distance = actor.position().subtract(center).horizontalDistance();
-        test.assertTrue(poses(actor).equals(Set.of(StoryPoses.CAMPFIRE)), "火边的演员姿态不对，实际 " + poses(actor));
+        test.assertTrue(poses(actor).equals(Set.of(pose)), "火边的演员姿态不对，要 " + pose + "，实际 " + poses(actor));
         test.assertTrue(Math.abs(distance - StoryPoses.SEAT_DISTANCE) < SEAT_TOLERANCE,
                 "离营火中心 " + distance + " 格，规格是 " + StoryPoses.SEAT_DISTANCE + " 格");
         facing(test, actor, center);

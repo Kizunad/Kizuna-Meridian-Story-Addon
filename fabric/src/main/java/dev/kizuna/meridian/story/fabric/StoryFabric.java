@@ -38,6 +38,7 @@ public final class StoryFabric implements ModInitializer {
     private FallenCultivator roadside;
     private StoryDialogue dialogue;
     private FateScenes fate;
+    private RoadScrolls roadScrolls;
     private MidnightMarket market;
 
     @Override
@@ -71,6 +72,9 @@ public final class StoryFabric implements ModInitializer {
         var forge = new GraveForge(store);
         fate = new FateScenes(store);
         fate.register();
+        roadScrolls = new RoadScrolls();
+        roadScrolls.register();
+        StoryPoses.register();
         market = new MidnightMarket(store);
         market.register();
         StoryChat.market = market;
@@ -84,7 +88,10 @@ public final class StoryFabric implements ModInitializer {
         }
         Origins.CHOSEN.register((player, origin) -> {
             ready(player, origin.id().toString());
-            StoryChat.wuxia.chosen(player);
+            // 守墓人先去冢前祭扫，首次祭扫过离冢时才问取向（GraveVisits）。
+            if (!origin.id().toString().equals(GraveVisits.ORIGIN)) {
+                StoryChat.wuxia.chosen(player);
+            }
         });
         Origins.READY.register((player, origin) ->
                 ready(player, origin.map(value -> value.id().toString()).orElse("")));
@@ -217,6 +224,7 @@ public final class StoryFabric implements ModInitializer {
         roadside.tick(player, view);
         market.tick(player, view);
         fate.tick(player, view);
+        roadScrolls.tick(player, view);
         StoryLetters.deliverPending(player, store, view.progress());
         showChapters(player, view);
         if (lines.entrySet().stream().anyMatch(entry -> entry.getValue().eligible(view.facts().origin())

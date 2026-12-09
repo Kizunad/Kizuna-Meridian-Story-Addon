@@ -2,6 +2,8 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
+import dev.kizuna.meridian.humanoid.protocol.pb.CrisisMessages.Pending;
+import dev.kizuna.meridian.humanoid.server.CrisisRules;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadTravel;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import java.util.UUID;
@@ -11,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
@@ -58,6 +61,40 @@ public final class RoadGameTest {
             test.assertTrue(LoneStarRoad.outside(player, camp), "拆掉营火仍算营地");
             StoryRaidFixture.heatDue(player);
             test.assertTrue(!CrisisEncounters.requestRoad(player, LoneStarRoad.SCOUT, 1), "轻场抢了到期完整招敌");
+            run.owner.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void scheduledRaidLetsTheRoadThroughAndResumesOnTime(GameTestHelper test) {
+        // 12-04 bug：仇家排上（还没来人）以后路遇和鬼市全停。现在排着的那一场给路遇让路，路遇了结后原样回来，
+        // 来人时刻和征兆都不动；已经来了人的时候不出路遇。
+        var run = new Journey(test, 6);
+        var scheduled = new Pending[1];
+        var sequence = run.start().thenExecute(() -> {
+            // 行路预置会把在线钟往前拨两天，征兆和来人排在那以后，免得路遇前就给出征兆。
+            scheduled[0] = StoryRaidFixture.schedule(run.scene.player(), LoneStarRoad.REST);
+            test.assertTrue(!CrisisSlot.occupied(run.scene.record()), "排着没来人的一场占了场位，路遇、鬼市会停");
+        });
+        run.encounter(sequence, LoneStarRoad.SCOUT);
+        sequence.thenExecute(() -> {
+            var record = run.scene.record();
+            test.assertTrue(record.getDeferred().equals(scheduled[0]), "让路的那一场没原样存着：" + record.getDeferred());
+            test.assertTrue(CrisisSlot.occupied(record), "路遇在场时场位不算占着");
+            test.assertTrue(CrisisEncounters.leaveRoad(run.scene.player(), record.getPending().getRoadRequest()),
+                    "路遇没能收场");
+        }).thenExecute(() -> {
+            var record = run.scene.record();
+            test.assertTrue(record.getPending().equals(scheduled[0]) && !record.hasDeferred(),
+                    "路遇了结后排着的那一场没原样回来：" + record.getPending());
+            test.assertTrue(record.getRoadCount() == 1 && record.getSettledCount() == 0, "路遇的了结记错了地方");
+            var leader = test.spawn(EntityTypes.PILLAGER, 1, 1, 1);
+            leader.setNoAi(true /* noAi */);
+            StoryRaidFixture.arrive(run.scene.player(), leader, "", scheduled[0].getParty());
+            StoryRaidFixture.roadClock(run.scene.player(), record.getOnlineTicks() + 3 * CrisisRules.DAY_TICKS);
+            test.assertTrue(CrisisSlot.occupied(run.scene.record()), "来了人的一场不算占着场位");
+            test.assertTrue(!CrisisEncounters.requestRoad(run.scene.player(), LoneStarRoad.SCOUT,
+                    run.scene.record().getRoadRequest() + 1), "来了人还出路遇");
             run.owner.close();
         }).thenSucceed();
     }
@@ -182,7 +219,10 @@ public final class RoadGameTest {
                 scene.ground(destination);
                 scene.readyRoad();
             }).thenIdle(SECOND * 2).thenWaitUntil(() -> {
-                if (!scene.record().hasPending() && scene.player().level().getGameTime() % SECOND == 1) {
+                // 排着、还没来人的那一场不挡路遇（12-04 bug），照样走。
+                var waiting = scene.record().getPending();
+                boolean open = !scene.record().hasPending() || !waiting.getArrived() && waiting.getRoadRequest() == 0;
+                if (open && scene.player().level().getGameTime() % SECOND == 1) {
                     scene.walk();
                 }
                 var pending = scene.record().getPending();

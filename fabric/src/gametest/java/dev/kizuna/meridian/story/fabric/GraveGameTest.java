@@ -17,6 +17,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -38,6 +39,7 @@ public final class GraveGameTest {
     private static final int SEARCH = 2000;
     private static final double LETHAL_HP = 10_000;
     private static final String ORIGIN = GraveVisits.ORIGIN;
+    private static final String WUXIA = "story.meridian_story.wuxia.";
 
     @GameTest(maxTicks = TIMEOUT)
     public void deathAndRelogRetainAbsenceAndSwordSerial(GameTestHelper test) {
@@ -117,15 +119,49 @@ public final class GraveGameTest {
             test.assertTrue(stats.size() == baseline.size(), "旧剑面板数");
             for (int index = 0; index < stats.size(); index++) {
                 var entry = stats.get(index);
+                // 旧剑和原版铁剑同伤同速（用户 12-04 勾定，走查 W11）。
                 double expected = baseline.get(index).modifier().amount();
-                if (entry.attribute().equals(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) {
-                    expected -= 1;
-                }
-                test.assertTrue(entry.modifier().amount() == expected, "旧剑伤害或攻速不符");
+                test.assertTrue(entry.attribute().equals(baseline.get(index).attribute())
+                        && entry.modifier().amount() == expected, "旧剑伤害或攻速和原版铁剑不同");
             }
             a.close();
             b.close();
         }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void keeperIsAskedThePathOnlyWhenLeavingTheFirstVigil(GameTestHelper test) {
+        // 走查 4G（12-04）：守墓人选出身时不问江湖路取向；首次祭扫过、那一趟走出冢区时问一次，换冢前离开的那句。
+        var owner = keeper(test);
+        var player = owner.player();
+        selected(test, owner).thenWaitUntil(() -> test.assertTrue(
+                record(owner).getDelivered() == GraveItems.GIFTS.size(), "等待开局"))
+                .thenExecuteAfter(SETTLE, () -> {
+                    test.assertFalse(asked(owner, "ask.path.origin") || asked(owner, "ask.path.grave"),
+                            "守墓人选出身时就问了取向");
+                    move(owner, GraveSite.get(player.level()).guest());
+                })
+                .thenWaitUntil(() -> test.assertTrue(record(owner).getFirstSwept(), "守候没记首次祭扫 " + where(owner)))
+                .thenExecuteAfter(SETTLE, () -> {
+                    test.assertFalse(asked(owner, "ask.path.grave"), "还在冢前就问了取向");
+                    move(owner, GraveSite.get(player.level()).guest().east(DISTANT));
+                })
+                .thenWaitUntil(() -> test.assertTrue(asked(owner, "ask.path.grave"), "首次祭扫后离冢没问取向"))
+                .thenExecute(() -> move(owner, GraveSite.get(player.level()).guest()))
+                .thenExecuteAfter(GraveVisits.VIGIL + SETTLE, () -> move(owner, GraveSite.get(player.level())
+                        .guest().east(DISTANT)))
+                .thenExecuteAfter(SETTLE, () -> {
+                    test.assertTrue(owner.chat().stream().filter(message -> message.getContents()
+                            instanceof TranslatableContents text && text.getKey().equals(WUXIA + "ask.path.grave"))
+                            .count() == 1, "第二趟离冢又问了一次取向");
+                    test.assertFalse(asked(owner, "ask.path.origin"), "守墓人收到了选出身时那一句");
+                    owner.close();
+                }).thenSucceed();
+    }
+
+    private static boolean asked(StoryPlayer owner, String key) {
+        return owner.chat().stream().anyMatch(message -> message.getContents() instanceof TranslatableContents text
+                && text.getKey().equals(WUXIA + key));
     }
 
     @GameTest(maxTicks = TIMEOUT)
