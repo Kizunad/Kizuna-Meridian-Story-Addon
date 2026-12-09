@@ -1,0 +1,75 @@
+# 第一卷：凡人能练的六式，只凭持剑臂，单纯点刺推送。
+schema = 1
+volume = "taiji_qishi"
+order = 1
+realm = "凡人"
+tier = "快兵"
+family = "单手快兵"
+sources = [
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托（入门卷池）" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.15, note = "学过此卷的卫道士死后掉落" },
+]
+
+[[forms]]
+id = "taiji_opening"
+type = "sweep"
+role = "功能"
+clip = "taiji_qishi"
+name_hint = "起势"
+targets = 3
+angle = 360
+distance = 2.0
+knockback = 0.8
+note = "两臂向两侧展开再合拢，把贴身的人推开"
+deviation = [{ quantity = "M", sigma = -2.5, reason = "开圈推人，不图伤", pays = "击退、360°" }]
+ai = { "combat.surrounded_weight" = 6.0, "combat.self_approached_weight" = 3.0 }
+
+[[forms]]
+id = "taiji_close_sword"
+type = "thrust"
+role = "入门"
+clip = "taiji_shangbu_hejian"
+name_hint = "上步合剑"
+distance = 2.6
+note = "右手到身前接剑，顺势短刺"
+deviation = [{ quantity = "冷却", sigma = -2.5, reason = "入门短刺，空档里反复用", pays = "倍率压到下限" }]
+
+[[forms]]
+id = "taiji_point_way"
+type = "thrust"
+role = "入门"
+clip = "taiji_xianren_zhilu"
+name_hint = "仙人指路"
+distance = 3.2
+angle = 16
+note = "从肩上向前指出，剑尖够得远"
+deviation = [{ quantity = "距离", sigma = 2.5, reason = "够得最远的入门式", pays = "扇面收到 16°、倍率在下限" }]
+
+[[forms]]
+id = "taiji_hornet"
+type = "thrust"
+role = "常规"
+clip = "taiji_huangfeng_rudong"
+name_hint = "黄蜂入洞"
+knockback = 0.6
+note = "剑从耳侧放平，向前平刺到头的高度，刺中把人顶退"
+follow_up = [{ from = "taiji_point_way", start_ms = 250 }]
+
+[[forms]]
+id = "taiji_dragonfly"
+type = "quiver_thrust"
+role = "功能"
+clip = "taiji_qingting_dianshui"
+name_hint = "蜻蜓点水"
+note = "持剑臂伸直，剑向前平平点出，点在架势的空当"
+ai = { "combat.target_casting_weight" = 6.0 }
+
+[[forms]]
+id = "taiji_carp_leap"
+type = "thrust"
+role = "常规"
+clip = "taiji_yutiao_longmen"
+name_hint = "鱼跳龙门"
+knockback = 1.0
+note = "向前平刺，到位后剑尖上挑，把人挑开"
+follow_up = [{ from = "taiji_dragonfly", start_ms = 250 }, { from = "taiji_close_sword", start_ms = 200 }]

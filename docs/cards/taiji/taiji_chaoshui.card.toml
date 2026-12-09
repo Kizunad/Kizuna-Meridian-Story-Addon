@@ -1,0 +1,74 @@
+# 第二卷：游炁可学。下盘抄扫、群击、身后，开始有破盾和上步。
+schema = 1
+volume = "taiji_chaoshui"
+order = 2
+realm = "游炁"
+tier = "快兵"
+family = "单手快兵"
+prerequisite = "taiji_qishi"
+sources = [
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.10, note = "学过此卷的卫道士死后掉落" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.05, note = "来犯队伍里会剑的掠夺者偶尔带着" },
+]
+
+[[forms]]
+id = "taiji_swallow_left"
+type = "sweep"
+role = "群体"
+clip = "taiji_yanzi_chaoshui"
+name_hint = "燕子抄水"
+targets = 2
+angle = 70
+distance = 2.6
+note = "俯身，剑贴着地面从右向左抄过去，扫两人小腿"
+lunge = { distance = 1.0 }
+
+[[forms]]
+id = "taiji_swallow_right"
+type = "sweep"
+role = "群体"
+clip = "taiji_yanzi_chaoshui_you"
+name_hint = "燕子回抄"
+targets = 3
+angle = 150
+note = "俯身，剑在身前低位来回抄"
+follow_up = [{ from = "taiji_swallow_left", start_ms = 250 }]
+
+[[forms]]
+id = "taiji_small_star"
+type = "rising_cut"
+role = "功能"
+clip = "taiji_xiao_kuixing"
+name_hint = "小魁星"
+break_shield = true
+note = "把剑提到头侧立住，顺势上挑，挑开对方的盾"
+
+[[forms]]
+id = "taiji_great_star"
+type = "diagonal_cut"
+role = "常规"
+clip = "taiji_da_kuixing"
+name_hint = "大魁星"
+note = "提剑过头立住，再斜劈而下，一剑最重"
+deviation = [{ quantity = "M", sigma = 1.5, reason = "整卷最重的一剑", pays = "" }, { quantity = "冷却", sigma = 1.5, reason = "同上，冷却拉长" }]
+
+[[forms]]
+id = "taiji_whirlwind"
+type = "sweep"
+role = "群体"
+clip = "taiji_zuoyou_xuanfeng"
+name_hint = "左右旋风"
+targets = 4
+angle = 360
+knockback = 0.5
+note = "两臂张开，剑在身侧低位随转腰扫一周"
+
+[[forms]]
+id = "taiji_bees_to_wood"
+type = "return_cut"
+role = "常规"
+clip = "taiji_songfeng_rulin"
+name_hint = "送蜂入林"
+facing = 180
+angle = 90
+note = "两臂平展，剑撩向身后上方"

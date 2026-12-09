@@ -1,0 +1,2561 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/taiji/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:taiji"
+  display_name: "太极剑式剑谱"
+  held_item_rules {
+    required_item_tags: "minecraft:swords"
+    refusals { reason: "你得握住兵器，才能出招。" translation_key: "technique.meridian_story.yunxi_sword_required" }
+    categories {
+      id: "weapon"
+      item_tags: "minecraft:swords"
+      selection_priority: 0
+      base_damage_source: ITEM_ATTACK_DAMAGE
+      base_damage { value: 1 unit: RATIO }
+      injury_kind: CUTTING
+      shield_interaction: NO_SHIELD_BREAK
+      can_break_doors: false
+    }
+    categories {
+      id: "other_items"
+      selection_priority: 1
+      base_damage_source: FIXED_DAMAGE
+      base_damage { value: 0 unit: DAMAGE_POINT }
+      injury_kind: BLUNT
+      shield_interaction: NO_SHIELD_BREAK
+      can_break_doors: false
+    }
+    durability { multiplier { value: 1 unit: RATIO } }
+    selection_order: CATEGORY_PRIORITY
+    selection_order: DURABILITY_MULTIPLIER
+    selection_order: PREFER_MAIN_HAND
+  }
+}
+
+volumes {
+  id: "meridian_story:taiji_qishi"
+  book_id: "meridian_story:taiji"
+  display_name: "太极剑式剑谱·起势"
+  techniques { id: "meridian_story:taiji_opening" version: 1 }
+  techniques { id: "meridian_story:taiji_close_sword" version: 1 }
+  techniques { id: "meridian_story:taiji_point_way" version: 1 }
+  techniques { id: "meridian_story:taiji_hornet" version: 1 }
+  techniques { id: "meridian_story:taiji_dragonfly" version: 1 }
+  techniques { id: "meridian_story:taiji_carp_leap" version: 1 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.15 }
+}
+
+volumes {
+  id: "meridian_story:taiji_chaoshui"
+  book_id: "meridian_story:taiji"
+  display_name: "太极剑式剑谱·抄水"
+  prerequisite_volume_ids: "meridian_story:taiji_qishi"
+  techniques { id: "meridian_story:taiji_swallow_left" version: 1 }
+  techniques { id: "meridian_story:taiji_swallow_right" version: 1 }
+  techniques { id: "meridian_story:taiji_small_star" version: 1 }
+  techniques { id: "meridian_story:taiji_great_star" version: 1 }
+  techniques { id: "meridian_story:taiji_whirlwind" version: 1 }
+  techniques { id: "meridian_story:taiji_bees_to_wood" version: 1 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.1 }
+  scroll_drops { entity_type: "minecraft:pillager" chance: 0.05 }
+}
+
+volumes {
+  id: "meridian_story:taiji_zhanchi"
+  book_id: "meridian_story:taiji"
+  display_name: "太极剑式剑谱·展翅"
+  prerequisite_volume_ids: "meridian_story:taiji_chaoshui"
+  techniques { id: "meridian_story:taiji_phoenix" version: 1 }
+  techniques { id: "meridian_story:taiji_dragon_tail" version: 1 }
+  techniques { id: "meridian_story:taiji_lotus_wind" version: 1 }
+  techniques { id: "meridian_story:taiji_goose_draw" version: 1 }
+  techniques { id: "meridian_story:taiji_dragon_claw" version: 1 }
+  techniques { id: "meridian_story:taiji_crane_wings" version: 1 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.08 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.05 }
+}
+
+volumes {
+  id: "meridian_story:taiji_chuansuo"
+  book_id: "meridian_story:taiji"
+  display_name: "太极剑式剑谱·穿梭"
+  prerequisite_volume_ids: "meridian_story:taiji_zhanchi"
+  techniques { id: "meridian_story:taiji_fence_step" version: 1 }
+  techniques { id: "meridian_story:taiji_goose_shot" version: 1 }
+  techniques { id: "meridian_story:taiji_ape_fruit" version: 1 }
+  techniques { id: "meridian_story:taiji_shuttle" version: 1 }
+  techniques { id: "meridian_story:taiji_tiger_tail" version: 1 }
+  techniques { id: "meridian_story:taiji_cat_pounce" version: 1 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.1 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.04 }
+}
+
+volumes {
+  id: "meridian_story:taiji_guiyuan"
+  book_id: "meridian_story:taiji"
+  display_name: "太极剑式剑谱·归原"
+  prerequisite_volume_ids: "meridian_story:taiji_chuansuo"
+  techniques { id: "meridian_story:taiji_swallow_nest" version: 1 }
+  techniques { id: "meridian_story:taiji_coil_pillar" version: 1 }
+  techniques { id: "meridian_story:taiji_lift_way" version: 1 }
+  techniques { id: "meridian_story:taiji_plum_wind" version: 1 }
+  techniques { id: "meridian_story:taiji_ivory_tablet" version: 1 }
+  techniques { id: "meridian_story:taiji_return_origin" version: 1 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.06 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.03 }
+}
+
+definitions {
+  id: "meridian_story:taiji_opening"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { self_approached_weight { value: 3 unit: RATIO } surrounded_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 800 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_qishi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 800
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2 unit: METER }
+      angle { value: 360 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      knockback { value: 0.8 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_opening"
+      main_hand_damage_type_id: "meridian_story:taiji_opening_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_opening_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_opening"
+    display_name: "起势"
+    description: "两臂向两侧展开再合拢，可将贴近周身的三人一并推开。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_close_sword"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 20 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 2000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_shangbu_hejian" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_close_sword"
+      main_hand_damage_type_id: "meridian_story:taiji_close_sword_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_close_sword_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_close_sword"
+    display_name: "上步合剑"
+    description: "右手于身前接剑，顺势向正前方一人递出短刺。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_point_way"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 20 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 650 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_xianren_zhilu" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 650
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3.2 unit: METER }
+      angle { value: 16 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_point_way"
+      main_hand_damage_type_id: "meridian_story:taiji_point_way_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_point_way_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_point_way"
+    display_name: "仙人指路"
+    description: "剑自肩上向前远远指出，直取身前远处一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_hornet"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:taiji_point_way" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 250
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_huangfeng_rudong" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.7 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0.6 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_hornet"
+      main_hand_damage_type_id: "meridian_story:taiji_hornet_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_hornet_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_hornet"
+    display_name: "黄蜂入洞"
+    description: "剑自耳侧放平直刺头面，可将身前一人顶退，可承接于仙人指路之后。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_dragonfly"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.7 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_casting_weight { value: 6 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 850 active_millis: 0 recovery_millis: 450 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_qingting_dianshui" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 850
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.7 unit: METER }
+      angle { value: 20 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_dragonfly"
+      main_hand_damage_type_id: "meridian_story:taiji_dragonfly_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_dragonfly_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_dragonfly"
+    display_name: "蜻蜓点水"
+    description: "持剑臂伸直，剑尖平平点向身前一人架势中的空当。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_carp_leap"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:taiji_dragonfly" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 250
+    }
+    transitions {
+      previous { id: "meridian_story:taiji_close_sword" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 200
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_yutiao_longmen" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.7 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 1 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_carp_leap"
+      main_hand_damage_type_id: "meridian_story:taiji_carp_leap_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_carp_leap_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_carp_leap"
+    display_name: "鱼跳龙门"
+    description: "平刺到位后剑尖顺势上挑，将身前一人挑开，可承接于蜻蜓点水或上步合剑之后。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_swallow_left"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.6 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.3 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 60 unit: WATT } duration { value: 0.25 unit: SECOND } }
+  }
+  phases { warmup_millis: 750 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_yanzi_chaoshui" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects { at_millis: 450 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1 unit: METER } } }
+  effects {
+    at_millis: 750
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 2
+      cast_target_limit: 2
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_swallow_left"
+      main_hand_damage_type_id: "meridian_story:taiji_swallow_left_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_swallow_left_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_swallow_left"
+    display_name: "燕子抄水"
+    description: "俯身向前跨步，剑贴地面自右向左抄过，横扫前方两人小腿。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_swallow_right"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:taiji_swallow_left" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 250
+    }
+  }
+  phases { warmup_millis: 650 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_yanzi_chaoshui_you" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 650
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 150 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_swallow_right"
+      main_hand_damage_type_id: "meridian_story:taiji_swallow_right_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_swallow_right_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_swallow_right"
+    display_name: "燕子回抄"
+    description: "俯身在身前低位来回抄扫前方三人，可承接于燕子抄水之后。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_small_star"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.8 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 8 unit: RATIO } target_shielding_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_xiao_kuixing" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 1.8 unit: METER }
+      angle { value: 50 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: true
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 2000
+      shield_break_millis: 0
+      dedup_group: "taiji_small_star"
+      main_hand_damage_type_id: "meridian_story:taiji_small_star_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_small_star_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_small_star"
+    display_name: "小魁星"
+    description: "提剑立于头侧顺势上挑，能挑开身前一人所持的盾牌。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_great_star"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 300 target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 850 active_millis: 0 recovery_millis: 450 interruptible_by_damage: true }
+  cooldown_millis: 5750
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_da_kuixing" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 850
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 2.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_great_star"
+      main_hand_damage_type_id: "meridian_story:taiji_great_star_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_great_star_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_great_star"
+    display_name: "大魁星"
+    description: "提剑过头立定后再斜劈而下，力沉势重，专劈身前一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_whirlwind"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.3 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 750 active_millis: 0 recovery_millis: 450 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_zuoyou_xuanfeng" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 750
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 360 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 4
+      cast_target_limit: 4
+      knockback { value: 0.5 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_whirlwind"
+      main_hand_damage_type_id: "meridian_story:taiji_whirlwind_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_whirlwind_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_whirlwind"
+    display_name: "左右旋风"
+    description: "两臂张开随转腰低扫一周，可将周身四人尽数震退。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_bees_to_wood"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_behind_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.25 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 800 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_songfeng_rulin" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 800
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 90 unit: DEGREE }
+      facing_offset { value: 180 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_bees_to_wood"
+      main_hand_damage_type_id: "meridian_story:taiji_bees_to_wood_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_bees_to_wood_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_bees_to_wood"
+    display_name: "送蜂入林"
+    description: "两臂平展，剑自下撩向身后上方，截击背后一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_phoenix"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 300 surrounded_weight { value: 3 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 750 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_fenghuang_zhanchi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 750
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 120 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 2
+      cast_target_limit: 2
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_phoenix"
+      main_hand_damage_type_id: "meridian_story:taiji_phoenix_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_phoenix_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_phoenix"
+    display_name: "凤凰展翅"
+    description: "两臂大开，剑向右后下方斜劈出去，劈开身前两人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_dragon_tail"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_behind_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_wulong_baiwei" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 100 unit: DEGREE }
+      facing_offset { value: 90 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 1.2 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_dragon_tail"
+      main_hand_damage_type_id: "meridian_story:taiji_dragon_tail_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_dragon_tail_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_dragon_tail"
+    display_name: "乌龙摆尾"
+    description: "剑横于身前向侧后方摆出，将身侧逼近的一人摆开。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_lotus_wind"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.8 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 8 unit: RATIO } target_shielding_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 60 unit: WATT } duration { value: 0.25 unit: SECOND } }
+  }
+  phases { warmup_millis: 700 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_fengjuan_heye" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects { at_millis: 550 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1 unit: METER } } }
+  effects {
+    at_millis: 700
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 1.8 unit: METER }
+      angle { value: 50 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: true
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 2000
+      shield_break_millis: 0
+      dedup_group: "taiji_lotus_wind"
+      main_hand_damage_type_id: "meridian_story:taiji_lotus_wind_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_lotus_wind_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_lotus_wind"
+    display_name: "风卷荷叶"
+    description: "弓身前跨探步，剑自下向前上方撩出，撩开身前一人盾牌与架势。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_goose_draw"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 20 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 60 unit: WATT } duration { value: 0.25 unit: SECOND } }
+  }
+  phases { warmup_millis: 450 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_sheyan_chou" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects { at_millis: 300 impulse { direction: BACKWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
+  effects {
+    at_millis: 450
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_goose_draw"
+      main_hand_damage_type_id: "meridian_story:taiji_goose_draw_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_goose_draw_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_goose_draw"
+    display_name: "射雁抽剑"
+    description: "身形后撤坐身，抽剑斜指向下，边退边割身前一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_dragon_claw"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.3 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 800 active_millis: 0 recovery_millis: 450 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_qinglong_tanzhao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 800
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3.3 unit: METER }
+      angle { value: 18 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_dragon_claw"
+      main_hand_damage_type_id: "meridian_story:taiji_dragon_claw_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_dragon_claw_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_dragon_claw"
+    display_name: "青龙探爪"
+    description: "剑在身前由下向前猛然探出，够向极远处一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_crane_wings"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:taiji_phoenix" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 200
+    }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_baihe_zhanchi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 550
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 200 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_crane_wings"
+      main_hand_damage_type_id: "meridian_story:taiji_crane_wings_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_crane_wings_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_crane_wings"
+    display_name: "白鹤双展翅"
+    description: "两臂向两侧下方分开撩剑，撩开前方与两侧三人，可承接于凤凰展翅之后。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_fence_step"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.25 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_zuoyou_kualan" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 550
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 1.5 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_fence_step"
+      main_hand_damage_type_id: "meridian_story:taiji_fence_step_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_fence_step_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_fence_step"
+    display_name: "左右拦扫"
+    description: "剑在身前左右各拦一下再向前平送，将身前一人拦推震退。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_goose_shot"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:taiji_shuttle" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 200
+    }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_sheyan" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 550
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.7 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_goose_shot"
+      main_hand_damage_type_id: "meridian_story:taiji_goose_shot_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_goose_shot_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_goose_shot"
+    display_name: "射雁式"
+    description: "剑先抽回再向前平指身前一人，可承接于玉女穿梭之后。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_ape_fruit"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.25 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 750 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_baiyuan_xianguo" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 750
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3.1 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_ape_fruit"
+      main_hand_damage_type_id: "meridian_story:taiji_ape_fruit_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_ape_fruit_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_ape_fruit"
+    display_name: "白猿献果"
+    description: "双手捧剑向前平刺极远处一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_shuttle"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 300 target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 60 unit: WATT } duration { value: 0.25 unit: SECOND } }
+  }
+  phases { warmup_millis: 700 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_yunv_chuansuo" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects { at_millis: 550 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 2.5 unit: METER } } }
+  effects {
+    at_millis: 700
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_shuttle"
+      main_hand_damage_type_id: "meridian_story:taiji_shuttle_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_shuttle_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_shuttle"
+    display_name: "玉女穿梭"
+    description: "两臂展开大幅上步穿行，剑向身侧平平抹出，斩向近旁一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_tiger_tail"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_baihu_jiaowei" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 550
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: true
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 2000
+      shield_break_millis: 0
+      dedup_group: "taiji_tiger_tail"
+      main_hand_damage_type_id: "meridian_story:taiji_tiger_tail_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_tiger_tail_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_tiger_tail"
+    display_name: "白虎搅尾"
+    description: "沉身将剑搅转一圈带回腰前，可绞开身前一人所持盾牌。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_cat_pounce"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.3 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 60 unit: WATT } duration { value: 0.25 unit: SECOND } }
+  }
+  phases { warmup_millis: 850 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_lingmao_bushu" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects { at_millis: 550 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 2 unit: METER } } }
+  effects {
+    at_millis: 850
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.7 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_cat_pounce"
+      main_hand_damage_type_id: "meridian_story:taiji_cat_pounce_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_cat_pounce_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_cat_pounce"
+    display_name: "灵猫捕鼠"
+    description: "身形前倾向前扑出，剑向前下方探刺身前一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_swallow_nest"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 650 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_yanzi_ruchao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 650
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 90 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 2
+      cast_target_limit: 2
+      knockback { value: 0.6 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_swallow_nest"
+      main_hand_damage_type_id: "meridian_story:taiji_swallow_nest_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_swallow_nest_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_swallow_nest"
+    display_name: "燕子入巢"
+    description: "转身收剑至肩上后顺势前刺，可将身前两人一并击退。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_coil_pillar"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 40 unit: WATT }
+      duration { value: 0.25 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:taiji_swallow_nest" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 300
+    }
+    transitions {
+      previous { id: "meridian_story:taiji_plum_wind" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 300
+    }
+  }
+  phases { warmup_millis: 800 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 9000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_wulong_jiaozhu" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 800
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 360 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 2.00 unit: RATIO }
+      maximum_targets: 4
+      cast_target_limit: 4
+      knockback { value: 1 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_coil_pillar"
+      main_hand_damage_type_id: "meridian_story:taiji_coil_pillar_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_coil_pillar_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_coil_pillar"
+    display_name: "乌龙绞柱"
+    description: "剑绕身一圈转体带至身后，击退周身四人，可承接于燕子入巢或风扫梅花之后。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_lift_way"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.8 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 8 unit: RATIO } target_shielding_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 650 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_xianren_tuojia" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 650
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 1.8 unit: METER }
+      angle { value: 50 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0.8 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: true
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 2000
+      shield_break_millis: 0
+      dedup_group: "taiji_lift_way"
+      main_hand_damage_type_id: "meridian_story:taiji_lift_way_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_lift_way_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_lift_way"
+    display_name: "仙人托架"
+    description: "双手把剑横着托过头顶，托开压来的兵器与盾牌，并将身前一人震退。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_plum_wind"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 750 active_millis: 0 recovery_millis: 600 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_fengsao_meihua" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 750
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 360 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_plum_wind"
+      main_hand_damage_type_id: "meridian_story:taiji_plum_wind_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_plum_wind_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_plum_wind"
+    display_name: "风扫梅花"
+    description: "转身一周横扫周身三人，收势化作横架。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_ivory_tablet"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_shoupeng_yahu" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.7 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_ivory_tablet"
+      main_hand_damage_type_id: "meridian_story:taiji_ivory_tablet_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_ivory_tablet_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_ivory_tablet"
+    display_name: "手捧牙笏"
+    description: "双手捧剑立于胸前，向前直送身前一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:taiji_return_origin"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:taiji_baojian_guiyuan" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 180 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      knockback { value: 1.5 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "taiji_return_origin"
+      main_hand_damage_type_id: "meridian_story:taiji_return_origin_main_hand"
+      off_hand_damage_type_id: "meridian_story:taiji_return_origin_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:taiji_return_origin"
+    display_name: "抱剑归原"
+    description: "抱剑收势之际横剑一推，将身前三人一并推出去。"
+  }
+}

@@ -23,8 +23,10 @@
       "data/meridian_story/yunxi_lower.txtpb",
       "data/meridian_story/xunxi.txtpb",
       "data/meridian_story/weijian.txtpb",
-      "data/meridian_story/rival.txtpb"
-    ]
+      "data/meridian_story/rival.txtpb",
+      "data/meridian_story/taiji.txtpb"
+    ],
+    "meridian_humanoid:volumes": "data/meridian_story/humanoid_volumes.toml"
   },
   "entrypoints": {
     "meridian_origin": ["dev.kizuna.meridian.story.fabric.StoryOrigins"],

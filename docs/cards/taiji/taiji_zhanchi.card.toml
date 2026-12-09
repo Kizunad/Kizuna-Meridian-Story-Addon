@@ -1,0 +1,74 @@
+# 第三卷：游炁可学。大开大合的劈撩，身侧摆扫，长探。
+schema = 1
+volume = "taiji_zhanchi"
+order = 3
+realm = "游炁"
+tier = "快兵"
+family = "单手快兵"
+prerequisite = "taiji_chaoshui"
+sources = [
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.08, note = "学过此卷的卫道士死后掉落" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.05, note = "唤魔者藏书" },
+]
+
+[[forms]]
+id = "taiji_phoenix"
+type = "diagonal_cut"
+role = "群体"
+clip = "taiji_fenghuang_zhanchi"
+name_hint = "凤凰展翅"
+targets = 2
+angle = 120
+note = "两臂大开，剑向右后下方斜劈出去，劈开身前两人"
+
+[[forms]]
+id = "taiji_dragon_tail"
+type = "return_cut"
+role = "功能"
+clip = "taiji_wulong_baiwei"
+name_hint = "乌龙摆尾"
+facing = 90
+angle = 100
+knockback = 1.2
+note = "剑横在身前向侧后摆，把身侧的人摆开"
+
+[[forms]]
+id = "taiji_lotus_wind"
+type = "rising_cut"
+role = "功能"
+clip = "taiji_fengjuan_heye"
+name_hint = "风卷荷叶"
+break_shield = true
+note = "弓身前探，剑从下向前上方撩出，撩开盾和架势"
+lunge = { distance = 1.0 }
+
+[[forms]]
+id = "taiji_goose_draw"
+type = "return_cut"
+role = "入门"
+clip = "taiji_sheyan_chou"
+name_hint = "射雁抽剑"
+note = "身体后坐，把剑抽回身前斜指向下，边退边割"
+lunge = { distance = 1.5, direction = "BACKWARD" }
+
+[[forms]]
+id = "taiji_dragon_claw"
+type = "thrust"
+role = "常规"
+clip = "taiji_qinglong_tanzhao"
+name_hint = "青龙探爪"
+distance = 3.3
+note = "剑在身前由下向前探出，探得极远"
+deviation = [{ quantity = "距离", sigma = 2.8, reason = "长探", pays = "扇面窄、倍率不加" }]
+angle = 18
+
+[[forms]]
+id = "taiji_crane_wings"
+type = "sweep"
+role = "群体"
+clip = "taiji_baihe_zhanchi"
+name_hint = "白鹤双展翅"
+targets = 3
+angle = 200
+note = "两臂向两侧下方分开，剑向两侧撩开"
+follow_up = [{ from = "taiji_phoenix", start_ms = 200 }]

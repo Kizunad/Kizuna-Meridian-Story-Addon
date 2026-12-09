@@ -1,0 +1,12 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 合自 docs/cards/ 下各书 book.toml 的 humanoid：taiji
+
+[volumes."minecraft:vindicator"]
+wandering_qi = [{ volume = "meridian_story:taiji_qishi", chance = 0.15 }, { volume = "meridian_story:taiji_chaoshui", chance = 0.1 }]
+true_qi = [{ volume = "meridian_story:taiji_qishi", chance = 0.3 }, { volume = "meridian_story:taiji_chaoshui", chance = 0.25 }, { volume = "meridian_story:taiji_zhanchi", chance = 0.2 }]
+
+[volumes."minecraft:pillager"]
+true_qi = [{ volume = "meridian_story:taiji_qishi", chance = 0.15 }]
+
+[volumes."minecraft:evoker"]
+true_qi = [{ volume = "meridian_story:taiji_qishi", chance = 0.4 }, { volume = "meridian_story:taiji_chaoshui", chance = 0.35 }, { volume = "meridian_story:taiji_zhanchi", chance = 0.3 }, { volume = "meridian_story:taiji_chuansuo", chance = 0.2 }, { volume = "meridian_story:taiji_guiyuan", chance = 0.1 }]

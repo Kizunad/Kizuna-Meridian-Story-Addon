@@ -1,0 +1,78 @@
+# 第五卷：真炁可学。绕身群击、托架、收势，成套的收尾。
+schema = 1
+volume = "taiji_guiyuan"
+order = 5
+realm = "真炁"
+tier = "快兵"
+family = "单手快兵"
+prerequisite = "taiji_chuansuo"
+sources = [
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.06, note = "学过此卷的唤魔者死后掉落" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.03, note = "真炁档卫道士极少带着" },
+]
+
+[[forms]]
+id = "taiji_swallow_nest"
+type = "return_cut"
+role = "群体"
+clip = "taiji_yanzi_ruchao"
+name_hint = "燕子入巢"
+targets = 2
+angle = 90
+knockback = 0.6
+note = "转身把剑收到肩上，顺势刺向身前两人"
+
+[[forms]]
+id = "taiji_coil_pillar"
+type = "sweep"
+role = "终式"
+clip = "taiji_wulong_jiaozhu"
+name_hint = "乌龙绞柱"
+targets = 4
+angle = 360
+knockback = 1.0
+note = "剑绕身一圈，转体把剑带到身后，身周四人都在剑圈里"
+deviation = [{ quantity = "冷却", sigma = 2.0, reason = "终式", pays = "" }]
+follow_up = [{ from = "taiji_swallow_nest", start_ms = 300 }, { from = "taiji_plum_wind", start_ms = 300 }]
+
+[[forms]]
+id = "taiji_lift_way"
+type = "rising_cut"
+role = "功能"
+clip = "taiji_xianren_tuojia"
+name_hint = "仙人托架"
+break_shield = true
+knockback = 0.8
+note = "双手把剑横着托过头顶，托开压下来的兵器"
+
+[[forms]]
+id = "taiji_plum_wind"
+type = "sweep"
+role = "群体"
+clip = "taiji_fengsao_meihua"
+name_hint = "风扫梅花"
+targets = 3
+angle = 360
+note = "转身一周，剑横扫身周，收成横架"
+
+[[forms]]
+id = "taiji_ivory_tablet"
+type = "thrust"
+role = "常规"
+clip = "taiji_shoupeng_yahu"
+name_hint = "手捧牙笏"
+# 双手待框架：two_hand = 1.3（Framework 允许显式身份配双手后去掉「# 双手待框架：」，见 card-format.md 双手清单）
+note = "双手捧剑立在面前，向前直送"
+
+[[forms]]
+id = "taiji_return_origin"
+type = "sweep"
+role = "功能"
+clip = "taiji_baojian_guiyuan"
+name_hint = "抱剑归原"
+targets = 3
+angle = 180
+knockback = 1.5
+distance = 2.2
+note = "抱剑收势，剑身一横把身前的人推出去"
+deviation = [{ quantity = "M", sigma = -2.5, reason = "收势推人", pays = "击退大" }]

@@ -1,0 +1,69 @@
+# 双手待框架，原卷注：第四卷：真炁可学。穿梭上步、双手加力、绞剑破盾。
+# 第四卷：真炁可学。穿梭上步、捧剑重刺、绞剑破盾。
+schema = 1
+volume = "taiji_chuansuo"
+order = 4
+realm = "真炁"
+tier = "快兵"
+family = "单手快兵"
+prerequisite = "taiji_zhanchi"
+sources = [
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.10, note = "学过此卷的唤魔者死后掉落" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.04, note = "真炁档卫道士偶尔带着" },
+]
+
+[[forms]]
+id = "taiji_fence_step"
+type = "return_cut"
+role = "功能"
+clip = "taiji_zuoyou_kualan"
+name_hint = "左右拦扫"
+knockback = 1.5
+note = "剑在身前左右各拦一下，再向前平送，把人拦出去"
+
+[[forms]]
+id = "taiji_goose_shot"
+type = "thrust"
+role = "常规"
+clip = "taiji_sheyan"
+name_hint = "射雁式"
+note = "剑先抽回再向前平指，接在穿梭之后"
+follow_up = [{ from = "taiji_shuttle", start_ms = 200 }]
+
+[[forms]]
+id = "taiji_ape_fruit"
+type = "thrust"
+role = "常规"
+clip = "taiji_baiyuan_xianguo"
+name_hint = "白猿献果"
+# 双手待框架：two_hand = 1.35（Framework 允许显式身份配双手后去掉「# 双手待框架：」，见 card-format.md 双手清单）
+distance = 3.1
+# 双手待框架，原 note："双手捧剑向前平刺，剑身水平送到最远；双手握剑时更重"
+note = "双手捧剑向前平刺，剑身水平送到最远"
+
+[[forms]]
+id = "taiji_shuttle"
+type = "diagonal_cut"
+role = "功能"
+clip = "taiji_yunv_chuansuo"
+name_hint = "玉女穿梭"
+note = "两臂展开，上步穿过去，剑向身侧平平抹出"
+lunge = { distance = 2.5 }
+
+[[forms]]
+id = "taiji_tiger_tail"
+type = "return_cut"
+role = "功能"
+clip = "taiji_baihu_jiaowei"
+name_hint = "白虎搅尾"
+break_shield = true
+note = "沉身，剑搅一圈带回腰前，绞开对方的盾"
+
+[[forms]]
+id = "taiji_cat_pounce"
+type = "thrust"
+role = "常规"
+clip = "taiji_lingmao_bushu"
+name_hint = "灵猫捕鼠"
+note = "身体前倾扑出，剑向前下方探刺"
+lunge = { distance = 2.0 }

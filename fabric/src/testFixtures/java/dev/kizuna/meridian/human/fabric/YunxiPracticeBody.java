@@ -1,9 +1,17 @@
 package dev.kizuna.meridian.human.fabric;
 
+import dev.kizuna.meridian.core.MeridianOpening;
+import dev.kizuna.meridian.core.Qi;
+import dev.kizuna.meridian.core.QiInventory;
+import dev.kizuna.meridian.protocol.BodyProtobuf;
+import dev.kizuna.meridian.protocol.pb.ActivityMessages.BodyActivity;
+import dev.kizuna.meridian.protocol.pb.ActivityMessages.QiAccountChange;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.DebugQi;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.DebugQiMode;
 import dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueHostRequest;
 import java.util.List;
+import java.util.UUID;
 import net.minecraft.server.level.ServerPlayer;
 
 /** 通过人体宿主的开脉、升境和库存入口准备试剑者。 */
@@ -35,12 +43,52 @@ public final class YunxiPracticeBody {
         }
     }
 
+    public static void openAll(ServerPlayer player, List<String> meridians) {
+        // 内功式要开本行两经；试剑者已开的（如土行的左胃经）跳过，不重复开。
+        var body = HumanTechniqueHost.state().find(player.getUUID());
+        for (String id : meridians) {
+            boolean opened = body.snapshot().meridianStates().stream()
+                    .anyMatch(m -> m.id().value().equals(id) && m.opening().stage() == MeridianOpening.Stage.OPENED);
+            if (!opened) {
+                open(player, id);
+            }
+        }
+    }
+
     public static void empty(ServerPlayer player) {
         inventory(player, 0);
     }
 
     public static void fill(ServerPlayer player) {
         inventory(player, STORED_QI);
+    }
+
+    public static void attune(ServerPlayer player, List<String> meridians, Qi.QiAttribute attribute) {
+        // 内功式付本行真元：管理员入口只写无属性真元，这里把这几条经的内腔原量原密度换成该属性（同唤魔者测试夹具，等同已炼好）。
+        var body = HumanTechniqueHost.state().find(player.getUUID());
+        long now = HumanTechniqueHost.nowMillis();
+        body.settle(now);
+        var activity = BodyActivity.newBuilder();
+        for (var meridian : body.snapshot().meridianStates()) {
+            if (!meridians.contains(meridian.id().value())) {
+                continue;
+            }
+            QiInventory lumen = meridian.lumenQi();
+            var entries = lumen.entries().stream().map(qi -> new Qi(attribute, qi.amount(), qi.density())).toList();
+            activity.addAccounts(QiAccountChange.newBuilder()
+                    .setLumenId(meridian.id().value())
+                    .setExpected(BodyProtobuf.toInventory(lumen))
+                    .setReplacement(BodyProtobuf.toInventory(new QiInventory(entries))));
+        }
+        var request = TechniqueHostRequest.newBuilder()
+                .setRequestId(UUID.randomUUID().toString())
+                .setExpectedRevision(body.snapshot().revision())
+                .setActivity(activity)
+                .build();
+        var response = body.applyTechnique(now, request);
+        if (response.hasFailure()) {
+            throw new IllegalStateException("未能把真元换成 " + attribute + "：" + response.getFailure());
+        }
     }
 
     private static void inventory(ServerPlayer player, double amount) {

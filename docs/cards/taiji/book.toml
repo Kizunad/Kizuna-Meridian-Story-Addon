@@ -1,0 +1,32 @@
+# 太极剑式剑谱（用户 11-27 要另做一部，30 式；12-03 定为第 14 部）。和《苇间剑谱》共用 17 段太极剑动作，
+# 式名、功效都不重样：苇间是「先让、再引、后发」的单人点刺加身后截击，这一部走「圆转、推送、连绵」——
+# 击退、破盾、上步、绕身群击（双手待框架：原有「双手加力」，见 card-format.md 双手清单），每卷各式互相承接。
+schema = 1
+# 给 Gemini 的书况：
+lore = "太极剑：杨式太极剑三十式（用户点名，可用传统式名）。式名照「式名照用」给的传统叫法，不另起；只给卷名、书说明、卷说明、式说明、来源、研习完成语起文字。书名中文就叫「太极剑式剑谱」，英文 Taiji Sword Manual。剑意：圆转、粘随、推送、连绵不断；和白苇馆《苇间剑谱》（先让再引后发）是两路。"
+namespace = "meridian_story"
+book = "taiji"
+weapon_tag = "minecraft:swords"
+refusal_key = "technique.meridian_story.yunxi_sword_required"
+handed_prefix = "meridian_story:taiji_"
+
+# 学卷：卫道士、掠夺者里会剑的游炁、真炁档按概率学，死后按目录 scroll_drops 掉卷。
+humanoid = [
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "taiji_qishi", chance = 0.15 },
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "taiji_chaoshui", chance = 0.10 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "taiji_qishi", chance = 0.30 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "taiji_chaoshui", chance = 0.25 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "taiji_zhanchi", chance = 0.20 },
+  { species = "minecraft:pillager", tier = "true_qi", volume = "taiji_qishi", chance = 0.15 },
+  # 学卷表要求前置卷排在前面，唤魔者给全链，概率逐卷递减。
+  { species = "minecraft:evoker", tier = "true_qi", volume = "taiji_qishi", chance = 0.40 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "taiji_chaoshui", chance = 0.35 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "taiji_zhanchi", chance = 0.30 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "taiji_chuansuo", chance = 0.20 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "taiji_guiyuan", chance = 0.10 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "TaijiCardGameTest"
