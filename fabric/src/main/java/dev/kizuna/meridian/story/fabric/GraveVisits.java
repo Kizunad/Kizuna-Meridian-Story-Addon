@@ -342,12 +342,14 @@ final class GraveVisits {
         var level = player.level();
         var state = view.progress().getLinesMap().get(LINE);
         if (state != null && !state.getEnding().isEmpty()) {
-            site.release(level, player.getUUID());
             if (state.getEnding().equals("welcomed") && grave.getLot().equals("friend")
                     && grave.getLastFragment() < grave.getVisits()) {
+                // 先交断刃再送客：长线还没透露时，他得站在跟前把那句话说出来。
                 awardFragment(player, view, grave);
+                site.release(level, player.getUUID());
                 return;
             }
+            site.release(level, player.getUUID());
         }
         if (grave.getLot().equals("friend") && state != null && state.getEnding().isEmpty()) {
             var guest = visitor(player, grave);
@@ -387,9 +389,19 @@ final class GraveVisits {
     private void awardFragment(ServerPlayer player, StoryStore.View view, GraveKeeper grave) {
         String claim = visitor(player, grave).toString();
         var inventory = player.getInventory();
-        if (inventory.contains(stack -> GraveItems.bound(stack, GraveItems.FRAGMENT, claim))
-                || inventory.getFreeSlot() >= 0 && inventory.add(GraveItems.gift(GraveItems.FRAGMENT, claim))) {
-            put(player, view, grave.toBuilder().setLastFragment(grave.getVisits()).build());
+        if (!inventory.contains(stack -> GraveItems.bound(stack, GraveItems.FRAGMENT, claim))
+                && (inventory.getFreeSlot() < 0 || !inventory.add(GraveItems.gift(GraveItems.FRAGMENT, claim)))) {
+            return;
+        }
+        var handed = grave.toBuilder().setLastFragment(grave.getVisits()).build();
+        if (view.progress().getQuest().getRevealed()) {
+            put(player, view, handed);
+            return;
+        }
+        // 长线的透露：头一回在他手里接过断刃，豁口里那点陈垢和他一句含糊话，把养父的死因悬起来。
+        // 交断刃、记透露、开起村里那桩旧闻，三样在同一次改动里落定，演一次就不再演。
+        if (store.change(player, current -> GraveQuest.reveal(current, grave, handed))) {
+            GraveQuest.unveil(player, player.level().getEntity(visitor(player, grave)));
         }
     }
 

@@ -2,6 +2,8 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
+import dev.kizuna.meridian.story.server.OriginGoals;
+import dev.kizuna.meridian.taunts.fabric.BubblePayload;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
@@ -54,6 +56,49 @@ public final class FateGameTest {
     private static final int ESCORT_OPENING_ROW = 3;
     private static final double LOW = 0.34;
     private static final int SAMPLE_TICKETS = 512;
+
+    @GameTest(maxTicks = LIMIT)
+    public void payingForTheReadingRevealsTheLoneStarQuest(GameTestHelper test) {
+        // 孤星的长线（候选一「身世」，暂定）：付钱听完批命，算命人摸到衣领里的布角认出针脚，长线透露、
+        // 村里那桩旧闻开起来；目标包只报一次透露，当前是去村里打听。不付钱走开的不透露。
+        var run = new Case(test, 7, PhysiqueScene.LONE);
+        int[] teller = new int[1];
+        var sequence = run.start()
+                .thenWaitUntil(() -> GoalChecks.baseline(test, run.owner, OriginGoals.LONE_STAR));
+        run.approach(sequence, "reading", "reading");
+        sequence.thenExecute(() -> {
+            Item cash = BuiltInRegistries.ITEM.getValue(Identifier.parse("meridian_currency:copper_cash"));
+            run.owner.player().getInventory().add(new ItemStack(cash, PRICE));
+            teller[0] = run.scene.actor().getId();
+            run.talk(0);
+        }).thenWaitUntil(() -> run.at("escort"))
+                .thenExecute(() -> {
+                    var progress = run.scene.progress();
+                    test.assertTrue(progress.getQuest().getRevealed(), "付钱听完批命没透露");
+                    test.assertTrue(progress.getLinesOrThrow(FateQuest.RUMOR_LINE).getChapter()
+                            .equals(FateQuest.RUMOR_CHAPTER), "村里那桩旧闻没开起来");
+                    var stitch = Component.translatable("story.meridian_story.fate_quest.stitch");
+                    test.assertTrue(run.owner.packets().filter(BubblePayload.class::isInstance)
+                            .map(BubblePayload.class::cast)
+                            .anyMatch(bubble -> bubble.entityId() == teller[0] && stitch.equals(bubble.line())),
+                            "算命人没说认出针脚那一句");
+                })
+                .thenWaitUntil(() -> GoalChecks.unveiled(test, run.owner, OriginGoals.LONE_STAR, "rumor"));
+        sequence.thenExecute(run.owner::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void walkingAwayFromTheReadingKeepsTheQuestHidden(GameTestHelper test) {
+        // 不付钱就走：不透露，目标包只有来历钩子，不弹横幅（等拿到破幡庙的手札再透露）。
+        var run = new Case(test, 8, PhysiqueScene.LONE);
+        var sequence = run.start()
+                .thenWaitUntil(() -> GoalChecks.baseline(test, run.owner, OriginGoals.LONE_STAR));
+        run.approach(sequence, "reading", "reading");
+        sequence.thenExecute(() -> run.talk(1)).thenWaitUntil(() -> run.at("escort"))
+                .thenExecute(() -> test.assertTrue(!run.scene.progress().getQuest().getRevealed(), "没听完也透露了"))
+                .thenExecute(() -> GoalChecks.hidden(test, run.owner, OriginGoals.LONE_STAR))
+                .thenExecute(run.owner::close).thenSucceed();
+    }
 
     @GameTest(maxTicks = LIMIT)
     public void ordinaryWalkerCanLodgeButCannotReceiveReading(GameTestHelper test) {

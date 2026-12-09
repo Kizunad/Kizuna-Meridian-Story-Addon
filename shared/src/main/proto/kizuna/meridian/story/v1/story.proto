@@ -14,6 +14,17 @@ message Progress {
   map<string, MarketVisit> market_visits = 8;
   int64 market_rest_until = 9;
   WuxiaJourney wuxia = 10;
+  // 出身长线（悬着的那桩事）；没透露过时为默认值。
+  OriginQuest quest = 11;
+}
+
+// 出身长线：开局不久由人或物透露的一桩悬着的事。透露以前「江湖」窗的目标一节只显示出身卡上那句来历；
+// 透露以后换成总目标和阶段。阶段本身读各线已有进度，这里只记透露。
+message OriginQuest {
+  // 透露那一幕已经放过，以后不再放。
+  bool revealed = 1;
+  // 透露时的本人在线刻。
+  int64 revealed_at = 2;
 }
 
 // 江湖路：本人的开局取向、资质、品德账与江湖榜席次，随身体保存。

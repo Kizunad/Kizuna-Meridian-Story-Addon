@@ -52,6 +52,7 @@ public final class StoryClient implements ClientModInitializer {
         ResourceLoader.get(PackType.CLIENT_RESOURCES).registerReloadListener(GEOMETRY_LISTENER,
                 (ResourceManagerReloadListener) manager -> registerGeometry(host, manager));
         ClientTickEvents.END_CLIENT_TICK.register(client -> bindSkinned(host, client));
+        StoryGoals.initialize();
     }
 
     private static PlayerAnimationHost host() {

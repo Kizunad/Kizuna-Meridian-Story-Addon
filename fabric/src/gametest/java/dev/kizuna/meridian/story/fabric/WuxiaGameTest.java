@@ -4,6 +4,7 @@ import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
 import dev.kizuna.meridian.story.server.JianghuRumors;
+import dev.kizuna.meridian.story.server.OriginGoals;
 import dev.kizuna.meridian.story.server.SeatRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
@@ -219,6 +220,33 @@ public final class WuxiaGameTest {
             }
             v.person.close();
         }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void choosingAPathLeavesTheOrdinaryQuestHidden(GameTestHelper test) {
+        // 平常出身的长线（候选四「老汤淡了」，暂定）还没接上：在村钟定下取向，目标包仍只有来历钩子，不弹横幅。
+        var v = new Visit(test);
+        v.arrive(11).thenWaitUntil(() -> GoalChecks.baseline(test, v.person, OriginGoals.ORDINARY))
+                .thenExecute(() -> v.start(Path.KIN))
+                .thenWaitUntil(() -> test.assertTrue(!v.journey().getPath().isEmpty(), "没定下取向"))
+                .thenExecute(() -> GoalChecks.hidden(test, v.person, OriginGoals.ORDINARY))
+                .thenExecute(v.person::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void learningTheSleeveFistPutsAwayTheOrdinaryOpening(GameTestHelper test) {
+        // 平常出身开局没有功法：「江湖」窗的目标一节里「起步」指向村里拳师，学全袖手拳上卷就收起，不弹横幅，也不透露长线。
+        var v = new Visit(test);
+        v.arrive(13).thenWaitUntil(() -> GoalChecks.baseline(test, v.person, OriginGoals.ORDINARY))
+                .thenExecute(() -> GoalChecks.opening(test, v.person, List.of(OriginGoals.FIST)))
+                .thenExecute(() -> {
+                    var service = TechniqueFabric.service();
+                    var volume = service.registry().findVolume(OriginOpenings.OUTER_FIST).orElseThrow();
+                    volume.getTechniquesList().forEach(technique -> service.learn(v.id, technique));
+                })
+                .thenWaitUntil(() -> GoalChecks.opening(test, v.person, List.of()))
+                .thenExecute(() -> GoalChecks.hidden(test, v.person, OriginGoals.ORDINARY))
+                .thenExecute(v.person::close).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)

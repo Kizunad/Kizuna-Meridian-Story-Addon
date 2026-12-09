@@ -5,6 +5,8 @@ import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.origin.fabric.OriginNetworking;
 import dev.kizuna.meridian.origin.fabric.Origins;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.OriginQuest;
+import dev.kizuna.meridian.story.server.OriginGoals;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.taunts.fabric.BubblePayload;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
@@ -40,6 +42,42 @@ public final class GraveGameTest {
     private static final double LETHAL_HP = 10_000;
     private static final String ORIGIN = GraveVisits.ORIGIN;
     private static final String WUXIA = "story.meridian_story.wuxia.";
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void firstFragmentRevealsTheDeathQuest(GameTestHelper test) {
+        // 守墓人的长线：头一回从周前辈手里接过断刃，长线记成已透露、村里那桩旧闻开起来；
+        // 他临走说出陈茶那一句，目标包只报一次透露，当前是去村里打听。
+        var owner = keeper(test);
+        var player = owner.player();
+        var site = GraveSite.get(player.level());
+        int[] guest = new int[1];
+        selected(test, owner).thenWaitUntil(() -> GoalChecks.baseline(test, owner, OriginGoals.GRAVE_KEEPER))
+                .thenWaitUntil(() -> test.assertTrue(record(owner).getDelivered() == GraveItems.GIFTS.size(), "等待开局"))
+                .thenExecute(() -> {
+                    test.assertTrue(!quest(owner).getRevealed(), "开局就透露了");
+                    move(owner, site.guest().east(DISTANT));
+                    selectLot(owner, site, "friend");
+                    StoryRaidFixture.passDay(player);
+                }).thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
+                .thenWaitUntil(() -> test.assertTrue(actor(owner) != null, "旧识未到场 " + where(owner)))
+                .thenExecute(() -> {
+                    guest[0] = actor(owner).getId();
+                    answer(test, owner, 0);
+                })
+                .thenWaitUntil(() -> test.assertTrue(quest(owner).getRevealed(), "接了断刃没透露"))
+                .thenExecute(() -> {
+                    test.assertTrue(record(owner).getLastFragment() == record(owner).getVisits(), "透露了却没记断刃");
+                    test.assertTrue(owner.state(GraveQuest.RUMOR_LINE).getChapter().equals(GraveQuest.RUMOR_CHAPTER),
+                            "村里那桩旧闻没开起来");
+                    var hint = Component.translatable("story.meridian_story.grave_quest.hint");
+                    test.assertTrue(owner.packets().filter(BubblePayload.class::isInstance)
+                            .map(BubblePayload.class::cast)
+                            .anyMatch(bubble -> bubble.entityId() == guest[0] && hint.equals(bubble.line())),
+                            "周前辈没说陈茶那一句");
+                })
+                .thenWaitUntil(() -> GoalChecks.unveiled(test, owner, OriginGoals.GRAVE_KEEPER, "rumor"))
+                .thenExecute(owner::close).thenSucceed();
+    }
 
     @GameTest(maxTicks = TIMEOUT)
     public void deathAndRelogRetainAbsenceAndSwordSerial(GameTestHelper test) {
@@ -513,6 +551,10 @@ public final class GraveGameTest {
                 + " 在圈内 " + site.anchor().filter(stone -> GraveVisits.inside(player.level().dimension(),
                 player.blockPosition(), stone)).isPresent() + " 签数 " + record(owner).getVisits() + " 签 "
                 + record(owner).getLot() + " " + site;
+    }
+
+    private static OriginQuest quest(StoryPlayer owner) {
+        return StoryProgress.read(new PhysiqueScene(owner.player()).body()).getQuest();
     }
 
     private static GraveKeeper record(StoryPlayer owner) {

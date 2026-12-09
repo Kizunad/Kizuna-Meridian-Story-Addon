@@ -12,7 +12,8 @@ public record StoryLine(String origin, String first, Start start, Map<String, Ch
         }
     }
 
-    public enum Start { ORIGIN, GRAVE_VISIT, ROAD }
+    /** ORIGIN 选出身时自动开起；其余由代码开起：QUEST 是出身长线透露以后的段落。 */
+    public enum Start { ORIGIN, GRAVE_VISIT, ROAD, QUEST }
 
     public record Facts(String origin, long ticks, double heat, int realm, long opened) { }
 

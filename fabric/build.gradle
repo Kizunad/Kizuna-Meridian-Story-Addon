@@ -60,7 +60,7 @@ dependencies {
     compileOnly files(kizunaWorkspace.artifact('peddler-legwork', 'fabric', false))
     // 「江湖」窗读 Meridian UI 收着的本人身体快照；只在客户端读取，不进服务端依赖。
     compileOnly files(kizunaWorkspace.artifact('ui', 'client', false))
-    // E 背包里的「江湖」窗走界面框架的模块入口。
+    // E 背包里的「江湖」窗走界面框架的模块入口；出身目标的横幅借功法库的共用横幅（上面已编译功法库 fabric）。
     compileOnly files(kizunaWorkspace.artifact('inventory-ui', '', false))
     compileOnly libs.owo
     testImplementation libs.junit4
@@ -252,6 +252,16 @@ afterEvaluate {
             if (providers.gradleProperty('storyScene').getOrElse('') in ['leitai-terrain', 'jianghu-sites']) {
                 // 村子四边的候选地、清江渡码头四周一圈都要载入才量得到：视距放到 10 个区块。
                 options.get().asFile.append('guiScale:2\nrenderDistance:10\nsimulationDistance:5\n')
+            }
+            if (providers.gradleProperty('storyScene').getOrElse('') == 'origin_goals') {
+                // 三个正式剧情出身一起上卡，看名字下面的目标行；之后选平常出身，在聊天里点取向。
+                options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
+                def origin = layout.buildDirectory.file('clienttest/config/meridian-origin.toml').get().asFile
+                origin.parentFile.mkdirs()
+                origin.text = '''selection = true
+offer_count = 3
+disabled = ["meridian_humanoid:reborn", "meridian_story_test:witness"]
+'''
             }
             if (providers.gradleProperty('storyScene').getOrElse('') == 'physique') {
                 // 并列核图固定候选池，仍由正式出身服务抽卡、发包和确认选择。

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "origin": "meridian_story:grave_keeper",
+  "start": "quest",
+  "first": "asking",
+  "chapters": {
+    "asking": {
+      "prompt": "story.meridian_story.grave_rumor.scene",
+      "greeting": "story.meridian_story.grave_rumor.greeting",
+      "when": [],
+      "on": [
+        {
+          "id": "ask",
+          "type": "talk",
+          "params": {
+            "to": "minecraft:villager",
+            "place": "village_bell",
+            "label": "story.meridian_story.grave_rumor.ask"
+          },
+          "branches": {
+            "accepted": {
+              "finish": "heard",
+              "do": [
+                {
+                  "type": "speech",
+                  "params": {
+                    "speaker": "recipient",
+                    "key": "story.meridian_story.grave_rumor.told"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

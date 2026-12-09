@@ -63,6 +63,7 @@ final class FateScenes {
     private static final int MIN_PACES = 1;
     private final StoryStore store;
     private final FateSeer seer = new FateSeer();
+    private final FateQuest quest;
     private final Map<UUID, Offer> offers = new HashMap<>();
     private final Map<UUID, UUID> opened = new HashMap<>();
     private StoryLine definition;
@@ -71,6 +72,7 @@ final class FateScenes {
 
     FateScenes(StoryStore store) {
         this.store = store;
+        this.quest = new FateQuest(store);
     }
 
     void definitions(StoryLine line) {
@@ -549,7 +551,13 @@ final class FateScenes {
                 }
             }
             case "dismiss" -> { return dismiss(player, view, mob); }
-            case "search", "take", "recover" -> { return collect(player, view, action); }
+            case "search", "take", "recover" -> {
+                String reply = collect(player, view, action);
+                if (action.equals("take") && !reply.isEmpty()) {
+                    quest.afterNotebook(player);
+                }
+                return reply;
+            }
             case "follow" -> {
                 if (holding(player, view, "slip") && advance(player, view, action, data -> data.clearRequest())) {
                     return "follow.after";
@@ -595,6 +603,10 @@ final class FateScenes {
         }
         if (fee != null) {
             money.settle(id, fee);
+        }
+        if (action.equals("pay")) {
+            // 他还在跟前：付过钱听完的人，才有他伸手摸到衣领这一下。
+            quest.afterReading(player, mob);
         }
         mob.discard();
         return action + ".after";

@@ -43,10 +43,21 @@ public final class StoryOriginCards {
     }
 
     public static void chooseOrdinary(OriginScreen screen) {
+        choose(screen, PhysiqueScene.ORDINARY);
+    }
+
+    public static void choose(OriginScreen screen, String id) {
         // 与玩家点「就是它」再点确认经过同一条发送路径。
-        var card = screen.offer().getCardsList().stream().filter(value -> value.getId().equals(PhysiqueScene.ORDINARY))
+        var card = screen.offer().getCardsList().stream().filter(value -> value.getId().equals(id))
                 .findFirst().orElseThrow();
         screen.pick(card);
         screen.settle();
+    }
+
+    public static boolean offers(OriginScreen screen, Set<String> ids) {
+        // 候选恰好是这几张，还没选，且并排排着。
+        var offer = screen.offer();
+        var shown = offer.getCardsList().stream().map(card -> card.getId()).collect(Collectors.toSet());
+        return !offer.getChosen() && screen.sideBySide() && shown.equals(ids);
     }
 }

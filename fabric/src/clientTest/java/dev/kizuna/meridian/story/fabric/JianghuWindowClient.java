@@ -7,10 +7,12 @@ import dev.kizuna.inventoryui.workspace.UiVersion;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.story.fabric.client.ChatChoices;
 import dev.kizuna.meridian.story.fabric.client.JianghuModule;
+import dev.kizuna.meridian.story.server.OriginGoals;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
@@ -33,6 +35,8 @@ public final class JianghuWindowClient implements ClientModInitializer {
     /** 检视 · 肌肉：要读过内观卷才开，拿它当「这个人确实什么卷都没读」的对照。 */
     private static final String LOCKED_FEATURE = "meridian_ui:muscles";
     private static final String PREFIX = "story.meridian_story.wuxia.";
+    private static final List<String> GOAL_ROWS = List.of(OriginGoals.hookKey(OriginGoals.ORDINARY),
+            OriginGoals.openingKey(OriginGoals.ORDINARY, OriginGoals.FIST));
     private static final int LIMIT = 6000;
     private static final int SETTLE = 40;
     /**
@@ -168,7 +172,9 @@ public final class JianghuWindowClient implements ClientModInitializer {
         }
         var rows = JianghuModule.shown().orElseThrow(() -> new IllegalStateException("江湖窗没开 " + name));
         var keys = rows.stream().map(JianghuWindowClient::key).toList();
-        check(keys.equals(expected), name + " 江湖窗的行 " + keys);
+        // 平常出身的目标那一段排在品德上面：还没透露，只有来历一句和指向拳师的「起步」。
+        var all = Stream.concat(GOAL_ROWS.stream(), expected.stream()).toList();
+        check(keys.equals(all), name + " 江湖窗的行 " + keys);
         steady = 0;
         shoot(client, name, next);
     }

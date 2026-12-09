@@ -40,6 +40,7 @@ public final class StoryFabric implements ModInitializer {
     private FateScenes fate;
     private RoadScrolls roadScrolls;
     private MidnightMarket market;
+    private final OriginGoalNotices goals = new OriginGoalNotices();
 
     @Override
     public void onInitialize() {
@@ -55,6 +56,7 @@ public final class StoryFabric implements ModInitializer {
         RivalDuel.register();
         StoryNotables.register();
         StorySeats.load();
+        OriginGoalNotices.initialize();
         store = new StoryStore();
         StoryChat.wuxia = new WuxiaRoad(store);
         StoryChat.wuxia.register();
@@ -121,6 +123,7 @@ public final class StoryFabric implements ModInitializer {
             roadside.leave(player);
             rival.leave(player);
             graves.leave(player);
+            goals.leave(player);
             store.leave(player);
             dialogue.leave(player);
         });
@@ -158,6 +161,7 @@ public final class StoryFabric implements ModInitializer {
             lines = Map.of();
             dialogue.clear();
             store.clear();
+            goals.clear();
             shown.clear();
         });
     }
@@ -233,5 +237,7 @@ public final class StoryFabric implements ModInitializer {
             store.change(player, current -> StoryProgress.start(current.progress(), lines, current.facts()));
         }
         store.read(player).ifPresent(current -> raids.tick(player, current, lines));
+        // 目标进展最后算：读本刻各条线写完以后的进度。
+        store.read(player).ifPresent(current -> goals.tick(player, current));
     }
 }
