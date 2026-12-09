@@ -315,32 +315,17 @@ public final class XunxiGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void mortalIsTaughtOnlySideStepAndScrollNeedsAllThree(GameTestHelper test) {
-        // 全卷没有生存掉落。读卷是整卷一起学：凡人读不成、卷不消耗；按式口授时凡人只学得会第一式。
+    public void mortalLearnsWholeVolumeFromScroll(GameTestHelper test) {
+        // 全卷没有生存掉落。三式都是外功，学没有门槛：凡人读卷就学齐三式、卷轴用掉。
         var item = TechniqueScrollItems.scrolls().get(SCROLL);
         var volume = item.scroll().volume();
         test.assertTrue(volume.getScrollDropsCount() == 0 && volume.getTechniquesCount() == VOLUME_FORMS,
                 "卷目或生存掉落错误");
         try (var actor = mortal(test)) {
             var player = actor.player();
-            var all = Set.of(SIDE_STEP, HELD_THRUST, BACK_LIFT);
             var scroll = read(player);
-            test.assertTrue(!scroll.isEmpty(), "凡人读卷消耗了卷轴");
-            var taught = known(player);
-            test.assertTrue(taught.contains(SIDE_STEP), "凡人学不会错步避锋");
-            test.assertTrue(!taught.contains(HELD_THRUST) && !taught.contains(BACK_LIFT), "凡人学到了真炁两式");
-            for (String form : Set.of(HELD_THRUST, BACK_LIFT)) {
-                try {
-                    TechniqueFabric.service().learn(player.getUUID(), form);
-                } catch (RuntimeException refused) {
-                    // 境界不到的口授由功法库拒绝，下面按已学列表核对。
-                }
-            }
-            test.assertTrue(!known(player).contains(HELD_THRUST) && !known(player).contains(BACK_LIFT),
-                    "凡人经口授学到了真炁两式");
-            YunxiPracticeBody.practitioner(player);
-            var second = read(player);
-            test.assertTrue(second.isEmpty() && known(player).containsAll(all), "达标后读卷未学齐三式");
+            test.assertTrue(scroll.isEmpty() && known(player).containsAll(Set.of(SIDE_STEP, HELD_THRUST, BACK_LIFT)),
+                    "凡人读卷未学齐三式");
             test.succeed();
         }
     }

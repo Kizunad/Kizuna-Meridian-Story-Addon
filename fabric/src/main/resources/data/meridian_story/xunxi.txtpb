@@ -86,7 +86,6 @@ definitions {
   version: 1
   category: ATTACK
   minimum_realm: TRUE_QI
-  learn_requires_open_meridians: true
   slots {
     id: "sword_arm"
     module: TISSUE
@@ -181,7 +180,6 @@ definitions {
   version: 1
   category: ATTACK
   minimum_realm: TRUE_QI
-  learn_requires_open_meridians: true
   slots {
     id: "leg_muscles"
     module: TISSUE

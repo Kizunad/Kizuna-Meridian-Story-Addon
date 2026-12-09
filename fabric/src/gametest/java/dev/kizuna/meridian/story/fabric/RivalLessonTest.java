@@ -13,7 +13,6 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.gametest.framework.GameTestSequence;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,10 +27,8 @@ import static dev.kizuna.meridian.story.fabric.YunxiForms.*;
 public final class RivalLessonTest {
     private static final int TIMEOUT = 2600;
     private static final String PREFIX = "story.meridian_story.rival.";
-    private static final int FIRST_ONLY = 0b001;
     private static final int ALL_THREE = 0b111;
     private static final int NEAR = 2;
-    private static final int DISTANT = 100;
     private static final int SETTLE = 40;
     private static final int STAY_ON = 60;
 
@@ -78,10 +75,10 @@ public final class RivalLessonTest {
     }
 
     @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:rival_lesson_mortal")
-    public void mortalLearnsFirstFormThenRestAfterTrueQi(GameTestHelper test) {
+    public void mortalLearnsAllThreeAtOnce(GameTestHelper test) {
+        // 寻隙三式都是外功，学没有门槛：赢过的凡人一次学齐，不留待传。
         var owner = StoryPlayer.join(test, StoryPlayer.offered(test, GraveVisits.ORIGIN));
-        var invites = new AtomicInteger();
-        var taughtFirst = RivalVisitTest.settled(test, owner)
+        RivalVisitTest.settled(test, owner)
                 .thenExecute(() -> {
                     win(test, owner);
                     RivalVisitTest.approach(owner);
@@ -91,28 +88,12 @@ public final class RivalLessonTest {
                 .thenExecute(() -> {
                     owner.choose(owner.offers().getLast(), 0);
                     var known = forms(owner.player());
-                    test.assertTrue(known.equals(Set.of(SIDE_STEP)), "凡人口授所得不对 " + known);
-                    var grave = RivalVisitTest.record(owner);
-                    test.assertTrue(grave.getRivalTaught() == FIRST_ONLY && grave.hasRivalRefusal(),
-                            "待传未记 " + grave);
-                    test.assertTrue(RivalVisitTest.said(owner, "teach_pending"), "后两式被拒他没交代");
-                    test.assertTrue(RivalVisitTest.narrated(owner, "taught"), "学成第一式没有灰字");
-                    invites.set(owner.offers().size());
-                });
-        var unchanged = revisit(taughtFirst, owner)
-                .thenExecuteAfter(STAY_ON, () -> {
-                    test.assertTrue(RivalVisitTest.rival(owner) == null, "境界没变他又来了");
-                    YunxiPracticeBody.practitioner(owner.player());
-                });
-        revisit(unchanged, owner)
-                .thenWaitUntil(() -> test.assertTrue(RivalVisitTest.rival(owner) instanceof RivalSwordsman
-                        && owner.offers().size() > invites.get(), "升到真炁后陈恪未来补授"))
-                .thenExecute(() -> {
-                    owner.choose(owner.offers().getLast(), 0);
-                    test.assertTrue(forms(owner.player()).containsAll(RivalLessons.FORMS), "补授没学齐三式");
+                    test.assertTrue(known.containsAll(RivalLessons.FORMS), "凡人口授没学齐三式 " + known);
+                    test.assertTrue(RivalVisitTest.narrated(owner, "taught"), "学成没有灰字");
                     finished(test, owner);
-                    owner.close();
                 })
+                .thenWaitUntil(() -> test.assertTrue(RivalVisitTest.rival(owner) == null, "授齐后陈恪未走"))
+                .thenExecute(owner::close)
                 .thenSucceed();
     }
 
@@ -132,7 +113,6 @@ public final class RivalLessonTest {
                     var invitation = owner.offers().getLast();
                     var other = StoryPlayer.join(test, UUID.randomUUID());
                     YunxiPracticeBody.practitioner(other.player());
-                    RivalVisitTest.move(other, GraveSite.get(other.player().level()).guest().west(NEAR));
                     other.choose(invitation, 0);
                     test.assertTrue(forms(other.player()).isEmpty(), "围观者学到了 " + forms(other.player()));
                     test.assertTrue(forms(owner.player()).isEmpty(), "围观者一点胜者就学了");
@@ -206,14 +186,6 @@ public final class RivalLessonTest {
         test.assertTrue(grave.getRivalTaught() == ALL_THREE && !grave.hasRivalRefusal(), "授齐未记全 " + grave);
         test.assertTrue(RivalVisitTest.narrated(owner, "taught"), "学成没有灰字");
         test.assertTrue(RivalVisitTest.said(owner, "teach_done"), "授齐他没告辞");
-    }
-
-    private static GameTestSequence revisit(GameTestSequence sequence, StoryPlayer owner) {
-        // 走远再回冢，算新的一次回冢。
-        return sequence
-                .thenExecute(() -> RivalVisitTest.move(owner,
-                        GraveSite.get(owner.player().level()).guest().east(DISTANT)))
-                .thenExecuteAfter(SETTLE, () -> RivalVisitTest.approach(owner));
     }
 
     private static Set<String> forms(ServerPlayer player) {

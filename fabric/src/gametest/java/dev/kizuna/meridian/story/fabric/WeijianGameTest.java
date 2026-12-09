@@ -76,15 +76,17 @@ public final class WeijianGameTest {
     private static final String BOAT_GUARD = PREFIX + "boat_guard";
 
     @GameTest(maxTicks = TIMEOUT)
-    public void mortalReadsUpperVolumeButKeepsMiddleScroll(GameTestHelper test) {
-        // 上卷凡人可学；中卷要真炁和经脉，凡人读不成，卷轴留在手里。
+    public void mortalReadsAllThreeVolumes(GameTestHelper test) {
+        // 三卷都是外功，学没有门槛：凡人三卷都读得成，境界只在起式时核。
         try (var actor = StoryPlayer.join(test, UUID.randomUUID())) {
             var player = actor.player();
             YunxiGameTest.prepare(test, player);
             test.assertTrue(read(player, "weijian_upper"), "凡人读不了上卷");
-            test.assertTrue(known(player).containsAll(UPPER), "读上卷没学齐六式");
-            test.assertTrue(!read(player, "weijian_middle"), "凡人读成了中卷");
-            test.assertTrue(MIDDLE.stream().noneMatch(known(player)::contains), "凡人学到了中卷的式");
+            test.assertTrue(read(player, "weijian_middle"), "凡人读不了中卷");
+            test.assertTrue(read(player, "weijian_lower"), "凡人读不了下卷");
+            var learned = known(player);
+            test.assertTrue(learned.containsAll(UPPER) && learned.containsAll(MIDDLE) && learned.containsAll(LOWER),
+                    "凡人没学齐十七式");
             YunxiMortal.requireMortal(player);
             test.succeed();
         }

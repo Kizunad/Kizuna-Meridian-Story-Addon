@@ -116,9 +116,9 @@ public final class StoryNotablesGameTest {
     }
 
     @GameTest(maxTicks = LIMIT, environment = BLADE)
-    public void aMortalBodySkipsTheSwordFormThatNeedsOpenMeridians(GameTestHelper test) {
-        // 账本里顿剑直刺到四级，这一式要开了脉才能学；凡人档的剑客一条脉都没开：
-        // 落的时候不出错、仍然算落成，这一式没有学上去，查得到他是哪位人物；再落一次也一样。
+    public void aMortalBodyLearnsTheSwordFormWithoutOpenMeridians(GameTestHelper test) {
+        // 账本里顿剑直刺到四级；学式不查经脉，凡人档的剑客一条脉都没开也照样学上；
+        // 落成后查得到他是哪位人物；再落一次也一样。
         Notables.register(new NotableProfile(UNOPENED, NotableProfile.KEEN, Temperament.YIELDING,
                 Map.of(WuxiaRiver.THRUST, SEASONED), List.of()));
         BlockPos floor = new BlockPos(1, 1, 1);
@@ -127,8 +127,8 @@ public final class StoryNotablesGameTest {
         Mob mortal = HumanoidVisitors.arrive(test.getLevel(), test.absolutePos(floor.above()), UUID.randomUUID(),
                 Component.literal("没开脉的剑客"), form).orElseThrow();
         test.assertTrue(!knows(mortal, WuxiaRiver.THRUST), "凡人档的剑客生来就会顿剑直刺，用例什么都没验");
-        test.assertTrue(Notables.embody(mortal, UNOPENED), "有一式学不了，整个人就没落成");
-        test.assertTrue(!knows(mortal, WuxiaRiver.THRUST), "没开脉的身体却学会了要开脉的式");
+        test.assertTrue(Notables.embody(mortal, UNOPENED), "凡人档的剑客没落成");
+        test.assertTrue(knows(mortal, WuxiaRiver.THRUST), "学式不查经脉，没开脉的身体也该学会顿剑直刺");
         test.assertTrue(Notables.embodied(mortal).equals(Optional.of(UNOPENED)), "落成以后查不到是哪位人物");
         test.assertTrue(Notables.embody(mortal, UNOPENED), "再落一次没成");
         mortal.discard();

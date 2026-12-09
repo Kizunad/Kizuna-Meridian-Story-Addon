@@ -8,7 +8,6 @@ import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.fabric.TechniqueScrollItem;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueReference;
-import dev.kizuna.meridian.technique.server.TechniqueService;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.List;
@@ -19,7 +18,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -98,46 +96,28 @@ public final class YunxiInheritanceTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void learnBookVolumeExactAndSingleCheckRealmAndChannels(GameTestHelper test) {
+    public void learnBookVolumeExactAndSingleWithoutGate(GameTestHelper test) {
+        // 外功使时不要经脉，学也没有门槛：凡人拿到下卷就学得会，境界只在起式时核。
         try (var actor = join(test, ORDINARY)) {
             var player = actor.player();
             var service = TechniqueFabric.service();
             var id = player.getUUID();
             var ref = TechniqueReference.newBuilder().setId(CLEAVE).setVersion(1).build();
-            var initial = known(player);
             var gift = scroll(LOWER);
-            test.assertTrue(read(player, gift) == InteractionResult.FAIL && gift.getCount() == 1, "凡人读卷被消耗");
-            denied(test, () -> service.learn(id, CLEAVE), "指定单式误学");
-            denied(test, () -> service.learn(id, ref), "精确版本误学");
-            denied(test, () -> service.learn(id, LOWER), "游炁时学了下卷");
-            denied(test, () -> service.learn(id, BOOK), "整书误学");
-            test.assertTrue(known(player).equals(initial), "混合请求部分提交");
-            YunxiPracticeBody.ascend(player);
-            for (var hand : YunxiPracticeBody.HANDS) {
-                denied(test, () -> service.learn(id, ref), "手经不足");
-                YunxiPracticeBody.open(player, hand);
-            }
-            denied(test, () -> service.learn(id, BOOK), "缺足经仍整书成功");
-            YunxiPracticeBody.open(player, YunxiPracticeBody.FOOT);
-            YunxiPracticeBody.empty(player);
             read(player, gift);
             var afterLower = known(player);
-            test.assertTrue(gift.isEmpty() && afterLower.contains(CLEAVE), "经脉齐全仍不能先读下卷");
+            test.assertTrue(gift.isEmpty() && afterLower.contains(CLEAVE), "凡人读不成下卷");
             test.assertTrue(!afterLower.contains(YunxiForms.PARRY), "单读下卷误学上卷");
+            var again = service.learn(id, ref);
+            test.assertTrue(again.stream().filter(e -> CLEAVE.equals(e.technique().getId())).count() == 1,
+                    "精确版本重复学式");
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+            test.assertTrue(!YunxiForms.cast(player, CLEAVE).hasBinding(), "凡人放出了真炁境的斜劈");
             var completed = service.learn(id, BOOK);
             test.assertTrue(known(player).contains(YunxiForms.PARRY) && completed.stream()
                     .filter(e -> CLEAVE.equals(e.technique().getId())).count() == 1, "整书未补齐或重复学式");
             test.succeed();
         }
-    }
-
-    private static void denied(GameTestHelper test, Runnable submit, String reason) {
-        try {
-            submit.run();
-        } catch (TechniqueService.LearningDeniedException expected) {
-            return;
-        }
-        test.fail(reason);
     }
 
     @GameTest(maxTicks = TIMEOUT)
