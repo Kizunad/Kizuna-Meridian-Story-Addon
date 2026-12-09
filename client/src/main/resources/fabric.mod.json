@@ -3,10 +3,25 @@
   "id": "meridian_story_client",
   "version": "${version}",
   "name": "Kizuna's Meridian Story - Client",
+  "description": "Client-side companion of Meridian Story; requires the inventory and meridian interface mods on the client.\n剧情模组的客户端配套，要求客户端装背包界面与经脉界面模组。",
+  "authors": [
+    "Kizunad"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Kizunad/Kizuna-Meridian-Story-Addon",
+    "sources": "https://github.com/Kizunad/Kizuna-Meridian-Story-Addon",
+    "issues": "https://github.com/Kizunad/Kizuna-Meridian-Story-Addon/issues"
+  },
   "license": "PolyForm-Noncommercial-1.0.0",
+  "icon": "assets/meridian_story_client/icon.png",
   "environment": "client",
   "custom": {
-    "modmenu": {"badges": ["library"], "parent": "meridian_story"}
+    "modmenu": {
+      "badges": [
+        "library"
+      ],
+      "parent": "meridian_story"
+    }
   },
   "depends": {
     "meridian_story": "*",
