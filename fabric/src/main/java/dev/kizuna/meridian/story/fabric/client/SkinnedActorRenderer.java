@@ -4,11 +4,14 @@ import dev.kizuna.meridian.story.fabric.StorySkins;
 import java.util.Optional;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.builders.CubeDeformation;
 import net.minecraft.client.model.geom.builders.LayerDefinition;
 import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.Entity;
@@ -17,6 +20,7 @@ import net.minecraft.world.entity.Mob;
 /**
  * 记了专属皮肤的剧情人物：宽臂玩家模型（含外层袖、襟、裤），贴各人的 64×64 皮肤，和陈恪同一套做法。
  * 原版按实体类型挑渲染器，这里由 EntityRenderDispatcher 的两处查找改挑本渲染器（见 mixin），其余生物照旧。
+ * 身上的盔甲（剧情人物的固定一套，见 Humanoid {@code BirthOutfits.dressAs}）用原版玩家盔甲层画，PA 照玩家骨架蒙皮。
  */
 public final class SkinnedActorRenderer
         extends HumanoidMobRenderer<Mob, SkinnedActorRenderer.State, HumanoidModel<SkinnedActorRenderer.State>> {
@@ -33,6 +37,8 @@ public final class SkinnedActorRenderer
 
     private SkinnedActorRenderer(EntityRendererProvider.Context context) {
         super(context, new HumanoidModel<>(context.bakeLayer(LAYER)), SHADOW_RADIUS);
+        addLayer(new HumanoidArmorLayer<>(this, ArmorModelSet.bake(ModelLayers.PLAYER_ARMOR, context.getModelSet(),
+                HumanoidModel::new), context.getEquipmentRenderer()));
     }
 
     static LayerDefinition layer() {

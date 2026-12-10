@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import com.mojang.serialization.Codec;
+import dev.kizuna.meridian.humanoid.fabric.BirthOutfits;
 import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
@@ -99,7 +100,14 @@ public final class StorySkins {
         return CHARACTERS.contains(id) || REGISTERED.containsKey(id);
     }
 
-    /** 给剧情人物穿上专属皮肤；同一张已经穿着就不再写，免得每次都触发同步。 */
+    /** 剧情人物固定一套盔甲的身份 ID：Humanoid 身份表里的 {@code story_<人物键>}，见 {@link #dress}。 */
+    public static final String OUTFIT_PREFIX = "story_";
+
+    /**
+     * 给剧情人物穿上专属皮肤；同一张已经穿着就不再写，免得每次都触发同步。人物在身份表里配了固定一套盔甲
+     * （{@code data/meridian_story/meridian_humanoid/outfit/story_<人物键>.json}）的，同时照它穿上：只往空槽穿，
+     * 同一实体只穿一次，打死后重新到场的新实体再穿（{@link BirthOutfits#dressAs}）。没配的不穿。
+     */
     public static void dress(Mob mob, String character) {
         if (!known(character)) {
             throw new IllegalArgumentException("没有这个人物的皮肤: " + character);
@@ -108,6 +116,12 @@ public final class StorySkins {
             mob.setAttached(SKIN, character);
         }
         mob.addTag(PLAYER_SKELETON_TAG);
+        BirthOutfits.dressAs(mob, outfit(character));
+    }
+
+    /** 人物键对应的盔甲身份 ID；别的附属登记的带命名空间的键，冒号换成下划线。 */
+    static String outfit(String character) {
+        return OUTFIT_PREFIX + character.replace(':', '_');
     }
 
     /** 脱下专属皮肤，同时摘掉玩家骨架标签，村民回到袍子版剪辑。 */

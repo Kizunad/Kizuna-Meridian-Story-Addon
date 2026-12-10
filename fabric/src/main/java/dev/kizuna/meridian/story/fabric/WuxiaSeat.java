@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.kizuna.meridian.humanoid.fabric.BirthOutfits;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
@@ -396,6 +397,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         if (present.isPresent()) {
             // 旧档里已经坐着的人也补上账本里的成长；账本没变时这一行只做一次比较。
             StoryNotables.embody(present.get(), ground.master.key);
+            // 旧档里早就坐着、没走过 summon 的，也照人物配的那一件穿上；穿过一次就记下，打坏了不补。
+            BirthOutfits.dressAs(present.get(), StorySkins.outfit(ground.master.key));
             if (!engaged(present.get().getUUID())) {
                 if (!post.get().closerToCenterThan(present.get().position(), STRAY)) {
                     hold(present.get(), post.get());

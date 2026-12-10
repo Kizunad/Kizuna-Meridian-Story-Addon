@@ -147,6 +147,75 @@ public final class VenueGameTest {
         test.succeed();
     }
 
+    /**
+     * 剧情人物的固定盔甲（{@code meridian_humanoid/outfit/story_<人物键>.json}）：每份都对得上一个有皮肤的人物；
+     * 配了的人 {@link StorySkins#dress} 时照穿、反复调不重发，没配的人不穿。
+     */
+    @GameTest
+    public void storyOutfitsBelongToKnownCharactersAndAreWornOnDress(GameTestHelper test) {
+        var files = test.getLevel().getServer().getResourceManager().listResources("meridian_humanoid/outfit",
+                id -> id.getNamespace().equals(StorySkins.NAMESPACE) && id.getPath().endsWith(".json"));
+        test.assertTrue(!files.isEmpty(), "Story 一份固定盔甲都没有");
+        for (var file : files.keySet()) {
+            String name = file.getPath().substring(file.getPath().lastIndexOf('/') + 1, file.getPath().length() - 5);
+            test.assertTrue(name.startsWith(StorySkins.OUTFIT_PREFIX)
+                    && StorySkins.known(name.substring(StorySkins.OUTFIT_PREFIX.length())),
+                    file + " 对不上有皮肤的人物");
+        }
+        var chest = net.minecraft.world.entity.EquipmentSlot.CHEST;
+        var chief = test.spawn(EntityTypes.WANDERING_TRADER, new BlockPos(1, 2, 1));
+        chief.setNoAi(true);
+        StorySkins.dress(chief, "escort_chief");
+        test.assertTrue(chief.getItemBySlot(chest).is(Items.CHAINMAIL_CHESTPLATE), "镖头没穿锁链胸甲");
+        chief.setItemSlot(chest, net.minecraft.world.item.ItemStack.EMPTY);
+        StorySkins.dress(chief, "escort_chief");
+        test.assertTrue(chief.getItemBySlot(chest).isEmpty(), "脱了以后再穿皮肤又补了胸甲");
+        var keeper = test.spawn(EntityTypes.VILLAGER, new BlockPos(3, 2, 1));
+        keeper.setNoAi(true);
+        StorySkins.dress(keeper, "inn_keeper");
+        for (var slot : new net.minecraft.world.entity.EquipmentSlot[]{net.minecraft.world.entity.EquipmentSlot.HEAD,
+                chest, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) {
+            test.assertTrue(keeper.getItemBySlot(slot).isEmpty(), "没配盔甲的掌柜穿了 " + slot);
+        }
+        test.succeed();
+    }
+
+    /** 掉率实测的样本数：0.085 时标准差约 0.011，下面的上下限各留三个半标准差以上。 */
+    private static final int DROP_SAMPLES = 600;
+
+    /**
+     * 剧情人物的甲按身份表里的低几率掉（推荐 0.085，原版生物掉装备那一档）：被玩家打死 {@value #DROP_SAMPLES} 次，
+     * 掉出胸甲的比例落在 0.045～0.13 之间。每次都是新实体重新穿一套，所以反复打能反复掉。实测比例写进日志。
+     */
+    @GameTest(maxTicks = 200)
+    public void storyOutfitArmorDropsAtLowChanceWhenKilledByPlayer(GameTestHelper test) {
+        var level = test.getLevel();
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var at = new BlockPos(2, 2, 2);
+        var area = new net.minecraft.world.phys.AABB(test.absolutePos(at)).inflate(4);
+        int dropped = 0;
+        for (int i = 0; i < DROP_SAMPLES; i++) {
+            var chief = test.spawn(EntityTypes.WANDERING_TRADER, at);
+            chief.setNoAi(true);
+            StorySkins.dress(chief, "escort_chief");
+            test.assertTrue(chief.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)
+                    .is(Items.CHAINMAIL_CHESTPLATE), "第 " + i + " 个镖头没穿锁链胸甲");
+            chief.hurtServer(level, level.damageSources().playerAttack(player), 1000);
+            test.assertTrue(chief.isDeadOrDying(), "第 " + i + " 个镖头没打死");
+            for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area)) {
+                if (item.getItem().is(Items.CHAINMAIL_CHESTPLATE)) {
+                    dropped++;
+                }
+                item.discard();
+            }
+            chief.discard();
+        }
+        double rate = (double) dropped / DROP_SAMPLES;
+        System.out.printf("[剧情人物掉甲实测] 镖头锁链胸甲 %d/%d = %.4f%n", dropped, DROP_SAMPLES, rate);
+        test.assertTrue(rate >= 0.045 && rate <= 0.13, "掉率 " + rate + " 不在 0.045～0.13（配置 0.085）");
+        test.succeed();
+    }
+
     /** 和 run 一样开场、查完；再下线、隔一会儿重登，用重登后的本人再查一遍。 */
     private static void relogged(GameTestHelper test, int lane, int roll, String kind, Consumer<Run> check,
                                  Consumer<Run> recheck) {
@@ -191,6 +260,8 @@ public final class VenueGameTest {
             var carried = MobInventories.open(chief).snapshot().stream().filter(stack -> stack.is(chiefPool))
                     .findFirst();
             r.expect(carried.isPresent(), "山贼头目入场没带卷");
+            r.expect(chief.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE),
+                    "山贼头目到场没穿配给他的铁胸甲");
             // 会不会这一卷看境界：测试池里的卷要真炁，头目是游炁，学不了只记日志，卷照样随身、死了照样掉。
             s.strike(r.c, "bandit");
             var fighting = s.current();
