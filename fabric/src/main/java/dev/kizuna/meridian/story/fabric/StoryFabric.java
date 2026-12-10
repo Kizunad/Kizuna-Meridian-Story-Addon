@@ -99,6 +99,7 @@ public final class StoryFabric implements ModInitializer {
         StoryChat.market = market;
         StoryChat.register(dialogue, forge, roadside, fate, rival);
         registerResources();
+        PeddlerGreetings.register();
         // 复活虚弱提示里守墓人、孤星各自的三句，和人体的通用句混着抽（用户 12-04 定）。
         for (String origin : List.of("grave_keeper", "lone_star")) {
             var id = Identifier.fromNamespaceAndPath("meridian_story", origin);
