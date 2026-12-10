@@ -36,7 +36,9 @@ final class JianghuBuild {
     static final int FILL = 32;
     private static final int COLUMNS = 256;
     private static final int NONE = Integer.MIN_VALUE;
-    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    // 不调方块自己的 onPlace（UPDATE_SKIP_ON_PLACE）：模板里的状态已经是成品，用不着它再算；
+    // 12-08 江湖复测里一格书架的 onPlace 顺着书架链读邻格、当场生成隔壁区块，单刻 4 s CPU、31 s 墙钟。
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
     private final StructureTemplate template;
     private final List<StructureTemplate.StructureBlockInfo> blocks;
     private final BlockPos origin;
@@ -93,6 +95,28 @@ final class JianghuBuild {
             }
             byChunk.computeIfAbsent(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4), key -> new IntArrayList()).add(i);
         }
+        // 每块区块里会长的植物挪到最后，按竖列挨着；一列同一刻落完（见 Paving.holds）。
+        for (var list : byChunk.values()) {
+            var plain = new IntArrayList();
+            var growing = new IntArrayList();
+            for (int k = 0; k < list.size(); k++) {
+                int index = list.getInt(k);
+                (Paving.grows(blocks.get(index).state()) ? growing : plain).add(index);
+            }
+            // 插入排序：植物格少；不用 lambda，免得头一回在主线程上现生成类。
+            for (int k = 1; k < growing.size(); k++) {
+                int index = growing.getInt(k);
+                int j = k - 1;
+                while (j >= 0 && Paving.LAYING.compare(blocks.get(growing.getInt(j)), blocks.get(index)) > 0) {
+                    growing.set(j + 1, growing.getInt(j));
+                    j--;
+                }
+                growing.set(j + 1, index);
+            }
+            list.clear();
+            list.addAll(plain);
+            list.addAll(growing);
+        }
     }
 
     static JianghuBuild of(ServerLevel level, Identifier id, BlockPos origin, Rotation rotation, int ground, int apron) {
@@ -109,6 +133,17 @@ final class JianghuBuild {
     static JianghuBuild of(StructureTemplateManager manager, Identifier id, BlockPos origin, Rotation rotation,
                            int ground, int apron) {
         return new JianghuBuild(manager.get(id).orElseThrow(), origin, rotation, ground, apron);
+    }
+
+    /** 模板里每一格落在世界里的位置和（转好的）方块；结构空位不算。摸底审计用。 */
+    List<java.util.Map.Entry<BlockPos, BlockState>> placedCells() {
+        var list = new ArrayList<java.util.Map.Entry<BlockPos, BlockState>>();
+        for (var info : blocks) {
+            if (!info.state().is(Blocks.STRUCTURE_VOID)) {
+                list.add(java.util.Map.entry(at(info.pos()), info.state().mirror(Mirror.NONE).rotate(rotation)));
+            }
+        }
+        return list;
     }
 
     Vec3i size() {
@@ -147,6 +182,27 @@ final class JianghuBuild {
         }
     }
 
+    /**
+     * 同 {@link #step(ServerLevel, long, int, int)}，但按时间限：每做完一件查一次租期，到时就停，返回下一件从哪接着做。
+     * 做到 to 返回 to。
+     */
+    int step(ServerLevel level, long chunk, int from, int to, Paving.Lease lease) {
+        var pos = new ChunkPos(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+        var cells = byChunk.get(chunk);
+        for (int i = from; i < to; i++) {
+            if (lease.expired() && (i <= columns
+                    || !Paving.holds(blocks.get(cells.getInt(i - columns - 1)), blocks.get(cells.getInt(i - columns))))) {
+                return i;
+            }
+            if (i < columns) {
+                grade(level, pos.getMinBlockX() + (i & 15), pos.getMinBlockZ() + (i >> 4));
+            } else {
+                place(level, blocks.get(cells.getInt(i - columns)));
+            }
+        }
+        return to;
+    }
+
     private static long column(int x, int z) {
         return (long) x << 32 | z & 0xFFFFFFFFL;
     }
@@ -168,13 +224,13 @@ final class JianghuBuild {
             cut(level, x, z, target);
             var top = new BlockPos(x, target, z);
             if (level.getBlockState(top).is(Blocks.DIRT)) {
-                level.setBlock(top, Blocks.GRASS_BLOCK.defaultBlockState(), FLAGS);
+                Paving.place(level, top, Blocks.GRASS_BLOCK.defaultBlockState(), FLAGS);
             }
         } else if (natural < target) {
             fill(level, x, z, target - 1, natural);
             var top = new BlockPos(x, target, z);
             if (cover(level.getBlockState(top))) {
-                level.setBlock(top, Blocks.GRASS_BLOCK.defaultBlockState(), FLAGS);
+                Paving.place(level, top, Blocks.GRASS_BLOCK.defaultBlockState(), FLAGS);
             }
         }
     }
@@ -186,7 +242,7 @@ final class JianghuBuild {
         for (int y = top; y > above; y--) {
             pos.set(x, y, z);
             if (!level.getBlockState(pos).isAir()) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), FLAGS);
+                Paving.place(level, pos, Blocks.AIR.defaultBlockState(), FLAGS);
             }
         }
     }
@@ -199,7 +255,7 @@ final class JianghuBuild {
             if (!cover(level.getBlockState(pos))) {
                 return;
             }
-            level.setBlock(pos, Blocks.DIRT.defaultBlockState(), FLAGS);
+            Paving.place(level, pos, Blocks.DIRT.defaultBlockState(), FLAGS);
         }
     }
 
@@ -231,13 +287,15 @@ final class JianghuBuild {
                 state = state.setValue(waterlogged, true);
             }
         }
-        level.setBlock(pos, state, FLAGS);
-        if (info.nbt() != null) {
+        Paving.place(level, pos, state, FLAGS);
+        // 只有带方块实体的方块才去取：原地若残留着世界生成留下的 DUMMY 待建实体，取一下会在主线程当场打两行警告（实测一刻 3 ms）。
+        if (info.nbt() != null && state.hasBlockEntity()) {
             var entity = level.getBlockEntity(pos);
             if (entity != null) {
                 entity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(),
                         info.nbt()));
-                entity.setChanged();
+                // 不调 setChanged：它读相邻格去通知比较器，邻区块没载入就当场生成、卡住整座服务器（实测单刻 25 秒）；
+                // setBlock 已把区块标成待存，数据同刻载入，存盘时一并带走。
                 level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
             }
         }

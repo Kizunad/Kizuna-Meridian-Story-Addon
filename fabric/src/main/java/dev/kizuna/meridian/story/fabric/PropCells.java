@@ -46,13 +46,14 @@ final class PropCells {
 
     /** 按原作形状落一格，不让后落的格回头重算先落的邻格；带数据的格连内容一起落。 */
     static void put(ServerLevel level, BlockPos pos, BlockState state, CompoundTag nbt) {
-        level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        if (nbt != null) {
+        Paving.place(level, pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+        if (nbt != null && state.hasBlockEntity()) {
             var entity = level.getBlockEntity(pos);
             if (entity != null) {
                 entity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(),
                         nbt));
-                entity.setChanged();
+                // 不调 setChanged：它读相邻格去通知比较器，邻区块没载入就当场生成、卡住整座服务器（实测单刻 25 秒）；
+                // setBlock 已把区块标成待存，数据同刻载入，存盘时一并带走。
             }
         }
     }

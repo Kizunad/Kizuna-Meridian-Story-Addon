@@ -1,0 +1,19 @@
+{
+  "paving": {
+    "tick_millis": 2.0,
+    "soft_share": 0.5
+  },
+  "foundation": {
+    "max_depth": 24
+  },
+  "trees": {
+    "margin": 3
+  },
+  "door": {
+    "apron_depth": 3,
+    "apron_half_width": 1
+  },
+  "edge": {
+    "blend": 2
+  }
+}

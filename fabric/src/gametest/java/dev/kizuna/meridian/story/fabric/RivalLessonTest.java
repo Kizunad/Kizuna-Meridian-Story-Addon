@@ -25,7 +25,8 @@ import static dev.kizuna.meridian.story.fabric.YunxiForms.*;
  * 冢址全世界只有一处，每条用例单独一批。
  */
 public final class RivalLessonTest {
-    private static final int TIMEOUT = 2600;
+    // 冢按每刻 2 ms 的铺设上限分刻建，开服头一批还要等模板预读、和别的铺设分这一刻的额度：12-10 整仓一次 2600 刻没建完。
+    private static final int TIMEOUT = 5000;
     private static final String PREFIX = "story.meridian_story.rival.";
     private static final int ALL_THREE = 0b111;
     private static final int NEAR = 2;

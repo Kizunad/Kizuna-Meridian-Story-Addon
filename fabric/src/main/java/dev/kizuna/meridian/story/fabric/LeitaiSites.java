@@ -71,8 +71,6 @@ final class LeitaiSites extends SavedData {
     private static final int DISCOVER_STEP = 2;
     /** 视距外再看几圈区块。 */
     private static final int HORIZON = 4;
-    /** 整地一刻做这么多列，连收坡圈四千多列分三十几刻做完。 */
-    private static final int COLUMNS_PER_TICK = 120;
     /** 整地碰到方块实体停下后，隔十秒再试。 */
     private static final int RETRY_DELAY = 200;
     /** 落完模板等两刻，让原版把钟和砂轮的兴趣点登记完，再去摘。 */
@@ -118,6 +116,8 @@ final class LeitaiSites extends SavedData {
         private String rejected = "";
         private int earthwork;
         private int cursor;
+        /** 摘村庄兴趣点这一段摘掉了几个（只记日志用，不存档）。 */
+        private int detached;
         private long resumeAt;
         private int workedTicks;
         private long workedNanos;
@@ -313,7 +313,7 @@ final class LeitaiSites extends SavedData {
                 for (int dz = -DISCOVER_STEP; dz <= DISCOVER_STEP; dz += DISCOVER_STEP) {
                     int x = here.x() + dx;
                     int z = here.z() + dz;
-                    if (!level.getChunkSource().hasChunk(x, z)) {
+                    if (!Paving.loaded(level, x, z)) {
                         continue;
                     }
                     for (var reference : level.getChunk(x, z).getAllReferences().entrySet()) {
@@ -462,6 +462,11 @@ final class LeitaiSites extends SavedData {
         }
     }
 
+    /** 摸底和测试读：这座村子的台记录。 */
+    Optional<Site> siteOf(long village) {
+        return Optional.ofNullable(sites.get(village));
+    }
+
     private static String claim(Site site) {
         return CLAIM + "/" + site.village;
     }
@@ -510,9 +515,15 @@ final class LeitaiSites extends SavedData {
         site.waited = 0;
         var flat = new LeitaiPlot(new BlockPos(candidate.west(), 0, candidate.north()), candidate.rotation());
         // 出了世界边界的交给量地记成不宜，不去读边界外的区块。
+        var near = !flat.withinBorder(level) ? Optional.<String>empty()
+                : FreshGround.structuresNow(level, flat.reach());
+        if (near == null) {
+            // 外扩边的结构引用还在后台备：这块先留着，下一刻再量。
+            site.count("区块没备好");
+            return;
+        }
         var stale = !flat.withinBorder(level) ? Optional.<String>empty()
-                : FreshGround.get(level).unfit(level, flat.reach(), claim(site))
-                        .or(() -> FreshGround.structures(level, flat.reach()));
+                : FreshGround.get(level).unfit(level, flat.reach(), claim(site)).or(() -> near);
         if (stale.isPresent()) {
             site.rejected = stale.get();
             site.count(stale.get().split("：")[0]);
@@ -556,48 +567,77 @@ final class LeitaiSites extends SavedData {
     }
 
     private void build(ServerLevel level, Site site) {
-        // 先整地，一刻整一批列；再一刻落模板的一段；最后摘掉村庄兴趣点、登记台面。
+        // 先整地，一刻按时间限整一批列；再按层落模板格，同样按时间限；最后摘掉村庄兴趣点、登记台面。
         // 施工期间每刻给这块地续上加载票，人走开了也把它做完；区块还没备好的那几刻先等着。
         var plot = site.plot.orElseThrow();
         long tick = level.getGameTime();
         plot.request(level);
-        if (tick < site.resumeAt || !LeitaiPlot.loaded(level, plot.reach())) {
+        if (tick < site.resumeAt || !LeitaiPlot.loaded(level, plot.reach()) || !StoryTemplates.ready(LeitaiPlot.TEMPLATE)) {
             return;
         }
         long started = System.nanoTime();
-        if (site.phase == Phase.GRADING) {
-            int end = Math.min(site.cursor + COLUMNS_PER_TICK, plot.columns());
-            while (site.cursor < end) {
-                if (!plot.grade(level, site.cursor)) {
-                    site.resumeAt = tick + RETRY_DELAY;
-                    break;
+        var lease = Paving.lease(level.getServer());
+        try {
+            if (site.phase == Phase.GRADING) {
+                while (site.cursor < plot.columns() && !lease.expired()) {
+                    boolean graded = plot.grade(level, site.cursor);
+                    Paving.mark("擂台整地");
+                    if (!graded) {
+                        site.resumeAt = tick + RETRY_DELAY;
+                        break;
+                    }
+                    site.cursor++;
                 }
+                if (site.cursor == plot.columns()) {
+                    site.phase = Phase.PLACING;
+                    site.cursor = 0;
+                    setDirty();
+                }
+                return;
+            }
+            var cells = plot.cells(level);
+            Paving.mark("擂台取格");
+            if (site.cursor < cells.size()) {
+                while (site.cursor < cells.size() && (!lease.expired()
+                        || site.cursor > 0 && Paving.holds(cells.get(site.cursor - 1), cells.get(site.cursor)))) {
+                    plot.placeCell(level, cells.get(site.cursor));
+                    site.cursor++;
+                }
+                Paving.mark("擂台落格");
+            } else if (site.cursor < cells.size() + SETTLE_TICKS) {
                 site.cursor++;
-            }
-            if (site.cursor == plot.columns()) {
-                site.phase = Phase.PLACING;
-                site.cursor = 0;
+            } else {
+                // 摘村庄兴趣点也按租期分刻：一口气扫全模板一刻要 5 ms CPU（12-06 丘陵 GameTest）。
+                int at = site.cursor - cells.size() - SETTLE_TICKS;
+                while (at < cells.size() && !lease.expired()) {
+                    if (plot.detachFromVillage(level, cells.get(at))) {
+                        site.detached++;
+                    }
+                    at++;
+                }
+                site.cursor = cells.size() + SETTLE_TICKS + at;
+                Paving.mark("擂台摘兴趣点");
+                if (at < cells.size()) {
+                    return;
+                }
+                int detached = site.detached;
+                site.phase = Phase.BUILT;
+                FreshGround.get(level).built(claim(site), plot.reach());
+                index(site);
                 setDirty();
+                site.worked(System.nanoTime() - started);
+                var clock = site.clock();
+                LOGGER.info("论剑观武台建成 {}，摘掉村庄兴趣点 {} 个；施工 {} 刻，累计 {} 毫秒，最重一刻 {} 毫秒",
+                        site.describe(), detached, clock.ticks(), Math.round(clock.totalMillis()),
+                        Math.round(clock.worstMillis()));
+                return;
             }
-        } else if (site.cursor < LeitaiPlot.SLABS.size()) {
-            plot.place(level, LeitaiPlot.SLABS.get(site.cursor));
-            site.cursor++;
-        } else if (site.cursor < LeitaiPlot.SLABS.size() + SETTLE_TICKS) {
-            site.cursor++;
-        } else {
-            int detached = plot.detachFromVillage(level);
-            site.phase = Phase.BUILT;
-            FreshGround.get(level).built(claim(site), plot.reach());
-            index(site);
-            setDirty();
-            site.worked(System.nanoTime() - started);
-            var clock = site.clock();
-            LOGGER.info("论剑观武台建成 {}，摘掉村庄兴趣点 {} 个；施工 {} 刻，累计 {} 毫秒，最重一刻 {} 毫秒",
-                    site.describe(), detached, clock.ticks(), Math.round(clock.totalMillis()),
-                    Math.round(clock.worstMillis()));
-            return;
+        } finally {
+            lease.close();
+            if (site.phase != Phase.BUILT) {
+                site.worked(System.nanoTime() - started);
+            }
         }
-        site.worked(System.nanoTime() - started);
     }
 
     /** 老档迁移：已定址的台报给新地登记（建成的、施工中的）。 */

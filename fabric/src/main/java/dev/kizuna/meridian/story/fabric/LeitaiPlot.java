@@ -70,8 +70,10 @@ record LeitaiPlot(BlockPos origin, Rotation rotation) {
     // 填方时垫在这些地表下面的是泥土，其余地表照原样往下垫。
     private static final Set<Block> TURF = Set.of(Blocks.GRASS_BLOCK, Blocks.PODZOL, Blocks.MYCELIUM,
             Blocks.MOSS_BLOCK, Blocks.PALE_MOSS_BLOCK, Blocks.MUD);
-    private static final int CLEAR_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS;
-    private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    private static final int CLEAR_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+    // 不调方块自己的 onPlace（UPDATE_SKIP_ON_PLACE）：模板里的状态已经是成品，用不着它再算；
+    // 12-08 江湖复测里一格书架的 onPlace 顺着书架链读邻格、当场生成隔壁区块，单刻 4 s CPU、31 s 墙钟。
+    private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
 
     /** 模板里连续的几层，含两头。 */
     record Layers(int from, int to) { }
@@ -149,7 +151,7 @@ record LeitaiPlot(BlockPos origin, Rotation rotation) {
              x++) {
             for (int z = SectionPos.blockToSectionCoord(area.minZ());
                  z <= SectionPos.blockToSectionCoord(area.maxZ()); z++) {
-                if (!level.getChunkSource().hasChunk(x, z)) {
+                if (!Paving.loaded(level, x, z)) {
                     return false;
                 }
             }
@@ -334,7 +336,7 @@ record LeitaiPlot(BlockPos origin, Rotation rotation) {
             if (level.getBlockEntity(pos) != null) {
                 return false;
             }
-            level.setBlock(pos, Blocks.AIR.defaultBlockState(), CLEAR_FLAGS);
+            Paving.place(level, pos, Blocks.AIR.defaultBlockState(), CLEAR_FLAGS);
         }
         var soil = skin;
         if (TURF.contains(skin.getBlock())) {
@@ -345,19 +347,58 @@ record LeitaiPlot(BlockPos origin, Rotation rotation) {
             if (level.getBlockEntity(pos) != null) {
                 return false;
             }
-            level.setBlock(pos, soil, CLEAR_FLAGS);
+            Paving.place(level, pos, soil, CLEAR_FLAGS);
         }
         if (target != ground) {
             pos.set(x, target, z);
             if (level.getBlockEntity(pos) != null) {
                 return false;
             }
-            level.setBlock(pos, skin, CLEAR_FLAGS);
+            Paving.place(level, pos, skin, CLEAR_FLAGS);
         }
         return true;
     }
 
-    /** 落下模板的几层。方块状态照模板原样放，不让邻格重算连接形状；方块实体的数据一并带上。 */
+    private static final java.util.Map<StructureTemplate, List<StructureTemplate.StructureBlockInfo>> SORTED =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** 开服预读时在后台把模板格子按层排好，铺设那一刻不再排。 */
+    static void warm(Identifier id, StructureTemplate template) {
+        if (id.equals(TEMPLATE)) {
+            sorted(template);
+        }
+    }
+
+    private static List<StructureTemplate.StructureBlockInfo> sorted(StructureTemplate template) {
+        synchronized (SORTED) {
+            return SORTED.computeIfAbsent(template, key -> ((GraveTemplateAccessor) key).meridianStory$palettes()
+                    .getFirst().blocks().stream().filter(cell -> !cell.state().is(Blocks.STRUCTURE_VOID))
+                    .sorted(Paving.LAYING).toList());
+        }
+    }
+
+    /** 模板的全部格子，按 y 由低到高、会长的植物排最后；分刻落模板按这个顺序一格一格落。 */
+    List<StructureTemplate.StructureBlockInfo> cells(ServerLevel level) {
+        return sorted(level.getStructureManager().get(TEMPLATE).orElseThrow());
+    }
+
+    /** 落一格：状态照模板转好原样放，不让邻格重算连接形状；方块实体的数据一并带上。 */
+    void placeCell(ServerLevel level, StructureTemplate.StructureBlockInfo cell) {
+        var pos = world(cell.pos());
+        var state = cell.state().rotate(rotation);
+        Paving.place(level, pos, state, PLACE_FLAGS);
+        if (cell.nbt() != null && state.hasBlockEntity()) {
+            var entity = level.getBlockEntity(pos);
+            if (entity != null) {
+                entity.loadWithComponents(net.minecraft.world.level.storage.TagValueInput.create(
+                        net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), cell.nbt()));
+                // 不调 setChanged：它读相邻格去通知比较器，邻区块没载入就当场生成、卡住整座服务器（实测单刻 25 秒）；
+                // setBlock 已把区块标成待存，数据同刻载入，存盘时一并带走。
+            }
+        }
+    }
+
+    /** 落下模板的几层（测试和调试用，一次落完）。方块状态照模板原样放，不让邻格重算连接形状；方块实体的数据一并带上。 */
     void place(ServerLevel level, Layers layers) {
         var template = level.getStructureManager().get(TEMPLATE).orElseThrow();
         var box = box();
@@ -374,22 +415,17 @@ record LeitaiPlot(BlockPos origin, Rotation rotation) {
 
     /**
      * 摘掉建筑里村庄类的兴趣点（钟是集会点，砂轮是武器匠的工作台）：论剑观武台不算村子的一部分，
-     * 村民不来认钟认岗，钟所在的地方也不会被当成村庄。返回摘掉的个数。
+     * 村民不来认钟认岗，钟所在的地方也不会被当成村庄。一次看一格，这一格摘掉了返回真。
      */
-    int detachFromVillage(ServerLevel level) {
-        var template = level.getStructureManager().get(TEMPLATE).orElseThrow();
-        var cells = ((GraveTemplateAccessor) template).meridianStory$palettes().getFirst().blocks();
+    boolean detachFromVillage(ServerLevel level, StructureTemplate.StructureBlockInfo cell) {
+        boolean village = PoiTypes.forState(cell.state()).filter(type -> type.is(PoiTypeTags.VILLAGE)).isPresent();
+        var pos = world(cell.pos());
         var points = level.getPoiManager();
-        int removed = 0;
-        for (var cell : cells) {
-            boolean village = PoiTypes.forState(cell.state()).filter(type -> type.is(PoiTypeTags.VILLAGE)).isPresent();
-            var pos = world(cell.pos());
-            if (village && points.getType(pos).isPresent()) {
-                points.remove(pos);
-                removed++;
-            }
+        if (village && points.getType(pos).isPresent()) {
+            points.remove(pos);
+            return true;
         }
-        return removed;
+        return false;
     }
 
     private static int top(ServerLevel level, int x, int z) {

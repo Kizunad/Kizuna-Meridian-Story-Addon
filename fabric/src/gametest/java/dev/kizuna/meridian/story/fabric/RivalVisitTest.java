@@ -40,7 +40,8 @@ import static dev.kizuna.meridian.story.fabric.YunxiForms.*;
  * 调试指令请来的陈恪对没学两式的人只给提示；邀请只管那一次回冢。
  */
 public final class RivalVisitTest {
-    private static final int TIMEOUT = 2600;
+    // 冢按每刻 2 ms 的铺设上限分刻建，开服头一批还要等模板预读、和别的铺设分这一刻的额度：12-10 整仓一次 2600 刻没建完。
+    private static final int TIMEOUT = 5000;
     private static final String PREFIX = "story.meridian_story.rival.";
     private static final int NEAR = 2;
     private static final int OUT_OF_ARENA = 12;

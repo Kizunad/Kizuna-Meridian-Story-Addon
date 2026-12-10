@@ -233,7 +233,7 @@ final class MarketStall extends SavedData {
                 box.clearContent();
             }
             var restored = originals.getOrDefault(pos.asLong(), Blocks.AIR.defaultBlockState());
-            level.setBlock(pos, restored, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            level.setBlock(pos, restored, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE);
         }
     }
 

@@ -171,6 +171,15 @@ public final class StoryFabric implements ModInitializer {
         // 新世界开局、玩家进来之前给剑冢在出生点外的新地上定址（见 FreshGround）。
         ServerLifecycleEvents.SERVER_STARTED.register(GraveSite::opening);
         FreshGround.register();
+        Paving.register();
+        PropSites.resumeWith(HerbLedge.CLAIM, HerbLedge.TEMPLATE, (level, origin) -> HerbLedge.get(level).register(origin));
+        PropSites.resumeWith(MountainRetreats.CLAIM, MountainRetreats.TEMPLATE,
+                (level, origin) -> MountainRetreats.get(level).register(level, origin));
+        PropSites.resumeWith(FateSites.CLAIM, FateSites.TEMPLE, (level, origin) -> TempleMarkets.get(level)
+                .register(origin.offset(FateSites.ALTAR), TempleMarkets.VERSION));
+        ServerLifecycleEvents.SERVER_STARTED.register(PropSites::resume);
+        ServerLifecycleEvents.SERVER_STARTED.register(RoadInns::resume);
+        StoryTemplates.register();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             lines = Map.of();
             dialogue.clear();
@@ -183,6 +192,7 @@ public final class StoryFabric implements ModInitializer {
     private void load(MinecraftServer server) {
         lines = StoryDefinitions.load(server);
         LeitaiSites.configure(LeitaiSettings.load(server));
+        GroundSettings.configure(GroundSettings.load(server));
         dialogue.clear();
         fate.definitions(lines.get(FateRoad.LINE));
         server.getPlayerList().getPlayers().forEach(this::tick);

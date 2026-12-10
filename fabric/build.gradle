@@ -192,8 +192,11 @@ loom {
             // 示范巡检（-PstoryScene=codex-gallery）只放一部分时用：命名空间、完整的式 ID 或 books，逗号隔开。
             vmArg "-Dmeridian.story.gallery=${providers.gradleProperty('storyGallery').getOrElse('')}"
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
+            // 建筑落地摸底（BuildgenRecording）：-PstoryScene=buildgen -PstoryBuildgen=种子,种子,… -PstoryBuildgenLabel=标签
+            vmArg "-Dmeridian.story.buildgen=${providers.gradleProperty('storyBuildgen').getOrElse('')}"
+            vmArg "-Dmeridian.story.buildgen.label=${providers.gradleProperty('storyBuildgenLabel').getOrElse('run')}"
             def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'npc-skins2', 'weapon-reach', 'grave-terrain', 'leitai-terrain',
-                            'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground', 'grave-scabbard']
+                            'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground', 'grave-scabbard', 'buildgen']
             if (providers.gradleProperty('storyScene').getOrElse('') in recorded) {
                 // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'
@@ -254,7 +257,7 @@ afterEvaluate {
             if (providers.gradleProperty('storyScene').getOrElse('') in
                     ['seller', 'stalls', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest',
                      'grave-terrain', 'wuxia', 'road_inn', 'jianghu_window', 'wuxia_ferry', 'wuxia_hall', 'wuxia_terrace',
-                     'wuxia_river', 'fresh-ground']) {
+                     'wuxia_river', 'fresh-ground', 'buildgen']) {
                 options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
             }
             if (providers.gradleProperty('storyScene').getOrElse('') in ['leitai-terrain', 'jianghu-sites']) {

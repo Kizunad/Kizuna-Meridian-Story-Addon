@@ -1,7 +1,9 @@
 package dev.kizuna.meridian.story.fabric;
 
 import java.util.Comparator;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,7 +47,7 @@ final class PropSites {
     /** 从 player 朝向那一半起，往外找新地；找到就当刻整地落成、登记，再调 built。已在选时返回假。 */
     static boolean commission(ServerPlayer player, Identifier id, String prefix, int limit, Consumer<BlockPos> built) {
         var level = player.level();
-        if (FreshGround.working(level, prefix)) {
+        if (FreshGround.working(level, prefix) || Paving.busyPrefix(level, prefix)) {
             return false;
         }
         var shape = EmbeddedTemplate.of(level, id);
@@ -58,20 +60,123 @@ final class PropSites {
                     return shape.survey(level, corner.getX(), corner.getZ(), limit) instanceof EmbeddedTemplate.Plot plot
                             ? Optional.of(plot) : Optional.empty();
                 }, EmbeddedTemplate.Plot::earthwork, PICK);
-        return FreshGround.start(level, prefix, scout, plot -> {
-            var origin = plot.origin();
-            var box = footprint(shape, origin);
-            String claim = prefix + "/" + origin.asLong();
-            var fresh = FreshGround.get(level);
-            fresh.begin(claim, box);
-            if (build(level, shape, origin)) {
-                fresh.built(claim, box);
-                built.accept(origin);
-            } else {
+        return FreshGround.start(level, prefix, scout, plot -> stage(level, id, prefix, plot.origin(), built));
+    }
+
+    /**
+     * 定了址：登记成施工中，排进铺设队按时间限一刻一刻铺，铺完登记成已建成、调 built。
+     * 重开世界时没铺完的由 {@link #resume} 接着铺（整地、落格都能重做）。
+     */
+    static void stage(ServerLevel level, Identifier id, String prefix, BlockPos origin, Consumer<BlockPos> built) {
+        var shape = EmbeddedTemplate.of(level, id);
+        var box = footprint(shape, origin);
+        String claim = prefix + "/" + origin.asLong();
+        var fresh = FreshGround.get(level);
+        fresh.begin(claim, box);
+        var job = new Build(shape, origin, box);
+        Paving.submit(level, claim, job, () -> {
+            if (job.failed()) {
                 fresh.release(claim);
                 LOGGER.info("{} 在 {} 整地时碰到方块实体，没落成", id, origin.toShortString());
+            } else {
+                fresh.built(claim, box);
+                built.accept(origin);
             }
         });
+    }
+
+    /** 分刻落成的活：先整地（一列查一次表）再落模板格；碰到方块实体就停下，算没落成。 */
+    static final class Build implements Paving.Job {
+        private final EmbeddedTemplate shape;
+        private final BlockPos origin;
+        private int cursor;
+        private boolean failed;
+
+        private final Groundwork.TreeSweep sweep;
+        private Paving.Job apron;
+        /** 落格时顺手记下的占格（世界坐标）和门。 */
+        private final it.unimi.dsi.fastutil.longs.LongOpenHashSet own = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        private final java.util.ArrayList<Groundwork.Door> doors = new java.util.ArrayList<>();
+
+        Build(EmbeddedTemplate shape, BlockPos origin, net.minecraft.world.level.levelgen.structure.BoundingBox box) {
+            this.shape = shape;
+            this.origin = origin;
+            this.sweep = new Groundwork.TreeSweep(box, GroundSettings.current().treeMargin());
+            this.area = box.inflatedBy(GroundSettings.current().treeMargin() + GroundSettings.current().apronDepth()
+                    + GroundSettings.current().edgeBlend() + 1, 0, GroundSettings.current().treeMargin()
+                    + GroundSettings.current().apronDepth() + GroundSettings.current().edgeBlend() + 1);
+        }
+
+        private final net.minecraft.world.level.levelgen.structure.BoundingBox area;
+
+        boolean failed() {
+            return failed;
+        }
+
+        @Override
+        public boolean step(ServerLevel level, Paving.Lease lease) {
+            if (!Paving.ready(level, area)) {
+                return false;
+            }
+            if (!sweep.step(level, lease)) {
+                return false;
+            }
+            var columns = shape.columns();
+            var cells = shape.cells();
+            int total = columns.size() + cells.size();
+            while (cursor < total) {
+                if (lease.expired() && (cursor <= columns.size()
+                        || !Paving.holds(cells.get(cursor - columns.size() - 1), cells.get(cursor - columns.size())))) {
+                    return false;
+                }
+                boolean done = cursor < columns.size() ? shape.grade(level, origin, columns.get(cursor))
+                        : EmbeddedTemplate.place(level, origin, cells.get(cursor - columns.size()));
+                if (!done) {
+                    failed = true;
+                    return true;
+                }
+                if (cursor >= columns.size()) {
+                    // 边落边记占格、认门，落完不再整份扫一遍（同客栈，12-09 终测那一遍 6.6 ms）。
+                    var cell = cells.get(cursor - columns.size());
+                    var at = origin.offset(cell.pos());
+                    own.add(at.asLong());
+                    var door = Groundwork.door(at, cell.state(), origin.offset(shape.width / 2, 0, shape.depth / 2));
+                    if (door != null) {
+                        doors.add(door);
+                    }
+                }
+                cursor++;
+            }
+            if (apron == null) {
+                apron = new Groundwork.Aprons(doors, own);
+            }
+            return apron.step(level, lease);
+        }
+    }
+
+    /** 重开世界后施工中的登记：键的前缀对得上的，接着铺。 */
+    private static final java.util.Map<String, Resumer> RESUMERS = new java.util.HashMap<>();
+
+    private record Resumer(Identifier id, BiConsumer<ServerLevel, BlockPos> built) { }
+
+    /** 登记一类一次落成的建筑怎么接着铺：前缀、模板、铺完以后登记进各自存档。 */
+    static void resumeWith(String prefix, Identifier id, BiConsumer<ServerLevel, BlockPos> built) {
+        RESUMERS.put(prefix, new Resumer(id, built));
+    }
+
+    static void resume(MinecraftServer server) {
+        var level = server.overworld();
+        var fresh = FreshGround.get(level);
+        for (var entry : fresh.building()) {
+            int slash = entry.getKey().indexOf('/');
+            var resumer = slash < 0 ? null : RESUMERS.get(entry.getKey().substring(0, slash));
+            if (resumer == null || Paving.busy(level, entry.getKey())) {
+                continue;
+            }
+            var origin = BlockPos.of(Long.parseLong(entry.getKey().substring(slash + 1)));
+            LOGGER.info("{} 上次没铺完，接着铺", entry.getKey());
+            stage(level, resumer.id(), entry.getKey().substring(0, slash), origin, at -> resumer.built().accept(level, at));
+        }
     }
 
     /** 玩家朝向（弧度，按 cos/sin 对 x/z）：原版偏航南 0、西 90。 */

@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -238,6 +239,61 @@ final class FreshGround extends SavedData {
         return Optional.empty();
     }
 
+    /**
+     * 不卡主线程的 {@link #structures}：外扩边的区块还没备到结构引用（或引用指向的起点区块还没备到结构起点）时，
+     * 先向后台申请、给 null，下一刻再问；都备好了才给结果。铺设、选址的分刻活一律用这个
+     * （12-06 实测藏货处选址一步 85 ms CPU，就是同步备外扩边区块）。
+     */
+    static Optional<String> structuresNow(ServerLevel level, BoundingBox box) {
+        var source = level.getChunkSource();
+        boolean waiting = false;
+        var chunks = chunks(box, MARGIN);
+        var accesses = new ArrayList<ChunkAccess>(chunks.size());
+        for (var chunk : chunks) {
+            var access = now(source, chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_REFERENCES);
+            if (access == null) {
+                waiting = true;
+            } else {
+                accesses.add(access);
+            }
+        }
+        if (waiting) {
+            return null;
+        }
+        var margin = box.inflatedBy(MARGIN, 0, MARGIN);
+        var tall = new BoundingBox(margin.minX(), level.getMinY(), margin.minZ(), margin.maxX(), level.getMaxY(),
+                margin.maxZ());
+        var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        for (var access : accesses) {
+            for (var reference : access.getAllReferences().entrySet()) {
+                for (long start : reference.getValue()) {
+                    var origin = now(source, ChunkPos.getX(start), ChunkPos.getZ(start), ChunkStatus.STRUCTURE_STARTS);
+                    if (origin == null) {
+                        waiting = true;
+                        continue;
+                    }
+                    var holder = origin.getStartForStructure(reference.getKey());
+                    if (holder == null || !holder.isValid()) {
+                        continue;
+                    }
+                    if (holder.getPieces().stream().anyMatch(piece -> piece.getBoundingBox().intersects(tall))) {
+                        return Optional.of("压到原版结构：" + registry.getKey(reference.getKey()));
+                    }
+                }
+            }
+        }
+        return waiting ? null : Optional.empty();
+    }
+
+    /** 区块已备到 status 就给出来，没备好就向后台申请（临时票，下一刻再问要续）并给 null，不在主线程上等。 */
+    private static ChunkAccess now(net.minecraft.server.level.ServerChunkCache source, int x, int z, ChunkStatus status) {
+        var future = source.getChunkFuture(x, z, status, true /* create */);
+        if (!future.isDone()) {
+            return null;
+        }
+        return future.join().orElse(null);
+    }
+
     // ---- 加载票 ----
 
     /** 给 box 的区块申请临时加载票（每刻续），区块由原版在后台生成，不卡主线程。 */
@@ -250,7 +306,7 @@ final class FreshGround extends SavedData {
     /** box 压到的区块都已载入到 FULL。 */
     static boolean loaded(ServerLevel level, BoundingBox box) {
         for (var chunk : chunks(box, 0)) {
-            if (!level.getChunkSource().hasChunk(chunk.x(), chunk.z())) {
+            if (!Paving.loaded(level, chunk.x(), chunk.z())) {
                 return false;
             }
         }
@@ -270,6 +326,12 @@ final class FreshGround extends SavedData {
             }
         }
         return Optional.empty();
+    }
+
+    /** 施工中的登记（重开世界后接着铺用）。 */
+    List<Map.Entry<String, Claim>> building() {
+        return claims.entrySet().stream().filter(entry -> entry.getValue().state() == State.BUILDING)
+                .map(entry -> Map.entry(entry.getKey(), entry.getValue())).toList();
     }
 
     Optional<Claim> claim(String key) {
@@ -526,10 +588,17 @@ final class FreshGround extends SavedData {
                     }
                     return Optional.empty();
                 }
+                var near = structuresNow(level, box);
+                if (near == null) {
+                    if (++waited >= LOAD_TIMEOUT) {
+                        waiting = null;
+                    }
+                    return Optional.empty();
+                }
                 var candidate = waiting;
                 waiting = null;
                 // 量地前再查一次：等区块的这些刻里可能有人走过去了，或别的点位先占了。
-                var unfit = fresh.unfit(level, box).or(() -> structures(level, box));
+                var unfit = fresh.unfit(level, box).or(() -> near);
                 if (unfit.isPresent()) {
                     last = unfit.get();
                     return Optional.empty();

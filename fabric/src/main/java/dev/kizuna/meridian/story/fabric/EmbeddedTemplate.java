@@ -49,13 +49,16 @@ final class EmbeddedTemplate {
     private static final Set<Block> COVER_BLOCKS = Set.of(Blocks.CACTUS, Blocks.SUGAR_CANE, Blocks.BAMBOO,
             Blocks.BAMBOO_SAPLING, Blocks.SWEET_BERRY_BUSH, Blocks.PUMPKIN, Blocks.MELON, Blocks.COCOA,
             Blocks.MOSS_CARPET, Blocks.PALE_HANGING_MOSS, Blocks.MUSHROOM_STEM);
-    private static final Map<StructureTemplate, EmbeddedTemplate> CACHE = new WeakHashMap<>();
+    private static final Map<StructureTemplate, EmbeddedTemplate> CACHE = java.util.Collections.synchronizedMap(new WeakHashMap<>());
     /**
      * 立在地上的模板（药崖、传功山洞）：原作是在平地上从地面往上搭的，四边是直上直下的崖壁。
      * 山脚那一层对齐天然地面，坡脚从地面高度往外接（不从崖顶线往下接，否则崖边要填几十格）；
      * 有悬空部分（崖檐、洞顶外挑）的列不往上填土，檐下照原作留空，地面以上、檐底以下当作山体里面的空气落下去。
      * 剑冢、古庙是嵌坡的山体，照旧。
      */
+    private static final Set<Identifier> EMBEDDED = Set.of(Identifier.parse("meridian_story:sword_grave"),
+            Identifier.parse("meridian_story:deserted_temple"), Identifier.parse("meridian_story:herb_ledge"),
+            Identifier.parse("meridian_story:heritage_cave"));
     private static final Set<Identifier> OVERHANGS = Set.of(Identifier.parse("meridian_story:herb_ledge"),
             Identifier.parse("meridian_story:heritage_cave"));
 
@@ -114,14 +117,27 @@ final class EmbeddedTemplate {
         }
         // 只落实心格和山体里面的空气格（墓室、门洞、殿内），山顶以上和占地外的空气由整地处理。
         cells = all.stream().filter(cell -> !cell.state().isAir() || inner(cell.pos()))
-                .sorted(Comparator.comparingInt(cell -> cell.pos().getY())).toList();
+                .sorted(Paving.LAYING).toList();
         columns = layout();
     }
 
     static EmbeddedTemplate of(ServerLevel level, Identifier id) {
         var template = level.getStructureManager().get(id).orElseThrow();
+        return of(id, template);
+    }
+
+    private static EmbeddedTemplate of(Identifier id, StructureTemplate template) {
         boolean overhang = OVERHANGS.contains(id);
-        return CACHE.computeIfAbsent(template, key -> new EmbeddedTemplate(key, overhang));
+        synchronized (CACHE) {
+            return CACHE.computeIfAbsent(template, key -> new EmbeddedTemplate(key, overhang));
+        }
+    }
+
+    /** 开服预读时在后台算好山体形状：剑冢、药崖、山洞、古庙这几份要整地的模板。 */
+    static void warm(Identifier id, StructureTemplate template) {
+        if (EMBEDDED.contains(id)) {
+            of(id, template);
+        }
     }
 
     List<StructureBlockInfo> cells() {
@@ -280,7 +296,7 @@ final class EmbeddedTemplate {
              x <= SectionPos.blockToSectionCoord(west + width + SKIRT - 1); x++) {
             for (int z = SectionPos.blockToSectionCoord(north - SKIRT);
                  z <= SectionPos.blockToSectionCoord(north + depth + SKIRT - 1); z++) {
-                if (!level.hasChunk(x, z)) {
+                if (!Paving.loaded(level, x, z)) {
                     return false;
                 }
             }
@@ -431,13 +447,14 @@ final class EmbeddedTemplate {
             return false;
         }
         // 按原作形状落，不让后落的格回头重算先落的邻格：原作里悬空的蕨、按邻格连好的墙和楼梯都照搬。
-        level.setBlock(pos, cell.state(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        if (cell.nbt() != null) {
+        Paving.place(level, pos, cell.state(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+        if (cell.nbt() != null && cell.state().hasBlockEntity()) {
             var entity = level.getBlockEntity(pos);
             if (entity != null) {
                 entity.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(),
                         cell.nbt()));
-                entity.setChanged();
+                // 不调 setChanged：它读相邻格去通知比较器，邻区块没载入就当场生成、卡住整座服务器（实测单刻 25 秒）；
+                // setBlock 已把区块标成待存，数据同刻载入，存盘时一并带走。
             }
         }
         return true;

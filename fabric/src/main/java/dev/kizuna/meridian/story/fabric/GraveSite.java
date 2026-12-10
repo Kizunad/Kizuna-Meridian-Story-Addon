@@ -70,9 +70,7 @@ final class GraveSite extends SavedData {
     // 占地在 3×3 区块里的西北留边：东西 (48 - 41) / 2，南北 (48 - 36) / 2。坡脚和外圈水检都不出这九块。
     private static final int INSET_X = 3;
     private static final int INSET_Z = 6;
-    // 施工跟着守冢逻辑每 20 刻推一步：一步整 384 列、落 1024 格，新冢约 13 步（十几秒）建完。
-    private static final int COLUMNS_PER_STEP = 384;
-    private static final int BATCH = 1024;
+    // 施工每刻推一步，按时间限（见 Paving）：整地一列、落一格查一次表，到时就留到下一刻。
     private static final int VERSION = 2;
     private static final int RETRY_DELAY = 200;
     // 一轮落空后先隔 10 秒再量，之后每轮间隔翻倍，最长 20 分钟。
@@ -375,27 +373,31 @@ final class GraveSite extends SavedData {
 
     private void build(ServerLevel level, long tick) {
         // 先整地再落模板。重读存档后从头再整一遍，已平的列不再改动；只有方块实体会让施工停下等它移走。
+        // 每刻按时间限铺：做一列、落一格查一次表，到时就留到下一刻接着做。
         var origin = base.orElseThrow();
+        // 先备好占地和收坡圈的区块（加载票续上，等后台生成），铺设步里不取区块、不生成区块。
+        if (!Paving.ready(level, footprint().inflatedBy(1, 0, 1))) {
+            nextTick = tick + 1;
+            return;
+        }
         var shape = shape(level);
         var columns = shape.columns();
-        if (cursor < columns.size()) {
-            int end = Math.min(cursor + COLUMNS_PER_STEP, columns.size());
-            for (; cursor < end; cursor++) {
-                if (!shape.grade(level, origin, columns.get(cursor))) {
+        var cells = shape.cells();
+        int total = columns.size() + cells.size();
+        var lease = Paving.lease(level.getServer());
+        try {
+            while (cursor < total && (!lease.expired()
+                    || cursor > columns.size() && Paving.holds(cells.get(cursor - columns.size() - 1), cells.get(cursor - columns.size())))) {
+                boolean done = cursor < columns.size() ? shape.grade(level, origin, columns.get(cursor))
+                        : EmbeddedTemplate.place(level, origin, cells.get(cursor - columns.size()));
+                if (!done) {
                     nextTick = tick + RETRY_DELAY;
                     return;
                 }
+                cursor++;
             }
-            return;
-        }
-        var cells = shape.cells();
-        int total = columns.size() + cells.size();
-        int end = Math.min(cursor + BATCH, total);
-        for (; cursor < end; cursor++) {
-            if (!EmbeddedTemplate.place(level, origin, cells.get(cursor - columns.size()))) {
-                nextTick = tick + RETRY_DELAY;
-                return;
-            }
+        } finally {
+            lease.close();
         }
         if (cursor == total) {
             complete = true;
@@ -449,10 +451,15 @@ final class GraveSite extends SavedData {
     }
 
     Survey reserve(ServerLevel level, BlockPos northWest) {
+        return reserve(level, northWest, EmbeddedTemplate.GRADE_LIMIT);
+    }
+
+    /** 同 {@link #reserve(ServerLevel, BlockPos)}，单列削填上限由调用方给（选址放宽后的档）。 */
+    Survey reserve(ServerLevel level, BlockPos northWest, int limit) {
         if (base.isPresent()) {
             return new Unfit("冢址已定");
         }
-        var survey = survey(level, northWest.getX(), northWest.getZ());
+        var survey = shape(level).survey(level, northWest.getX(), northWest.getZ(), limit);
         if (survey instanceof Plot plot) {
             // 调试指令指定的地：不查新地，直接开工。
             base = Optional.of(plot.origin());

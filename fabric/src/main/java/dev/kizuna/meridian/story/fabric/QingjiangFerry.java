@@ -69,7 +69,7 @@ final class QingjiangFerry extends SavedData {
     private static final int WATER_LINE = 21;
     /** 码头模板东西宽 45 格。 */
     static final int PIER_WIDTH = 45;
-    private static final int GROUND = 24;
+    static final int GROUND = 24;
     private static final BoundingBox STAIR = new BoundingBox(12, 22, 20, 32, 30, 31);
     private static final BoundingBox PIER_AREA = new BoundingBox(0, 0, 0, 44, 31, 31);
     private static final BoundingBox LAND = new BoundingBox(-14, 0, 26, 46, 0, 57);
@@ -155,9 +155,6 @@ final class QingjiangFerry extends SavedData {
     private int from;
     private List<JianghuBuild> builds;
     private CompletableFuture<List<JianghuBuild>> preparing;
-    private static final int SLICE = 64;
-    /** 每刻铺设至多用这么久。 */
-    private static final long TICK_NANOS = 5_000_000L;
     /** 从原点往上分几层、每层几格：码头、渡口亭、船户、岸上平整都在原点往上 48 格以内。一层一整块区块，两格高约一千格方块。 */
     private static final int SLAB = 2;
     private static final int SLABS = 24;
@@ -254,14 +251,15 @@ final class QingjiangFerry extends SavedData {
             return;
         }
         var tiles = tiles(site);
-        // 一块区块分许多小步：先分层平整，再把四块模板落在这块区块里的格子一份一份落下；每刻做到 TICK_NANOS 为止。
+        // 一块区块分许多小步：先分层平整，再把四块模板落在这块区块里的格子一份一份落下；每刻按时间限做（见 Paving）。
         var ready = ready(level, site);
         if (ready.isEmpty()) {
             return;
         }
         var builds = ready.get();
         long began = System.nanoTime();
-        while (tile < tiles.size() && System.nanoTime() - began < TICK_NANOS) {
+        var lease = Paving.lease(level.getServer());
+        while (tile < tiles.size() && !lease.expired()) {
             var next = tiles.get(tile);
             if (level.getChunkSource().getChunkNow(next.x(), next.z()) == null) {
                 break;
@@ -269,16 +267,17 @@ final class QingjiangFerry extends SavedData {
             long stepBegan = System.nanoTime();
             int part = phase < SLABS ? 0 : phase - SLABS + 1;
             if (phase < SLABS) {
-                level(level, site, slab(level, site, next, phase));
-                phase++;
+                // 一层四格高、一整块区块，最多上千格：按柱切，租期到了停在下一柱，下刻接着平。
+                int reached = level(level, site, slab(level, site, next, phase), from, lease);
+                from = reached < 0 ? 0 : reached;
+                phase += reached < 0 ? 1 : 0;
             } else {
                 var build = builds.get(phase - SLABS);
                 long chunk = ChunkPos.pack(next.x(), next.z());
                 int total = build.work(chunk);
-                int to = Math.min(total, from + SLICE);
-                build.step(level, chunk, from, to);
-                from = to < total ? to : 0;
-                phase += to < total ? 0 : 1;
+                int reached = build.step(level, chunk, from, total, lease);
+                from = reached < total ? reached : 0;
+                phase += reached < total ? 0 : 1;
             }
             slowestSteps[part] = Math.max(slowestSteps[part], System.nanoTime() - stepBegan);
             if (phase >= SLABS + builds.size()) {
@@ -286,6 +285,7 @@ final class QingjiangFerry extends SavedData {
                 tile++;
             }
         }
+        lease.close();
         long spent = System.nanoTime() - began;
         nanos += spent;
         slowest = Math.max(slowest, spent);
@@ -351,7 +351,7 @@ final class QingjiangFerry extends SavedData {
         for (var chunk : tiles(site)) {
             level.getChunk(chunk.x(), chunk.z());
             for (int slab = 0; slab < SLABS; slab++) {
-                level(level, site, slab(level, site, chunk, slab));
+                level(level, site, slab(level, site, chunk, slab), 0, null);
             }
             long packed = ChunkPos.pack(chunk.x(), chunk.z());
             for (var build : builds) {
@@ -380,7 +380,7 @@ final class QingjiangFerry extends SavedData {
      * 四块模板按区块分好格子（只读一次模板、分一次）：码头、渡口亭、船户整块照模板落；小舢板只落船身，
      * 模板里船身周围的空气和水不覆盖码头。方块按搭好时的形状落，不按邻格重算（不牵出隔壁区块）；落到水里能含水的含上水。
      */
-    private static List<JianghuBuild> builds(StructureTemplateManager manager, Site site) {
+    static List<JianghuBuild> builds(StructureTemplateManager manager, Site site) {
         var list = new ArrayList<JianghuBuild>();
         for (var piece : PIECES) {
             list.add(JianghuBuild.cells(manager, piece.id(), site.at(piece.at()), site.rotation(),
@@ -417,11 +417,17 @@ final class QingjiangFerry extends SavedData {
                 chunk.getMaxBlockZ());
     }
 
-    private static void level(ServerLevel level, Site site, BoundingBox box) {
+    /** 从第 start 柱平起；平完返回 -1，租期到了返回下一柱的序号。lease 为 null 时一口气平完（调试指令与测试）。 */
+    private static int level(ServerLevel level, Site site, BoundingBox box, int start, Paving.Lease lease) {
         // 岸上自由平整：垫土到码头平台的高度，铺草，上面清空；码头范围内只清模板顶上压着的土石。
         int ground = site.origin().getY() + GROUND;
+        int depth = LAND.maxZ() - LAND.minZ() + 1;
         for (int x = LAND.minX(); x <= LAND.maxX(); x++) {
             for (int z = LAND.minZ(); z <= LAND.maxZ(); z++) {
+                int index = (x - LAND.minX()) * depth + (z - LAND.minZ());
+                if (index < start) {
+                    continue;
+                }
                 var column = site.at(new BlockPos(x, 0, z));
                 if (column.getX() < box.minX() || column.getX() > box.maxX() || column.getZ() < box.minZ()
                         || column.getZ() > box.maxZ()) {
@@ -435,11 +441,15 @@ final class QingjiangFerry extends SavedData {
                     var pos = new BlockPos(column.getX(), y, column.getZ());
                     if (!level.getBlockState(pos).equals(state)) {
                         // 不按邻格重算形状：区块边上的格子不去读、不去载入隔壁区块。
-                        level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                        Paving.place(level, pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
                     }
+                }
+                if (lease != null && lease.expired()) {
+                    return index + 1;
                 }
             }
         }
+        return -1;
     }
 
     private static Optional<Site> nearbyShore(ServerLevel level, int attempt) {

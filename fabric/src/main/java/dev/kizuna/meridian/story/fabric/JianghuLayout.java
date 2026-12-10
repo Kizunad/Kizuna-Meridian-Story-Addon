@@ -35,17 +35,11 @@ import org.slf4j.LoggerFactory;
  * 江湖布局简版：起点村和六处武侠据点的位置、直线连法、路亭和土地庙，定下就记进存档、不再变。
  * 新世界有人在线时先在后台定布局（{@link JianghuPlan}，只问生成器），定好以后：
  * 清江渡的位置交给 {@link QingjiangFerry} 自己铺；其余据点、路亭、土地庙按区块载入逐块铺（{@link JianghuBuild}），
- * 每刻至多做 {@link #BUDGET} 件活，不为铺设生成区块；起点村钟边和每处据点门口各立一块路标，写相邻几处的方向和大约步数；
+ * 铺设每刻按时间限（见 {@link Paving}），不为铺设生成区块；起点村钟边和每处据点门口各立一块路标，写相邻几处的方向和大约步数；
  * 路亭里的告示牌改写成两头去哪、多远（原字挪到背面）。超平坦世界不布局。不铺路、不搭桥。
  */
 final class JianghuLayout extends SavedData {
     private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
-    static final int BUDGET = 4096;
-    /** 每刻铺设至多用这么久；一次做 {@link #SLICE} 件，做完一份看一次表。 */
-    static final long TICK_NANOS = 5_000_000L;
-    private static final int SLICE = 256;
-    /** 整地一列可能要削、垫几十格，一份只整这么多列，免得一份就吃掉一刻。 */
-    private static final int GRADE_SLICE = 16;
     /** 清江渡落地前在预定处四周多远以内对岸线。 */
     static final int SETTLE_REACH = 32;
     static final int SITE_APRON = 6;
@@ -592,11 +586,16 @@ final class JianghuLayout extends SavedData {
             var rotation = piece.plan.rotation();
             int ground = piece.ground();
             int apron = piece.apron();
-            return CompletableFuture.supplyAsync(() -> {
-                long began = System.nanoTime();
-                var build = JianghuBuild.of(manager, id, origin, rotation, ground, apron);
-                piece.prepared = System.nanoTime() - began;
-                return build;
+            // 用具名的匿名类而不是 lambda：lambda 头一回走到要在主线程现连（12-08 复测单刻 8.9 ms）；
+            // 匿名类是本模组的普通类，开服时 ClassWarmup 已在后台定义好。
+            return CompletableFuture.supplyAsync(new java.util.function.Supplier<JianghuBuild>() {
+                @Override
+                public JianghuBuild get() {
+                    long began = System.nanoTime();
+                    var build = JianghuBuild.of(manager, id, origin, rotation, ground, apron);
+                    piece.prepared = System.nanoTime() - began;
+                    return build;
+                }
             });
         });
         if (!future.isDone()) {
@@ -653,42 +652,42 @@ final class JianghuLayout extends SavedData {
         return false;
     }
 
-    /** 每刻至多做 {@link #BUDGET} 件、用 {@link #TICK_NANOS}；一块区块铺完还有余量就接着铺下一块。 */
+    /** 每刻按时间限铺（{@link Paving}）；一块区块铺完还有余量就接着铺下一块，到时就留到下一刻。 */
     private void build(ServerLevel level) {
-        long began = System.nanoTime();
-        int done = 0;
+        var lease = Paving.lease(level.getServer());
         var spent = new HashMap<Integer, Long>();
-        while (done < BUDGET && System.nanoTime() - began < TICK_NANOS) {
-            if (working < 0 && !pick(level)) {
-                break;
-            }
-            if (level.getChunkSource().getChunkNow(ChunkPos.getX(workingTile), ChunkPos.getZ(workingTile)) == null) {
-                // 铺到一半区块卸了：这一块下次载入时从头再铺，已经落好的格子不会再改。
+        try {
+            while (!lease.expired()) {
+                if (working < 0 && !pick(level)) {
+                    break;
+                }
+                if (level.getChunkSource().getChunkNow(ChunkPos.getX(workingTile), ChunkPos.getZ(workingTile)) == null) {
+                    // 铺到一半区块卸了：这一块下次载入时从头再铺，已经落好的格子不会再改。
+                    working = -1;
+                    continue;
+                }
+                var piece = pieces.get(working);
+                var builder = builders.get(working);
+                long sliceBegan = System.nanoTime();
+                int total = builder.work(workingTile);
+                int next = builder.step(level, workingTile, workingFrom, total, lease);
+                long spentNow = System.nanoTime() - sliceBegan;
+                piece.nanos += spentNow;
+                spent.merge(working, spentNow, Long::sum);
+                if (next < total) {
+                    workingFrom = next;
+                    continue;
+                }
+                piece.pending.remove(Long.valueOf(workingTile));
+                int finished = working;
                 working = -1;
-                continue;
+                setDirty();
+                if (piece.done()) {
+                    finish(level, finished);
+                }
             }
-            var piece = pieces.get(working);
-            var builder = builders.get(working);
-            long sliceBegan = System.nanoTime();
-            int total = builder.work(workingTile);
-            int slice = workingFrom < builder.columns() ? GRADE_SLICE : SLICE;
-            int to = Math.min(total, workingFrom + Math.min(slice, BUDGET - done));
-            builder.step(level, workingTile, workingFrom, to);
-            long spentNow = System.nanoTime() - sliceBegan;
-            piece.nanos += spentNow;
-            spent.merge(working, spentNow, Long::sum);
-            done += to - workingFrom;
-            if (to < total) {
-                workingFrom = to;
-                continue;
-            }
-            piece.pending.remove(Long.valueOf(workingTile));
-            int finished = working;
-            working = -1;
-            setDirty();
-            if (piece.done()) {
-                finish(level, finished);
-            }
+        } finally {
+            lease.close();
         }
         spent.forEach((index, nanos) -> {
             var piece = pieces.get(index);

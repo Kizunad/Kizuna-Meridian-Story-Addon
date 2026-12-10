@@ -34,7 +34,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 public final class GraveGameTest {
-    private static final int TIMEOUT = 2600;
+    // 冢按每刻 2 ms 的铺设上限分刻建，开服头一批还要等模板预读、和别的铺设分这一刻的额度：12-10 整仓一次 2600 刻没建完。
+    private static final int TIMEOUT = 5000;
     private static final int DAY_COUNT = 5;
     private static final int SETTLE = 40;
     private static final int DISTANT = 100;

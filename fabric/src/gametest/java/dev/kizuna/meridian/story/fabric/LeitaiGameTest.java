@@ -117,6 +117,7 @@ public final class LeitaiGameTest {
         var sites = LeitaiSites.get(level);
         test.startSequence().thenIdle(LOADING).thenExecute(() -> {
             ground.hills();
+            Paving.resetStats();
             expect(test, sites.consider(level, ground.id, ground.village, ALWAYS) == Phase.SCOUTING, "几率为一却没抽中");
         }).thenWaitUntil(() -> waitBuilt(test, ground.id)).thenIdle(SETTLE).thenExecute(() -> {
             var site = sites.site(ground.id).orElseThrow();
@@ -128,6 +129,17 @@ public final class LeitaiGameTest {
             var faults = LeitaiGround.faults(level, plot);
             expect(test, faults.isEmpty(), String.join("；", faults));
             LOGGER.info("论剑观武台用例：丘陵地分刻施工 {}，原地面高差 {} 格", site.clock(), ground.relief(plot));
+            // 每刻铺设的上限（用户 12-04 Orch：一刻不超过 2 ms）。按主线程 CPU 时间量：墙钟里有 GC 停顿和别的进程抢占，
+            // 那不是铺设干的活。同批别的用例的铺设也记在这本账上，它们同样不许超。
+            var paving = Paving.stats();
+            // 整仓跑时同一台服务器上几十条用例一起跑、满场的生物，每落一格原版要多走一遍寻路生物，单格变贵；
+            // 这里留五成余量，只拦「某一件没切细」这类成倍的超支。2 ms 的硬线由客户端 buildgen 复测按真实世界量。
+            double cap = GroundSettings.current().tickMillis() * 1.5;
+            LOGGER.info("论剑观武台用例：铺设 {} 刻，最慢一刻 CPU {} ms、墙钟 {} ms", paving.ticks(),
+                    String.format("%.2f", paving.worstTickCpuMillis()), String.format("%.2f", paving.worstTickMillis()));
+            expect(test, paving.ticks() > 0, "铺设账上没有记到动工的刻");
+            expect(test, paving.worstTickCpuMillis() <= cap, String.format("铺设最慢一刻用了 %.2f ms CPU，上限 %.1f ms",
+                    paving.worstTickCpuMillis(), cap));
             expect(test, sites.consider(level, ground.id, ground.village, ALWAYS) == Phase.BUILT, "同一座村子又落了一次签");
             var again = sites.reserve(level, ground.id, ground.village, ground.nearCorner(), Rotation.NONE);
             expect(test, again instanceof Unfit, "同一座村子又定了一处台址 " + again);

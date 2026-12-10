@@ -13,6 +13,7 @@ import java.util.OptionalInt;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
@@ -22,11 +23,14 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** 荒路客栈与路边藏货处的世界登记：模板、原点、版本和占用的案号。就近整块放置，不走世界生成。 */
 final class RoadInns extends SavedData {
     static final Identifier INN = Identifier.parse("meridian_story:road_inn");
     static final Identifier CACHE = Identifier.parse("meridian_story:road_cache");
+    private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
     static final int VERSION = 1;
     // road_inn 锚点：模板西北下角为原点，前厅朝 +Z。与 handoff 的 grey_models.py 同步。
     static final int INN_WIDTH = 23;
@@ -115,6 +119,13 @@ final class RoadInns extends SavedData {
         return Optional.ofNullable(inns.get(BlockPos.of(origin)));
     }
 
+    /** 摸底和测试用：这座客栈车辙外最近的一处藏货处。 */
+    Optional<BlockPos> cacheNear(BlockPos innOrigin) {
+        var start = innOrigin.offset(RUT_START);
+        return caches.keySet().stream().filter(origin -> origin.closerThan(start, CACHE_FAR + CACHE_SIZE * 2))
+                .min(Comparator.comparingDouble(origin -> origin.distSqr(start)));
+    }
+
     Optional<Site> cache(long origin) {
         return Optional.ofNullable(caches.get(BlockPos.of(origin)));
     }
@@ -155,13 +166,16 @@ final class RoadInns extends SavedData {
     }
 
     Optional<Site> search(ServerLevel level, BlockPos feet, double heading) {
+        if (Paving.busyPrefix(level, INN_CLAIM)) {
+            return Optional.empty();
+        }
         int near = PropSites.frontier(level) + INN_WIDTH;
         var rings = new FreshGround.Rings(feet, near, near + BAND, PER_ROUND, heading);
         var scout = new FreshGround.Scout<BlockPos>(rings, level.getSeed() ^ INN.hashCode(),
                 center -> innBox(innCorner(center)),
                 center -> {
                     var corner = innCorner(center);
-                    var floor = survey(level, corner.getX(), corner.getZ(), INN_WIDTH, INN_DEPTH);
+                    var floor = survey(level, corner.getX(), corner.getZ(), INN_WIDTH, INN_DEPTH, false);
                     return floor.isPresent() ? Optional.of(new BlockPos(corner.getX(), floor.getAsInt() - GROUND,
                             corner.getZ())) : Optional.empty();
                 }, origin -> 0, 1);
@@ -223,15 +237,220 @@ final class RoadInns extends SavedData {
         }
     }
 
-    /** 选定的地上落客栈、登记，再在车辙外落一处空着的藏货处。 */
-    Site raise(ServerLevel level, BlockPos origin) {
-        build(level, INN, origin, INN_HEIGHT);
+    /**
+     * 选定的地上落客栈：登记成施工中，排进铺设队按时间限一刻一刻铺（{@link Paving}）；铺完登记、
+     * 再在车辙外落一处空着的藏货处（藏货处才两百来格，当刻落成）。重开世界时没铺完的由 {@link #resume} 接着铺。
+     */
+    void raise(ServerLevel level, BlockPos origin) {
+        String claim = INN_CLAIM + "/" + origin.asLong();
+        var fresh = FreshGround.get(level);
+        fresh.begin(claim, innBox(origin));
+        Paving.submit(level, claim, new Build(INN, origin, INN_HEIGHT, innBox(origin)), () -> finish(level, origin));
+    }
+
+    private void finish(ServerLevel level, BlockPos origin) {
         var site = new Site(origin, VERSION, "");
         inns.put(origin, site);
         FreshGround.get(level).built(INN_CLAIM + "/" + origin.asLong(), innBox(origin));
         setDirty();
-        lay(level, site, "");
-        return site;
+        // 藏货处也分刻找地、分刻落：当刻量地会把车辙外没载入的区块当场生成出来（客栈那一刻 3 秒就卡在这类读取上）。
+        Paving.submit(level, CACHE_CLAIM + "-lay/" + origin.asLong(), new CacheLay(site), () -> { });
+    }
+
+    /** 藏货处落成：登记成空着的（先留着给以后的案子）。 */
+    private void cacheBuilt(ServerLevel level, BlockPos origin) {
+        caches.put(origin, new Site(origin, VERSION, ""));
+        FreshGround.get(level).built(CACHE_CLAIM + "/" + origin.asLong(), cacheBox(origin));
+        setDirty();
+    }
+
+    /**
+     * 顺着后院车辙往外逐个看候选：先只查登记（不生成区块），过了再申请区块、等后台备好才量；量中了就把这块登记成施工中，
+     * 交给 {@link Build} 分刻落。整件活一刻不超过铺设限时。
+     */
+    private final class CacheLay implements Paving.Job {
+        private static final int LOAD_TIMEOUT = 600;
+        private final Site inn;
+        private int index;
+        private BlockPos waiting;
+        private int waited;
+
+        CacheLay(Site inn) {
+            this.inn = inn;
+        }
+
+        private BlockPos candidate(int at) {
+            var start = inn.at(RUT_START);
+            int[] sways = {0, -CACHE_SWAY, CACHE_SWAY};
+            int distance = CACHE_NEAR + (at / sways.length) * CACHE_STEP;
+            return new BlockPos(start.getX() + sways[at % sways.length] - APPROACH.getX(), 0,
+                    start.getZ() - distance - APPROACH.getZ());
+        }
+
+        private boolean exhausted() {
+            return CACHE_NEAR + (index / 3) * CACHE_STEP > CACHE_FAR;
+        }
+
+        @Override
+        public boolean step(ServerLevel level, Paving.Lease lease) {
+            var fresh = FreshGround.get(level);
+            while (!lease.expired()) {
+                if (waiting == null) {
+                    if (exhausted()) {
+                        LOGGER.info("客栈 {} 车辙外没找到放藏货处的地，先不放", inn.origin().toShortString());
+                        return true;
+                    }
+                    var corner = candidate(index++);
+                    var box = cacheBox(corner);
+                    boolean unfit = fresh.unfit(level, box).isPresent();
+                    Paving.mark("藏货处查新地");
+                    if (unfit) {
+                        continue;
+                    }
+                    fresh.surveying(level, box);
+                    Paving.mark("藏货处登记新地");
+                    waiting = corner;
+                    waited = 0;
+                }
+                var box = cacheBox(waiting);
+                var near = Paving.ready(level, box.inflatedBy(1, 0, 1)) ? FreshGround.structuresNow(level, box) : null;
+                Paving.mark("藏货处备区块");
+                if (near == null) {
+                    if (++waited >= LOAD_TIMEOUT) {
+                        waiting = null;
+                    }
+                    return false;
+                }
+                var corner = waiting;
+                waiting = null;
+                // 不用 Optional.or(lambda)：头一回在主线程上现生成 lambda 类要几毫秒（12-08 客栈复测采样）。
+                boolean taken = fresh.unfit(level, box).isPresent() || near.isPresent();
+                Paving.mark("藏货处复查新地");
+                if (taken) {
+                    continue;
+                }
+                var floor = survey(level, corner.getX(), corner.getZ(), CACHE_SIZE, CACHE_SIZE, false);
+                Paving.mark("藏货处量地");
+                if (floor.isPresent()) {
+                    raiseCache(level, new BlockPos(corner.getX(), floor.getAsInt(), corner.getZ()));
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    private void raiseCache(ServerLevel level, BlockPos origin) {
+        // 键名用 StringBuilder、收尾用具名类：字符串拼接和 lambda 的调用点头一回链接都在主线程上现生成类（12-08 客栈复测采样）。
+        String claim = new StringBuilder(CACHE_CLAIM).append('/').append(origin.asLong()).toString();
+        FreshGround.get(level).begin(claim, cacheBox(origin));
+        Paving.submit(level, claim, new Build(CACHE, origin, CACHE_HEIGHT, cacheBox(origin)), new CacheBuilt(this, level, origin));
+    }
+
+    /** 重开世界后施工中的客栈：接着铺。 */
+    static void resume(MinecraftServer server) {
+        var level = server.overworld();
+        for (var entry : FreshGround.get(level).building()) {
+            if (entry.getKey().startsWith(INN_CLAIM + "/") && !Paving.busy(level, entry.getKey())) {
+                var origin = BlockPos.of(Long.parseLong(entry.getKey().substring(INN_CLAIM.length() + 1)));
+                LOGGER.info("{} 上次没铺完，接着铺", entry.getKey());
+                get(level).raise(level, origin);
+            } else if (entry.getKey().startsWith(CACHE_CLAIM + "/") && !Paving.busy(level, entry.getKey())) {
+                var origin = BlockPos.of(Long.parseLong(entry.getKey().substring(CACHE_CLAIM.length() + 1)));
+                LOGGER.info("{} 上次没铺完，接着铺", entry.getKey());
+                get(level).raiseCache(level, origin);
+            }
+        }
+    }
+
+    /** 分刻落客栈：先清模板顶以上的树冠和土（一列查一次表），再落模板格（空气也落）。 */
+    private record CacheBuilt(RoadInns inns, ServerLevel level, BlockPos origin) implements Runnable {
+        @Override
+        public void run() {
+            inns.cacheBuilt(level, origin);
+        }
+    }
+
+    private static final class Build implements Paving.Job {
+        private final Identifier template;
+        private final BlockPos origin;
+        private final int height;
+        private int cursor;
+        private List<net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo> cells;
+        private int width;
+        private int depth;
+
+        private final Groundwork.TreeSweep sweep;
+        private Paving.Job apron;
+        /** 落格时顺手记下的占格（世界坐标）和门，落完直接交给门前那一步。 */
+        private final it.unimi.dsi.fastutil.longs.LongOpenHashSet own = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        private final java.util.ArrayList<Groundwork.Door> doors = new java.util.ArrayList<>();
+
+        Build(Identifier template, BlockPos origin, int height, BoundingBox box) {
+            this.template = template;
+            this.origin = origin;
+            this.height = height;
+            this.sweep = new Groundwork.TreeSweep(box, GroundSettings.current().treeMargin());
+            int reach = GroundSettings.current().treeMargin() + GroundSettings.current().apronDepth()
+                    + GroundSettings.current().edgeBlend() + 1;
+            this.area = box.inflatedBy(reach, 0, reach);
+        }
+
+        private final BoundingBox area;
+
+        @Override
+        public boolean step(ServerLevel level, Paving.Lease lease) {
+            boolean ready = Paving.ready(level, area);
+            Paving.mark("客栈备区块");
+            if (!ready) {
+                return false;
+            }
+            boolean swept = sweep.step(level, lease);
+            Paving.mark("客栈清树");
+            if (!swept) {
+                return false;
+            }
+            if (cells == null) {
+                if (!StoryTemplates.ready(template)) {
+                    return false;
+                }
+                var structure = level.getStructureManager().get(template).orElseThrow();
+                cells = ((GraveTemplateAccessor) structure).meridianStory$palettes().getFirst().blocks();
+                width = structure.getSize().getX();
+                depth = structure.getSize().getZ();
+                Paving.mark("客栈取模板");
+            }
+            int columns = width * depth;
+            while (cursor < columns + cells.size()) {
+                if (lease.expired()) {
+                    Paving.mark("客栈落格");
+                    return false;
+                }
+                if (cursor < columns) {
+                    clearAbove(level, origin, height, cursor % width, cursor / width);
+                } else {
+                    var cell = cells.get(cursor - columns);
+                    var at = origin.offset(cell.pos());
+                    Paving.place(level, at, cell.state(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+                    // 边落边记占格、认门：12-09 终测落完再整份扫一遍几千格，一刻 6.6 ms。
+                    if (!cell.state().isAir()) {
+                        own.add(at.asLong());
+                        var door = Groundwork.door(at, cell.state(), origin.offset(width / 2, 0, depth / 2));
+                        if (door != null) {
+                            doors.add(door);
+                        }
+                    }
+                }
+                cursor++;
+            }
+            if (apron == null) {
+                apron = new Groundwork.Aprons(doors, own);
+                Paving.mark("客栈落格并找门");
+            }
+            boolean done = apron.step(level, lease);
+            Paving.mark("客栈门前");
+            return done;
+        }
     }
 
     /**
@@ -275,11 +494,18 @@ final class RoadInns extends SavedData {
                 if (fresh.unfit(level, box).isPresent()) {
                     continue;
                 }
-                fresh.surveying(level, box);
-                if (FreshGround.structures(level, box).isPresent()) {
+                // 开案当刻要用：只量已经载入的地，没载入的先申请区块、跳过，不在这一刻里生成。
+                if (!FreshGround.loaded(level, box.inflatedBy(1, 0, 1))) {
+                    FreshGround.request(level, box.inflatedBy(1, 0, 1));
                     continue;
                 }
-                var floor = survey(level, x, z, CACHE_SIZE, CACHE_SIZE);
+                fresh.surveying(level, box);
+                var near = FreshGround.structuresNow(level, box);
+                if (near == null || near.isPresent()) {
+                    // 结构引用还没备好的这一块先跳过（已向后台申请），不在开案这一刻同步生成。
+                    continue;
+                }
+                var floor = survey(level, x, z, CACHE_SIZE, CACHE_SIZE, false);
                 if (floor.isPresent()) {
                     var origin = new BlockPos(x, floor.getAsInt(), z);
                     build(level, CACHE, origin, CACHE_HEIGHT);
@@ -302,25 +528,30 @@ final class RoadInns extends SavedData {
                 FreshGround.State.BUILT));
     }
 
-    private static void build(ServerLevel level, Identifier template, BlockPos origin, int height) {
+    static void build(ServerLevel level, Identifier template, BlockPos origin, int height) {
         // 模板连空气格整块落下；模板顶以上的树冠和土一并清掉，免得悬在屋顶上。
         var structure = level.getStructureManager().get(template).orElseThrow();
         var cells = ((GraveTemplateAccessor) structure).meridianStory$palettes().getFirst().blocks();
         var size = structure.getSize();
         for (int x = 0; x < size.getX(); x++) {
             for (int z = 0; z < size.getZ(); z++) {
-                int top = level.getChunkAt(origin.offset(x, 0, z))
-                        .getHeight(Heightmap.Types.WORLD_SURFACE, origin.getX() + x, origin.getZ() + z);
-                for (int y = top; y >= origin.getY() + height; y--) {
-                    var pos = new BlockPos(origin.getX() + x, y, origin.getZ() + z);
-                    if (!level.getBlockState(pos).isAir() && level.getBlockEntity(pos) == null) {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
-                    }
-                }
+                clearAbove(level, origin, height, x, z);
             }
         }
         for (var cell : cells) {
-            level.setBlock(origin.offset(cell.pos()), cell.state(), Block.UPDATE_CLIENTS);
+            Paving.place(level, origin.offset(cell.pos()), cell.state(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_ON_PLACE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+        }
+    }
+
+    /** 模板占地里 (x, z) 这一列，模板顶以上的东西清空（方块实体留着）。 */
+    private static void clearAbove(ServerLevel level, BlockPos origin, int height, int x, int z) {
+        int top = level.getChunkAt(origin.offset(x, 0, z))
+                .getHeight(Heightmap.Types.WORLD_SURFACE, origin.getX() + x, origin.getZ() + z);
+        for (int y = top; y >= origin.getY() + height; y--) {
+            var pos = new BlockPos(origin.getX() + x, y, origin.getZ() + z);
+            if (!level.getBlockState(pos).isAir() && level.getBlockEntity(pos) == null) {
+                Paving.place(level, pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS);
+            }
         }
     }
 
@@ -329,6 +560,15 @@ final class RoadInns extends SavedData {
      * 合格时返回地面高度，模板地面层落在这一层。
      */
     static OptionalInt survey(ServerLevel level, int west, int north, int width, int depth) {
+        return survey(level, west, north, width, depth, true);
+    }
+
+    /**
+     * 同上；structures 为假时不查原版结构起点。分刻选址的几处（客栈 Scout、藏货处 CacheLay、开案补藏货处）
+     * 已先用 {@link FreshGround#structuresNow} 非阻塞查过：这里再查，原版会当场把引用到的起点区块生成出来
+     * （12-06 实测藏货处量地一步 80–130 ms CPU）。
+     */
+    static OptionalInt survey(ServerLevel level, int west, int north, int width, int depth, boolean structures) {
         var border = level.getWorldBorder();
         if (!border.isWithinBounds(west, north) || !border.isWithinBounds(west + width, north + depth)) {
             return OptionalInt.empty();
@@ -361,7 +601,7 @@ final class RoadInns extends SavedData {
             for (int z = SectionPos.blockToSectionCoord(north); z <= SectionPos.blockToSectionCoord(north + depth); z++) {
                 var chunk = level.getChunk(x, z);
                 if (chunk.getBlockEntitiesPos().stream().anyMatch(box::isInside)
-                        || level.structureManager().startsForStructure(chunk.getPos(), structure -> true).stream()
+                        || structures && level.structureManager().startsForStructure(chunk.getPos(), structure -> true).stream()
                                 .anyMatch(start -> start.getBoundingBox().intersects(box))) {
                     return OptionalInt.empty();
                 }
