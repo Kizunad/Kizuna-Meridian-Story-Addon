@@ -18,6 +18,8 @@ import net.minecraft.world.entity.EntityTypes;
 public final class NightCampfireGameTest {
     private static final int SECOND = LoneStarRoad.SECOND;
     private static final int AWAY = 160;
+    /** 比这条测试里会问到的任何一夜都晚。 */
+    private static final int FAR_NIGHTS = 1000;
     static final String WANDERER = "meridian_story_test:wanderer";
     static final String RESTING = "meridian_story_test:resting";
 
@@ -79,9 +81,20 @@ public final class NightCampfireGameTest {
         // 角色没绑的照原样；群演池里权重为 0 的来客不进。
         var mob = EntityTypes.VILLAGER.create(test.getLevel(), EntitySpawnReason.COMMAND);
         test.assertTrue(!StoryCast.cast(mob, "meridian_story:escort_cart", "patron"), "没绑的角色被换了");
-        test.assertTrue(StoryCast.extra(new java.util.UUID(1, 2), List.of(), null, null).isEmpty(), "权重 0 的进了群演池");
+        test.assertTrue(java.util.stream.LongStream.range(0, 200).noneMatch(n -> StoryCast.extra(
+                new java.util.UUID(n * 2654435761L, n), List.of(), null, null).filter(w -> w.id().equals(probe)).isPresent()),
+                "权重 0 的进了群演池");
         StoryCast.forget(probe);
         test.succeed();
+    }
+
+    /** 这位玩家的见面记录：{@code own} 之外的登记者（整包里的贡献者人物也在册）一律记成「日后才来过」，间隔天数没到，抽不着。 */
+    private static Map<String, NightCampfire.Seen> onlyTestGuests(long night, Map<String, NightCampfire.Seen> own) {
+        var seen = new java.util.HashMap<>(own);
+        StoryCast.at(StoryCast.NIGHT_CAMPFIRE).stream().map(StoryCast.WalkOn::id)
+                .filter(id -> !id.equals(RESTING) && !id.equals(WANDERER))
+                .forEach(id -> seen.put(id, new NightCampfire.Seen(1, night + FAR_NIGHTS)));
+        return Map.copyOf(seen);
     }
 
     private static RoadTravel road(StoryPlayer owner) {
@@ -115,6 +128,8 @@ public final class NightCampfireGameTest {
                 .thenExecute(() -> {
                     scene.ground(test.absolutePos(BlockPos.ZERO).offset(AWAY, 0, AWAY));
                     NightCampfire.NIGHT_FOR_TESTS.add(owner.player().getUUID());
+                    owner.player().setAttached(NightCampfire.SEEN, onlyTestGuests(
+                            NightCampfire.night(owner.player().level().getOverworldClockTime()), Map.of()));
                     scene.camp();
                     test.assertTrue(road(owner).hasCamp(), "自己放的篝火没认作宿地");
                 })
@@ -130,7 +145,8 @@ public final class NightCampfireGameTest {
                 .thenExecute(() -> {
                     // 间隔天数：歇着的那位上一夜才来过就不抽他，轮到下一位；隔满三夜再抽他。
                     long night = NightCampfire.night(owner.player().level().getOverworldClockTime());
-                    owner.player().setAttached(NightCampfire.SEEN, Map.of(RESTING, new NightCampfire.Seen(1, night)));
+                    owner.player().setAttached(NightCampfire.SEEN,
+                            onlyTestGuests(night, Map.of(RESTING, new NightCampfire.Seen(1, night))));
                     var soon = NightCampfire.pick(owner.player(), night + 1).map(StoryCast.WalkOn::id).orElse("");
                     var later = NightCampfire.pick(owner.player(), night + 3).map(StoryCast.WalkOn::id).orElse("");
                     test.assertTrue(soon.equals(WANDERER) && later.equals(RESTING),
