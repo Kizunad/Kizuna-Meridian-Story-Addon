@@ -739,10 +739,10 @@ public final class WuxiaFerryGameTest {
                             "为铺设生成了区块");
                     forced(level, bounds, true);
                 })
-                .thenWaitUntil(() -> {
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
                     ferry.advance(level, layout);
                     test.assertTrue(ferry.site().isPresent(), "区块载入以后没铺完");
-                })
+                }))
                 .thenExecute(() -> {
                     var site = ferry.site().orElseThrow();
                     test.assertTrue(site.rotation() == Rotation.CLOCKWISE_90, "转向不是选位给的 " + site.rotation());

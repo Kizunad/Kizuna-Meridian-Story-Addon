@@ -34,7 +34,8 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
 
 public final class GraveGameTest {
-    // 冢按每刻 2 ms 的铺设上限分刻建，开服头一批还要等模板预读、和别的铺设分这一刻的额度：12-10 整仓一次 2600 刻没建完。
+    // 一座冢整地 47×42 列、落格 30996，约 33000 小件；铺设每刻保底 64 件（见 PavingBudget），一座不过约 520 刻。
+    // 全服共用每刻的额度、先来先用：这一批同时建六座，不过约 3100 刻，其余留给选址（等候选区块在后台生成，按真实时间走）。
     private static final int TIMEOUT = 5000;
     private static final int DAY_COUNT = 5;
     private static final int SETTLE = 40;

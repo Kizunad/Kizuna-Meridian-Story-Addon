@@ -319,10 +319,10 @@ public final class JianghuGameTest {
                             "为铺设生成了区块");
                     forced(level, pieces.get(pavilion), true);
                 })
-                .thenWaitUntil(() -> {
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
                     layout.advance(level);
                     expect(test, pieces.get(pavilion).done(), "区块载入以后路亭没铺完");
-                })
+                }))
                 .thenExecute(() -> {
                     var piece = pieces.get(pavilion);
                     var variant = JianghuPlan.variant(piece.plan.variant()).orElseThrow();

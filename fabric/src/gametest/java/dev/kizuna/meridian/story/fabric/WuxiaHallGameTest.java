@@ -127,7 +127,8 @@ public final class WuxiaHallGameTest {
             v.meet(path);
             WuxiaFerryGameTest.seat(v, WuxiaRules.FOURTH_SEAT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近白苇馆他没到场")))
                 .thenExecute(() -> {
                     talk(v);
                     v.expect(spoke(v, guan(v), "hall.terms").isPresent() && replied(v.person, "terms.hall"),
@@ -265,7 +266,8 @@ public final class WuxiaHallGameTest {
             WuxiaFerryGameTest.seat(v, WuxiaRules.FOURTH_SEAT);
             left[0] = WuxiaGameTest.layUp(v, guan);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近白苇馆他没到场")))
                 .thenExecute(() -> {
                     var carried = WuxiaGameTest.carried(v);
                     talk(v);
@@ -301,7 +303,8 @@ public final class WuxiaHallGameTest {
             v.meet(Path.DEBT);
             WuxiaFerryGameTest.seat(v, WuxiaRules.FIFTH_SEAT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近白苇馆他没到场")))
                 .thenExecute(() -> {
                     talk(v);
                     v.expect(spoke(v, guan(v), "refuse.hall.unseated").isPresent(), "越级来约他没摇头");
@@ -339,7 +342,8 @@ public final class WuxiaHallGameTest {
             carryCopy(v);
             WuxiaFerryGameTest.seat(v, WuxiaRules.FOURTH_SEAT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近白苇馆他没到场")))
                 .thenExecute(() -> {
                     talk(v);
                     v.expect(!offersCopy(v), "没胜过他也能出示抄件");
@@ -379,7 +383,8 @@ public final class WuxiaHallGameTest {
             v.meet(Path.SWORD);
             WuxiaFerryGameTest.seat(v, WuxiaRules.FOURTH_SEAT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近白苇馆他没到场")))
                 .thenExecute(() -> {
                     talk(v);
                     v.expect(!labels(v.latest()).contains(P + WuxiaGifts.ASK), "没胜过他也能讨教");
@@ -425,7 +430,8 @@ public final class WuxiaHallGameTest {
                     v.expect(StoryChat.wuxia.bouts.active(them.id), "A 坐第三席，B 约不到第五席");
                     them.scene.move(center(v).east(2));
                 })
-                .thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近白苇馆他没到场"))
+                .thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近白苇馆他没到场")))
                 .thenExecute(() -> {
                     var them = new Visit(test, other[0], v.scene.with(other[0].player()));
                     var refusal = StoryChat.wuxia.hall.open(them.person.player(), guan(v));

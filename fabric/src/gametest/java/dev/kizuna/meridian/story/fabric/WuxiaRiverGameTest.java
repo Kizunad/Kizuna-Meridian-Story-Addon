@@ -156,7 +156,8 @@ public final class WuxiaRiverGameTest {
                     WuxiaRules.Fare.REFUND));
             WuxiaFerryGameTest.seat(v, WuxiaRules.SECOND_SEAT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近练武场他没到场"))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近练武场他没到场")))
                 .thenExecute(() -> {
                     v.expect(fei(v) instanceof RivalSwordsman && fei(v).getMainHandItem().is(Items.IRON_SWORD),
                             "到场的不是持剑的玩家体型来客");
@@ -333,7 +334,8 @@ public final class WuxiaRiverGameTest {
             v.meet(Path.DEBT);
             WuxiaFerryGameTest.seat(v, WuxiaRules.THIRD_SEAT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近练武场他没到场"))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近练武场他没到场")))
                 .thenExecute(() -> {
                     // 到场的他带着江湖人物账本：建档时两式都是四级，身上就是四级门槛。
                     var ledgerKey = Optional.of(StoryNotables.key(StoryNotables.FEI_TINGCHAO));
@@ -364,7 +366,8 @@ public final class WuxiaRiverGameTest {
             WuxiaFerryGameTest.seat(v, WuxiaRules.SECOND_SEAT);
             WuxiaGameTest.layUp(v, notable);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近练武场他没到场"))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近练武场他没到场")))
                 .thenExecute(() -> {
                     talk(v);
                     v.expect(WuxiaHallGameTest.spoke(v, fei(v), "refuse.river.resting").isPresent(),

@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.story.server.PavingBudget;
 import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
@@ -13,7 +14,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * 剧情建筑铺设的统一时间账：各处铺设（剑冢、擂台、江湖布局、清江渡、药崖等一次落成的）共用每刻的时间上限，
- * 超了就留到下一刻接着铺（用户 12-03：按时间限，不按件数限）。
+ * 超了就留到下一刻接着铺（用户 12-03：按时间限，不按件数限）。时间按主线程自己的 CPU 算，见 {@link PavingBudget}。
  *
  * <p>用法：一刻里要铺设的一方先 {@link #lease} 领一份租期，做一小件查一次 {@link Lease#expired}，到时就停，
  * 最后 {@link Lease#close} 把用掉的时间记账。同一刻里先领的先用，后领的只剩零头；一小件的活（一列整地、一格模板）
@@ -22,6 +23,8 @@ import org.slf4j.LoggerFactory;
  */
 final class Paving {
     private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
+    /** 一刻里铺设的墙钟顶，是每刻 CPU 上限的几倍：一小件堵住时到此为止。 */
+    private static final int WALL_TICKS = 4;
     private static long tick = -1;
     private static long spent;
     private static long worstTick;
@@ -38,55 +41,28 @@ final class Paving {
 
     /** 这一刻的一份铺设租期。 */
     static final class Lease {
-        private final long began;
-        private final long beganCpu;
-        private final long deadline;
-        /** 这一刻的硬顶：整刻上限扣掉同刻别处用掉的，再留一成余量。 */
-        private final long hard;
-        private long lastCheck;
-        private boolean checked;
-        private long biggest;
+        private final PavingBudget budget;
 
-        private Lease(long began, long deadline, long hard) {
-            this.began = began;
-            this.beganCpu = cpu();
-            this.deadline = deadline;
-            this.hard = hard;
-            this.lastCheck = began;
-            markCpu = beganCpu;
+        private Lease(PavingBudget budget) {
+            this.budget = budget;
+            markCpu = cpu();
             marks = 0;
             slowStep = null;
             slowStepNanos = 0;
             SlowTickSampler.open(GroundSettings.current().tickNanos());
         }
 
-        /**
-         * 到时间了：不再开新的一小件。除了软上限，还按近来最大的一小件估下一件：估出来会顶破硬顶就先停
-         * （12-08 复测：软上限 1.5 ms 时，最后一件零点几到一毫多，整刻落在 2.4–3.4 ms）。
-         * 每份租期的头一回查询不看估计，保证每刻至少做一件，不会被一件特别大的饿死。
-         */
+        /** 到时间了：不再开新的一小件。怎么算见 {@link PavingBudget}。 */
         boolean expired() {
-            long now = System.nanoTime();
-            long piece = now - lastCheck;
-            lastCheck = now;
-            if (piece > biggest) {
-                biggest = piece;
-            }
-            if (piece > recentPiece) {
-                recentPiece = piece;
-            }
-            if (now >= deadline) {
-                return true;
-            }
-            boolean first = !checked;
-            checked = true;
-            return !first && now + recentPiece >= hard;
+            return budget.expired();
         }
 
         /** 记账；返回这份租期用了多久（纳秒）。 */
         long close() {
-            long used = System.nanoTime() - began;
-            long usedCpu = cpu() - beganCpu;
+            long used = budget.wallUsed();
+            long usedCpu = budget.cpuUsed();
+            recentPiece = budget.recentPiece();
+            tickPieces += budget.pieces();
             String stacks = SlowTickSampler.close();
             if (usedCpu > GroundSettings.current().tickNanos()) {
                 // 一份租期超了一刻的上限：报出这份租期里各段（mark 记的）各用了多少、最大的一小件多大，好查哪一段没切细；
@@ -97,7 +73,7 @@ final class Paving {
                     segments.append(MARK_WHO[i]).append(MARK_WHAT[i]).append(' ').append(millis(MARK_NANOS[i])).append(" ms；");
                 }
                 LOGGER.warn("铺设一刻超时：用了 {} ms CPU（墙钟 {} ms），最大一小件 {} ms；分段：{}{}", millis(usedCpu), millis(used),
-                        millis(Math.max(biggest, System.nanoTime() - lastCheck)), segments,
+                        millis(budget.biggest()), segments,
                         stacks.isEmpty() ? "" : "\n" + stacks);
             } else if (!stacks.isEmpty() && used > 4 * GroundSettings.current().tickNanos()) {
                 LOGGER.warn("铺设一刻墙钟 {} ms（CPU {} ms，多半是停顿或抢占）；{}", millis(used), millis(usedCpu), stacks);
@@ -120,7 +96,20 @@ final class Paving {
         }
     }
 
-    /** 近来最大的一小件（两次 expired 之间），纳秒；跨租期保留、每份租期减半。 */
+    private static final PavingBudget.Clock CLOCK = new PavingBudget.Clock() {
+        @Override
+        public long wall() {
+            return System.nanoTime();
+        }
+
+        @Override
+        public long cpu() {
+            return Paving.cpu();
+        }
+    };
+    /** 这一刻各份租期一共开了几小件。 */
+    private static int tickPieces;
+    /** 近来最大的一小件（两次 expired 之间）的 CPU 时间，纳秒；跨租期保留、每份租期减半。 */
     private static long recentPiece;
     private static long markCpu;
     /**
@@ -180,18 +169,18 @@ final class Paving {
             tick = now;
             spent = 0;
             spentCpu = 0;
+            tickPieces = 0;
             tickLeases = 0;
             tickLeaseCpu = 0;
             tickLeaseWho = null;
         }
-        long began = System.nanoTime();
         var settings = GroundSettings.current();
-        long soft = settings.softNanos();
         // 硬顶留四分之一刻：冷服上单落一格（头一回读告示牌、调色板扩容）就能到 1.3 ms（12-08 丘陵 GameTest）。
         long hard = settings.tickNanos() * 3 / 4;
         // 一小件的估计每份租期减半：偶尔一件特别大的（头一回落某种方块）不会一直拖慢后面。
         recentPiece /= 2;
-        return new Lease(began, began + Math.max(0, soft - spent), began + Math.max(0, hard - spent));
+        var limits = new PavingBudget.Limits(settings.softNanos(), hard, WALL_TICKS * settings.tickNanos(), settings.floorPieces());
+        return new Lease(new PavingBudget(CLOCK, limits, new PavingBudget.Carry(spentCpu, spent, tickPieces, recentPiece)));
     }
 
     /** 一份分刻做的铺设：每刻在租期里尽量多做，做完返回真。 */
@@ -365,6 +354,7 @@ final class Paving {
         leases = 0;
         spent = 0;
         tick = -1;
+        tickPieces = 0;
         recentPiece = 0;
         LOGGER.debug("铺设统计清零");
     }

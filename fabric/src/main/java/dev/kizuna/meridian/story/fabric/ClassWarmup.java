@@ -73,6 +73,8 @@ final class ClassWarmup {
         }
         for (String name : List.of("it.unimi.dsi.fastutil.longs.LongArrayList", "it.unimi.dsi.fastutil.longs.LongOpenHashSet",
                 "it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap", "it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue",
+                "dev.kizuna.meridian.story.server.PavingBudget", "dev.kizuna.meridian.story.server.PavingBudget$Clock",
+                "dev.kizuna.meridian.story.server.PavingBudget$Limits", "dev.kizuna.meridian.story.server.PavingBudget$Carry",
                 // 12-08 丘陵 GameTest：头一回给方块实体挂刷新器，主线程现载这两个原版类，单刻多 1.4 ms。
                 "net.minecraft.world.level.chunk.LevelChunk$BoundTickingBlockEntity",
                 "net.minecraft.world.level.chunk.LevelChunk$RebindableTickingBlockEntityWrapper")) {

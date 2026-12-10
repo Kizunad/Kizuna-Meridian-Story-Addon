@@ -96,6 +96,11 @@ final class GraveSite extends SavedData {
     /** 新地登记的键：存档里的那一座是 {@link #KEY}；测试各用各的，不碰正式那一座的登记。 */
     private String key = KEY;
     private int cursor;
+    /** 只记日志：选址走了几刻；施工以来等区块、排在别处后面没分到额度、真正动了工的各几刻。 */
+    private int scoutedTicks;
+    private int waitedChunks;
+    private int waitedTurn;
+    private int workedTicks;
     private FreshGround.Scout<Plot> scout;
     private int roundDelay = FIRST_ROUND_DELAY;
     private long nextTick;
@@ -274,6 +279,7 @@ final class GraveSite extends SavedData {
         // 一刻推一步：候选先查是不是新地（不生成区块），是了才申请加载票，等区块在后台备好再量。
         // 一轮取改动最少的一块；平整又没有植被的地当场就定。真实地形上 41×36 的山体难得一块全在 8 格削填内：
         // 量得越多放宽一档，先挑平缓的，实在没有再认陡些的。附近都是生成过的地就往外推。
+        scoutedTicks++;
         if (scout == null) {
             var rings = ring.rings(FreshGround.get(level).voided(key));
             var counter = new int[1];
@@ -288,8 +294,8 @@ final class GraveSite extends SavedData {
         }
         var found = scout.step(level);
         if (found.isPresent()) {
-            LOGGER.info("剑冢定址 {}，整地改动 {} 格，共看 {} 块候选", found.get().origin().toShortString(),
-                    found.get().earthwork(), scout.surveyed());
+            LOGGER.info("剑冢定址 {}，整地改动 {} 格，共看 {} 块候选，选址 {} 刻", found.get().origin().toShortString(),
+                    found.get().earthwork(), scout.surveyed(), scoutedTicks);
             scout = null;
             claim(level, found.get().origin());
             return;
@@ -377,6 +383,7 @@ final class GraveSite extends SavedData {
         var origin = base.orElseThrow();
         // 先备好占地和收坡圈的区块（加载票续上，等后台生成），铺设步里不取区块、不生成区块。
         if (!Paving.ready(level, footprint().inflatedBy(1, 0, 1))) {
+            waitedChunks++;
             nextTick = tick + 1;
             return;
         }
@@ -384,6 +391,7 @@ final class GraveSite extends SavedData {
         var columns = shape.columns();
         var cells = shape.cells();
         int total = columns.size() + cells.size();
+        int before = cursor;
         var lease = Paving.lease(level.getServer());
         try {
             while (cursor < total && (!lease.expired()
@@ -398,12 +406,18 @@ final class GraveSite extends SavedData {
             }
         } finally {
             lease.close();
+            if (cursor > before) {
+                workedTicks++;
+            } else {
+                waitedTurn++;
+            }
         }
         if (cursor == total) {
             complete = true;
             FreshGround.get(level).built(key, footprint());
             setDirty();
-            LOGGER.info("剑冢建成 {}，第 {} 刻", origin.toShortString(), tick);
+            LOGGER.info("剑冢建成 {}，第 {} 刻；动工 {} 刻，等区块 {} 刻，排队 {} 刻", origin.toShortString(), tick,
+                    workedTicks, waitedChunks, waitedTurn);
         }
     }
 

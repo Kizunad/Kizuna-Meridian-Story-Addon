@@ -69,7 +69,7 @@ public final class MidnightRestartGameTest {
                 .thenExecute(() -> {
                     var p = owner[0].player();
                     new RoadScene(p).ground(BlockPos.of(visit(p, saved.get(1)).getAltar()));
-                }).thenWaitUntil(() -> {
+                }).thenWaitUntil(BackgroundWait.until(test, () -> {
                     var p = owner[0].player();
                     var record = visit(p, saved.get(1));
                     var markets = TempleMarkets.get(p.level());
@@ -77,7 +77,7 @@ public final class MidnightRestartGameTest {
                     markets.tick(p.level());
                     test.assertTrue(markets.site(BlockPos.of(record.getAltar())).phase() == TempleMarkets.Phase.CLOSED,
                             "等待原址区块载入并撤摊");
-                }).thenExecute(() -> {
+                })).thenExecute(() -> {
                     try (var guest = owner[0]) {
                         restore(test, guest, saved.get(1), outcome);
                         verifyMerchant(test, guest, saved, outcome);

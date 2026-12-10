@@ -431,7 +431,8 @@ public final class BlackInnGameTest {
                     test.assertTrue(!road.hasCurrent() && road.getCases() == 0, "没开场却记了案：" + road.getCases());
                     s.holdSite();
                 }))
-                .thenWaitUntil(() -> test.assertTrue(scene[0].loaded(), "等客栈三处人位载入：" + scene[0].posts()))
+                .thenWaitUntil(BackgroundWait.until(test, () -> test.assertTrue(scene[0].loaded(),
+                        "等客栈三处人位载入：" + scene[0].posts())))
                 .thenExecute(() -> guard(test, () -> {
                     var s = scene[0];
                     test.assertTrue(visitors(s).isEmpty(), "没开场却在店里留了人：" + visitors(s));
@@ -459,7 +460,8 @@ public final class BlackInnGameTest {
                     scene[0].holdSite();
                 }))
                 // 人位区块跑起实体之前正式逻辑不开场；远传进来的同一刻还没跑，等几刻再进门。
-                .thenWaitUntil(() -> test.assertTrue(scene[0].loaded(), "等客栈三处人位载入：" + scene[0].posts()));
+                .thenWaitUntil(BackgroundWait.until(test, () -> test.assertTrue(scene[0].loaded(),
+                        "等客栈三处人位载入：" + scene[0].posts())));
     }
 
     /** 客栈一带的来客（含已撤走、正往外走的）。 */

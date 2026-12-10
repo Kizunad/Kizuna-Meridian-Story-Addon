@@ -133,6 +133,19 @@ final class WuxiaScene {
         return true;
     }
 
+    /** 没载好时说清楚是哪一处、缺的是什么：找不到落脚处、区块没载入，还是实体没在跑。 */
+    String posts() {
+        var level = player.level();
+        var out = new StringBuilder("玩家 ").append(player.blockPosition().toShortString());
+        for (Contact contact : Contact.values()) {
+            out.append("；").append(contact.key).append(' ').append(village.post(level, contact)
+                    .map(at -> at.toShortString() + " 区块 " + level.hasChunkAt(at) + " 在跑 "
+                            + level.isPositionEntityTicking(at))
+                    .orElse("没有落脚处"));
+        }
+        return out.toString();
+    }
+
     /** 钟边谁没站齐、各在哪：断言失败时带上，查她们为什么不在。 */
     String roll() {
         var level = player.level();

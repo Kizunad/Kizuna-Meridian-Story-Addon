@@ -47,6 +47,11 @@ public final class LeitaiGameTest {
     private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
     private static final BlockPos REGION = new BlockPos(40_000, 0, 40_000);
     private static final int LANE = 512;
+    /**
+     * 放台的用例各占一批：全服共用每刻的铺设额度，先来先用，挤在一批里排最后的要等前面十座都建完
+     * （12-10 机器挤时一座约 130 刻，第十一座等到第 1955 刻）。一批最多三座：一座整地 4290 列、落 10325 格、
+     * 再逐格摘兴趣点，约 25000 小件；每刻保底 64 件，一座不过约 390 刻，三座约 1170 刻。
+     */
     private static final int LIMIT = 1800;
     /** 擂台事件旁白键的前缀；开在石台上时换成同名的 stone.* 键。 */
     private static final String RING_LINE = "story.meridian_story.village_ring.";
@@ -109,7 +114,7 @@ public final class LeitaiGameTest {
         return LeitaiSites.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_hills")
     public void hillySiteIsGradedWithNothingFloatingBuriedOrWet(GameTestHelper test) {
         // 村子东边是带树的丘陵，别的三边没载入：落签、量地、整地、落模板一路走完，建成后逐格核对；同一座村子不放第二座。
         var level = test.getLevel();
@@ -262,7 +267,7 @@ public final class LeitaiGameTest {
         }
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_pond")
     public void shallowPondIsFilledAndLowWaterBesideItStaysPut(GameTestHelper test) {
         // 占地里一个齐地面的小水塘照样可用，建成后整个填掉；收坡圈里低于台基的水留在原处，不漫进来也不流走。
         var level = test.getLevel();
@@ -294,7 +299,7 @@ public final class LeitaiGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_one_shot")
     public void oneShotPlacementOnHillsIsMeasuredAndStillSound(GameTestHelper test) {
         // 不分刻、一刻里整完地并落完整座模板：记下各用多久，建成的样子和分刻做的一样对。
         var level = test.getLevel();
@@ -324,7 +329,7 @@ public final class LeitaiGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_rotations")
     public void everyRotationKeepsTheGateOutAndTheCastStandable(GameTestHelper test) {
         // 另外三个朝向各放一座：方块跟着转对，门楼在朝外的那条边上，台上台下的站位都站得下人。
         // 其中一座在落模板途中把存档读回一份另行推进，等于施工到一半重开世界，照样建完。
@@ -427,7 +432,7 @@ public final class LeitaiGameTest {
                 }).thenSucceed();
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_ring")
     public void ringEventOpensOnTheStoneStageAndThreeBoutsWinThere(GameTestHelper test) {
         // 人走进论剑观武台，白天抽到擂台事件：场地就是石台，不另搭木擂；各人照石台布局站位，连胜三场在台上领赏，散场收走签桌。
         onArena(test, RING_LANE, VenueScene.GOOD, arena -> {
@@ -473,7 +478,7 @@ public final class LeitaiGameTest {
         });
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_leaving")
     public void stoneStageIsWiderThanTheWoodenRingAndLeavingItForfeits(GameTestHelper test) {
         // 石台比木擂大：退到离台心八格仍在台上，比试照常；走下石台才算退赛。
         onArena(test, RING_LANE + 1, VenueScene.GOOD, arena -> {
@@ -492,7 +497,7 @@ public final class LeitaiGameTest {
         });
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_lots")
     public void lotsTableBesideTheStoneStageExposesTheHouse(GameTestHelper test) {
         // 台下向庄家动手，掀出的是看台前那张签桌里的假签。
         onArena(test, RING_LANE + 2, VenueScene.GOOD, arena -> {
@@ -519,7 +524,7 @@ public final class LeitaiGameTest {
                 }).thenWaitUntil(() -> waitBuilt(test, ground[0].id));
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_fifth_seat")
     public void fifthSeatBoutIsFoughtOnTheStoneStageAndItsBellIsNoVillageBell(GameTestHelper test) {
         // 村旁有论剑观武台：贺灯草的擂约上石台打，盾挡后还手占第五席，散场归还石台；建筑里那口钟不是村钟。
         var level = test.getLevel();
@@ -567,7 +572,7 @@ public final class LeitaiGameTest {
                 }).thenSucceed();
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:leitai_busy")
     public void busyStoneStageFallsBackToTheWoodenRing(GameTestHelper test) {
         // 石台被别人借着：擂约照旧到钟北边搭木擂，不抢台。
         var level = test.getLevel();

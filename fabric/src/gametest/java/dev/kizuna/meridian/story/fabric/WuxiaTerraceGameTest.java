@@ -140,7 +140,8 @@ public final class WuxiaTerraceGameTest {
             v.meet(path);
             WuxiaFerryGameTest.seat(v, WuxiaRules.THIRD_SEAT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近石坪她没到场 "))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近石坪她没到场 ")))
                 .thenExecute(() -> {
                     talk(v);
                     v.expect(WuxiaHallGameTest.spoke(v, jiang(v), "terrace.terms").isPresent()
@@ -283,7 +284,8 @@ public final class WuxiaTerraceGameTest {
             v.meet(Path.DEBT);
             WuxiaFerryGameTest.seat(v, WuxiaRules.FOURTH_SEAT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近石坪她没到场 "))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近石坪她没到场 ")))
                 .thenExecute(() -> {
                     talk(v);
                     v.expect(WuxiaHallGameTest.spoke(v, jiang(v), "refuse.terrace.unseated").isPresent(),
@@ -309,7 +311,8 @@ public final class WuxiaTerraceGameTest {
             WuxiaFerryGameTest.seat(v, WuxiaRules.THIRD_SEAT);
             WuxiaGameTest.layUp(v, notable);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近石坪她没到场 "))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近石坪她没到场 ")))
                 .thenExecute(() -> {
                     talk(v);
                     v.expect(WuxiaHallGameTest.spoke(v, jiang(v), "refuse.terrace.resting").isPresent(),
@@ -334,7 +337,8 @@ public final class WuxiaTerraceGameTest {
         arrive(v, 3).thenExecute(() -> {
             v.meet(Path.DEBT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近石坪她没到场 "))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近石坪她没到场 ")))
                 .thenExecute(() -> {
                     fallen[0] = jiang(v).getUUID();
                     jiang(v).kill(v.person.player().level());
@@ -347,7 +351,8 @@ public final class WuxiaTerraceGameTest {
                         && v.person.player().level().getEntity(fallen[0]) == null, "席主被打死后原地再生"))
                 .thenExecute(() -> v.scene.move(center(v).east((int) WuxiaSeat.ARRIVE + 16)))
                 .thenExecuteAfter(WuxiaSeat.SECOND * 2, () -> v.scene.move(center(v).east(2)))
-                .thenWaitUntil(() -> v.expect(master(v).isPresent(), "都走开再回来她没回岗位"))
+                .thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "都走开再回来她没回岗位")))
                 .thenExecute(() -> {
                     release(v);
                     v.person.close();
@@ -362,7 +367,8 @@ public final class WuxiaTerraceGameTest {
         arrive(v, 4).thenExecute(() -> {
             v.meet(Path.DEBT);
             v.scene.move(center(v).east(2));
-        }).thenWaitUntil(() -> v.expect(master(v).isPresent(), "走近石坪她没到场 "))
+        }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
+                        "走近石坪她没到场 ")))
                 .thenExecute(() -> {
                     var player = v.person.player();
                     var before = Notables.relation(player.level().getServer(), notable, v.id).orElseThrow();

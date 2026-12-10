@@ -235,11 +235,11 @@ public final class FallenGameTest {
                 .thenWaitUntil(() -> test.assertTrue(road.roadside().getLastEnding().equals("passed"),
                         "等待远处收场"))
                 .thenExecute(() -> road.scene().ground(BlockPos.of(road.case0.getSite())))
-                .thenWaitUntil(() -> {
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
                     var actor = test.getLevel().getEntity(actorId[0]);
                     test.assertTrue(actor instanceof Mob mob && !mob.isNoAi()
                             && !mob.entityTags().contains(FallenCultivator.GUEST), "伤者载回后仍是无 AI 的常驻来客");
-                }).thenExecute(() -> road.owner.close()).thenSucceed();
+                })).thenExecute(() -> road.owner.close()).thenSucceed();
     }
 
     static Component narration(String key) {

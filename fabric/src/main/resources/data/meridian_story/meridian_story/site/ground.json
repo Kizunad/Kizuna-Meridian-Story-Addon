@@ -1,7 +1,8 @@
 {
   "paving": {
     "tick_millis": 2.0,
-    "soft_share": 0.5
+    "soft_share": 0.5,
+    "floor_pieces": 64
   },
   "foundation": {
     "max_depth": 24

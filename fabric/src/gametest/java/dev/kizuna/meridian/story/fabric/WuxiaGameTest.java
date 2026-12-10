@@ -83,7 +83,8 @@ public final class WuxiaGameTest {
             return PhysiqueGameTest.choose(test, person, PhysiqueScene.ORDINARY)
                     .thenExecute(() -> scene = new WuxiaScene(person.player(), REGION.east(lane * LANE)))
                     .thenWaitUntil(() -> expect(scene.ready(), "等待村钟登记和剧情进度"))
-                    .thenWaitUntil(() -> expect(scene.loaded(), "等待钟边的实体分区载入"));
+                    .thenWaitUntil(BackgroundWait.until(test, () -> expect(scene.loaded(),
+                            "等待钟边的实体分区载入：" + scene.posts())));
         }
 
         WuxiaJourney journey() {
@@ -105,7 +106,8 @@ public final class WuxiaGameTest {
             return sequence.thenExecuteAfter(RELOG, () -> person = StoryPlayer.join(test, id))
                     .thenWaitUntil(() -> expect(StoryChat.wuxia.records.read(person.player()).isPresent(), "等待重登"))
                     .thenExecute(() -> scene = scene.with(person.player()))
-                    .thenWaitUntil(() -> expect(scene.assembled(), "等待钟边三人重新载入"));
+                    .thenWaitUntil(BackgroundWait.until(test, () -> expect(scene.assembled(),
+                            "等待钟边三人重新载入：" + scene.roll())));
         }
 
         /** 潜行点钟，选取向，再选资质 50。 */
@@ -559,7 +561,8 @@ public final class WuxiaGameTest {
             v.expect(dropped.isEmpty(), "账房死了掉东西：" + dropped);
             v.scene.move(v.scene.village.bell().east(96));
         }).thenExecuteAfter(60, () -> v.scene.ringBell())
-                .thenWaitUntil(() -> v.expect(v.scene.assembled(), "人都走开再回来，账房没回到钟边"))
+                .thenWaitUntil(BackgroundWait.until(test, () -> v.expect(v.scene.assembled(),
+                        "人都走开再回来，账房没回到钟边：" + v.scene.roll())))
                 .thenExecute(v.person::close).thenSucceed();
     }
 
