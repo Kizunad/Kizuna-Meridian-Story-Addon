@@ -78,6 +78,7 @@ public final class StoryFabric implements ModInitializer {
         road = new LoneStarRoad(store);
         RoadCamps.road = road;
         RoadFootman.register();
+        NightCampfire.register();
         roadside = new FallenCultivator(store);
         roadside.register();
         raids = new StoryRaids(store);
@@ -119,6 +120,7 @@ public final class StoryFabric implements ModInitializer {
                 rival.leave(player);
                 graves.leave(player);
                 road.leave(player);
+                NightCampfire.leave(player);
                 roadside.leave(player);
             }
         });
@@ -132,6 +134,7 @@ public final class StoryFabric implements ModInitializer {
             forge.leave(player);
             fate.leave(player);
             road.leave(player);
+            NightCampfire.leave(player);
             roadside.leave(player);
             rival.leave(player);
             graves.leave(player);
@@ -266,6 +269,7 @@ public final class StoryFabric implements ModInitializer {
         var view = initial.get();
         graves.tick(player, view);
         road.tick(player, view, lines.get(LoneStarRoad.LINE));
+        NightCampfire.tick(player, view);
         roadside.tick(player, view);
         market.tick(player, view);
         fate.tick(player, view);

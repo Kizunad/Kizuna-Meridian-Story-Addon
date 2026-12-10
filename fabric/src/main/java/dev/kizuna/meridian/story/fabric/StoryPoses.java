@@ -89,6 +89,11 @@ final class StoryPoses {
 
     /** 坐到营火四邻里离演员最近、能落脚的一格，中心离火 18 px，面朝火；四邻都落不了脚就原地坐。 */
     static void seat(ServerLevel level, Mob actor, BlockPos fire) {
+        seat(level, actor, fire, CAMPFIRE);
+    }
+
+    /** 同上，坐下摆的是 pose 这种火边坐（来客自己的坐姿）。 */
+    static void seat(ServerLevel level, Mob actor, BlockPos fire, String pose) {
         var center = Vec3.atBottomCenterOf(fire);
         Optional<Direction> side = Direction.Plane.HORIZONTAL.stream()
                 .filter(direction -> FateSites.standable(level, fire.relative(direction)))
@@ -100,7 +105,7 @@ final class StoryPoses {
                     center.z + step.getStepZ() * SEAT_DISTANCE);
         }
         face(actor, center);
-        pose(actor, CAMPFIRE);
+        pose(actor, pose);
     }
 
     /**

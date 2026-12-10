@@ -60,8 +60,11 @@ abstract class RoadShow {
                 return false;
             }
             stand(level, center, role, actor.get());
-            skin(role.name()).ifPresentOrElse(skin -> StorySkins.dress(actor.get(), skin),
-                    () -> StorySkins.dressPasserby(actor.get()));
+            // 绑给来客的角色由来客演；没绑的照人物志穿，无名的从群演池（含登记进池的来客）挑。
+            if (!StoryCast.cast(actor.get(), kind, role.name())) {
+                skin(role.name()).ifPresentOrElse(skin -> StorySkins.dress(actor.get(), skin),
+                        () -> StoryCast.dressExtra(actor.get(), null, null));
+            }
             scene.putCast(role.name(), visit.toString());
             MountainEncounters.mark(player, actor.get());
         }

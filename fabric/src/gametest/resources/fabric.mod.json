@@ -9,6 +9,7 @@
     "fabric-gametest": [
       "dev.kizuna.meridian.story.fabric.StoryGameTest",
       "dev.kizuna.meridian.story.fabric.ChatChoiceTest",
+      "dev.kizuna.meridian.story.fabric.NightCampfireGameTest",
       "dev.kizuna.meridian.story.fabric.GraveGameTest",
       "dev.kizuna.meridian.story.fabric.GraveHeirloomGameTest",
       "dev.kizuna.meridian.story.fabric.GraveScabbardGameTest",
