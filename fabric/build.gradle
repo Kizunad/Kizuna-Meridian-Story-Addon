@@ -196,7 +196,7 @@ loom {
             vmArg "-Dmeridian.story.buildgen=${providers.gradleProperty('storyBuildgen').getOrElse('')}"
             vmArg "-Dmeridian.story.buildgen.label=${providers.gradleProperty('storyBuildgenLabel').getOrElse('run')}"
             def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'npc-skins2', 'weapon-reach', 'grave-terrain', 'leitai-terrain',
-                            'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground', 'grave-scabbard', 'buildgen']
+                            'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground', 'grave-scabbard', 'buildgen', 'rumor-papers']
             if (providers.gradleProperty('storyScene').getOrElse('') in recorded) {
                 // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'

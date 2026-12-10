@@ -48,6 +48,8 @@ public final class StoryFabric implements ModInitializer {
     private RoadScrolls roadScrolls;
     private MidnightMarket market;
     private final OriginGoalNotices goals = new OriginGoalNotices();
+    /** 城镇地上的传言纸；验收从这里拿。 */
+    static RumorPapers papers;
 
     @Override
     public void onInitialize() {
@@ -55,6 +57,7 @@ public final class StoryFabric implements ModInitializer {
         LeitaiSites.registerCommand();
         GraveItems.initialize();
         GhostRelics.initialize();
+        RumorPapers.initialize();
         GraveMood.initialize();
         GraveResolve.initialize();
         GraveScabbardRules.configure(FabricLoader.getInstance().getConfigDir()
@@ -91,6 +94,8 @@ public final class StoryFabric implements ModInitializer {
         StoryPoses.register();
         market = new MidnightMarket(store);
         market.register();
+        papers = new RumorPapers(store);
+        papers.register();
         StoryChat.market = market;
         StoryChat.register(dialogue, forge, roadside, fate, rival);
         registerResources();

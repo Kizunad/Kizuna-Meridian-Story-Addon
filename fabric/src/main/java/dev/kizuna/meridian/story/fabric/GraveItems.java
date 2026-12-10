@@ -96,7 +96,7 @@ final class GraveItems {
         HumanWhetstone.registerBase(SWORD, () -> GraveScabbardRules.configured().sharpenBase());
     }
 
-    private static Item register(String name, Function<Item.Properties, Item> factory) {
+    static Item register(String name, Function<Item.Properties, Item> factory) {
         var id = Identifier.fromNamespaceAndPath("meridian_story", name);
         var key = ResourceKey.create(Registries.ITEM, id);
         var lore = new ItemLore(List.of(Component.translatable("item.meridian_story." + name + ".lore")));

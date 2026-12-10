@@ -19,7 +19,8 @@
       "dev.kizuna.meridian.story.fabric.JianghuRecording",
       "dev.kizuna.meridian.story.fabric.FreshGroundRecording",
       "dev.kizuna.meridian.story.fabric.GraveScabbardRecording",
-      "dev.kizuna.meridian.story.fabric.BuildgenRecording"
+      "dev.kizuna.meridian.story.fabric.BuildgenRecording",
+      "dev.kizuna.meridian.story.fabric.RumorPaperRecording"
     ],
     "client": [
       "dev.kizuna.meridian.ui.client.CodexGalleryClientTest",
