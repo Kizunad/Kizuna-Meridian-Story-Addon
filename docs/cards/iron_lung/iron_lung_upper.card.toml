@@ -1,0 +1,33 @@
+schema = 1
+volume = "iron_lung_upper"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "内功"
+sources = [
+  { kind = "shop", note = "书铺先生有售" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托" },
+]
+
+[[forms]]
+id = "iron_push_mill"
+type = "buff"
+clip = "inner_tuimo"
+element = "metal"
+tissue = "arms"
+peaks = ["strength", "endurance"]
+note = "左弓步，两手虚握一根磨杆，身子前弓后坐，在腰高画平圆，三圈越推越慢，呼气推、吸气拉"
+deviation = [{ quantity = "时长", sigma = -0.6, reason = "两样一起加，短一档" },
+             { quantity = "真元", sigma = 1, reason = "两样一起加，多付真元" }]
+
+[[forms]]
+id = "iron_hold_bar"
+type = "buff"
+clip = "inner_dangang"
+element = "metal"
+tissue = "arms"
+peaks = ["endurance"]
+note = "上臂侧平举、前臂竖直朝上成门柱，像扶住脑后一根杠，吸气两肘后夹、呼气外撑，最后往上一推再从两侧落下"
+deviation = [{ quantity = "峰值", sigma = 0.6, reason = "专养耐力，比寻常高一档" },
+             { quantity = "时长", sigma = 0.75, reason = "久举不乏，时长也长" },
+             { quantity = "真元", sigma = 1, reason = "又高又长，多付真元" }]

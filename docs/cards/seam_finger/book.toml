@@ -1,0 +1,17 @@
+# 第 42 部，入门。区分点：不点穴不使毒，专找甲缝，护甲只按三成、两成算，第二式扯甲片（肢击没有破盾字段，原设计的扯盾做不了）。
+schema = 1
+kind = "fist"
+lore = "和铁甲搏过命的穷汉摸出的指爪路子：不点穴、不使毒，专戳领口、腋下的甲缝，扣人甲片。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实拳法名）。"
+playstyle = "找甲缝：点领口、扯甲片、趁抬臂钻腋下"
+namespace = "meridian_story"
+book = "seam_finger"
+arm_rules = { require_grounded = false, base_damage = 4 }
+humanoid = [
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "seam_one", chance = 0.04 },
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "seam_one", chance = 0.03 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "SeamFingerCardGameTest"

@@ -1,0 +1,25 @@
+# 刀法第 3 部：一卷三式，凡人可学（orch 12-03：最小一卷三式）。
+# 一刀定：三式都是单打一人的重刀，倍率高、冷却长，不位移、不破盾、不击退。
+# 区分：重脊刀法站定劈、破盾、群扫；游踪刀法打了就走；这一部每刀只砍一个人，砍得最重，砍完要缓。
+schema = 1
+lore = "刀法：一部原创的单刀功夫，式名、卷名全部原创（不得用金庸古龙或现实流派的招式名，也不要用「拔刀术」「居合」之类现实名目，也不要和《重脊刀法》《游踪刀法》的式名重复）。刀意：一刀定，每刀只取一人，宁慢不虚，砍完要缓一口气。只有一卷，凡人可学，市井护院、镖局趟子手的路数。"
+playstyle = "盯一人：先伤臂，臂伤了再劈头"
+namespace = "meridian_story"
+book = "saber_single"
+weapon_tag = "meridian:sabers"
+weapon_items = ["meridian_story:notched_blood_saber", "meridian_story:wooden_training_saber", "meridian_story:broad_tipped_steel_saber"]
+refusal_key = "technique.meridian_story.saber_required"
+handed_prefix = ["meridian_story:dao_"]
+strike_kind = "cutting"
+# 学卷：凡人也能练的护身刀，掠夺者里多见些；配刀同第 1 部。
+humanoid = [
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "single_one", chance = 0.10 },
+  { species = "minecraft:pillager", tier = "true_qi", volume = "single_one", chance = 0.05 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "SaberSingleCardGameTest"
+weapon = "IRON_SWORD"
+weapon_items = ["minecraft:iron_sword"]

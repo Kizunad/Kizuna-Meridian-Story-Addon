@@ -1,0 +1,52 @@
+schema = 1
+volume = "alley_one"
+order = 1
+realm = "凡人"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/escort_guard", note = "劫镖护车得胜，站着的镖师另递一卷" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.04, note = "学过此卷的掠夺者死后掉落" },
+]
+
+[[forms]]
+id = "alley_elbow_sweep"
+type = "heavy_cleave"
+role = "群体"
+clip = "quanjiao_zhouji"
+twist = { kind = "站位", sub = "逼退", effect = "两人往侧面推开约 0.6 格", part = "躯干", high = "头" }
+arm = "REAR_ARM"
+targets = 2
+distance = 1.5
+angle = 90
+knockback_kind = "SIDEWAYS"
+knockback = 0.6
+note = "肘抬到肩高，胯一拧，肘尖横着扫到中线，把贴身两人往旁边扫开"
+
+[[forms]]
+id = "alley_rising_hook"
+type = "rising_cut"
+role = "功能"
+clip = "quanjiao_shanggou"
+twist = { kind = "落点", effect = "上勾：主落颌（眩晕），低头落腹", part = "头", low = "躯干" }
+arm = "REAR_ARM"
+aim = "head_neck"
+distance = 1.8
+knockback_kind = "LIFT"
+knockback = 0.5
+lift_speed = 4
+note = "沉胯把拳落到腰，蹬地起身，拳由下往上勾到对方下巴高"
+
+[[forms]]
+id = "alley_lead_jab"
+type = "opener"
+role = "常规"
+clip = "quanjiao_zhiquan_off"
+twist = { kind = "时机", sub = "截击", effect = "对方起手窗口内打中就打断", part = "头", low = "躯干" }
+arm = "FRONT_ARM"
+distance = 2.0
+knockback_kind = "PUSH"
+knockback = 0.3
+note = "前手一拳打到即收，另一手护着脸颊"
+follow_up = [{ from = "alley_elbow_sweep", start_ms = 150 }]

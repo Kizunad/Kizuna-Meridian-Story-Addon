@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/handheld",
+  "textures": {
+    "layer0": "meridian_story:item/wooden_training_saber"
+  }
+}

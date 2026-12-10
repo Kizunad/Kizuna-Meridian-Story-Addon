@@ -1,0 +1,23 @@
+# 第 23 部，进阶。区分点：前三部刀砍人不推人，这一部刀背拍、刀面推，专把人逼开；群体式多、单打倍率低。
+schema = 1
+lore = "镖局护镖用的刀法：刀背拍、刀面推，把围上来的人逼开，护住车和身后的人；不求杀人，求人退。和重脊刀法（站定重劈破盾）、游踪刀法（打了就走）、定锋刀法（单打一人）区分。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实刀法名）。"
+playstyle = "护人：把人推开、推远，不追"
+namespace = "meridian_story"
+book = "escort_saber"
+weapon_tag = "meridian:sabers"
+weapon_items = ["meridian_story:notched_blood_saber", "meridian_story:wooden_training_saber", "meridian_story:broad_tipped_steel_saber"]
+refusal_key = "technique.meridian_story.saber_required"
+handed_prefix = ["meridian_story:dao_"]
+strike_kind = "cutting"
+humanoid = [
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "escort_upper", chance = 0.05 },
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "escort_upper", chance = 0.05 },
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "escort_lower", chance = 0.03 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "EscortSaberCardGameTest"
+weapon = "IRON_SWORD"
+weapon_items = ["minecraft:iron_sword"]

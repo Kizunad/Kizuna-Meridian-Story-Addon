@@ -1,0 +1,64 @@
+# 唯一一卷：凡人能练的五式，前手劈、后手推、横摆开路，加膝撞、扫腿（orch 12-07 补，用户勾定式卡总表）。
+schema = 1
+volume = "kaishan_pozhang"
+order = 1
+realm = "凡人"
+tier = "重兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托（入门卷池）" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.10, note = "学过此卷的卫道士死后掉落" },
+]
+
+[[forms]]
+id = "kaishan_chop"
+type = "diagonal_cut"
+role = "入门"
+clip = "quanjiao_pizhang_off"
+twist = { kind = "落点", effect = "从上往下：平视劈锁骨（躯干，乱呼吸），抬头劈面门（眩晕）", part = "躯干", high = "头" }
+arm = "FRONT_ARM"
+aim = "head_neck"
+knockback_kind = "DOWN"
+knockback = 0.3
+note = "前手（左手）掌举过头，沉身转胯，掌根从上往下斜劈对方头颈，把人往下压"
+
+[[forms]]
+id = "kaishan_push"
+type = "inch_power"
+role = "功能"
+clip = "quanjiao_tuizhang"
+twist = { kind = "站位", sub = "逼退", effect = "基准 1.2 格，按双方力量、体重、站姿缩放", part = "躯干" }
+arm = "REAR_ARM"
+knockback = 1.2
+note = "后手（右手）掌收到右胸外侧、腕往后折，蹬地送胯、两肩前送，单掌平推到胸高，把人整个推出去"
+follow_up = [{ from = "kaishan_chop", start_ms = 200 }]
+
+[[forms]]
+id = "kaishan_knee"
+type = "ram"
+role = "功能"
+clip = "quanjiao_xizhuang"
+twist = { kind = "时机", sub = "加重", effect = "对方收招前倾时提膝撞躯干，加重并乱呼吸", part = "躯干" }
+leg = "REAR_LEG"
+note = "趁对方收招前倾，两手下按，后腿（右腿）提膝往前上顶，膝头撞对方躯干"
+
+[[forms]]
+id = "kaishan_leg_sweep"
+type = "roundhouse"
+role = "功能"
+clip = "quanjiao_saotui"
+twist = { kind = "接续", effect = "目标已腿伤：必倒；没伤不倒，只踉跄", part = "腿", needs = "已腿伤" }
+leg = "REAR_LEG"
+note = "沉身坐低，后腿（右腿）贴地横扫半圈，扫对方脚踝小腿，屈膝收回"
+
+[[forms]]
+id = "kaishan_swing"
+type = "sweep"
+role = "群体"
+clip = "quanjiao_baiquan"
+twist = { kind = "时机", sub = "截击", effect = "兜扫两人，谁在起手窗口内就打断谁", part = "躯干", high = "头" }
+arm = "REAR_ARM"
+targets = 2
+knockback_kind = "SIDEWAYS"
+knockback = 0.6
+note = "后手先往右外摆，胯带腰、腰带肩，横着从右往左兜一个弧，把身前两人往旁边扫开"

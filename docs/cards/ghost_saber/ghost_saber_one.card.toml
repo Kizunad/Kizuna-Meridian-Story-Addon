@@ -1,0 +1,38 @@
+schema = 1
+volume = "ghost_saber_one"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "刀"
+sources = [
+  { kind = "ghost_market", note = "鬼市旧书摊偶有一册，脏货，别处没有" },
+  { kind = "tag", tag = "meridian_story:ghost_market/temple_books", note = "庙中旧书摊的货架" },
+]
+
+[[forms]]
+id = "ghost_crotch_lift"
+type = "rising_cut"
+role = "常规"
+clip = "dao_houliao_dicao"
+twist = { kind = "落点", effect = "贴地反撩：主落腿（腿伤），抬头撩腹", part = "腿", high = "躯干" }
+distance = 2.5
+note = "矮身几乎蹲下，刀从右脚外侧贴着地反手撩起，刀尖撩到对方胸口高，撩完人还蹲着，愣一下才起身"
+
+[[forms]]
+id = "ghost_rib_hook"
+type = "diagonal_cut"
+role = "常规"
+clip = "dao_pumo_fanmo"
+twist = { kind = "时机", sub = "加重", effect = "对方收招窗口内抹肋则加重", part = "躯干" }
+distance = 2.2
+note = "刀从左腋下翻腕抹出，刃口朝上，斜往右上走一条短线，抹过肋下就停"
+
+[[forms]]
+id = "ghost_neck_flick"
+type = "rising_cut"
+role = "功能"
+clip = "dao_puliao_tiaohou"
+twist = { kind = "接续", effect = "目标已腿伤（站不稳）：挑喉必落头（眩晕）", part = "头", low = "躯干", needs = "已腿伤" }
+distance = 2.5
+lunge = { distance = 0.8 }
+note = "往前一小跳，落地同时手腕一抖，刀尖从胸前挑到喉高，挑完人往后一仰退一步"

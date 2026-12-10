@@ -1,0 +1,49 @@
+schema = 1
+volume = "escort_lower"
+order = 2
+realm = "游炁"
+tier = "快兵"
+family = "刀"
+prerequisite = "escort_upper"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/escort_chief", note = "劫镖的山贼头目随身带着，死后掉落" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.02, note = "卫道士死后偶尔掉落" },
+]
+
+[[forms]]
+id = "escort_rear_cut"
+type = "return_cut"
+role = "功能"
+clip = "dao_cebai_jiehou"
+twist = { kind = "落点", effect = "身后低砍：主落小腿（腿伤）", part = "腿", high = "躯干" }
+facing = 180
+distance = 2.5
+knockback = 0.5
+note = "左脚为轴往右拧胯转身，刀从左腰拖出，刀尖压低，截向身后一人的小腿"
+ai = { "combat.target_behind_weight" = 6.0 }
+
+[[forms]]
+id = "escort_shoulder_ram"
+type = "diagonal_cut"
+role = "群体"
+clip = "dao_puliao_kangzhuang"
+strike_kind = "blunt"
+twist = { kind = "接续", effect = "目标已腿伤：撞倒（倒地）；没伤只逼退", part = "躯干", needs = "已腿伤" }
+targets = 2
+angle = 90
+distance = 3.0
+knockback = 1.0
+lunge = { distance = 1.5, direction = "TOWARD_TARGET" }
+note = "刀背搁在右肩，左肩在前，矮身往前扑出，肩和刀面一齐撞上去，刀平着推到齐颌高"
+
+[[forms]]
+id = "escort_gate_close"
+type = "sweep"
+role = "终式"
+clip = "dao_dinghuan"
+twist = { kind = "站位", sub = "逼退", effect = "一圈都推开约 1 格", part = "躯干" }
+targets = 4
+angle = 360
+distance = 3.0
+knockback = 1.0
+note = "两脚开立，刀从右下反手兜起，过头顶绕身一整圈，落回胸前刀尖朝天"

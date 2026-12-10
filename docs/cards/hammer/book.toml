@@ -1,0 +1,31 @@
+# 锤法（orch 12-03 夜：棍杖之外剑剩的 1 部挪给锤）。动作是锤族自己的 chui_* 剪辑，一式一段（orch 12-04）。
+# 和《破门斩》区分：破门斩是单人、破门、几乎不击退；这一部走「震」——
+# 每式都把人砸退，群砸、破盾、冲撞，收式绕身一周。兵器：原版重锤，日后交易池的锤进同一个标签。
+schema = 1
+lore = "锤法：一部原创的重锤功夫，式名、卷名全部原创（不得用金庸古龙或现实流派的招式名）。锤意：沉、震、崩，一锤下去人就站不住。和《破门斩》（斧，劈门砸锁、单打一人）区分：这一部专打人，砸退、震开、破盾、撞阵。"
+playstyle = "砸开架势：先截、钩近，撞开砸倒"
+namespace = "meridian_story"
+book = "hammer"
+weapon_tag = "meridian:hammers"
+# 原版重锤；交易池的锤做好后进同一个标签（BOOKS-50-SCHEDULE 末节）。
+weapon_items = ["minecraft:mace"]
+refusal_key = "technique.meridian_story.hammer_required"
+handed_prefix = ["meridian_story:chui_"]
+strike_kind = "blunt"
+injury_kind = "BLUNT"
+# 学卷：卫道士里的悍卒学锤，出生背一柄重锤（BirthWeapon 修理材料对不上时退回整标签，wt-humanoid-birthweapon 修）。
+humanoid = [
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "hammer_upper", chance = 0.08 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "hammer_upper", chance = 0.15 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "hammer_lower", chance = 0.08 },
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "hammer_upper", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "hammer_upper", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "hammer_lower", chance = 0.04 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "HammerCardGameTest"
+weapon = "MACE"
+base_damage = 6.0

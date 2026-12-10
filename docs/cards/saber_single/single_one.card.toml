@@ -1,0 +1,46 @@
+# 唯一一卷：凡人能练。挑、劈、背后一刀，都是单打一人的重刀。
+schema = 1
+volume = "single_one"
+order = 1
+realm = "凡人"
+tier = "快兵"
+family = "刀"
+sources = [
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.05, note = "掠夺者死后掉落" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者身上" },
+]
+
+[[forms]]
+id = "single_rise"
+type = "rising_cut"
+role = "常规"
+clip = "dao_titiao"
+twist = { kind = "落点", effect = "上挑：主落臂（臂伤）", part = "臂", high = "头" }
+deviation = [{ quantity = "M", sigma = 1.5, reason = "一刀定：只砍一个人，砍得重", pays = "" },
+             { quantity = "冷却", sigma = 1.5, reason = "砍完要缓", pays = "" }]
+note = "刀提到头侧立住，顺势往上挑，挑身前一人"
+
+[[forms]]
+id = "single_fall"
+type = "diagonal_cut"
+role = "终式"
+clip = "dao_fanpi"
+twist = { kind = "接续", effect = "目标已臂伤（架不住）：沉劈必落头（眩晕）", part = "头", low = "臂", needs = "已臂伤" }
+angle = 60
+deviation = [{ quantity = "M", sigma = 1.5, reason = "一刀定：只砍一个人，砍得重", pays = "" },
+             { quantity = "冷却", sigma = 1.5, reason = "砍完要缓", pays = "" }]
+note = "两臂大开，刀向右后下方斜劈到底，只劈身前一人"
+follow_up = [{ from = "single_rise", start_ms = 200 }]
+
+[[forms]]
+id = "single_behind"
+type = "return_cut"
+role = "功能"
+clip = "dao_beiliao"
+twist = { kind = "时机", sub = "截击", effect = "反撩在对方起手窗口内命中就打断", part = "躯干" }
+angle = 90
+facing = 180
+deviation = [{ quantity = "M", sigma = 1.0, reason = "一刀定", pays = "" },
+             { quantity = "冷却", sigma = 1.0, reason = "砍完要缓", pays = "" }]
+note = "两臂平展，刀往身后上方撩，砍背后一人"
+ai = { "combat.target_behind_weight" = 5.0 }

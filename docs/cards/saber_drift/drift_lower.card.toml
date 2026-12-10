@@ -1,0 +1,45 @@
+# 下卷：真炁，扑身上撩、两边分刀、旋身前移的收刀。
+schema = 1
+volume = "drift_lower"
+order = 2
+realm = "真炁"
+tier = "快兵"
+family = "刀"
+prerequisite = "drift_upper"
+sources = [
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.04, note = "唤魔者死后少见掉落" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.04, note = "真炁掠夺者包袱里偶见" },
+]
+
+[[forms]]
+id = "drift_pounce"
+type = "rising_cut"
+role = "常规"
+clip = "dao_puliao"
+twist = { kind = "落点", effect = "低撩：主落腿（腿伤），抬头撩腰", part = "腿", high = "躯干" }
+lunge = { distance = 2.5, direction = "TOWARD_TARGET" }
+note = "弓身扑过去，刀从下往前上撩"
+
+[[forms]]
+id = "drift_part"
+type = "sweep"
+role = "群体"
+clip = "dao_fenliao"
+twist = { kind = "时机", sub = "截击", effect = "两侧各打断一人的起手", part = "躯干" }
+targets = 3
+angle = 200
+note = "两臂往两侧下方分开，刀向两边撩开，砍左右三人"
+follow_up = [{ from = "drift_pounce", start_ms = 200 }]
+
+[[forms]]
+id = "drift_spiral"
+type = "sweep"
+role = "终式"
+clip = "dao_xuansao"
+twist = { kind = "接续", effect = "目标已腿伤：圆扫带倒；没伤只是伤", part = "腿", high = "躯干", needs = "已腿伤" }
+targets = 3
+angle = 360
+lunge = { distance = 1.5, direction = "FORWARD" }
+deviation = [{ quantity = "冷却", sigma = 1.0, reason = "收刀", pays = "" }]
+note = "边往前走边转身一周，刀横着扫一圈，收成横架"
+follow_up = [{ from = "drift_part", start_ms = 250 }, { from = "drift_withdraw", start_ms = 250 }]

@@ -1,0 +1,20 @@
+# 第 29 部，鬼市残本。区分点：三式全从低处往上撩挑，没有护身、没有承接；倍率高、收势长；每出一式自己受一档经脉内伤。
+schema = 1
+lore = "鬼市旧书摊翻出来的半本脏谱，从无名死人包袱里摸来的，只剩三式贴地往上撩挑的阴刀，无守无收；经脉路数抄漏了，每出一式自己都要伤一回经脉。和护辙刀经（推人护人）、重脊、游踪、定锋区分。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实刀法名）。"
+playstyle = "残本：只打下盘往上挑，打完收势长"
+namespace = "meridian_story"
+book = "ghost_saber"
+weapon_tag = "meridian:sabers"
+weapon_items = ["meridian_story:notched_blood_saber", "meridian_story:wooden_training_saber", "meridian_story:broad_tipped_steel_saber"]
+refusal_key = "technique.meridian_story.saber_required"
+handed_prefix = ["meridian_story:dao_"]
+strike_kind = "cutting"
+backlash = { route = "INJURY_ROUTE_MERIDIAN" }
+humanoid = []
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "GhostSaberCardGameTest"
+weapon = "IRON_SWORD"
+weapon_items = ["minecraft:iron_sword"]

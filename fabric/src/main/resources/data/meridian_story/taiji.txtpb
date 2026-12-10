@@ -138,6 +138,17 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -210,6 +221,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -284,6 +301,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -356,6 +379,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -438,6 +467,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.85 unit: RATIO }
+    maximum { value: 1.2 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -510,6 +545,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -607,6 +648,13 @@ definitions {
     id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
     minimum_count: 6 maximum_count: 6
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -687,6 +735,17 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
   }
   cost {
     work {
@@ -774,6 +833,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -851,6 +916,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
   }
   cost {
     work {
@@ -930,6 +1001,17 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -1007,6 +1089,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -1086,6 +1174,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -1163,6 +1257,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -1245,6 +1345,13 @@ definitions {
   slots {
     id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
     minimum_count: 6 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -1330,6 +1437,13 @@ definitions {
     id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
     minimum_count: 6 maximum_count: 6
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -1411,6 +1525,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -1488,6 +1608,17 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
   }
   cost {
     work {
@@ -1578,6 +1709,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -1659,6 +1796,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -1750,6 +1893,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -1836,6 +1985,13 @@ definitions {
     id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
     minimum_count: 6 maximum_count: 6
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -1920,6 +2076,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -2007,6 +2169,13 @@ definitions {
     id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
     minimum_count: 6 maximum_count: 6
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -2092,6 +2261,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -2173,6 +2348,17 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
   }
   cost {
     work {
@@ -2270,6 +2456,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -2351,6 +2543,17 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
   }
   cost {
     work {
@@ -2434,6 +2637,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -2515,6 +2724,17 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
   }
   cost {
     work {

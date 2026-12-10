@@ -2,9 +2,10 @@ package dev.kizuna.meridian.story.fabric;
 
 // 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
 // 式卡：docs/cards/taiji/。逐式一个用例：读卷后对试剑目标出招，核到位刻（提前一刻不中）、铁剑剂量、手别伤害类型、
-// 只记体力做功不动真元；内功式核只扣本行真元、不记体力做功、状态在身、每块绑定肌肉的峰值；另有读卷门槛两个用例。
-// 数值改式卡重生成，不要手改这里。
+// 只记体力做功不动真元；内功式核只扣本行真元、不记体力做功、状态在身、每块绑定肌肉的峰值；另有读卷门槛两个用例、
+// 兵器书另有不握兵器出招被拒一个用例。数值改式卡重生成，不要手改这里。
 
+import com.google.gson.JsonParser;
 import dev.kizuna.meridian.core.CapabilityModifier;
 import dev.kizuna.meridian.core.Qi;
 import dev.kizuna.meridian.human.fabric.YunxiPracticeBody;
@@ -13,6 +14,9 @@ import dev.kizuna.meridian.story.fabric.YunxiGameTest.ObservedCow;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.fabric.TechniqueScrollItems;
 import dev.kizuna.meridian.technique.fabric.world.TechniqueStatusBenefits;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueFailure;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -38,6 +42,7 @@ public final class TaijiCardGameTest {
     private static final double QI_EPSILON = 0.001;
     private static final List<String> VOLUMES = List.of("taiji_qishi", "taiji_chaoshui", "taiji_zhanchi", "taiji_chuansuo", "taiji_guiyuan");
     private static final List<String> ELEMENT_MERIDIANS = List.of();
+    private static final String REFUSAL_KEY = "technique.meridian_story.yunxi_sword_required";
 
     /** 式、所在卷、到位刻、倍率、持剑臂每块功率、做功秒数、打击距离、朝向偏移、腿部肌肉块数（带位移的式为 6）。 */
     private record Form(String id, String volume, int hit, double multiplier, double watts, double seconds,
@@ -49,9 +54,9 @@ public final class TaijiCardGameTest {
 
     /** 拳掌式、所在卷、到位刻、倍率、打击距离、朝向偏移、伤害身份（不分手，几式可共用）。 */
     private record Fist(String id, String volume, int hit, double multiplier, double distance, double facing,
-                        String damageType) {
+                        String damageType, double base) {
         float dose() {
-            return (float) (BARE * multiplier);
+            return (float) (base * multiplier);
         }
     }
 
@@ -110,6 +115,36 @@ public final class TaijiCardGameTest {
             YunxiPracticeBody.openAll(player, ELEMENT_MERIDIANS);
             for (String volume : VOLUMES) {
                 test.assertTrue(read(player, volume), "真炁境读不了 " + volume);
+            }
+            test.succeed();
+        }
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void strikeWithoutWeaponIsRefused(GameTestHelper test) {
+        // 空手（HELD_ITEM_REQUIRED）、握一根木棍（不在任何兵器标签里，HELD_ITEM_UNUSABLE）都要被拒，
+        // 失败码和提示翻译键对上，提示文字已经写好。
+        try (var actor = StoryPlayer.join(test, UUID.randomUUID())) {
+            var player = actor.player();
+            YunxiGameTest.prepare(test, player);
+            YunxiPracticeBody.practitioner(player);
+            for (String volume : VOLUMES) {
+                test.assertTrue(read(player, volume), "读不了 " + volume);
+            }
+            String first = PREFIX + "taiji_opening";
+            for (var expected : List.of(java.util.Map.entry(ItemStack.EMPTY, TechniqueFailure.HELD_ITEM_REQUIRED),
+                    java.util.Map.entry(new ItemStack(Items.STICK), TechniqueFailure.HELD_ITEM_UNUSABLE))) {
+                var held = expected.getKey();
+                player.setItemInHand(InteractionHand.MAIN_HAND, held.copy());
+                player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+                var result = cast(player, first);
+                test.assertTrue(!result.hasBinding(), "没握兵器也出了招 " + held);
+                test.assertTrue(result.getFailure() == expected.getValue(), "拒绝的失败码不对，应为 " + expected.getValue() + "：" + result);
+                test.assertTrue(REFUSAL_KEY.equals(result.getTranslationKey()), "拒绝的提示键不对 " + result.getTranslationKey());
+            }
+            for (String locale : List.of("zh_cn", "en_us")) {
+                String text = lang(locale);
+                test.assertTrue(!text.isBlank() && !text.contains("⟦"), locale + " 的拒绝提示没写好 「" + text + "」");
             }
             test.succeed();
         }
@@ -414,5 +449,18 @@ public final class TaijiCardGameTest {
     private static double lumen(ServerPlayer player) {
         var body = TechniqueFabric.service().observe(player.getUUID()).orElseThrow().body();
         return body.meridianStates().stream().flatMap(m -> m.lumenQi().entries().stream()).mapToDouble(Qi::amount).sum();
+    }
+
+    private static String lang(String locale) {
+        var path = "/assets/meridian_story/lang/" + locale + ".json";
+        try (var stream = TaijiCardGameTest.class.getResourceAsStream(path)) {
+            if (stream == null) {
+                return "";
+            }
+            var json = JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonObject();
+            return json.has(REFUSAL_KEY) ? json.get(REFUSAL_KEY).getAsString() : "";
+        } catch (java.io.IOException failure) {
+            throw new IllegalStateException(path, failure);
+        }
     }
 }

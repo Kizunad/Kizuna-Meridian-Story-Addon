@@ -1,0 +1,42 @@
+# 上卷：凡人能练的三式，自成一套（交易池单卖）：劈、撩、回身。
+schema = 1
+volume = "saber_upper"
+order = 1
+realm = "凡人"
+tier = "快兵"
+family = "刀"
+sources = [
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.08, note = "卫道士死后掉落" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.06, note = "掠夺者死后掉落" },
+]
+
+[[forms]]
+id = "saber_cleave"
+type = "diagonal_cut"
+role = "常规"
+clip = "dao_xiepi"
+twist = { kind = "落点", effect = "斜斩：主落臂（臂伤），抬头落头", part = "臂", high = "头" }
+# 双手待框架：two_hand = 1.3（Framework 允许显式身份配双手后去掉「# 双手待框架：」，见 card-format.md 双手清单）
+# 双手待框架，原 note："刀自肩头斜劈而下，单打一人；双手抱刀劈更沉"
+note = "刀自肩头斜劈而下，单打一人"
+
+[[forms]]
+id = "saber_lift"
+type = "rising_cut"
+role = "入门"
+clip = "dao_houliao"
+twist = { kind = "时机", sub = "截击", effect = "上挑挑开起手，打断", part = "臂", low = "腿" }
+note = "刀口朝上自下撩起，撩身前一人"
+follow_up = [{ from = "saber_cleave", start_ms = 150 }]
+
+[[forms]]
+id = "saber_turn"
+type = "return_cut"
+role = "功能"
+clip = "dao_yexia"
+twist = { kind = "站位", sub = "换位", effect = "回身劈，转到对方侧面", part = "躯干" }
+targets = 2
+angle = 90
+facing = 180
+note = "不转身，反手一刀从腋下劈向背后，砍身后两人"
+ai = { "combat.target_behind_weight" = 5.0 }

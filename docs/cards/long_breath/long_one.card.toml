@@ -1,0 +1,41 @@
+schema = 1
+volume = "long_one"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "内功"
+sources = [{ kind = "drop", entity = "minecraft:witch", chance = 0.04, note = "女巫抄来配药的旧册子" },
+           { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者给的卷轴" }]
+
+[[forms]]
+id = "long_legs"
+type = "buff"
+clip = "inner_quxi"
+element = "earth"
+tissue = "legs"
+peaks = ["recovery"]
+note = "两腿微屈站稳，两手捧腹，一呼一吸都慢"
+deviation = [{ quantity = "峰值", sigma = -1, reason = "细水长流：比归水低一档" },
+             { quantity = "时长", sigma = 1, reason = "比归水长，赶路歇脚时用" }]
+
+[[forms]]
+id = "long_arms"
+type = "buff"
+clip = "inner_chuibi"
+element = "earth"
+tissue = "arms"
+peaks = ["recovery"]
+note = "站定深吸一口，两臂随呼气松垂下去"
+deviation = [{ quantity = "峰值", sigma = -1, reason = "同上，低一档" }]
+
+[[forms]]
+id = "long_endure"
+type = "buff"
+clip = "inner_xiedan"
+element = "earth"
+tissue = "legs"
+peaks = ["endurance", "recovery"]
+note = "退半步沉身，两手往下按，像把一担重物放下"
+deviation = [{ quantity = "峰值", sigma = -1, reason = "两样一起加，各压一档" },
+             { quantity = "时长", sigma = 1.5, reason = "挑担赶长路用，最长" },
+             { quantity = "真元", sigma = 1, reason = "两样一起加，多付真元" }]

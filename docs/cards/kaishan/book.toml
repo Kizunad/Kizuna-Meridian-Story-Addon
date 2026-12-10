@@ -1,0 +1,22 @@
+# 掌法样书（orch 12-04，FIST-FAMILY-TASK.md）：用量产流水线出的第一部拳掌族书，证明「拳掌」族（quanjiao_* 剪辑）能用。
+# 最小规格 1 卷 3 式，算进 50 部（拳掌配额）。
+# 区分点：和村民《袖手拳》（崩拳、撩天、寸劲：贴身短打、往上掀、透劲进脏腑）不同，这部是放长了打的掌法——
+# 前手劈掌往下砸头颈、后手推掌把人整个推出去（不透脏腑，只推）、摆拳横着兜开两个人。三式分前后手，剪辑各是一段。
+schema = 1
+kind = "fist"
+lore = "掌法：一部原创的空手掌法入门功夫，式名、卷名全部原创（不得用金庸古龙的招式名，也不要用「降龙十八掌」「铁砂掌」「八卦掌」之类现成掌法名）。掌意：放长击远，前手劈、后手推、腰带臂横摆，靠蹬地转胯把劲送到掌根。书名中文三四字，带一个「掌」字。"
+playstyle = "破架势：推掌逼退、劈掌乱呼吸、膝撞打躯干、扫腿绊倒"
+namespace = "meridian_story"
+book = "kaishan"
+arm_rules = { require_grounded = false, base_damage = 4 }
+# 膝撞、扫腿（orch 12-07 补式）：出腿要着地，光脚基础伤害 3，靴子每点护甲加 0.5，每式扣靴子耐久 1。
+leg_rules = { require_grounded = true, base_damage = 3, armor_damage = 0.5, durability_cost = 1 }
+# 学卷：卫道士游炁档按概率学，死后按目录 scroll_drops 掉卷。拳掌书忽略手持物，卫道士拿着斧子也能出掌。
+humanoid = [
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "kaishan_pozhang", chance = 0.10 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "KaishanCardGameTest"

@@ -1,0 +1,41 @@
+schema = 1
+volume = "swift_one"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "内功"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/escort_guard", note = "劫镖护车得胜，站着的镖师另递一卷" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者给的卷轴" },
+]
+
+[[forms]]
+id = "swift_stride"
+type = "buff"
+clip = "inner_lvxi"
+element = "wood"
+tissue = "legs"
+peaks = ["tempo"]
+note = "两手从腰间往下抹到膝，再缓缓直起身，真炁沉进两腿"
+
+[[forms]]
+id = "swift_hands"
+type = "buff"
+clip = "inner_shouwan"
+element = "wood"
+tissue = "arms"
+peaks = ["tempo"]
+note = "两臂向前平伸，掌心相对慢慢收回胸前，真炁走进两臂"
+# 原有一条峰值 −0.5σ（臂快比腿快值钱）：orch 12-04 把 tempo 中心定成 1.15 后，压 0.5σ 取整仍是 1.15，删了免得卡上写的和目录对不上。
+deviation = [{ quantity = "时长", sigma = -1, reason = "出手快只在接敌那一阵有用，短而省" }]
+
+[[forms]]
+id = "swift_rush"
+type = "buff"
+clip = "inner_anxiong"
+element = "wood"
+tissue = "legs"
+peaks = ["tempo", "burst"]
+note = "一手按心口一手下压，猛吸一口气，两腿一紧"
+deviation = [{ quantity = "时长", sigma = -1.5, reason = "冲刺用：又快又有爆发，只撑一小阵" },
+             { quantity = "真元", sigma = 1, reason = "两样一起加，多付真元" }]

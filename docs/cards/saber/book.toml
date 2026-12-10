@@ -1,0 +1,30 @@
+# 刀法第 1 部（orch 12-03 夜：刀用交易池新做的刀，单独标签 meridian:sabers，不进 minecraft:swords；动作是刀族自己的 dao_* 剪辑，一式一段，orch 12-04）。
+# 刀不刺：这一部没有一式直刺，全是劈、撩、回身、平扫。区分点：劈要破盾（双手待框架：原有「双手握刀加力（三式可双手）」，lore 原有「双手抱刀时力沉」）、
+# 回身刀打身后两人、平扫贴地不击退（刀砍人不推人），和太极（推送击退）、苇间（单点、截后）、云溪都不同。
+schema = 1
+lore = "刀法：一部原创的单刀功夫，式名、卷名全部原创（不得用金庸古龙或现实流派的招式名，也不要用「五虎断门刀」「八卦刀」之类现实刀法名）。刀意：刀走黑、劈砍为主、不刺，劈下去力沉。和剑法区分：剑讲点刺圆转，这一部讲劈、撩、回身、平扫，大开大合。"
+playstyle = "站定破盾：砍臂砍胫，破了盾再重砍"
+namespace = "meridian_story"
+book = "saber"
+weapon_tag = "meridian:sabers"
+weapon_items = ["meridian_story:notched_blood_saber", "meridian_story:wooden_training_saber", "meridian_story:broad_tipped_steel_saber"]
+refusal_key = "technique.meridian_story.saber_required"
+handed_prefix = ["meridian_story:dao_"]
+strike_kind = "cutting"
+# 学卷：卫道士里使刀的，出生按修补料分档配木背练刀或宽头钢刀（meridian:sabers，豁口血刀已排除）。
+humanoid = [
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "saber_upper", chance = 0.08 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "saber_upper", chance = 0.12 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "saber_lower", chance = 0.06 },
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "saber_upper", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "saber_upper", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "saber_lower", chance = 0.04 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "SaberCardGameTest"
+weapon = "IRON_SWORD"
+# 只在 GameTest 模组里把铁剑放进 meridian:sabers：生成的用例按原版铁剑的数值核剂量。
+weapon_items = ["minecraft:iron_sword"]

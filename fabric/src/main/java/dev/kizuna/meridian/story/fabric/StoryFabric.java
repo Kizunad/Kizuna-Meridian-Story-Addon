@@ -58,6 +58,7 @@ public final class StoryFabric implements ModInitializer {
         GraveItems.initialize();
         GhostRelics.initialize();
         RumorPapers.initialize();
+        TownSabers.initialize();
         GraveMood.initialize();
         GraveResolve.initialize();
         GraveScabbardRules.configure(FabricLoader.getInstance().getConfigDir()

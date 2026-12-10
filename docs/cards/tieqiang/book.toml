@@ -1,0 +1,25 @@
+# 矛法样书（orch 12-03，LONG-WEAPON-FAMILY-TASK.md）：用量产流水线出的第一部长兵书，证明「长兵」族能用。最小规格 1 卷 3 式。
+# 区分点：兵器是原版 26.2 的矛（minecraft:spears）；式全是长兵族的动作——中线长戳（够得比剑远一格多）、
+# 抡杆半圆扫（群打、推开）、拧身回刺（打身后）。和剑谱、刀谱都不同：没有剑的点刺圆转，也没有刀的劈砍；
+# 原版矛自带的戳刺、骑乘冲锋、突进附魔照旧，功法的式加在其上。
+schema = 1
+lore = "矛法：一部原创的长枪入门功夫，式名、卷名全部原创（不得用金庸古龙的招式名，也不要用「杨家枪」「岳家枪」「六合枪」之类现实枪法名）。枪意：中平直进、以长制短，戳要远、扫要开、回身要快；靠转胯拧腰把劲送到枪尖。书名中文三四字，带一个「枪」字。"
+playstyle = "控距离：戳截击、扫逼退、挑打臂、回身换位"
+namespace = "meridian_story"
+book = "tieqiang"
+weapon_tag = "minecraft:spears"
+refusal_key = "technique.meridian_story.spear_required"
+handed_prefix = "meridian_story:changbing_"
+strike_kind = "piercing"
+# 学卷：卫道士、掠夺者游炁档按概率学，死后按目录 scroll_drops 掉卷。原版这两种不持矛，学了要拿到矛才出得了招。
+humanoid = [
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "tieqiang_zhongping", chance = 0.10 },
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "tieqiang_zhongping", chance = 0.10 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "TieqiangCardGameTest"
+weapon = "IRON_SPEAR"
+base_damage = 3.0  # 原版 26.2 铁矛攻击伤害；GameTest 实测 5.7 = 3.0 × 1.90

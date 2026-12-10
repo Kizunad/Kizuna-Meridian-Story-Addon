@@ -1,0 +1,13 @@
+schema = 1
+kind = "inner"
+namespace = "meridian_story"
+book = "swift_breath"
+# 第 19 部，内功心法第 1 部（orch 12-04：速度一部、恢复一部）。区分点：木行真元、加「动作速度」（tempo），腿快在走、臂快在出手；
+# 和唤魔者《五脏诀·养》（加力量、爆发、耐力、恢复，不加速度）分开。
+lore = "一部讲「快」的吐纳心法，从走江湖送急信的脚夫里传出来：运木行真元下到两腿，走得快；运到两臂，出手快。不是兵器功夫，不握兵器也能运。和唤魔者那套五脏养身的路数不同，它不加力气，只加快慢。不用传统式名。"
+# 不给生人学，也没有掉落：三式都要开着的木经，生人出生从不开木经，学不了（1211-000531-mt 崩服）。
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "SwiftBreathCardGameTest"

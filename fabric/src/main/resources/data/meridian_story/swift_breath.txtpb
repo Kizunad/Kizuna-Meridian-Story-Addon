@@ -1,0 +1,244 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/swift_breath/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:swift_breath"
+  display_name: "疾息吐纳"
+}
+
+volumes {
+  id: "meridian_story:swift_one"
+  book_id: "meridian_story:swift_breath"
+  display_name: "疾息吐纳·启步"
+  techniques { id: "meridian_story:swift_stride" version: 1 }
+  techniques { id: "meridian_story:swift_hands" version: 1 }
+  techniques { id: "meridian_story:swift_rush" version: 1 }
+}
+
+definitions {
+  id: "meridian_story:swift_stride"
+  version: 1
+  category: BUFF
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  movement_speed_multiplier: 0.4
+  slots {
+    id: "channels"
+    module: MERIDIAN
+    tags: "human:meridian_wood"
+    minimum_count: 1
+    maximum_count: 4
+    require_opened: true
+  }
+  slots {
+    id: "muscles"
+    module: TISSUE
+    tags: "human:leg_muscle"
+    minimum_count: 1
+    maximum_count: 16
+  }
+  cost {
+    qi {
+      slot_id: "channels"
+      attribute: "meridian:wood"
+      phase: FREE
+      matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.3 unit: QI }
+      distribution: BY_BALANCE
+    }
+  }
+  phases { warmup_millis: 2950 active_millis: 0 recovery_millis: 1350 interruptible_by_damage: true }
+  cooldown_millis: 22000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:inner_lvxi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 2950
+    status_benefit {
+      id: "meridian_story:swift_stride"
+      duration_millis: 24000
+      color_rgb: 5219642
+      tissue {
+        modifiers {
+          slot_id: "muscles"
+          curve { offset_millis: 0 value: 0 }
+          curve { offset_millis: 2000 value: 1 }
+          curve { offset_millis: 19000 value: 1 }
+          curve { offset_millis: 24000 value: 0 }
+          strength_peak { value: 1 unit: RATIO }
+          burst_peak { value: 1 unit: RATIO }
+          endurance_peak { value: 1 unit: RATIO }
+          recovery_peak { value: 1 unit: RATIO }
+          tempo_peak { value: 1.15 unit: RATIO }
+        }
+      }
+    }
+  }
+  ai_hints {
+    minimum_distance { value: 12 unit: METER }
+    maximum_distance { value: 1024 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 0 unit: RATIO }
+    support { role: AI_ROLE_PREPARE order: 1 }
+  }
+  presentation {
+    icon_id: "meridian_story:swift_stride"
+    display_name: "捋膝催步"
+    description: "两手自腰抹膝再直身，引木行真元沉入两腿，使步履与下盘动作变得轻快。"
+  }
+}
+
+definitions {
+  id: "meridian_story:swift_hands"
+  version: 1
+  category: BUFF
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  movement_speed_multiplier: 0.4
+  slots {
+    id: "channels"
+    module: MERIDIAN
+    tags: "human:meridian_wood"
+    minimum_count: 1
+    maximum_count: 4
+    require_opened: true
+  }
+  slots {
+    id: "muscles"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 1
+    maximum_count: 16
+  }
+  cost {
+    qi {
+      slot_id: "channels"
+      attribute: "meridian:wood"
+      phase: FREE
+      matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.3 unit: QI }
+      distribution: BY_BALANCE
+    }
+  }
+  phases { warmup_millis: 2950 active_millis: 0 recovery_millis: 1400 interruptible_by_damage: true }
+  cooldown_millis: 16000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:inner_shouwan" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 2950
+    status_benefit {
+      id: "meridian_story:swift_hands"
+      duration_millis: 18000
+      color_rgb: 5219642
+      tissue {
+        modifiers {
+          slot_id: "muscles"
+          curve { offset_millis: 0 value: 0 }
+          curve { offset_millis: 2000 value: 1 }
+          curve { offset_millis: 13000 value: 1 }
+          curve { offset_millis: 18000 value: 0 }
+          strength_peak { value: 1 unit: RATIO }
+          burst_peak { value: 1 unit: RATIO }
+          endurance_peak { value: 1 unit: RATIO }
+          recovery_peak { value: 1 unit: RATIO }
+          tempo_peak { value: 1.15 unit: RATIO }
+        }
+      }
+    }
+  }
+  ai_hints {
+    minimum_distance { value: 12 unit: METER }
+    maximum_distance { value: 1024 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 0 unit: RATIO }
+    support { role: AI_ROLE_PREPARE order: 1 }
+  }
+  presentation {
+    icon_id: "meridian_story:swift_hands"
+    display_name: "收掌催腕"
+    description: "两臂平伸后掌心相对收回胸前，将木行真元引走双臂，使出招与摆臂更加迅捷。"
+  }
+}
+
+definitions {
+  id: "meridian_story:swift_rush"
+  version: 1
+  category: BUFF
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  movement_speed_multiplier: 0.4
+  slots {
+    id: "channels"
+    module: MERIDIAN
+    tags: "human:meridian_wood"
+    minimum_count: 1
+    maximum_count: 4
+    require_opened: true
+  }
+  slots {
+    id: "muscles"
+    module: TISSUE
+    tags: "human:leg_muscle"
+    minimum_count: 1
+    maximum_count: 16
+  }
+  cost {
+    qi {
+      slot_id: "channels"
+      attribute: "meridian:wood"
+      phase: FREE
+      matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.4 unit: QI }
+      distribution: BY_BALANCE
+    }
+  }
+  phases { warmup_millis: 3000 active_millis: 0 recovery_millis: 1550 interruptible_by_damage: true }
+  cooldown_millis: 13500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:inner_anxiong" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 3000
+    status_benefit {
+      id: "meridian_story:swift_rush"
+      duration_millis: 15500
+      color_rgb: 5219642
+      tissue {
+        modifiers {
+          slot_id: "muscles"
+          curve { offset_millis: 0 value: 0 }
+          curve { offset_millis: 2000 value: 1 }
+          curve { offset_millis: 10500 value: 1 }
+          curve { offset_millis: 15500 value: 0 }
+          strength_peak { value: 1 unit: RATIO }
+          burst_peak { value: 1.3 unit: RATIO }
+          endurance_peak { value: 1 unit: RATIO }
+          recovery_peak { value: 1 unit: RATIO }
+          tempo_peak { value: 1.15 unit: RATIO }
+        }
+      }
+    }
+  }
+  ai_hints {
+    minimum_distance { value: 12 unit: METER }
+    maximum_distance { value: 1024 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 0 unit: RATIO }
+    support { role: AI_ROLE_PREPARE order: 1 }
+  }
+  presentation {
+    icon_id: "meridian_story:swift_rush"
+    display_name: "按胸迸步"
+    description: "一手按胸一手下压猛吸一口气，令木行真元急贯两腿，短时内爆发疾行。"
+  }
+}

@@ -1,0 +1,45 @@
+schema = 1
+volume = "escort_upper"
+order = 1
+realm = "凡人"
+tier = "快兵"
+family = "刀"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/escort_patron", note = "劫镖时护车得胜，镖头随赏银递上" },
+  { kind = "shop", note = "书铺先生有售" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.05, note = "学过此卷的掠夺者死后掉落" },
+]
+
+[[forms]]
+id = "escort_flat_slap"
+type = "diagonal_cut"
+role = "常规"
+clip = "dao_pumo_beipai"
+strike_kind = "blunt"
+twist = { kind = "站位", sub = "逼退", effect = "刀背拍，基准 0.8 格", part = "躯干", high = "头" }
+distance = 2.5
+knockback = 0.8
+note = "刀背朝前，从右肩高处平着往左横拍到胸前，拍到即收，脚不动，像赶人"
+
+[[forms]]
+id = "escort_press_chop"
+type = "diagonal_cut"
+role = "常规"
+clip = "dao_xiepi_yaza"
+strike_kind = "blunt"
+twist = { kind = "落点", effect = "压砸：平视落肩臂（臂伤），抬头落头，低头落胸", part = "臂", low = "躯干", high = "头" }
+distance = 2.5
+knockback = 0.6
+note = "刀举到右耳侧，用刀面半斜着往左下砸到腰高停住，膝跟着一沉"
+
+[[forms]]
+id = "escort_ring_sweep"
+type = "sweep"
+role = "群体"
+clip = "dao_tiedi_huansao"
+twist = { kind = "时机", sub = "截击", effect = "环扫三人，谁在起手窗口内就打断谁", part = "躯干", low = "腿" }
+targets = 3
+angle = 240
+distance = 2.8
+knockback = 0.6
+note = "右脚后撤半步，胯带腰从左往右扫一大圈到右后方，刀走腰高，收刀立在身前"

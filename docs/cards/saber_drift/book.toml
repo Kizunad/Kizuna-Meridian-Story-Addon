@@ -1,0 +1,28 @@
+# 刀法第 2 部（orch 12-03 夜：刀用 meridian:sabers；动作是刀族自己的 dao_* 剪辑，一式一段，orch 12-04）。
+# 游身刀：脚下不停，打了就走。区分点：六式里四式带位移（扑近、后撤割、上步、旋身前移），
+# 有身侧刀（打侧面两人），全书不破盾、不击退。第 1 部重脊刀站定重劈、破盾、原地旋刀；太极推人；苇间单点截后。
+schema = 1
+lore = "刀法：一部原创的单刀功夫，式名、卷名全部原创（不得用金庸古龙或现实流派的招式名，也不要用「五虎断门刀」「八卦刀」之类现实刀法名，也不要和《重脊刀法》的式名重复）。刀意：游走，刀随身走，扑进去一刀就撤，绕到侧面再砍，从不站定硬拼。和《重脊刀法》区分：那部站稳了劈、破盾；这一部轻、快、脚下不停。"
+playstyle = "打了就走：扑进、摆开、退割"
+namespace = "meridian_story"
+book = "saber_drift"
+weapon_tag = "meridian:sabers"
+weapon_items = ["meridian_story:notched_blood_saber", "meridian_story:wooden_training_saber", "meridian_story:broad_tipped_steel_saber"]
+refusal_key = "technique.meridian_story.saber_required"
+handed_prefix = ["meridian_story:dao_"]
+strike_kind = "cutting"
+# 学卷：掠夺者里走刀游斗的，配刀同第 1 部。
+humanoid = [
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "drift_upper", chance = 0.08 },
+  { species = "minecraft:pillager", tier = "true_qi", volume = "drift_upper", chance = 0.12 },
+  { species = "minecraft:pillager", tier = "true_qi", volume = "drift_lower", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "drift_upper", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "drift_lower", chance = 0.04 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "SaberDriftCardGameTest"
+weapon = "IRON_SWORD"
+weapon_items = ["minecraft:iron_sword"]

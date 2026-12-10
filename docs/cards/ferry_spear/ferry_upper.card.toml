@@ -1,0 +1,41 @@
+# 上卷「舷前」：游炁，打高低——低点膝、挑盾、高锁喉。
+schema = 1
+volume = "ferry_upper"
+order = 1
+realm = "游炁"
+tier = "重兵"
+family = "长兵"
+sources = [
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托（入门卷池）" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.05, note = "学过此卷的掠夺者死后掉落" },
+  { kind = "shop", note = "兵器铺掌柜跟着矛一起卖" },
+]
+
+[[forms]]
+id = "ferry_knee_point"
+type = "thrust"
+role = "常规"
+clip = "changbing_chuo_dianxi"
+distance = 3.5
+note = "沉胯到最低，前膝弯过脚尖，矛尖贴着地往前下戳到对方膝高；戳完矛尖不抬，原路收回"
+twist = { kind = "落点", effect = "低戳：平视主落膝（腿伤），抬头落腹", part = "腿", high = "躯干" }
+
+[[forms]]
+id = "ferry_shield_lift"
+type = "rising_cut"
+role = "功能"
+clip = "changbing_tiao_shudun"
+distance = 3.0
+break_shield = true
+note = "矛尖先压到脚前，起身同时两手一抖，矛尖从下往上挑过头顶，挑完矛杆竖在身前"
+twist = { kind = "时机", sub = "截击", effect = "对方起手窗口内挑中就打断那一式（另带破盾）", part = "臂" }
+
+[[forms]]
+id = "ferry_throat_thrust"
+type = "thrust"
+role = "常规"
+clip = "changbing_chuo_suohou"
+distance = 4.0
+note = "后脚蹬直、身子拔高，矛从腰间往前上方送到对方喉高，矛尾抬到胸前；收时后坐"
+follow_up = [{ from = "ferry_shield_lift", start_ms = 300 }]
+twist = { kind = "接续", needs = "硬直", effect = "目标在硬直中：必落喉（眩晕）", part = "头", low = "躯干" }

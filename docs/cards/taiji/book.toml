@@ -24,6 +24,11 @@ humanoid = [
   { species = "minecraft:evoker", tier = "true_qi", volume = "taiji_zhanchi", chance = 0.30 },
   { species = "minecraft:evoker", tier = "true_qi", volume = "taiji_chuansuo", chance = 0.20 },
   { species = "minecraft:evoker", tier = "true_qi", volume = "taiji_guiyuan", chance = 0.10 },
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "taiji_qishi", chance = 0.10 },
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "taiji_chaoshui", chance = 0.06 },
+  { species = "minecraft:pillager", tier = "true_qi", volume = "taiji_chaoshui", chance = 0.10 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "taiji_chuansuo", chance = 0.10 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "taiji_guiyuan", chance = 0.05 },
 ]
 
 [gametest]

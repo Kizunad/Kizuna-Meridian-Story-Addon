@@ -1,0 +1,17 @@
+schema = 1
+kind = "inner"
+namespace = "meridian_story"
+book = "long_breath"
+# 第 20 部，内功心法第 2 部（恢复）。区分点：土行真元（脾主肌肉）、加「恢复」，时长长；和唤魔者归水（水行、只加两腿、20 秒）分开：
+# 这部两臂两腿都有、更长、峰值低一档。
+lore = "一部讲「缓」的吐纳心法，是庄稼人和挑夫传下来的：一口气运土行真元，让累坏的筋肉回得快，干一天活第二天照样起得来。不是兵器功夫，不握兵器也能运。和唤魔者那套以水归腿的路数不同，它两臂两腿都顾、细水长流。不用传统式名。"
+# 学卷：不学就不掉（掉落要死者自己会这一卷），学了也会在开打前自己运功。
+humanoid = [
+  { species = "minecraft:witch", tier = "wandering_qi", volume = "long_one", chance = 0.08 },
+  { species = "minecraft:witch", tier = "true_qi", volume = "long_one", chance = 0.12 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "LongBreathCardGameTest"

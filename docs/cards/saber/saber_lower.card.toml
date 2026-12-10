@@ -1,0 +1,48 @@
+# 下卷：游炁，破盾的重劈、贴地平扫、旋身连环刀。
+schema = 1
+volume = "saber_lower"
+order = 2
+realm = "游炁"
+tier = "快兵"
+family = "刀"
+prerequisite = "saber_upper"
+sources = [
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.04, note = "游炁卫道士死后少见掉落" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.05, note = "唤魔者藏书里偶见" },
+]
+
+[[forms]]
+id = "saber_split"
+type = "diagonal_cut"
+role = "常规"
+clip = "dao_dingpi"
+twist = { kind = "接续", effect = "目标已破盾：这一刀加重并落臂", part = "臂", needs = "已破盾" }
+break_shield = true
+# 双手待框架：two_hand = 1.4（Framework 允许显式身份配双手后去掉「# 双手待框架：」，见 card-format.md 双手清单）
+deviation = [{ quantity = "冷却", sigma = 1.5, reason = "破盾重劈不能连着用", pays = "" }]
+# 双手待框架，原 note："举刀过顶停一停再整刀劈落，连盾带人劈开；双手抱刀更沉"
+note = "举刀过顶停一停再整刀劈落，连盾带人劈开"
+
+[[forms]]
+id = "saber_skim"
+type = "sweep"
+role = "群体"
+clip = "dao_tiedi"
+twist = { kind = "落点", effect = "伏低刈胫：主落腿（腿伤）", part = "腿" }
+targets = 3
+angle = 150
+lunge = { distance = 1.5 }
+note = "伏身上步，刀贴地平扫过去，砍身前三人的腿"
+
+[[forms]]
+id = "saber_wheel"
+type = "sweep"
+role = "终式"
+clip = "dao_chantou"
+twist = { kind = "时机", sub = "加重", effect = "周斩撞上对方收招则加重", part = "躯干" }
+targets = 4
+angle = 360
+# 双手待框架：two_hand = 1.2（Framework 允许显式身份配双手后去掉「# 双手待框架：」，见 card-format.md 双手清单）
+deviation = [{ quantity = "冷却", sigma = 1.0, reason = "收式", pays = "" }]
+note = "抱刀旋身一整圈，刀光绕体，砍四周的人"
+follow_up = [{ from = "saber_skim", start_ms = 250 }, { from = "saber_split", start_ms = 250 }]

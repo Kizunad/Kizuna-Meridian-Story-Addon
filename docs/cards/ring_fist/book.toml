@@ -1,0 +1,16 @@
+# 第 28 部，入门。区分点：袖手拳贴身崩撩，开山掌放长打，这一部是纯拳、上下打：捣腹、冲颌、横摆，三式一串承接。
+schema = 1
+kind = "fist"
+lore = "擂台上的拳：先打肚子让人弯腰，再打下巴，再一记横摆收场。不讲内劲，讲快和连。村外擂上人人学的入门拳。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实拳法名）。"
+playstyle = "上下打一串：捣腹乱呼吸，呼吸乱了冲颌，摆拳截人"
+namespace = "meridian_story"
+book = "ring_fist"
+arm_rules = { require_grounded = false, base_damage = 4 }
+humanoid = [
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "ring_one", chance = 0.05 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "RingFistCardGameTest"

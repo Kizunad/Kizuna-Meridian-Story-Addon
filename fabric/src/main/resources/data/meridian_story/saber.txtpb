@@ -1,0 +1,596 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/saber/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:saber"
+  display_name: "重脊刀法"
+  held_item_rules {
+    required_item_tags: "meridian:sabers"
+    refusals { reason: "你得握住兵器，才能出招。" translation_key: "technique.meridian_story.saber_required" }
+    categories {
+      id: "weapon"
+      item_tags: "meridian:sabers"
+      selection_priority: 0
+      base_damage_source: ITEM_ATTACK_DAMAGE
+      base_damage { value: 1 unit: RATIO }
+      injury_kind: CUTTING
+      shield_interaction: NO_SHIELD_BREAK
+      can_break_doors: false
+    }
+    categories {
+      id: "other_items"
+      selection_priority: 1
+      base_damage_source: FIXED_DAMAGE
+      base_damage { value: 0 unit: DAMAGE_POINT }
+      injury_kind: BLUNT
+      shield_interaction: NO_SHIELD_BREAK
+      can_break_doors: false
+    }
+    durability { multiplier { value: 1 unit: RATIO } }
+    selection_order: CATEGORY_PRIORITY
+    selection_order: DURABILITY_MULTIPLIER
+    selection_order: PREFER_MAIN_HAND
+  }
+}
+
+volumes {
+  id: "meridian_story:saber_upper"
+  book_id: "meridian_story:saber"
+  display_name: "重脊刀法·试刃"
+  techniques { id: "meridian_story:saber_cleave" version: 1 }
+  techniques { id: "meridian_story:saber_lift" version: 1 }
+  techniques { id: "meridian_story:saber_turn" version: 1 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.08 }
+  scroll_drops { entity_type: "minecraft:pillager" chance: 0.06 }
+}
+
+volumes {
+  id: "meridian_story:saber_lower"
+  book_id: "meridian_story:saber"
+  display_name: "重脊刀法·裂阵"
+  prerequisite_volume_ids: "meridian_story:saber_upper"
+  techniques { id: "meridian_story:saber_split" version: 1 }
+  techniques { id: "meridian_story:saber_skim" version: 1 }
+  techniques { id: "meridian_story:saber_wheel" version: 1 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.04 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.05 }
+}
+
+definitions {
+  id: "meridian_story:saber_cleave"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 300 target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 400 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:dao_xiepi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 400
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "saber_cleave"
+      main_hand_damage_type_id: "meridian_story:saber_cleave_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_cleave_off_hand"
+      placement { main: "arms" high: "head" }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:saber_cleave"
+    display_name: "沉肩斜斩"
+    description: "刀自肩头斜劈而下，专砍身前一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:saber_lift"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.8 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 8 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 20 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:saber_cleave" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 150
+    }
+  }
+  phases { warmup_millis: 350 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:dao_houliao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 350
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 1.8 unit: METER }
+      angle { value: 55 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "saber_lift"
+      main_hand_damage_type_id: "meridian_story:saber_lift_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_lift_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:saber_lift"
+    display_name: "翻刃仰挑"
+    description: "刀口朝上自下撩起，撩砍身前一人，常接在沉肩斜斩之后。"
+  }
+}
+
+definitions {
+  id: "meridian_story:saber_turn"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } target_behind_weight { value: 5 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 400 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:dao_yexia" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 400
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 90 unit: DEGREE }
+      facing_offset { value: 180 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 2
+      cast_target_limit: 2
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "saber_turn"
+      main_hand_damage_type_id: "meridian_story:saber_turn_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_turn_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:saber_turn"
+    display_name: "腋底回劈"
+    description: "身形不转，反手一刀从腋下劈向背后，截砍身后至多两人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:saber_split"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 300 target_shielding_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 5750
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:dao_dingpi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 550
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: true
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 2000
+      shield_break_millis: 0
+      dedup_group: "saber_split"
+      main_hand_damage_type_id: "meridian_story:saber_split_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_split_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:saber_split"
+    display_name: "悬刃裂盾"
+    description: "举刀过顶略停再整刀劈落，能连盾带人劈开身前一人。"
+  }
+}
+
+definitions {
+  id: "meridian_story:saber_skim"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 60 unit: WATT } duration { value: 0.25 unit: SECOND } }
+  }
+  phases { warmup_millis: 450 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:dao_tiedi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects { at_millis: 250 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
+  effects {
+    at_millis: 450
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 150 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "saber_skim"
+      main_hand_damage_type_id: "meridian_story:saber_skim_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_skim_off_hand"
+      placement { main: "legs" }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:saber_skim"
+    display_name: "伏步刈胫"
+    description: "伏身向前跨步，刀锋贴地平扫而出，掠砍身前至多三人的双腿。"
+  }
+}
+
+definitions {
+  id: "meridian_story:saber_wheel"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 40 unit: WATT }
+      duration { value: 0.3 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:saber_skim" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 250
+    }
+    transitions {
+      previous { id: "meridian_story:saber_split" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 250
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 7000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:dao_chantou" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 360 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 2.00 unit: RATIO }
+      maximum_targets: 4
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "saber_wheel"
+      main_hand_damage_type_id: "meridian_story:saber_wheel_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_wheel_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:saber_wheel"
+    display_name: "抱刀周斩"
+    description: "抱刀旋身一整圈，刀光绕体横斩四周至多四人，可承接伏步刈胫或悬刃裂盾。"
+  }
+}

@@ -1,0 +1,16 @@
+schema = 1
+kind = "inner"
+namespace = "meridian_story"
+book = "ember_breath"
+# 第 27 部，进阶。区分点：疾息吐纳（木、游炁）动作速度 1.15；这一部火行、真炁，速度更高、时长更短，加爆发不加力量。心火（五脏诀）只加爆发、不加速度。
+lore = "火行急烈吐纳，须真炁方能驾驭，专将心口烈气顷刻催至四肢，来得猛、去得快。和疾息吐纳（木行，走路出手都快）、五脏诀的心火区分。不用传统式名。"
+# 学卷：不学就不掉（掉落要死者自己会这一卷），学了也会在开打前自己运功。
+humanoid = [
+  { species = "minecraft:evoker", tier = "true_qi", volume = "ember_upper", chance = 0.10 },
+  { species = "minecraft:illusioner", tier = "true_qi", volume = "ember_upper", chance = 0.10 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "EmberBreathCardGameTest"

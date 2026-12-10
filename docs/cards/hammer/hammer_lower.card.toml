@@ -1,0 +1,48 @@
+# 下卷：冲撞、贴身撞人，收式绕身一周。
+schema = 1
+volume = "hammer_lower"
+order = 2
+realm = "真炁"
+tier = "重兵"
+family = "锤"
+prerequisite = "hammer_upper"
+sources = [
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.05, note = "真炁卫道士死后少见掉落" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.05, note = "唤魔者藏书里偶见" },
+]
+
+[[forms]]
+id = "hammer_ram"
+type = "ram"
+role = "常规"
+clip = "chui_hengzhuang"
+twist = { kind = "站位", sub = "逼退", effect = "基准 1.5 格", part = "躯干" }
+lunge = { distance = 3.0 }
+knockback = 1.5
+break_shield = true
+note = "锤横胸前冲撞上去，连人带盾撞开"
+
+[[forms]]
+id = "hammer_close"
+type = "ram"
+role = "群体"
+clip = "chui_puzhuang"
+twist = { kind = "接续", effect = "目标已破盾：撞倒（倒地）；没破只逼退", part = "躯干", needs = "已破盾" }
+lunge = { distance = 2.0, direction = "TOWARD_TARGET" }
+targets = 2
+angle = 90
+knockback = 1.0
+note = "朝对手扑近，锤柄锤头一齐撞出，撞退两人"
+follow_up = [{ from = "hammer_ram", start_ms = 300 }]
+
+[[forms]]
+id = "hammer_finale"
+type = "finale"
+role = "终式"
+clip = "chui_xuanzhen"
+twist = { kind = "站位", sub = "绊倒", effect = "震地一圈，站不稳的人倒地", part = "腿", high = "躯干" }
+targets = 4
+angle = 360
+knockback = 1.2
+note = "抡锤绕身一整圈再砸地，把四周的人全震开"
+follow_up = [{ from = "hammer_close", start_ms = 300 }, { from = "hammer_cleave", start_ms = 300 }]

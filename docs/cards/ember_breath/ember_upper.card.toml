@@ -1,0 +1,47 @@
+schema = 1
+volume = "ember_upper"
+order = 1
+realm = "真炁"
+tier = "快兵"
+family = "内功"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/frantic_disciple", note = "走火入魔的修士怀里带着，劝住之后由同门取来相赠，或他自己赔礼" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.04, note = "唤魔者死后少见掉落" },
+  { kind = "drop", entity = "minecraft:illusioner", chance = 0.03, note = "幻术师身上偶见" },
+]
+
+[[forms]]
+id = "ember_strike_flint"
+type = "buff"
+clip = "inner_jishi"
+element = "fire"
+tissue = "arms"
+peaks = ["tempo", "burst"]
+note = "两拳在胸前上下相击三下，像打火石，每击一下呼一短气、肩一抖，第三下两拳分开甩到体侧，五指张开"
+deviation = [{ quantity = "峰值", sigma = 1, reason = "真炁档，速度、爆发都高一档" },
+             { quantity = "时长", sigma = -1.8, reason = "来得猛、去得快" },
+             { quantity = "真元", sigma = 1.5, reason = "两样一起加，又高一档" }]
+
+[[forms]]
+id = "ember_stamp_ash"
+type = "buff"
+clip = "inner_tahui"
+element = "fire"
+tissue = "legs"
+peaks = ["tempo"]
+note = "两手护在胸口，原地小碎步左右快踏六下，越踏越快，最后右脚重跺，身子一挺"
+deviation = [{ quantity = "峰值", sigma = 1.7, reason = "只加脚下快慢，比疾息高两档" },
+             { quantity = "时长", sigma = -1.35, reason = "比疾息短" },
+             { quantity = "真元", sigma = 1, reason = "峰值高，多付真元" }]
+
+[[forms]]
+id = "ember_burst_chest"
+type = "buff"
+clip = "inner_bengyan"
+element = "fire"
+tissue = "arms"
+peaks = ["burst"]
+note = "两手交叠在胸口，含胸低头憋住一口气，猛地两臂往两侧甩开到肩高，挺胸仰头呼出，左脚往前跺半步，只一次"
+deviation = [{ quantity = "峰值", sigma = 1.35, reason = "只加爆发，全书最高" },
+             { quantity = "时长", sigma = -2.3, reason = "全书最短，一口气的事", pays = "只撑十二秒，用完要等冷却" },
+             { quantity = "真元", sigma = 1, reason = "峰值高，多付真元" }]

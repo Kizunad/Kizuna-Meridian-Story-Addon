@@ -1,0 +1,48 @@
+schema = 1
+volume = "ring_one"
+order = 1
+realm = "凡人"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/ring_prize", note = "村外擂连守三场，发赏人随赏银一并给" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.05, note = "学过此卷的掠夺者死后掉落" },
+]
+
+[[forms]]
+id = "ring_body_jab"
+type = "opener"
+role = "入门"
+clip = "quanjiao_zhiquan_daofu_off"
+twist = { kind = "落点", effect = "主落腹（乱呼吸），抬头落颌", part = "躯干", high = "头" }
+arm = "FRONT_ARM"
+knockback_kind = "PUSH"
+knockback = 0.3
+note = "前手直拳，膝一沉、上身前俯，拳打到对方腹高，收拳快，后手护住下巴"
+
+[[forms]]
+id = "ring_chin_cross"
+type = "opener"
+role = "常规"
+clip = "quanjiao_zhiquan_chonghe"
+twist = { kind = "接续", effect = "目标呼吸已乱：必落颌，眩晕加长", part = "头", low = "躯干", needs = "呼吸已乱" }
+arm = "REAR_ARM"
+aim = "head_neck"
+note = "接着上一拳蹬地起身，后手直拳往斜上打到对方下巴高，转胯送肩到底"
+follow_up = [{ from = "ring_body_jab", start_ms = 250 }]
+deviation = [{ quantity = "冷却", sigma = 2, reason = "冲颌是一串里的重手，不能连着打", pays = "" }]
+
+[[forms]]
+id = "ring_hook_finish"
+type = "sweep"
+role = "群体"
+clip = "quanjiao_baiquan_hengbai"
+twist = { kind = "时机", sub = "截击", effect = "从侧面打断对方起手", part = "头", low = "躯干" }
+arm = "REAR_ARM"
+targets = 2
+angle = 90
+knockback_kind = "SIDEWAYS"
+knockback = 0.6
+note = "后手摆拳走大弧，腰带肩横抡过来，打完身子转过去半圈，左脚跟着垫步"
+follow_up = [{ from = "ring_chin_cross", start_ms = 300 }]

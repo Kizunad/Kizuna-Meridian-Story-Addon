@@ -1,0 +1,16 @@
+# 第 43 部，入门。区分点：挤在人堆里的短打，全族距离最短，有全族唯一的肘；和擂台拳（直拳上下打）、开山掌（放长打）分开。
+schema = 1
+kind = "fist"
+lore = "镖师人人都熟的看家短打：车旁挤满人抡不开臂，靠横肘辟道、沉胯起勾、前手点空。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实拳法名）。"
+playstyle = "人堆里短打：肘开两人、短拳截人、上勾打头"
+namespace = "meridian_story"
+book = "alley_elbow"
+arm_rules = { require_grounded = false, base_damage = 4 }
+humanoid = [
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "alley_one", chance = 0.04 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "AlleyElbowCardGameTest"

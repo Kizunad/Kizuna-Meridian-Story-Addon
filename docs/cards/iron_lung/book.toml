@@ -1,0 +1,16 @@
+schema = 1
+kind = "inner"
+namespace = "meridian_story"
+book = "iron_lung"
+# 第 26 部，进阶。区分点：五脏诀的金臂只加两臂力量；疾息（木）加动作速度、厚土（土）加恢复；这一部是金行的力量加耐力，上卷两臂、下卷两腿。
+lore = "金行的吐纳：呼气如推磨，气沉在两臂两腿的筋骨里，练成以后举重久而不乏。和唤魔者五脏诀的金臂（只加力量）区分。不用传统式名。"
+# 学卷：不学就不掉（掉落要死者自己会这一卷），学了也会在开打前自己运功。
+humanoid = [
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "iron_lung_upper", chance = 0.12 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "iron_lung_lower", chance = 0.06 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "IronLungCardGameTest"

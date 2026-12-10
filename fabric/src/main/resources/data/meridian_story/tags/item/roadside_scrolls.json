@@ -4,6 +4,18 @@
     "meridian_villager:outer_scroll",
     "meridian_door_breaker:upper_scroll",
     "meridian_wayfarer:bow_upper_scroll",
-    "meridian_story:taiji_qishi_scroll"
+    "meridian_story:taiji_qishi_scroll",
+    "meridian_story:drift_upper_scroll",
+    "meridian_story:single_one_scroll",
+    "meridian_story:swift_one_scroll",
+    "meridian_story:long_one_scroll",
+    "meridian_story:tieqiang_zhongping_scroll",
+    "meridian_story:kaishan_pozhang_scroll",
+    "meridian_story:line_one_scroll",
+    "meridian_story:ferry_upper_scroll",
+    "meridian_story:ring_one_scroll",
+    "meridian_story:iron_lung_upper_scroll",
+    "meridian_story:alley_one_scroll",
+    "meridian_story:seam_one_scroll"
   ]
 }

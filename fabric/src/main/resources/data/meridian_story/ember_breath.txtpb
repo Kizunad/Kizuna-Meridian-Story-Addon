@@ -1,0 +1,246 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/ember_breath/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:ember_breath"
+  display_name: "迸火急息集"
+}
+
+volumes {
+  id: "meridian_story:ember_upper"
+  book_id: "meridian_story:ember_breath"
+  display_name: "迸火急息集·催烈"
+  techniques { id: "meridian_story:ember_strike_flint" version: 1 }
+  techniques { id: "meridian_story:ember_stamp_ash" version: 1 }
+  techniques { id: "meridian_story:ember_burst_chest" version: 1 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.04 }
+  scroll_drops { entity_type: "minecraft:illusioner" chance: 0.03 }
+}
+
+definitions {
+  id: "meridian_story:ember_strike_flint"
+  version: 1
+  category: BUFF
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  movement_speed_multiplier: 0.4
+  slots {
+    id: "channels"
+    module: MERIDIAN
+    tags: "human:meridian_fire"
+    minimum_count: 1
+    maximum_count: 4
+    require_opened: true
+  }
+  slots {
+    id: "muscles"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 1
+    maximum_count: 16
+  }
+  cost {
+    qi {
+      slot_id: "channels"
+      attribute: "meridian:fire"
+      phase: FREE
+      matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.45 unit: QI }
+      distribution: BY_BALANCE
+    }
+  }
+  phases { warmup_millis: 2400 active_millis: 0 recovery_millis: 1400 interruptible_by_damage: true }
+  cooldown_millis: 12000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:inner_jishi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 2400
+    status_benefit {
+      id: "meridian_story:ember_strike_flint"
+      duration_millis: 14000
+      color_rgb: 14828843
+      tissue {
+        modifiers {
+          slot_id: "muscles"
+          curve { offset_millis: 0 value: 0 }
+          curve { offset_millis: 2000 value: 1 }
+          curve { offset_millis: 9000 value: 1 }
+          curve { offset_millis: 14000 value: 0 }
+          strength_peak { value: 1 unit: RATIO }
+          burst_peak { value: 1.4 unit: RATIO }
+          endurance_peak { value: 1 unit: RATIO }
+          recovery_peak { value: 1 unit: RATIO }
+          tempo_peak { value: 1.2 unit: RATIO }
+        }
+      }
+    }
+  }
+  ai_hints {
+    minimum_distance { value: 12 unit: METER }
+    maximum_distance { value: 1024 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 0 unit: RATIO }
+    support { role: AI_ROLE_PREPARE order: 1 }
+  }
+  presentation {
+    icon_id: "meridian_story:ember_strike_flint"
+    display_name: "叩拳引火"
+    description: "运火行真元叩拳吐气三击胸前，末了双臂甩开，短时内出招更快更猛。"
+  }
+}
+
+definitions {
+  id: "meridian_story:ember_stamp_ash"
+  version: 1
+  category: BUFF
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  movement_speed_multiplier: 0.4
+  slots {
+    id: "channels"
+    module: MERIDIAN
+    tags: "human:meridian_fire"
+    minimum_count: 1
+    maximum_count: 4
+    require_opened: true
+  }
+  slots {
+    id: "muscles"
+    module: TISSUE
+    tags: "human:leg_muscle"
+    minimum_count: 1
+    maximum_count: 16
+  }
+  cost {
+    qi {
+      slot_id: "channels"
+      attribute: "meridian:fire"
+      phase: FREE
+      matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.4 unit: QI }
+      distribution: BY_BALANCE
+    }
+  }
+  phases { warmup_millis: 2900 active_millis: 0 recovery_millis: 1300 interruptible_by_damage: true }
+  cooldown_millis: 14000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:inner_tahui" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 2900
+    status_benefit {
+      id: "meridian_story:ember_stamp_ash"
+      duration_millis: 16000
+      color_rgb: 14828843
+      tissue {
+        modifiers {
+          slot_id: "muscles"
+          curve { offset_millis: 0 value: 0 }
+          curve { offset_millis: 2000 value: 1 }
+          curve { offset_millis: 11000 value: 1 }
+          curve { offset_millis: 16000 value: 0 }
+          strength_peak { value: 1 unit: RATIO }
+          burst_peak { value: 1 unit: RATIO }
+          endurance_peak { value: 1 unit: RATIO }
+          recovery_peak { value: 1 unit: RATIO }
+          tempo_peak { value: 1.25 unit: RATIO }
+        }
+      }
+    }
+  }
+  ai_hints {
+    minimum_distance { value: 12 unit: METER }
+    maximum_distance { value: 1024 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 0 unit: RATIO }
+    support { role: AI_ROLE_PREPARE order: 1 }
+  }
+  presentation {
+    icon_id: "meridian_story:ember_stamp_ash"
+    display_name: "碎步踏灰"
+    description: "护胸快踏六记碎步再重跺收势，借火行真元催动双腿，短时内步履更为疾快。"
+  }
+}
+
+definitions {
+  id: "meridian_story:ember_burst_chest"
+  version: 1
+  category: BUFF
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  movement_speed_multiplier: 0.4
+  slots {
+    id: "channels"
+    module: MERIDIAN
+    tags: "human:meridian_fire"
+    minimum_count: 1
+    maximum_count: 4
+    require_opened: true
+  }
+  slots {
+    id: "muscles"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 1
+    maximum_count: 16
+  }
+  cost {
+    qi {
+      slot_id: "channels"
+      attribute: "meridian:fire"
+      phase: FREE
+      matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.4 unit: QI }
+      distribution: BY_BALANCE
+    }
+  }
+  phases { warmup_millis: 2050 active_millis: 0 recovery_millis: 1800 interruptible_by_damage: true }
+  cooldown_millis: 10000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:inner_bengyan" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 2050
+    status_benefit {
+      id: "meridian_story:ember_burst_chest"
+      duration_millis: 12000
+      color_rgb: 14828843
+      tissue {
+        modifiers {
+          slot_id: "muscles"
+          curve { offset_millis: 0 value: 0 }
+          curve { offset_millis: 2000 value: 1 }
+          curve { offset_millis: 7000 value: 1 }
+          curve { offset_millis: 12000 value: 0 }
+          strength_peak { value: 1 unit: RATIO }
+          burst_peak { value: 1.45 unit: RATIO }
+          endurance_peak { value: 1 unit: RATIO }
+          recovery_peak { value: 1 unit: RATIO }
+          tempo_peak { value: 1 unit: RATIO }
+        }
+      }
+    }
+  }
+  ai_hints {
+    minimum_distance { value: 12 unit: METER }
+    maximum_distance { value: 1024 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 0 unit: RATIO }
+    support { role: AI_ROLE_PREPARE order: 1 }
+  }
+  presentation {
+    icon_id: "meridian_story:ember_burst_chest"
+    display_name: "展襟迸焰"
+    description: "叠手胸前憋气，猛然甩臂挺胸呼出并左脚顿步，以火行真元短时蓄起双臂爆发之劲。"
+  }
+}

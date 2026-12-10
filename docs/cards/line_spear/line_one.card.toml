@@ -1,0 +1,44 @@
+# 唯一一卷「一线」：凡人能练的三式，都是直戳，区别在身子怎么送。
+schema = 1
+volume = "line_one"
+order = 1
+realm = "凡人"
+tier = "重兵"
+family = "长兵"
+sources = [
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托（入门卷池）" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.06, note = "学过此卷的卫道士死后掉落" },
+]
+
+[[forms]]
+id = "line_long_reach"
+type = "thrust"
+role = "群体"
+clip = "changbing_chuo_huagan"
+targets = 3
+angle = 8
+distance = 5.0
+note = "后手推矛尾到胸口，前手顺杆滑到矛尾，整个人前倾到极限，矛尖贴中线戳出最远，一线上挤着的三人一起穿；收回慢"
+deviation = [{ quantity = "距离", sigma = 2.0, reason = "一线穿刺：全书够得最远的一式，靠滑把和前倾送出去", pays = "扇面收到 8°，只打正前一条线；收势长" }]
+twist = { kind = "时机", sub = "截击", effect = "全族够得最远，冲上来的人在起手窗口内被刺中就打断那一式", part = "躯干" }
+
+[[forms]]
+id = "line_step_pierce"
+type = "thrust"
+role = "群体"
+clip = "changbing_chuo_tabu"
+targets = 2
+angle = 10
+distance = 4.0
+note = "左脚上一大步，两手平端矛在腰高直推，推到底再顶半拍；身子不起不落，像撞木。凡人卷不给位移，上步只在动作里"
+deviation = [{ quantity = "距离", sigma = 1.5, reason = "上步把人整个送出去，比原地戳远", pays = "扇面 10°、两人" }]
+twist = { kind = "落点", effect = "平刺穿人：出手时的俯仰定高低，一线上每人按自己的身高、姿势落部位", part = "躯干", low = "腿", high = "头" }
+
+[[forms]]
+id = "line_withdraw_stab"
+type = "thrust"
+role = "功能"
+clip = "changbing_chuo_huidian"
+distance = 3.5
+note = "先往后跳半步把矛收到胸前，落地同时矛尖往前一点就收，像点灯芯；全族唯一先退后出的一式，出矛最短最快"
+twist = { kind = "站位", sub = "拉开", effect = "点中后自己撤开约 1 格，保住枪长的距离", part = "躯干" }

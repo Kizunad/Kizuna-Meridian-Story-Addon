@@ -1,0 +1,44 @@
+schema = 1
+volume = "seam_one"
+order = 1
+realm = "凡人"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.04, note = "学过此卷的掠夺者死后掉落" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.02, note = "卫道士死后偶尔掉落" },
+]
+
+[[forms]]
+id = "seam_collar_jab"
+type = "thrust"
+role = "常规"
+clip = "quanjiao_dian"
+twist = { kind = "落点", effect = "俯仰定领口还是面门：平视领口，抬头面门（眩晕）", part = "头" }
+arm = "REAR_ARM"
+aim = "head_neck"
+penetration = { organ_share = 0, armor_multiplier = 0.3 }
+note = "后手两指并拢，走直线点到对方领口的甲缝，点到就收"
+
+[[forms]]
+id = "seam_plate_rip"
+type = "hook"
+role = "功能"
+clip = "quanjiao_zhua_off"
+twist = { kind = "站位", sub = "拉近", effect = "扣住甲片边沿扯近约 1 格", part = "臂" }
+arm = "FRONT_ARM"
+knockback_kind = "NONE"
+penetration = { organ_share = 0, armor_multiplier = 0.3 }
+note = "前手成爪抓到胸前高，扣住对方甲片的边沿，带着胯往回一扯"
+
+[[forms]]
+id = "seam_armpit_drive"
+type = "thrust"
+role = "功能"
+clip = "quanjiao_dian_zuanye"
+twist = { kind = "时机", sub = "加重", effect = "对方收招抬臂时钻腋下，加重", part = "躯干" }
+arm = "REAR_ARM"
+penetration = { organ_share = 0.2, armor_multiplier = 0.2 }
+note = "左脚斜迈一步，侧着身，手指往左斜钻进对方腋下的甲缝，点到停住不收"
+follow_up = [{ from = "seam_plate_rip", start_ms = 300 }]

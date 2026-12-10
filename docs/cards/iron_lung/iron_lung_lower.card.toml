@@ -1,0 +1,22 @@
+schema = 1
+volume = "iron_lung_lower"
+order = 2
+realm = "真炁"
+tier = "快兵"
+family = "内功"
+prerequisite = "iron_lung_upper"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/bequest", note = "守约送佩之后，弟子代石榻老人递来" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.04, note = "真炁卫道士身上偶见" },
+]
+
+[[forms]]
+id = "iron_root_stake"
+type = "buff"
+clip = "inner_chenzhuang"
+element = "metal"
+tissue = "legs"
+peaks = ["strength", "endurance"]
+note = "两脚踏开一步半，慢慢下蹲到大腿近平，两拳收在腰侧，每呼一口气膝往外撑一下，起身时两拳往下砸到胯前"
+deviation = [{ quantity = "峰值", sigma = 0.5, reason = "真炁档，比上卷高一档" },
+             { quantity = "真元", sigma = 1.5, reason = "两样一起加又高一档，多付真元" }]

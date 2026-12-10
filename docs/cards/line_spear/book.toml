@@ -1,0 +1,23 @@
+# 第 25 部《守关直枪篇》（books-21-50/PLAN.md，A 批）：长兵族 1 卷 3 式，凡人。全书走一条直线：扇面极窄、够得远、能穿两三人。
+# 和《行伍铁枪》（中平戳、抡扫、回身刺，打一人或扇形）分开；剪辑是 opus-anim-batchA 出的 changbing_chuo 三个变体，每式自己一段。
+schema = 1
+lore = "守关直枪：关隘守卒相沿的一路直枪，式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实枪法名）。枪意：矛尖始终贴着中线，只求一枪贯通挤作一团的来敌；三式的区别在身子怎么送——滑把前倾到极限、上步整个人撞出去、先跳回再点一下。"
+namespace = "meridian_story"
+book = "line_spear"
+weapon_tag = "minecraft:spears"
+refusal_key = "technique.meridian_story.spear_required"
+handed_prefix = "meridian_story:changbing_"
+strike_kind = "piercing"
+# 伤害之外（用户 12-05，总表 forms-twist/TABLE.md 第 25 部）
+playstyle = "一线守关：够得远、抢先手，一线上的人各按身高落不同部位"
+# 学卷：PLAN 写「卫道士死后掉落 0.06（生人持矛时）」，按卫道士常见的游炁档学。原版卫道士不持矛，拿到矛才出得了招。
+humanoid = [
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "line_one", chance = 0.06 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "LineSpearCardGameTest"
+weapon = "IRON_SPEAR"
+base_damage = 3.0  # 原版 26.2 铁矛攻击伤害（同《行伍铁枪》）

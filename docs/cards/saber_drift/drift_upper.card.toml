@@ -1,0 +1,43 @@
+# 上卷：游炁（带位移，凡人卷不收位移），自成一套（交易池单卖）：扑近一刀、侧身一刀、边退边割。
+schema = 1
+volume = "drift_upper"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "刀"
+sources = [
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.06, note = "掠夺者死后掉落" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者身上" },
+]
+
+[[forms]]
+id = "drift_glide"
+type = "diagonal_cut"
+role = "入门"
+clip = "dao_pumo"
+twist = { kind = "站位", sub = "拉近", effect = "扑进约 1.5 格", part = "躯干" }
+lunge = { distance = 2.0, direction = "TOWARD_TARGET" }
+deviation = [{ quantity = "冷却", sigma = -1.0, reason = "游身刀靠快，扑一刀就走", pays = "" }]
+note = "两臂展开，朝对手扑近两步，刀从身侧平平抹过去"
+
+[[forms]]
+id = "drift_flank"
+type = "return_cut"
+role = "功能"
+clip = "dao_cebai"
+twist = { kind = "站位", sub = "换位", effect = "摆到对方侧面", part = "臂" }
+targets = 2
+angle = 100
+facing = 90
+note = "刀横在身前往侧后一摆，砍身侧两人"
+follow_up = [{ from = "drift_glide", start_ms = 150 }]
+
+[[forms]]
+id = "drift_withdraw"
+type = "return_cut"
+role = "功能"
+clip = "dao_tuodao"
+twist = { kind = "时机", sub = "加重", effect = "对方收招窗口内割中则加重，割完后撤", part = "臂" }
+lunge = { distance = 1.5, direction = "BACKWARD" }
+note = "身子后坐退一步半，刀抽回来斜着向下割，边退边割"
+follow_up = [{ from = "drift_glide", start_ms = 200 }, { from = "drift_flank", start_ms = 200 }]

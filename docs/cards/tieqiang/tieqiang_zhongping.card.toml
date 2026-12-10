@@ -1,0 +1,52 @@
+# 唯一一卷：凡人能练的四式，自成一套：长戳、抡扫、挑臂、回身刺（「挑」orch 12-07 补，用户勾定式卡总表）。
+schema = 1
+volume = "tieqiang_zhongping"
+order = 1
+realm = "凡人"
+tier = "重兵"
+family = "长兵"
+sources = [
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托（入门卷池）" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.10, note = "学过此卷的卫道士死后掉落" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.10, note = "学过此卷的掠夺者死后掉落" },
+]
+
+[[forms]]
+id = "tieqiang_long_thrust"
+type = "thrust"
+role = "常规"
+clip = "changbing_chuo"
+twist = { kind = "时机", sub = "截击", effect = "对方起手窗口内戳中就打断那一式", part = "躯干", low = "腿", high = "头" }
+distance = 4.0
+note = "后手收到胯旁蓄劲，转胯送肩，枪沿中线直戳出去，够得比剑远"
+deviation = [{ quantity = "距离", sigma = 2.0, reason = "长兵以长制短，戳是全书够得最远的一式", pays = "扇面收到 16°、单人" }]
+
+[[forms]]
+id = "tieqiang_sweep"
+type = "sweep"
+role = "群体"
+clip = "changbing_sao"
+twist = { kind = "站位", sub = "逼退", effect = "基准 0.6 格，按双方力量、体重、站姿、腿伤缩放", part = "躯干", low = "腿" }
+targets = 3
+knockback = 0.6
+note = "枪先摆到右后，胯带腰、腰带肩，枪杆平着从右扫到左，把身前的人扫开"
+
+[[forms]]
+id = "tieqiang_lift"
+type = "rising_cut"
+role = "功能"
+clip = "changbing_tiao"
+twist = { kind = "落点", effect = "挑打臂：平视挑持兵的臂（臂伤，握不稳出手慢），抬头挑头，低头挑胸", part = "臂", low = "躯干", high = "头" }
+note = "沉胯把枪尖压低，起身抖腕，枪尖从下往上挑对方持兵的手臂"
+
+[[forms]]
+id = "tieqiang_turn_thrust"
+type = "return_cut"
+role = "功能"
+clip = "changbing_huishen"
+twist = { kind = "站位", sub = "换位", effect = "虚引后回身，和对方互换位置", part = "躯干" }
+facing = 180
+distance = 3.0
+note = "先向前虚送引人，再拧胯转身，从身侧向身后直刺"
+ai = { "combat.target_behind_weight" = 6.0 }
+follow_up = [{ from = "tieqiang_long_thrust", start_ms = 250 }]

@@ -1,0 +1,22 @@
+{
+  "effects": [
+    "meridian_story:swift_stride",
+    "meridian_story:swift_hands",
+    "meridian_story:swift_rush",
+    "meridian_story:long_legs",
+    "meridian_story:long_arms",
+    "meridian_story:long_endure",
+    "meridian_story:iron_push_mill",
+    "meridian_story:iron_hold_bar",
+    "meridian_story:iron_root_stake",
+    "meridian_story:ember_strike_flint",
+    "meridian_story:ember_stamp_ash",
+    "meridian_story:ember_burst_chest"
+  ],
+  "group": {
+    "name": "status_group.meridian_basic_techniques.technique",
+    "icon": "meridian_basic_techniques:status_group/technique",
+    "merge_order": 30,
+    "display_order": 50
+  }
+}

@@ -1,0 +1,48 @@
+# 下卷「回舵」：真炁，撤步回马打身后、贴地扫踝、竖篙过顶绕劈收尾。
+schema = 1
+volume = "ferry_lower"
+order = 2
+realm = "真炁"
+tier = "重兵"
+family = "长兵"
+prerequisite = "ferry_upper"
+sources = [
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.04, note = "学过此卷的唤魔者死后掉落" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.02, note = "卫道士死后偶尔掉落" },
+]
+
+[[forms]]
+id = "ferry_return_horse"
+type = "return_cut"
+role = "功能"
+clip = "changbing_huishen_chema"
+facing = 180
+distance = 3.5
+lunge = { distance = 1.5, direction = "BACKWARD" }
+note = "先往后撤一大步，撤到半空拧胯转身，矛从腋下往身后平刺；落地面朝后、成弓步"
+ai = { "combat.target_behind_weight" = 6.0 }
+twist = { kind = "站位", sub = "拉开", effect = "撤步约 1.5 格再回刺，拉开和身前对手的距离", part = "躯干" }
+
+[[forms]]
+id = "ferry_low_sweep"
+type = "sweep"
+role = "群体"
+clip = "changbing_sao_tiedi"
+targets = 3
+angle = 160
+distance = 3.0
+knockback = 0.4
+note = "矛杆放平到小腿高，从右往左贴地扫半圈，左膝跪低，扫完矛尖停在左前"
+twist = { kind = "站位", sub = "绊倒", effect = "扫踝：站不稳的人倒地", part = "腿" }
+
+[[forms]]
+id = "ferry_mast_finale"
+type = "sweep"
+role = "终式"
+clip = "changbing_lun"
+targets = 4
+angle = 330
+distance = 3.2
+knockback = 0.8
+note = "两手换握到杆中段，矛头过顶在头上抡一整圈，脚下碾步跟转，再顺势往左前斜劈落地"
+twist = { kind = "时机", sub = "加重", effect = "过顶抡劈撞上对方收招则加重", part = "头", low = "臂" }

@@ -1,0 +1,28 @@
+# 第 24 部《渡舷枪诀》（books-21-50/PLAN.md，A 批）：长兵族 2 卷 6 式，上卷游炁、下卷真炁。这部打高低：
+# 上卷低点膝、挑盾、高锁喉；下卷撤步回马、贴地扫、过顶抡。和《行伍铁枪》中平一路逐式对开；
+# 剪辑是 opus-anim-batchA 出的长兵族变体 5 段和新函数 lun 一段，每式自己一段。
+schema = 1
+lore = "渡舷枪：渡口船户护船的一路枪，式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实枪法名）。枪意：窄舷上打高低——沉胯点膝、挑开盾牌、拔身锁喉；下卷撤步回马、贴地扫踝、竖篙过顶绕劈。"
+namespace = "meridian_story"
+book = "ferry_spear"
+weapon_tag = "minecraft:spears"
+refusal_key = "technique.meridian_story.spear_required"
+handed_prefix = "meridian_story:changbing_"
+strike_kind = "piercing"
+# 伤害之外（用户 12-05，总表 forms-twist/TABLE.md 第 24 部）
+playstyle = "打高低：俯仰改落点，挑开再锁喉，下卷回身扫踝"
+# 学卷：PLAN「掠夺者死后掉落（上卷 0.05）」「唤魔者死后掉落（下卷 0.04）」。唤魔者学下卷要先会上卷，同档把上卷也列上。
+humanoid = [
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "ferry_upper", chance = 0.05 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "ferry_upper", chance = 0.10 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "ferry_lower", chance = 0.04 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "ferry_upper", chance = 0.08 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "ferry_lower", chance = 0.04 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "FerrySpearCardGameTest"
+weapon = "IRON_SPEAR"
+base_damage = 3.0  # 原版 26.2 铁矛攻击伤害（同《行伍铁枪》）

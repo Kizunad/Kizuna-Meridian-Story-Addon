@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "meridian_story:executioners_hammer"
+    "meridian_story:executioners_hammer",
+    "meridian_story:wooden_training_saber",
+    "meridian_story:broad_tipped_steel_saber"
   ]
 }

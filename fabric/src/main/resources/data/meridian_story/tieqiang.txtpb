@@ -1,0 +1,384 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/tieqiang/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:tieqiang"
+  display_name: "行伍铁枪"
+  held_item_rules {
+    required_item_tags: "minecraft:spears"
+    refusals { reason: "你得握住兵器，才能出招。" translation_key: "technique.meridian_story.spear_required" }
+    categories {
+      id: "weapon"
+      item_tags: "minecraft:spears"
+      selection_priority: 0
+      base_damage_source: ITEM_ATTACK_DAMAGE
+      base_damage { value: 1 unit: RATIO }
+      injury_kind: CUTTING
+      shield_interaction: NO_SHIELD_BREAK
+      can_break_doors: false
+    }
+    categories {
+      id: "other_items"
+      selection_priority: 1
+      base_damage_source: FIXED_DAMAGE
+      base_damage { value: 0 unit: DAMAGE_POINT }
+      injury_kind: BLUNT
+      shield_interaction: NO_SHIELD_BREAK
+      can_break_doors: false
+    }
+    durability { multiplier { value: 1 unit: RATIO } }
+    selection_order: CATEGORY_PRIORITY
+    selection_order: DURABILITY_MULTIPLIER
+    selection_order: PREFER_MAIN_HAND
+  }
+}
+
+volumes {
+  id: "meridian_story:tieqiang_zhongping"
+  book_id: "meridian_story:tieqiang"
+  display_name: "行伍铁枪·中平"
+  techniques { id: "meridian_story:tieqiang_long_thrust" version: 1 }
+  techniques { id: "meridian_story:tieqiang_sweep" version: 1 }
+  techniques { id: "meridian_story:tieqiang_lift" version: 1 }
+  techniques { id: "meridian_story:tieqiang_turn_thrust" version: 1 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.1 }
+  scroll_drops { entity_type: "minecraft:pillager" chance: 0.1 }
+}
+
+definitions {
+  id: "meridian_story:tieqiang_long_thrust"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 400 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:changbing_chuo" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 400
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 4 unit: METER }
+      angle { value: 16 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "tieqiang_long_thrust"
+      main_hand_damage_type_id: "meridian_story:tieqiang_long_thrust_main_hand"
+      off_hand_damage_type_id: "meridian_story:tieqiang_long_thrust_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:tieqiang_long_thrust"
+    display_name: "沉胯长戳"
+    description: "后手收至胯旁蓄足力道，随即转胯送肩沿中线直戳而出，能击中远处单个敌人，比寻常剑锋够得更远。"
+  }
+}
+
+definitions {
+  id: "meridian_story:tieqiang_sweep"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.25 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:changbing_sao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 550
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3 unit: METER }
+      angle { value: 150 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      knockback { value: 0.6 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "tieqiang_sweep"
+      main_hand_damage_type_id: "meridian_story:tieqiang_sweep_main_hand"
+      off_hand_damage_type_id: "meridian_story:tieqiang_sweep_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:tieqiang_sweep"
+    display_name: "转腰平扫"
+    description: "先将枪身摆向右后蓄势，借胯腰联动自右向左平平扫过，可同时震退身前的数名敌手。"
+  }
+}
+
+definitions {
+  id: "meridian_story:tieqiang_lift"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.5 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 8 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 350 active_millis: 0 recovery_millis: 350 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:changbing_tiao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 350
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3 unit: METER }
+      angle { value: 40 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "tieqiang_lift"
+      main_hand_damage_type_id: "meridian_story:tieqiang_lift_main_hand"
+      off_hand_damage_type_id: "meridian_story:tieqiang_lift_off_hand"
+      placement { main: "arms" low: "torso" high: "head" }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:tieqiang_lift"
+    display_name: "沉胯抖挑"
+    description: "沉胯压低枪尖再起身抖腕上挑一名对手，平视挑其持兵手臂，抬头挑头，低头挑胸。"
+  }
+}
+
+definitions {
+  id: "meridian_story:tieqiang_turn_thrust"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_behind_weight { value: 6 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 0 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.25 unit: SECOND }
+    }
+  }
+  follow_up {
+    transitions {
+      previous { id: "meridian_story:tieqiang_long_thrust" version: 1 }
+      recovery_start_ratio { value: 0.5 unit: RATIO }
+      after_recovery_millis: 500
+      start_millis: 250
+    }
+  }
+  phases { warmup_millis: 500 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:changbing_huishen" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 500
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3 unit: METER }
+      angle { value: 20 unit: DEGREE }
+      facing_offset { value: 180 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "tieqiang_turn_thrust"
+      main_hand_damage_type_id: "meridian_story:tieqiang_turn_thrust_main_hand"
+      off_hand_damage_type_id: "meridian_story:tieqiang_turn_thrust_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:tieqiang_turn_thrust"
+    display_name: "虚引回刺"
+    description: "先向前虚递一枪诱使对手露怯，随即拧胯转身自肋侧向身后直刺，专打背后贴近的单个敌人；接在长戳之后出得更快。"
+  }
+}

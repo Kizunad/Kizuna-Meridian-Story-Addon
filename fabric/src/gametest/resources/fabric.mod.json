@@ -59,7 +59,25 @@
       "dev.kizuna.meridian.story.fabric.RivalVisitTest",
       "dev.kizuna.meridian.story.fabric.RivalLessonTest",
       "dev.kizuna.meridian.story.fabric.GhostRelicsGameTest",
-      "dev.kizuna.meridian.story.fabric.TaijiCardGameTest"
+      "dev.kizuna.meridian.story.fabric.TownSabersGameTest",
+      "dev.kizuna.meridian.story.fabric.TaijiCardGameTest",
+      "dev.kizuna.meridian.story.fabric.HammerCardGameTest",
+      "dev.kizuna.meridian.story.fabric.SaberCardGameTest",
+      "dev.kizuna.meridian.story.fabric.SaberDriftCardGameTest",
+      "dev.kizuna.meridian.story.fabric.SaberSingleCardGameTest",
+      "dev.kizuna.meridian.story.fabric.SwiftBreathCardGameTest",
+      "dev.kizuna.meridian.story.fabric.LongBreathCardGameTest",
+      "dev.kizuna.meridian.story.fabric.TieqiangCardGameTest",
+      "dev.kizuna.meridian.story.fabric.KaishanCardGameTest",
+      "dev.kizuna.meridian.story.fabric.LineSpearCardGameTest",
+      "dev.kizuna.meridian.story.fabric.FerrySpearCardGameTest",
+      "dev.kizuna.meridian.story.fabric.RingFistCardGameTest",
+      "dev.kizuna.meridian.story.fabric.EscortSaberCardGameTest",
+      "dev.kizuna.meridian.story.fabric.IronLungCardGameTest",
+      "dev.kizuna.meridian.story.fabric.AlleyElbowCardGameTest",
+      "dev.kizuna.meridian.story.fabric.SeamFingerCardGameTest",
+      "dev.kizuna.meridian.story.fabric.EmberBreathCardGameTest",
+      "dev.kizuna.meridian.story.fabric.GhostSaberCardGameTest"
     ]
   }
 }

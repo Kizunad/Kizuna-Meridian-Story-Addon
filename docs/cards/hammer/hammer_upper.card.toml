@@ -1,0 +1,46 @@
+# 上卷：三式自成一套（交易池会单卖上卷）：点锤震退、钩锤破盾、砸地群震。
+schema = 1
+volume = "hammer_upper"
+order = 1
+realm = "游炁"
+tier = "重兵"
+family = "锤"
+sources = [
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.06, note = "卫道士死后偶尔掉落" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.06, note = "掠夺者死后掉落" },
+]
+
+[[forms]]
+id = "hammer_knock"
+type = "opener"
+role = "入门"
+clip = "chui_duanchui"
+twist = { kind = "时机", sub = "截击", effect = "端锤直点，对方起手窗口内命中就打断", part = "躯干" }
+knockback = 1.0
+deviation = [{ quantity = "冷却", sigma = 1.5, reason = "重锤点一下也要回锤", pays = "" }]
+note = "锤头短促前点，把身前一人点退"
+
+[[forms]]
+id = "hammer_hook"
+type = "hook"
+role = "功能"
+clip = "chui_gouyan"
+twist = { kind = "站位", sub = "拉近", effect = "锤沿钩住盾把人带近约 1 格", part = "臂" }
+break_shield = true
+knockback = 0.5
+deviation = [{ quantity = "M", sigma = -1.5, reason = "破盾式，重在磕开盾", pays = "破盾" }, { quantity = "冷却", sigma = 1.0, reason = "破盾不能连着用", pays = "" }]
+note = "锤头钩住对方盾沿一拽一磕，把盾磕开"
+follow_up = [{ from = "hammer_knock", start_ms = 200 }]
+
+[[forms]]
+id = "hammer_cleave"
+type = "heavy_cleave"
+role = "群体"
+clip = "chui_bengdi"
+twist = { kind = "落点", effect = "过顶砸：主落头（眩晕），低头砸肩臂", part = "头", low = "臂" }
+targets = 3
+angle = 120
+knockback = 0.8
+deviation = [{ quantity = "冷却", sigma = 1.0, reason = "群砸", pays = "" }]
+note = "抡锤过顶砸向地面，震退身前三人"
+ai = { "combat.surrounded_weight" = 3.0 }
