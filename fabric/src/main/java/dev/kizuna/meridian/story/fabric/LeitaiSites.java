@@ -608,7 +608,8 @@ final class LeitaiSites extends SavedData {
                 site.cursor++;
             } else {
                 // 摘村庄兴趣点也按租期分刻：一口气扫全模板一刻要 5 ms CPU（12-06 丘陵 GameTest）。
-                int at = site.cursor - cells.size() - SETTLE_TICKS;
+                int from = site.cursor - cells.size() - SETTLE_TICKS;
+                int at = from;
                 while (at < cells.size() && !lease.expired()) {
                     if (plot.detachFromVillage(level, cells.get(at))) {
                         site.detached++;
@@ -617,26 +618,25 @@ final class LeitaiSites extends SavedData {
                 }
                 site.cursor = cells.size() + SETTLE_TICKS + at;
                 Paving.mark("擂台摘兴趣点");
-                if (at < cells.size()) {
+                if (at < cells.size() || at > from) {
+                    // 全摘完了也先停一刻，登记单独占下一刻，不叠在摘兴趣点后面。
                     return;
                 }
-                int detached = site.detached;
                 site.phase = Phase.BUILT;
                 FreshGround.get(level).built(claim(site), plot.reach());
                 index(site);
                 setDirty();
-                site.worked(System.nanoTime() - started);
-                var clock = site.clock();
-                LOGGER.info("论剑观武台建成 {}，摘掉村庄兴趣点 {} 个；施工 {} 刻，累计 {} 毫秒，最重一刻 {} 毫秒",
-                        site.describe(), detached, clock.ticks(), Math.round(clock.totalMillis()),
-                        Math.round(clock.worstMillis()));
-                return;
             }
         } finally {
             lease.close();
-            if (site.phase != Phase.BUILT) {
-                site.worked(System.nanoTime() - started);
-            }
+            site.worked(System.nanoTime() - started);
+        }
+        if (site.phase == Phase.BUILT) {
+            // 收了账才写日志：log4j 隔一阵要现拼一次时间格式，写在租期里那一刻多出 2 ms 多（12-10 整仓 3.48 ms、12-11 客户端前置 2.99 ms，采样都停在这一行）。
+            var clock = site.clock();
+            LOGGER.info("论剑观武台建成 {}，摘掉村庄兴趣点 {} 个；施工 {} 刻，累计 {} 毫秒，最重一刻 {} 毫秒",
+                    site.describe(), site.detached, clock.ticks(), Math.round(clock.totalMillis()),
+                    Math.round(clock.worstMillis()));
         }
     }
 

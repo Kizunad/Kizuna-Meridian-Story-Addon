@@ -57,6 +57,7 @@ final class StoryTemplates {
         // 先把本模组的类在后台定义好、原版铺设热路径跑热，再读模板；没读完之前主线程不开铺设（见 ready）。
         var classes = CompletableFuture.runAsync(() -> {
             ClassWarmup.classes();
+            ClassWarmup.points(level);
             ClassWarmup.vanilla(registries);
         }, Util.backgroundExecutor());
         var reads = new ArrayList<CompletableFuture<Long>>();

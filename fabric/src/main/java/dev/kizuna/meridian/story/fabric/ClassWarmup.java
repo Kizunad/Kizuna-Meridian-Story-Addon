@@ -115,6 +115,29 @@ final class ClassWarmup {
     }
 
     /**
+     * 摘兴趣点的原版路径先在后台走一遍：{@code PoiManager.remove}、{@code getType} 和 {@code PoiSection.remove}
+     * 里的 lambda 头一回调用才连，压在主线程上一刻多 2–3 ms（12-11 整仓：丘陵擂台一刻 3.79 ms，采样两次都停在这里）。
+     * 兴趣点记在一段不挂世界的 {@code PoiSection} 上；管理器那两处只查世界顶外面的一格，原版看出界就返回空，不读也不改存档。
+     */
+    static void points(net.minecraft.world.level.Level level) {
+        try {
+            var type = net.minecraft.world.entity.ai.village.poi.PoiTypes
+                    .forState(net.minecraft.world.level.block.Blocks.BELL.defaultBlockState()).orElseThrow();
+            var section = new net.minecraft.world.entity.ai.village.poi.PoiSection(() -> { });
+            section.add(BlockPos.ZERO, type);
+            section.getType(BlockPos.ZERO);
+            section.remove(BlockPos.ZERO);
+            if (level instanceof net.minecraft.server.level.ServerLevel server) {
+                var outside = new BlockPos(0, server.getMaxY() + 64, 0);
+                server.getPoiManager().getType(outside);
+                server.getPoiManager().remove(outside);
+            }
+        } catch (Throwable error) {
+            LOGGER.warn("预热摘兴趣点没走通", error);
+        }
+    }
+
+    /**
      * 原版铺设热路径先在后台跑热（12-07 丘陵 GameTest：类都预载了，单刻还有 5–18 ms）。
      * <ul>
      * <li>区块格子的调色板扩容（{@code PalettedContainer.onResize/copyFrom}）：新服、平地测试世界里没生成过地形，
