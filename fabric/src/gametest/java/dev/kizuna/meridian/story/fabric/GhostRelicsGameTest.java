@@ -21,6 +21,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
@@ -173,6 +174,9 @@ public final class GhostRelicsGameTest {
             String key = ((TranslatableContents) content.pages().getFirst().raw().getContents()).getKey();
             String id = BuiltInRegistries.ITEM.getKey(book).getPath();
             test.assertTrue(key.equals("book.meridian_story." + id + ".page"), book + " 的正文键 " + key);
+            // 显示名走翻译键，不被书的标题盖掉（英文界面曾显示中文书名）。
+            var name = new ItemStack(book).getHoverName();
+            test.assertTrue(name.equals(Component.translatable("item.meridian_story." + id)), book + " 的显示名 " + name);
         }
         test.succeed();
     }

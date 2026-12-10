@@ -438,7 +438,11 @@ public final class WuxiaFerryGameTest {
             v.meet(Path.SWORD);
             ask(v);
             var copy = takeCopy(v);
-            var pages = copy.get(DataComponents.WRITTEN_BOOK_CONTENT).pages();
+            var book = copy.get(DataComponents.WRITTEN_BOOK_CONTENT);
+            v.expect(book.title().raw().isEmpty()
+                    && copy.getHoverName().equals(Component.translatable(P + "copy.title")),
+                    "抄件的显示名没走翻译键 " + copy.getHoverName());
+            var pages = book.pages();
             var page = pages.get(WuxiaCopy.ALTERED_PAGE - 1).raw();
             var altered = page.getSiblings().stream().filter(part -> part.getContents() instanceof TranslatableContents
                     text && text.getKey().equals(P + "copy.page.3.altered")).findFirst();

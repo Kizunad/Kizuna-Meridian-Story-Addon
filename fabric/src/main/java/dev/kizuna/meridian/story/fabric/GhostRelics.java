@@ -62,10 +62,10 @@ final class GhostRelics {
     static final Item PAWN_TICKET = register("dead_mans_pawn_ticket", properties -> new Item(properties.stacksTo(1)));
     static final List<Item> CURIOS = List.of(TALLY, PAWN_TICKET);
 
-    static final Item LEDGER = book("nameless_ledger", "无名账簿");
-    static final Item DIARY = book("strangers_diary", "某人日记");
-    static final Item MAP_PAGE = book("torn_map_page", "地图残页");
-    static final Item WANTED = book("wanted_notice", "通缉帖");
+    static final Item LEDGER = book("nameless_ledger");
+    static final Item DIARY = book("strangers_diary");
+    static final Item MAP_PAGE = book("torn_map_page");
+    static final Item WANTED = book("wanted_notice");
     static final List<Item> BOOKS = List.of(LEDGER, DIARY, MAP_PAGE, WANTED);
 
     private GhostRelics() { }
@@ -89,11 +89,11 @@ final class GhostRelics {
                 .build();
     }
 
-    /** 右键翻读的书：正文是一页可翻译的文字，标题只在翻开时显示，用工作名。 */
-    private static Item book(String name, String title) {
+    /** 右键翻读的书：正文是一页可翻译的文字。标题留空：原版会拿非空标题当物品名，盖掉可翻译的名字。 */
+    private static Item book(String name) {
         return register(name, properties -> {
             Component page = Component.translatable("book.meridian_story." + name + ".page");
-            var content = new WrittenBookContent(Filterable.passThrough(title), "", 0,
+            var content = new WrittenBookContent(Filterable.passThrough(""), "", 0,
                     List.of(Filterable.passThrough(page)), true /* resolved */);
             return new WrittenBookItem(properties.stacksTo(1).component(DataComponents.WRITTEN_BOOK_CONTENT, content));
         });

@@ -38,11 +38,11 @@ final class WuxiaCopy {
                 .append(Component.translatable(PREFIX + "page." + ALTERED_PAGE + ".altered").withColor(NEW_INK))
                 .append("\n").append(Component.translatable(PREFIX + "page." + ALTERED_PAGE + ".tail"));
         pages.add(Filterable.passThrough(altered));
-        var title = Component.translatable(PREFIX + "title").getString();
         var author = Component.translatable(PREFIX + "author").getString();
         var stack = new ItemStack(Items.WRITTEN_BOOK);
-        stack.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(title), author,
+        stack.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(""), author,
                 ORIGINAL, pages, true /* resolved */));
+        // 书的标题只能存死一种语言，留空；显示名用可翻译的自定义名。
         stack.set(DataComponents.CUSTOM_NAME, Component.translatable(PREFIX + "title"));
         var data = new CompoundTag();
         var copy = new CompoundTag();

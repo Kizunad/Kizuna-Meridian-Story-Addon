@@ -40,7 +40,8 @@ final class GraveItems {
             .durability(ToolMaterial.IRON.durability() * DURABILITY_NUMERATOR / DURABILITY_DENOMINATOR)));
     static final Item NOTES = register("yunxi_notes", properties -> {
         Component page = Component.translatable("book.meridian_story.yunxi_notes.page");
-        var book = new WrittenBookContent(Filterable.passThrough("云溪旧札"), "养父", 0,
+        // 标题、作者都只能存死一种语言，留空：名字走翻译键，谁留下的写在物品说明里。
+        var book = new WrittenBookContent(Filterable.passThrough(""), "", 0,
                 List.of(Filterable.passThrough(page)), true /* resolved */);
         return new WrittenBookItem(properties.stacksTo(1).component(DataComponents.WRITTEN_BOOK_CONTENT, book));
     });

@@ -15,7 +15,9 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -80,6 +82,10 @@ public final class YunxiInheritanceTest {
         for (var heirloom : GraveItems.GIFTS) {
             test.assertTrue(inventory.contains(stack -> stack.is(heirloom)), "开局缺少遗物 " + heirloom);
         }
+        var notes = new ItemStack(GraveItems.NOTES);
+        test.assertTrue(notes.getHoverName().equals(Component.translatable("item.meridian_story.yunxi_notes")),
+                "旧札的显示名没走翻译键 " + notes.getHoverName());
+        test.assertTrue(notes.get(DataComponents.WRITTEN_BOOK_CONTENT).author().isEmpty(), "旧札的作者栏写死了一种语言");
     }
 
     private static void studyGifts(GameTestHelper test, ServerPlayer first, ServerPlayer second, ServerPlayer reader) {
