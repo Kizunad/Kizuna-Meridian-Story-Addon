@@ -17,7 +17,8 @@
       "dev.kizuna.meridian.story.fabric.GraveFriendRecording",
       "dev.kizuna.meridian.story.fabric.LeitaiTerrainRecording",
       "dev.kizuna.meridian.story.fabric.JianghuRecording",
-      "dev.kizuna.meridian.story.fabric.FreshGroundRecording"
+      "dev.kizuna.meridian.story.fabric.FreshGroundRecording",
+      "dev.kizuna.meridian.story.fabric.GraveScabbardRecording"
     ],
     "client": [
       "dev.kizuna.meridian.ui.client.CodexGalleryClientTest",
