@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.playeranimation.mobs.MobIdlePoses;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -36,6 +37,9 @@ final class StoryPoses {
     static final String PLAYER_SKELETON = "kizuna_players_animation_mobs.skeleton.player";
     // 规格：火堆近面在演员中心前 10 px，营火方块中心再往前半格，共 18 px。
     static final double SEAT_DISTANCE = 18.0 / 16;
+    /** 要让开烟柱的座位离营火中心这么远，比一般火边坐多一格；偏开「火 → 玩家」的角度按顺序试。 */
+    static final double CLEAR_DISTANCE = SEAT_DISTANCE + 1;
+    private static final int[] CLEAR_ANGLES = {105, 90, 75};
     private static final float DEGREES_PER_RADIAN = (float) (180 / Math.PI);
     private static final float FACING_OFFSET = 90;
 
@@ -108,6 +112,49 @@ final class StoryPoses {
         pose(actor, pose);
     }
 
+    /** 坐到 spot（{@link #clearSeat} 挑的）、面朝火；没挑出来就坐火边四邻。 */
+    static void seat(ServerLevel level, Mob actor, BlockPos fire, Optional<Vec3> spot, String pose) {
+        if (spot.isEmpty()) {
+            seat(level, actor, fire, pose);
+            return;
+        }
+        var at = spot.get();
+        actor.setPos(at.x, at.y, at.z);
+        face(actor, Vec3.atBottomCenterOf(fire));
+        pose(actor, pose);
+    }
+
+    /**
+     * 和玩家隔着火说话的人坐哪：火的斜对面、离火心 {@link #CLEAR_DISTANCE}。头顶气泡最宽约 3.1 格，营火的烟柱约 1.2 格粗；
+     * 正对面坐着，烟柱就隔在玩家和气泡中间。玩家在火边三格内站着时，这个位置让整条气泡都落在烟柱外。
+     * 两侧各试几个角度，坐得下的里挑离他近的；都坐不下返回空。
+     */
+    static Optional<Vec3> clearSeat(ServerLevel level, Mob actor, BlockPos fire, Vec3 player) {
+        var center = Vec3.atBottomCenterOf(fire);
+        var toPlayer = new Vec3(player.x - center.x, 0, player.z - center.z).normalize();
+        if (toPlayer.lengthSqr() == 0) {
+            return Optional.empty();
+        }
+        for (int angle : CLEAR_ANGLES) {
+            Vec3 best = null;
+            for (int turn : new int[] {angle, -angle}) {
+                double radians = Math.toRadians(turn);
+                var way = new Vec3(toPlayer.x * Math.cos(radians) - toPlayer.z * Math.sin(radians), 0,
+                        toPlayer.x * Math.sin(radians) + toPlayer.z * Math.cos(radians));
+                var at = center.add(way.scale(CLEAR_DISTANCE));
+                if (FateSites.standable(level, BlockPos.containing(at))
+                        && level.noCollision(actor, actor.getBoundingBox().move(at.subtract(actor.position())))
+                        && (best == null || actor.distanceToSqr(at) < actor.distanceToSqr(best))) {
+                    best = at;
+                }
+            }
+            if (best != null) {
+                return Optional.of(best);
+            }
+        }
+        return Optional.empty();
+    }
+
     /**
      * 坐在原地（石榻、床沿这类高处）：挪到 seat，按 yaw 朝向，摆 PA 的坐姿（与火边同一套坐下、坐着循环）。
      * 来客关着 AI，不会自己起身走开；坐姿标签随实体存档，读回来还是坐着。
@@ -171,6 +218,18 @@ final class StoryPoses {
                 }
             }
         });
+    }
+
+    /** 停住：关掉 AI，走着的那一步也停掉。没有 AI 的生物速度不会自己消，留着的话 PA-Mobs 一直当他在走，不坐也不做手势。 */
+    static void halt(Mob actor) {
+        actor.getNavigation().stop();
+        actor.setNoAi(true /* noAi */);
+        actor.setDeltaMovement(Vec3.ZERO);
+    }
+
+    /** 叫他做的手势还没做完，或还排着。 */
+    static boolean gesturing(Mob actor) {
+        return MobIdlePoses.gesturing(actor) || actor.entityTags().stream().anyMatch(tag -> tag.startsWith(ACT));
     }
 
     /** 这个演员做过的一次性手势，按先后。PA-Mobs 接到手势标签当刻就摘掉，核对时看这里。 */

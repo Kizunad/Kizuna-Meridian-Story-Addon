@@ -125,8 +125,9 @@ final class RoadFootman {
             actor.addTag(GUEST);
             StorySkins.dress(actor, "road_footman");
             if (level.getBlockState(target).is(BlockTags.CAMPFIRES)) {
-                // 借宿的脚夫坐在营火边烤火；追兵到时那一程在路上引路，站着。
-                StoryPoses.seat(level, actor, target);
+                // 借宿的脚夫坐在营火边烤火，让开烟柱，气泡不被挡；追兵到时那一程在路上引路，站着。
+                StoryPoses.seat(level, actor, target, StoryPoses.clearSeat(level, actor, target, player.position()),
+                        StoryPoses.CAMPFIRE);
             }
             guests.put(player.getUUID(), actor);
             if (pursuit(view)) {

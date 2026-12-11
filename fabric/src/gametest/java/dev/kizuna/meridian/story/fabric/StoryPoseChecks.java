@@ -14,7 +14,10 @@ import net.minecraft.world.phys.Vec3;
 final class StoryPoseChecks {
     private static final double SEAT_TOLERANCE = 0.01;
     private static final float FACING_TOLERANCE = 1;
-    private static final int FIRE_SEARCH = 2;
+    private static final int FIRE_SEARCH = 3;
+    /** 气泡最宽时的半宽（120 像素的行加两侧留白，每像素 0.025 格）和营火烟柱大致的半径，单位格。 */
+    private static final double BUBBLE_HALF = 1.55;
+    private static final double SMOKE_HALF = 0.6;
     private static final float FACING_OFFSET = 90;
 
     private StoryPoseChecks() { }
@@ -28,22 +31,37 @@ final class StoryPoseChecks {
                 .collect(Collectors.toSet());
     }
 
-    /** 坐在营火边：只指定了火边，中心离火 18 px，面朝火。 */
-    static void seatedAtFire(GameTestHelper test, Mob actor) {
-        seatedAtFire(test, actor, StoryPoses.CAMPFIRE);
-    }
-
     /** 坐在营火边摆的是 pose（例如算命人盘腿摆卦）：只指定了这一种，中心离火 18 px，面朝火。 */
     static void seatedAtFire(GameTestHelper test, Mob actor, String pose) {
+        seatedAtFire(test, actor, pose, StoryPoses.SEAT_DISTANCE);
+    }
+
+    /**
+     * 坐在营火斜对面、让开烟柱：公用火边坐，从玩家站的 {@code viewer} 看过去，烟柱中线离他头顶气泡的中线比
+     * 气泡半宽加烟柱半径还远。
+     */
+    static void seatedClearOfSmoke(GameTestHelper test, Mob actor, Vec3 viewer) {
+        var fire = seatedAtFire(test, actor, StoryPoses.CAMPFIRE, StoryPoses.CLEAR_DISTANCE);
+        var toActor = actor.position().subtract(viewer).multiply(1, 0, 1);
+        var toFire = fire.subtract(viewer).multiply(1, 0, 1);
+        double along = toActor.dot(toFire);
+        // 烟柱投到他那一远近上偏开多少格；在玩家背后的烟柱不算。
+        double aside = along <= 0 ? Double.MAX_VALUE
+                : toActor.length() * Math.abs(toActor.x * toFire.z - toActor.z * toFire.x) / along;
+        test.assertTrue(aside > BUBBLE_HALF + SMOKE_HALF, "烟柱挡着气泡，只偏开 " + aside + " 格");
+    }
+
+    private static Vec3 seatedAtFire(GameTestHelper test, Mob actor, String pose, double reach) {
         var fire = BlockPos.findClosestMatch(actor.blockPosition(), FIRE_SEARCH, 1,
                 pos -> actor.level().getBlockState(pos).is(BlockTags.CAMPFIRES));
         test.assertTrue(fire.isPresent(), "演员身边没有营火");
         var center = Vec3.atBottomCenterOf(fire.orElseThrow());
         double distance = actor.position().subtract(center).horizontalDistance();
         test.assertTrue(poses(actor).equals(Set.of(pose)), "火边的演员姿态不对，要 " + pose + "，实际 " + poses(actor));
-        test.assertTrue(Math.abs(distance - StoryPoses.SEAT_DISTANCE) < SEAT_TOLERANCE,
-                "离营火中心 " + distance + " 格，规格是 " + StoryPoses.SEAT_DISTANCE + " 格");
+        test.assertTrue(Math.abs(distance - reach) < SEAT_TOLERANCE,
+                "离营火中心 " + distance + " 格，规格是 " + reach + " 格");
         facing(test, actor, center);
+        return center;
     }
 
     static void facing(GameTestHelper test, Mob actor, Vec3 target) {

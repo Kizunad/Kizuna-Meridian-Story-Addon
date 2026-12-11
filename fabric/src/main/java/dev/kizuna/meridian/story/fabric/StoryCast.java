@@ -20,7 +20,7 @@ import net.minecraft.world.entity.Mob;
  * 群演池权重、绑定的角色。台词键的约定见 {@link Occasion}。
  */
 public final class StoryCast {
-    /** 夜里玩家在野外亲手生的篝火：坐一阵，有时会有人从暗处走来坐到火的另一面，说一两句，天亮前走掉。 */
+    /** 夜里玩家在野外亲手生的篝火：坐一阵，有时会有人从暗处走来坐到火的斜对面，说一两句，天亮前走掉。 */
     public static final String NIGHT_CAMPFIRE = "meridian_story:night_campfire";
     private static final Set<String> OCCASIONS = Set.of(NIGHT_CAMPFIRE);
     private static final Set<String> SEXES = Set.of("男", "女");
@@ -38,11 +38,17 @@ public final class StoryCast {
     /**
      * 一处场合的出场规则。{@code lines} 是台词键前缀；见面次数按 {@code groups} 分组（每组从第几次见面算起、这一组有几句搭话），
      * 第 g 组（从 1 数）读 {@code <lines>.<g>.arrive|greet|talk.<n>|leave|gone}，哪一组都用的读
-     * {@code <lines>.any.flee|flee_narr|busy}。arrive、gone、flee_narr 是旁白，其余是他说的话。
+     * {@code <lines>.any.flee|flee_narr|busy}。arrive、gone、flee_narr 是旁白，其余是他说的话。{@code gift} 是处熟了送的东西
+     * （见 {@link Gift}），有就多一句 {@code <lines>.any.gift}（他递东西时说的）；空是不送。
      */
-    public record Occasion(String at, int chance, int restDays, String lines, List<Group> groups) {
+    public record Occasion(String at, int chance, int restDays, String lines, List<Group> groups, Optional<Gift> gift) {
         public Occasion {
             groups = List.copyOf(groups);
+        }
+
+        /** 不送东西的场合。 */
+        public Occasion(String at, int chance, int restDays, String lines, List<Group> groups) {
+            this(at, chance, restDays, lines, groups, Optional.empty());
         }
 
         /** 第 {@code visit} 次见面（从 1 数）用第几组，从 1 数。 */
@@ -78,12 +84,22 @@ public final class StoryCast {
             for (String part : List.of("flee", "flee_narr", "busy")) {
                 keys.add(any(part));
             }
+            if (gift.isPresent()) {
+                keys.add(any("gift"));
+            }
             return keys;
         }
     }
 
     /** 见面分组：从第 {@code from} 次见面起用这一组，组里有 {@code talk} 句搭话。 */
     public record Group(int from, int talk) { }
+
+    /**
+     * 处熟了送玩家一样东西，一辈子一次：第 {@code from} 次见面起（对他动过手就从那次以后重新数），坐着说过话、玩家再搭话时，
+     * 他做 {@code gesture} 这个手势把 {@code item} 递过来。时刻都从手势起算、按刻：{@code show} 东西出现在他副手，
+     * {@code give} 交到玩家手里，{@code length} 手势做完。手势空串就只说话不比划。
+     */
+    public record Gift(int from, String item, String gesture, int show, int give, int length) { }
 
     /** 绑定：某条剧情（RoadShow 的场次 ID）的某个角色由这位来演，换皮、换名，台词仍是剧情自己的。 */
     public record Role(String story, String role) { }
@@ -174,15 +190,20 @@ public final class StoryCast {
                 check(i == 0 || group.from() > occasion.groups().get(i - 1).from(),
                         entry.id() + " 的见面分组要递增");
             }
+            if (occasion.gift().isPresent()) {
+                var gift = occasion.gift().get();
+                check(gift.from() >= 1, entry.id() + " 送东西要从第 1 次见面以后");
+                check(registered(gift.item()), entry.id() + " 送的物品没注册: " + gift.item());
+                check(gift.gesture().matches("[a-z0-9_]*"), entry.id() + " 的动作名要小写加下划线: " + gift.gesture());
+                check(gift.show() >= 0 && gift.show() <= gift.give() && gift.give() <= gift.length(),
+                        entry.id() + " 送东西的时刻要先拿出来、再递、再收手: " + gift);
+            }
         }
         var actions = entry.actions();
         for (String name : java.util.stream.Stream.concat(actions.idles().stream(), actions.gestures().stream()).toList()) {
             check(name.matches("[a-z0-9_]+"), entry.id() + " 的动作名要小写加下划线: " + name);
         }
-        check(actions.held().isEmpty() || net.minecraft.resources.Identifier.tryParse(actions.held()) != null
-                        && net.minecraft.core.registries.BuiltInRegistries.ITEM
-                        .containsKey(net.minecraft.resources.Identifier.parse(actions.held())),
-                entry.id() + " 手里的物品没注册: " + actions.held());
+        check(actions.held().isEmpty() || registered(actions.held()), entry.id() + " 手里的物品没注册: " + actions.held());
         for (var role : entry.roles()) {
             check(role.story() != null && !role.story().isBlank() && role.role() != null && !role.role().isBlank(),
                     entry.id() + " 绑定的剧情或角色为空");
@@ -199,6 +220,11 @@ public final class StoryCast {
     static void forget(String id) {
         WALK_ONS.remove(id);
         ROLES.values().removeIf(id::equals);
+    }
+
+    private static boolean registered(String item) {
+        var id = net.minecraft.resources.Identifier.tryParse(item);
+        return id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(id);
     }
 
     private static void check(boolean ok, String message) {
@@ -241,6 +267,11 @@ public final class StoryCast {
     /** 这位玩家见过这位来客几次（坐下打过招呼才算一次）。 */
     public static int seen(net.minecraft.server.level.ServerPlayer player, String id) {
         return NightCampfire.seen(player, id);
+    }
+
+    /** 这位玩家收过这位来客送的东西没有（见 {@link Gift}）。 */
+    public static boolean gifted(net.minecraft.server.level.ServerPlayer player, String id) {
+        return NightCampfire.gifted(player, id);
     }
 
     /** 这个生物是不是来客，是哪一位。 */
