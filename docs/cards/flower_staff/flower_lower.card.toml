@@ -1,0 +1,44 @@
+schema = 1
+volume = "flower_lower"
+order = 2
+realm = "真炁"
+tier = "重兵"
+family = "棍"
+sources = [
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.04, note = "学过此卷的掠夺者死后掉落" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.03, note = "学过此卷的唤魔者死后掉落" },
+]
+
+[[forms]]
+id = "flower_overhead_wheel"
+type = "sweep"
+role = "群体"
+clip = "gun_wuhua_xuanding"
+targets = 4
+distance = 3.2
+angle = 360
+knockback = 0.8
+twist = { kind = "时机", sub = "加重", effect = "下砸撞上对方收招则加重", part = "头", low = "臂" }
+note = "两手一上一下把棍斜架过头顶，人带着棍腾身转一整圈，落回来沉身往下一砸，砸到腰下"
+
+[[forms]]
+id = "flower_water_split"
+type = "rising_cut"
+role = "功能"
+clip = "gun_liao_fenshui"
+distance = 3.0
+break_shield = true
+twist = { kind = "接续", needs = "硬直", effect = "目标在硬直中：挑颔必落头（眩晕）", part = "头", low = "躯干" }
+note = "棍头压低到脚前左右拨两下，像拨水，第三下猛地挑起打到下巴高"
+
+[[forms]]
+id = "flower_ferry_finale"
+type = "finale"
+role = "终式"
+clip = "gun_xuan_dutou"
+targets = 4
+distance = 3.5
+angle = 360
+knockback = 1.0
+twist = { kind = "站位", sub = "逼退", effect = "一圈推开约 1 格", part = "躯干" }
+note = "棍横握在胸前，人原地转一整圈，棍两头连扫，末了一手放开、另一手握着棍横甩出去，再落回双手"

@@ -1,0 +1,17 @@
+# 第 33 部，进阶，来源偏中。区分点：毒爪抓了挂毒，这一部抓了不放：扣肩、扣腕、揪领，让人走不动。不挂伤势。下卷要拉拽结算，等技法库有了再出。
+schema = 1
+kind = "fist"
+lore = "山野劫道的人惯用的擒拿爪法，不图毒害，专扣肩、拧腕、揪领，让人脱不了身。写它的蛮横和实用，不要写成名门正派，也不要写到把人隔空拽过来。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实爪法名）。"
+playstyle = "抓住不放：扣肩、扯倒、拽回、按住"
+namespace = "meridian_story"
+book = "hawk_grip"
+arm_rules = { require_grounded = false, base_damage = 4 }
+# 学卷：不学就不掉。
+humanoid = [
+  { species = "minecraft:pillager", tier = "wandering_qi", volume = "hawk_upper", chance = 0.10 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "HawkGripCardGameTest"

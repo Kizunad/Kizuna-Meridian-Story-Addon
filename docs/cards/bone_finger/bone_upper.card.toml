@@ -1,0 +1,47 @@
+schema = 1
+volume = "bone_upper"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/frantic_disciple", note = "劝住走火入魔的修士之后，赶来的同门取来相赠" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.03, note = "学过此卷的唤魔者死后少见掉落" },
+]
+
+[[forms]]
+id = "bone_arm_line"
+type = "thrust"
+role = "常规"
+clip = "quanjiao_dian_xunbi_off"
+twist = { kind = "落点", effect = "沿臂点：经脉内伤落在臂（出手慢）", part = "臂" }
+arm = "FRONT_ARM"
+distance = 2.0
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_MERIDIAN", spares_mortals = true }]
+note = "往旁滑半步，前手二指先低点对方手腕，不收臂，沿手臂往上再点肘外，第二下到位"
+
+[[forms]]
+id = "bone_navel_press"
+type = "thrust"
+role = "常规"
+clip = "quanjiao_dian_ningqi"
+twist = { kind = "时机", sub = "加重", effect = "对方收招窗口内点中，内伤多一档", part = "躯干" }
+arm = "REAR_ARM"
+distance = 1.8
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_MERIDIAN", spares_mortals = true }]
+note = "两膝往下一坐，后手二指斜着往下点到对方肚脐下，到位时胯带着手往里一拧"
+
+[[forms]]
+id = "bone_spine_drive"
+type = "thrust"
+role = "功能"
+clip = "quanjiao_dian_shanbei"
+twist = { kind = "站位", sub = "换位", effect = "闪到身后点脊", part = "躯干" }
+arm = "REAR_ARM"
+facing = 180
+distance = 2.2
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_MERIDIAN", strength = 2, spares_mortals = true }]
+note = "往右侧过身拉成长弓步，二指从胯旁自下往上斜着送到身后那人的背心高"

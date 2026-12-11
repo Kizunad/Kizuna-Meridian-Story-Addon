@@ -1,0 +1,446 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/through_palm/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:through_palm"
+  display_name: "透腑掌法"
+  arm_rules {
+    ignore_held_items: true
+    require_grounded: false
+    base_damage { value: 4 unit: DAMAGE_POINT }
+  }
+}
+
+volumes {
+  id: "meridian_story:through_upper"
+  book_id: "meridian_story:through_palm"
+  display_name: "透腑掌法·试桩"
+  techniques { id: "meridian_story:through_chest_press" version: 1 }
+  techniques { id: "meridian_story:through_belly_twin" version: 1 }
+  techniques { id: "meridian_story:through_side_slap" version: 1 }
+}
+
+volumes {
+  id: "meridian_story:through_lower"
+  book_id: "meridian_story:through_palm"
+  display_name: "透腑掌法·入腑"
+  prerequisite_volume_ids: "meridian_story:through_upper"
+  techniques { id: "meridian_story:through_back_palm" version: 1 }
+  techniques { id: "meridian_story:through_double_heart" version: 1 }
+  techniques { id: "meridian_story:through_stake_finale" version: 1 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.03 }
+  scroll_drops { entity_type: "minecraft:illusioner" chance: 0.03 }
+}
+
+definitions {
+  id: "meridian_story:through_chest_press"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.5 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 0 unit: RATIO } target_armored_weight { value: 4 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 550 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_tuizhang_tiexiong" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 550
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 1.8 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: REAR_ARM
+      damage_type_id: "meridian_story:through_chest_press"
+      knockback_kind: PUSH
+      knockback { value: 0.4 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "through_chest_press"
+      placement { main: "torso" }
+      target_statuses {
+        status_id: "meridian_technique:internal_injury"
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:through_chest_press"
+    display_name: "贴胸暗吐"
+    description: "后手掌轻贴身前一人躯干，停半拍后蹬地送胯以掌根吐劲震退对手，打中胸口会留下难自愈的胸肺内伤，打中肚腹则伤在腹中，须静养或求医。"
+  }
+}
+
+definitions {
+  id: "meridian_story:through_belly_twin"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.5 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 0 unit: RATIO } target_armored_weight { value: 4 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 650 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_tuizhang_shuangan" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 600
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 1.8 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: BOTH_ARMS
+      damage_type_id: "meridian_story:through_belly_twin"
+      knockback_kind: DOWN
+      knockback { value: 0.3 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "through_belly_twin"
+      target_statuses {
+        status_id: "meridian_technique:internal_injury"
+        route: INJURY_ROUTE_ABDOMEN
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:through_belly_twin"
+    display_name: "落膝双按"
+    description: "两掌自胸前并排下翻，沉膝一齐按向身前一人小腹并将其震退，会在对方腹中留下内伤。"
+  }
+}
+
+definitions {
+  id: "meridian_story:through_side_slap"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 300 target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 400 active_millis: 0 recovery_millis: 550 interruptible_by_damage: true }
+  cooldown_millis: 4000
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_pizhang_pailei_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 400
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 2 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: FRONT_ARM
+      damage_type_id: "meridian_story:through_side_slap"
+      knockback_kind: SIDEWAYS
+      knockback { value: 0.4 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "through_side_slap"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:through_side_slap"
+    display_name: "让步拍肋"
+    description: "往旁让出半步，前手掌从耳侧斜着向下拍向身前一人肋下，拍中后贴住不撤将对手震退。"
+  }
+}
+
+definitions {
+  id: "meridian_story:through_back_palm"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.5 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 0 unit: RATIO } target_armored_weight { value: 4 unit: RATIO } target_behind_weight { value: 6 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 650 active_millis: 0 recovery_millis: 650 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_tuizhang_fanan" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 650
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_BACKWARD
+      distance { value: 1.8 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: REAR_ARM
+      damage_type_id: "meridian_story:through_back_palm"
+      knockback_kind: PUSH
+      knockback { value: 0.6 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "through_back_palm"
+      target_statuses {
+        status_id: "meridian_technique:internal_injury"
+        route: INJURY_ROUTE_ABDOMEN
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:through_back_palm"
+    display_name: "背身反按"
+    description: "背对来人时后手自腰侧反掌往后按出并后顶腰胯，击退身后一人，会在其腹中留下内伤。"
+  }
+}
+
+definitions {
+  id: "meridian_story:through_double_heart"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.5 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 0 unit: RATIO } target_armored_weight { value: 4 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 700 active_millis: 0 recovery_millis: 800 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_tuizhang_hezhang" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects { at_millis: 500 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 0.8 unit: METER } } }
+  effects {
+    at_millis: 700
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 2 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: BOTH_ARMS
+      damage_type_id: "meridian_story:through_double_heart"
+      knockback_kind: PUSH
+      knockback { value: 1 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "through_double_heart"
+      target_statuses {
+        status_id: "meridian_technique:internal_injury"
+        strength { value: 2 unit: RATIO }
+        route: INJURY_ROUTE_CHEST_LUNG
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:through_double_heart"
+    display_name: "合掌震心"
+    description: "两掌收胸合拢后再分掌以掌根对齐身前一人胸口推出并顺势前跨震退对手，会在其胸肺留下比他式更重的内伤。"
+  }
+}
+
+definitions {
+  id: "meridian_story:through_stake_finale"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 116.67 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 950 active_millis: 0 recovery_millis: 650 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_baiquan_sanzhuang" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 950
+    limb_strike {
+      shape: SECTOR
+      facing: STRIKE_FORWARD
+      distance { value: 2.2 unit: METER }
+      angle { value: 90 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      arm: BOTH_ARMS
+      damage_type_id: "meridian_story:through_stake_finale"
+      knockback_kind: SIDEWAYS
+      knockback { value: 0.8 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "through_stake_finale"
+      target_statuses {
+        status_id: "meridian_technique:internal_injury"
+        route: INJURY_ROUTE_CHEST_LUNG
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:through_stake_finale"
+    display_name: "三桩连拍"
+    description: "脚踏小三角步连拍左右两掌再横抡第三掌，横扫震退身前最多三人，会在对方胸肺留下内伤。"
+  }
+}

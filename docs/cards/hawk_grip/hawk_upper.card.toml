@@ -1,0 +1,46 @@
+schema = 1
+volume = "hawk_upper"
+order = 1
+realm = "凡人"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/escort_chief", note = "劫镖的山贼头目随身带着，死后掉落" },
+  { kind = "drop", entity = "minecraft:pillager", chance = 0.05, note = "学过此卷的掠夺者死后掉落" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托" },
+]
+
+[[forms]]
+id = "hawk_shoulder_clamp"
+type = "hook"
+role = "常规"
+clip = "quanjiao_zhua_chenjian"
+twist = { kind = "落点", effect = "扣肩：主落臂（臂伤）加迟滞", part = "臂", high = "头" }
+arm = "REAR_ARM"
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:slow", strength = 2 }]
+note = "后手举过头往前一搭，扣到对方肩头，膝跟着一沉，整个人的分量往下压住"
+
+[[forms]]
+id = "hawk_wrist_twist"
+type = "hook"
+role = "常规"
+clip = "quanjiao_zhua_ningwan_off"
+twist = { kind = "时机", sub = "截击", effect = "对方起手窗口内拧住腕就打断", part = "臂" }
+arm = "FRONT_ARM"
+knockback_kind = "SIDEWAYS"
+knockback = 0.5
+statuses = [{ id = "meridian_technique:slow" }]
+note = "前手平着探出去抓住手腕，胯往外一拧，后脚撤半步，把人往自己身侧带过去"
+
+[[forms]]
+id = "hawk_collar_drag"
+type = "hook"
+role = "功能"
+clip = "quanjiao_zhua_jiuling"
+twist = { kind = "站位", sub = "绊倒", effect = "往下扯，站不稳的人倒地", part = "躯干" }
+arm = "BOTH_ARMS"
+knockback_kind = "DOWN"
+knockback = 0.5
+statuses = [{ id = "meridian_technique:slow" }]
+note = "两手一上一下揪住衣领，人往后一坐，两手一齐往怀里、往下扯"

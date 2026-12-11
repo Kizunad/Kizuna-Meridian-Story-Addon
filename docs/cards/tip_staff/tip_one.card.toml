@@ -1,0 +1,41 @@
+schema = 1
+volume = "tip_one"
+order = 1
+realm = "游炁"
+tier = "重兵"
+family = "棍"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/escort_chief", note = "劫镖的山贼头目随身带着，死后掉落" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.03, note = "学过此卷的唤魔者死后掉落" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托" },
+]
+
+[[forms]]
+id = "tip_knee_poke"
+type = "thrust"
+role = "常规"
+clip = "gun_chuo_dianxi"
+distance = 4.0
+statuses = [{ id = "meridian_technique:slow", strength = 2 }]
+twist = { kind = "落点", effect = "点膝：平视、低头都落腿（迟滞），抬头落躯干", part = "腿", high = "躯干" }
+note = "单手握棍往前探，人侧身，棍梢往前下方一点就收，像拿竹竿戳水里的鱼"
+
+[[forms]]
+id = "tip_shoulder_poke"
+type = "rising_cut"
+role = "功能"
+clip = "gun_liao_dianjian"
+distance = 3.5
+statuses = [{ id = "meridian_technique:acupoint_seal", spares_mortals = true }]
+twist = { kind = "时机", sub = "截击", effect = "挑点在对方起手窗口内命中就打断", part = "臂", high = "头" }
+note = "棍梢从低处往上一挑，挑到肩高时一停一点"
+
+[[forms]]
+id = "tip_reverse_poke"
+type = "thrust"
+role = "功能"
+clip = "gun_chuo_daoba"
+facing = 180
+statuses = [{ id = "meridian_technique:acupoint_seal", spares_mortals = true }]
+twist = { kind = "接续", needs = "迟滞", effect = "目标已迟滞：点穴时长加长", part = "躯干" }
+note = "不回头，两手一倒，后梢从腋下往后一点，点完棍顺回来"

@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | kaishan_pozhang | kaishan_chop | diagonal_cut | 入门 | `quanjiao_pizhang_off` | 450/400 | 4000 | 1.90 | 1 | 2.6/60°/0° | 0.3 |  |  | 66.67 W × 0.15 s | 臂、腰腹·力量 ×0.8–1.3 | M 中心借快兵档；冷却 中心借快兵档；距离 中心借快兵档 |
 | kaishan_pozhang | kaishan_push | inch_power | 功能 | `quanjiao_tuizhang` | 400/500 | 4500 | 3.50 | 1 | 3/60°/0° | 1.2 |  |  | 100 W × 0.25 s | 腿、腰腹、臂·力量 ×0.75–1.4 |  |
-| kaishan_pozhang | kaishan_knee | ram | 功能 | `quanjiao_xizhuang` | 500/550 | 4000 | 2.90 | 1 | 3/60°/0° | 0 |  |  | 100 W × 0.2 s | 腿、腰腹·爆发 ×0.8–1.3 |  |
+| kaishan_pozhang | kaishan_knee | ram | 功能 | `quanjiao_xizhuang` | 500/700 | 4000 | 2.90 | 1 | 3/60°/0° | 0 |  |  | 100 W × 0.2 s | 腿、腰腹·爆发 ×0.8–1.3 |  |
 | kaishan_pozhang | kaishan_leg_sweep | roundhouse | 功能 | `quanjiao_saotui` | 800/750 | 4500 | 3.50 | 1 | 3/60°/0° | 0 |  |  | 100 W × 0.25 s | 腿、腰腹·爆发 ×0.8–1.3 |  |
 | kaishan_pozhang | kaishan_swing | sweep | 群体 | `quanjiao_baiquan` | 350/350 | 4500 | 1.80 | 2 | 3/90°/0° | 0.6 |  |  | 116.67 W × 0.15 s | 腰腹、臂·力量 ×0.8–1.35 | 倍率 1.20 抬到下限 1.80 |
 
@@ -16,7 +16,7 @@
 
 | 卷 | U | 节奏档目标 |
 |---|---|---|
-| kaishan_pozhang | 0.94 | 0.9–1.3 |
+| kaishan_pozhang | 0.96 | 0.9–1.3 |
 
 ## 伤害之外（总表 forms-twist；「落点」已进目录 placement，其余三类等结算字段）
 

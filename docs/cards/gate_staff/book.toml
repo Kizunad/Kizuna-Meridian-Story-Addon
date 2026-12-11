@@ -1,0 +1,25 @@
+# 第 39 部，进阶。区分点：守门的棍：横棍推、竖棍拨、杵地震开，每式都把人往外推，不追人。和拨水舞花谱（转着打）分开。
+schema = 1
+lore = "看门护院的硬朗棍法，横棍如门，杵地震敌，只守不追。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实棍法名）。"
+playstyle = "守门：每式把人往外推，硬直了封顶"
+namespace = "meridian_story"
+book = "gate_staff"
+weapon_tag = "meridian:staves"
+weapon_items = ["meridian_story:white_wax_staff"]
+refusal_key = "technique.meridian_story.staff_required"
+handed_prefix = ["meridian_story:gun_"]
+strike_kind = "blunt"
+# 学卷：下卷要先会上卷，同档把上卷列在前面；不学就不掉。
+humanoid = [
+  { species = "minecraft:vindicator", tier = "wandering_qi", volume = "gate_upper", chance = 0.08 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "gate_upper", chance = 0.10 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "gate_lower", chance = 0.05 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "GateStaffCardGameTest"
+weapon = "IRON_SWORD"
+# 只在 GameTest 模组里把铁剑放进 meridian:staves：生成的用例按原版铁剑的数值核剂量。
+weapon_items = ["minecraft:iron_sword"]

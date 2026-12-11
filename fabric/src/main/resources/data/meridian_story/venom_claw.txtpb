@@ -1,0 +1,378 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/venom_claw/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:venom_claw"
+  display_name: "藏鸩毒爪抄"
+  arm_rules {
+    ignore_held_items: true
+    require_grounded: false
+    base_damage { value: 4 unit: DAMAGE_POINT }
+  }
+}
+
+volumes {
+  id: "meridian_story:venom_upper"
+  book_id: "meridian_story:venom_claw"
+  display_name: "藏鸩毒爪抄·藏药"
+  techniques { id: "meridian_story:venom_face_rake" version: 1 }
+  techniques { id: "meridian_story:venom_gut_dig" version: 1 }
+  techniques { id: "meridian_story:venom_twin_pounce" version: 1 }
+  scroll_drops { entity_type: "minecraft:witch" chance: 0.04 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.03 }
+}
+
+volumes {
+  id: "meridian_story:venom_lower"
+  book_id: "meridian_story:venom_claw"
+  display_name: "藏鸩毒爪抄·蚀脉"
+  prerequisite_volume_ids: "meridian_story:venom_upper"
+  techniques { id: "meridian_story:venom_wrist_scratch" version: 1 }
+  techniques { id: "meridian_story:venom_spin_rake" version: 1 }
+  scroll_drops { entity_type: "minecraft:witch" chance: 0.03 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.02 }
+}
+
+definitions {
+  id: "meridian_story:venom_face_rake"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 1250 target_shielding_weight { value: 10 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.85 unit: RATIO }
+    maximum { value: 1.25 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 750 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhua_fumian" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 550
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 3 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: REAR_ARM
+      damage_type_id: "meridian_story:venom_face_rake"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "venom_face_rake"
+      placement { main: "head" low: "torso" }
+      target_statuses {
+        status_id: "meridian_technique:poison"
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:venom_face_rake"
+    display_name: "覆面斜抓"
+    description: "后手爪举到头侧，自上往下斜抓身前一人，收爪带回腰侧并后缩避让，平视与抬头抓脸，低头则抓胸口；抓破后毒渗血脉令人不断失血，须服解药方解。"
+  }
+}
+
+definitions {
+  id: "meridian_story:venom_gut_dig"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 1250 target_shielding_weight { value: 10 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.85 unit: RATIO }
+    maximum { value: 1.25 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.15 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.15 unit: SECOND } }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 750 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhua_yangshou_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 550
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 3 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: FRONT_ARM
+      damage_type_id: "meridian_story:venom_gut_dig"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "venom_gut_dig"
+      target_statuses {
+        status_id: "meridian_technique:poison"
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:venom_gut_dig"
+    display_name: "仰手掏腹"
+    description: "前手垂至胯边翻爪朝上，沉膝自下往上掏抓身前一人腹部再回扯；破口渗毒使人不断失血，须服解药方能解。"
+  }
+}
+
+definitions {
+  id: "meridian_story:venom_twin_pounce"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 1250 target_shielding_weight { value: 10 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.85 unit: RATIO }
+    maximum { value: 1.25 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 900 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhua_hekou" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects { at_millis: 400 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.2 unit: METER } } }
+  effects {
+    at_millis: 600
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 3 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: BOTH_ARMS
+      damage_type_id: "meridian_story:venom_twin_pounce"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "venom_twin_pounce"
+      target_statuses {
+        status_id: "meridian_technique:poison"
+        strength { value: 2 unit: RATIO }
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:venom_twin_pounce"
+    display_name: "前扑合扣"
+    description: "张臂往前跨扑一大步，两爪左右合抓身前一人，扣住后猛地往下一按；所带毒素比寻常招式更重，令人不断失血，须服解药方解。"
+  }
+}
+
+definitions {
+  id: "meridian_story:venom_wrist_scratch"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 1250 target_shielding_weight { value: 10 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.85 unit: RATIO }
+    maximum { value: 1.25 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 500 active_millis: 0 recovery_millis: 800 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhua_raowan_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 500
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 3 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: FRONT_ARM
+      damage_type_id: "meridian_story:venom_wrist_scratch"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "venom_wrist_scratch"
+      placement { main: "arms" }
+      target_statuses {
+        status_id: "meridian_technique:slow_poison"
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:venom_wrist_scratch"
+    display_name: "绕腕阴划"
+    description: "前手绕小圈缠扣身前一人手腕，顺小臂回划至肘弯再翻手外甩，平视、抬头或低头出招皆顺腕划向小臂；慢毒随之留在臂中慢慢蚀人，须服解药才解。"
+  }
+}
+
+definitions {
+  id: "meridian_story:venom_spin_rake"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.35 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 116.67 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 700 active_millis: 0 recovery_millis: 1000 interruptible_by_damage: true }
+  cooldown_millis: 5500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_baiquan_luannao" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 700
+    limb_strike {
+      shape: SECTOR
+      facing: STRIKE_FORWARD
+      distance { value: 2.4 unit: METER }
+      angle { value: 180 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      arm: BOTH_ARMS
+      damage_type_id: "meridian_story:venom_spin_rake"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "venom_spin_rake"
+      target_statuses {
+        status_id: "meridian_technique:poison"
+      }
+      target_statuses {
+        status_id: "meridian_technique:slow_poison"
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:venom_spin_rake"
+    display_name: "旋身乱挠"
+    description: "先拧身向一侧挠抓，再猛拧回来横挠一大弧，至多抓及身前三人，末了蹲低两爪护头；伤处既渗毒令人不断失血，又留慢毒慢慢蚀人，皆须服解药方解。"
+  }
+}

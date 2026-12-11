@@ -1,0 +1,54 @@
+schema = 1
+volume = "through_lower"
+order = 2
+realm = "真炁"
+tier = "快兵"
+family = "拳掌"
+prerequisite = "through_upper"
+sources = [
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.03, note = "学过此卷的唤魔者死后少见掉落" },
+  { kind = "drop", entity = "minecraft:illusioner", chance = 0.03, note = "幻术师身上偶见" },
+]
+
+[[forms]]
+id = "through_back_palm"
+type = "inch_power"
+role = "功能"
+clip = "quanjiao_tuizhang_fanan"
+twist = { kind = "时机", sub = "截击", effect = "背后来人起手窗口内按中就打断", part = "躯干" }
+arm = "REAR_ARM"
+facing = 180
+distance = 1.8
+knockback_kind = "PUSH"
+knockback = 0.6
+statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_ABDOMEN" }]
+note = "背对着来人，后手掌从腰侧往身后反手按出去，胯往后一顶"
+
+[[forms]]
+id = "through_double_heart"
+type = "inch_power"
+role = "常规"
+clip = "quanjiao_tuizhang_hezhang"
+twist = { kind = "接续", effect = "目标已有胸肺路内伤：再加一档并乱呼吸", part = "躯干", needs = "已有胸肺路内伤" }
+arm = "BOTH_ARMS"
+distance = 2.0
+knockback_kind = "PUSH"
+knockback = 1.0
+lunge = { distance = 0.8 }
+statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_CHEST_LUNG", strength = 2 }]
+note = "两掌收到胸前合拢，再分开，掌根对准对方胸口一齐推出，推完往前垫一步"
+
+[[forms]]
+id = "through_stake_finale"
+type = "sweep"
+role = "群体"
+clip = "quanjiao_baiquan_sanzhuang"
+twist = { kind = "站位", sub = "逼退", effect = "三人往侧面推开约 0.8 格", part = "躯干" }
+arm = "BOTH_ARMS"
+targets = 3
+distance = 2.2
+angle = 90
+knockback_kind = "SIDEWAYS"
+knockback = 0.8
+statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_CHEST_LUNG" }]
+note = "左掌、右掌一前一后拍出，第三掌横着往外一抡，脚下绕着小三角步"

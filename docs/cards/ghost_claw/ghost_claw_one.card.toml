@@ -1,0 +1,43 @@
+schema = 1
+volume = "ghost_claw_one"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "ghost_market", note = "鬼市旧书摊偶有一册，脏货，别处没有" },
+  { kind = "tag", tag = "meridian_story:ghost_market/temple_books", note = "庙中旧书摊的货架" },
+]
+
+[[forms]]
+id = "ghost_half_rake"
+type = "hook"
+role = "常规"
+clip = "quanjiao_zhua_banzhua"
+twist = { kind = "时机", sub = "截击", effect = "对方起手时半途改按，打断", part = "臂", low = "躯干" }
+arm = "REAR_ARM"
+knockback_kind = "DOWN"
+knockback = 0.3
+note = "后手爪平平探出，伸到一半僵住，愣一下，手腕一翻改成往下一按，人跟着矮一截，手垂着慢慢收回"
+
+[[forms]]
+id = "ghost_low_scrape"
+type = "hook"
+role = "常规"
+clip = "quanjiao_zhua_guadi_off"
+twist = { kind = "落点", effect = "低爪：主落腿（腿伤）加迟滞", part = "腿" }
+arm = "FRONT_ARM"
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:slow" }]
+note = "两膝深屈、上身伏低，前手爪压到脚踝高，往自己脚边一刮，捞起来一甩"
+
+[[forms]]
+id = "ghost_poison_nail"
+type = "thrust"
+role = "功能"
+clip = "quanjiao_dian_chuxiu"
+twist = { kind = "站位", sub = "拉开", effect = "划完后跳约 1 格", part = "臂", high = "头" }
+arm = "REAR_ARM"
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:slow_poison" }]
+note = "手缩在袖里贴着小腹，另一手横在上面遮着，猛地探出一指在对方手背高横着一划就缩回，人往后跳开一步"

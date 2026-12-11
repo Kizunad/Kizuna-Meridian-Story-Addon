@@ -64,9 +64,9 @@ public final class RingFistCardGameTest {
     private record Buff(String id, String volume, int plateau, double qi, Qi.QiAttribute attribute,
                         List<String> meridians, CapabilityModifier.TissuePeaks peaks) { }
 
-    private static final Fist RING_BODY_JAB = new Fist(PREFIX + "ring_body_jab", "ring_one", 5, 2.25, 2.5, 0, "meridian_story:ring_body_jab", BARE);
-    private static final Fist RING_CHIN_CROSS = new Fist(PREFIX + "ring_chin_cross", "ring_one", 6, 2.25, 2.5, 0, "meridian_story:ring_chin_cross", BARE);
-    private static final Fist RING_HOOK_FINISH = new Fist(PREFIX + "ring_hook_finish", "ring_one", 7, 1.80, 2.4, 0, "meridian_story:ring_hook_finish", BARE);
+    private static final Fist RING_BODY_JAB = new Fist(PREFIX + "ring_body_jab", "ring_one", 7, 2.25, 2.5, 0, "meridian_story:ring_body_jab", BARE);
+    private static final Fist RING_CHIN_CROSS = new Fist(PREFIX + "ring_chin_cross", "ring_one", 8, 2.25, 2.5, 0, "meridian_story:ring_chin_cross", BARE);
+    private static final Fist RING_HOOK_FINISH = new Fist(PREFIX + "ring_hook_finish", "ring_one", 9, 1.80, 2.4, 0, "meridian_story:ring_hook_finish", BARE);
 
     @GameTest(maxTicks = TIMEOUT)
     public void firstVolumeGateMatchesRealm(GameTestHelper test) {
@@ -94,17 +94,17 @@ public final class RingFistCardGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void ringBodyJabLandsOnTick5(GameTestHelper test) {
+    public void ringBodyJabLandsOnTick7(GameTestHelper test) {
         fist(test, RING_BODY_JAB);
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void ringChinCrossLandsOnTick6(GameTestHelper test) {
+    public void ringChinCrossLandsOnTick8(GameTestHelper test) {
         fist(test, RING_CHIN_CROSS);
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void ringHookFinishLandsOnTick7(GameTestHelper test) {
+    public void ringHookFinishLandsOnTick9(GameTestHelper test) {
         fist(test, RING_HOOK_FINISH);
     }
 

@@ -1,0 +1,41 @@
+schema = 1
+volume = "brow_one"
+order = 1
+realm = "凡人"
+tier = "重兵"
+family = "棍"
+sources = [
+  { kind = "tag", tag = "meridian_merchants:wares/books/manuals", note = "书铺先生案头常备" },
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.05, note = "学过此卷的卫道士死后掉落" },
+]
+
+[[forms]]
+id = "brow_overhead_split"
+type = "heavy_cleave"
+role = "常规"
+clip = "gun_pi_tuishao"
+knockback = 0.6
+twist = { kind = "落点", effect = "压劈：主落头（眩晕），低头落肩臂", part = "头", low = "臂" }
+note = "身子拧向右后，两手一上一下握着把棍斜竖起来，棍梢高过头顶；右手一推，棍梢从头顶上方往身前劈到腰下，后梢顺势收到腋下，膝跟着一沉"
+
+[[forms]]
+id = "brow_low_sweep"
+type = "sweep"
+role = "群体"
+clip = "gun_sao_zhuankua"
+targets = 3
+angle = 150
+knockback = 0.5
+twist = { kind = "站位", sub = "逼退", effect = "扫开约 0.5 格", part = "躯干", low = "腿" }
+note = "棍放平到腰高，胯先转、棍跟着从右往左平扫过身前，扫完后梢翻到前面来"
+
+[[forms]]
+id = "brow_butt_jab"
+type = "thrust"
+role = "常规"
+clip = "gun_chuo_chouba"
+facing = 180
+knockback = 0.8
+twist = { kind = "时机", sub = "截击", effect = "截击身后：背后来人起手窗口内戳中就打断", part = "躯干" }
+note = "人不转身只回头，两手猛地往后一抽，后梢从右腋下往身后戳出去，再拉回、前梢指前"

@@ -5,7 +5,9 @@
   "name": "剧情 GameTest",
   "environment": "*",
   "entrypoints": {
-    "main": ["dev.kizuna.meridian.story.fabric.QuietTestWorld"],
+    "main": [
+      "dev.kizuna.meridian.story.fabric.QuietTestWorld"
+    ],
     "fabric-gametest": [
       "dev.kizuna.meridian.story.fabric.StoryGameTest",
       "dev.kizuna.meridian.story.fabric.ChatChoiceTest",
@@ -77,7 +79,19 @@
       "dev.kizuna.meridian.story.fabric.AlleyElbowCardGameTest",
       "dev.kizuna.meridian.story.fabric.SeamFingerCardGameTest",
       "dev.kizuna.meridian.story.fabric.EmberBreathCardGameTest",
-      "dev.kizuna.meridian.story.fabric.GhostSaberCardGameTest"
+      "dev.kizuna.meridian.story.fabric.GhostSaberCardGameTest",
+      "dev.kizuna.meridian.story.fabric.TownStavesGameTest",
+      "dev.kizuna.meridian.story.fabric.ThroughPalmCardGameTest",
+      "dev.kizuna.meridian.story.fabric.SealFingerCardGameTest",
+      "dev.kizuna.meridian.story.fabric.VenomClawCardGameTest",
+      "dev.kizuna.meridian.story.fabric.HawkGripCardGameTest",
+      "dev.kizuna.meridian.story.fabric.FrostFingerCardGameTest",
+      "dev.kizuna.meridian.story.fabric.BoneFingerCardGameTest",
+      "dev.kizuna.meridian.story.fabric.GhostClawCardGameTest",
+      "dev.kizuna.meridian.story.fabric.BrowStaffCardGameTest",
+      "dev.kizuna.meridian.story.fabric.FlowerStaffCardGameTest",
+      "dev.kizuna.meridian.story.fabric.GateStaffCardGameTest",
+      "dev.kizuna.meridian.story.fabric.TipStaffCardGameTest"
     ]
   }
 }

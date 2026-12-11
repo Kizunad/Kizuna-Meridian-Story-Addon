@@ -183,7 +183,7 @@ definitions {
     work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
       power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
   }
-  phases { warmup_millis: 500 active_millis: 0 recovery_millis: 550 interruptible_by_damage: true }
+  phases { warmup_millis: 500 active_millis: 0 recovery_millis: 700 interruptible_by_damage: true }
   cooldown_millis: 4000
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_xizhuang" duration: UNTIL_RECOVERY_END start_millis: 0 } }

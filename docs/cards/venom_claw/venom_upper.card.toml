@@ -1,0 +1,45 @@
+schema = 1
+volume = "venom_upper"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "drop", entity = "minecraft:witch", chance = 0.04, note = "学过此卷的女巫死后掉落" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.03, note = "学过此卷的唤魔者死后少见掉落" },
+]
+
+[[forms]]
+id = "venom_face_rake"
+type = "hook"
+role = "常规"
+clip = "quanjiao_zhua_fumian"
+twist = { kind = "落点", effect = "抓脸：主落头（眩晕），低头抓胸", part = "头", low = "躯干" }
+arm = "REAR_ARM"
+aim = "head_neck"
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:poison" }]
+note = "后手爪举到头侧，自上往下斜抓过对方的脸，抓完带回腰侧，上身往后一缩"
+
+[[forms]]
+id = "venom_gut_dig"
+type = "hook"
+role = "常规"
+clip = "quanjiao_zhua_yangshou_off"
+twist = { kind = "时机", sub = "加重", effect = "对方收招窗口内掏中，毒多一层", part = "躯干" }
+arm = "FRONT_ARM"
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:poison" }]
+note = "前手垂到胯边翻成爪心朝上，膝一沉，自下往上掏到对方肚子，再往回一扯"
+
+[[forms]]
+id = "venom_twin_pounce"
+type = "hook"
+role = "功能"
+clip = "quanjiao_zhua_hekou"
+twist = { kind = "站位", sub = "拉近", effect = "扑进约 1.2 格合扣", part = "躯干" }
+arm = "BOTH_ARMS"
+knockback_kind = "NONE"
+lunge = { distance = 1.2 }
+statuses = [{ id = "meridian_technique:poison", strength = 2 }]
+note = "两臂张开往前扑一大步，两爪从左右往中间合抓，扣住再往下一按"

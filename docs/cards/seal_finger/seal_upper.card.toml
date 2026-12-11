@@ -1,0 +1,48 @@
+schema = 1
+volume = "seal_upper"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/jiang_zhaoyan", note = "江湖榜第二席姜照砚败后相赠" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.04, note = "学过此卷的唤魔者死后掉落" },
+]
+
+[[forms]]
+id = "seal_shoulder_tap"
+type = "thrust"
+role = "常规"
+clip = "quanjiao_dian_dianjian"
+twist = { kind = "落点", effect = "点肩：臂被封（出手慢），抬头点颈（点穴）", part = "臂", high = "头" }
+arm = "REAR_ARM"
+distance = 2.0
+knockback_kind = "NONE"
+lunge = { distance = 0.5 }
+statuses = [{ id = "meridian_technique:acupoint_seal", spares_mortals = true }]
+note = "前脚抢进半步，二指从胸前直点到对方肩窝高，另一手按在胸口"
+
+[[forms]]
+id = "seal_knee_tap"
+type = "thrust"
+role = "常规"
+clip = "quanjiao_dian_chuoxi_off"
+twist = { kind = "落点", effect = "戳膝：腿被封（迟滞）", part = "腿" }
+arm = "FRONT_ARM"
+distance = 1.8
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:slow", strength = 2 }]
+note = "身子一沉蹲到底，前手二指斜着往下戳到对方膝高，点完人还矮着往旁边一滑"
+
+[[forms]]
+id = "seal_twin_tap"
+type = "thrust"
+role = "常规"
+clip = "quanjiao_dian_shuanglian"
+twist = { kind = "接续", effect = "目标已被点穴或迟滞：时长续上加长", part = "躯干", high = "头", needs = "已被点穴或迟滞" }
+arm = "BOTH_ARMS"
+distance = 2.0
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:slow" }]
+note = "前手二指先点一下胸，身子一拧，后手二指紧跟着点到肋下，两下隔得极短"
+follow_up = [{ from = "seal_shoulder_tap", start_ms = 300 }]

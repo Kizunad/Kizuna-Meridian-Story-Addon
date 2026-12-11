@@ -1,3 +1,6 @@
 {
-  "values": ["meridian_story:escort_upper_scroll"]
+  "values": [
+    "meridian_story:escort_upper_scroll",
+    "meridian_story:gate_lower_scroll"
+  ]
 }

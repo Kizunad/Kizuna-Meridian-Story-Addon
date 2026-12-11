@@ -1,0 +1,48 @@
+schema = 1
+volume = "frost_one"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者临终相托" },
+  { kind = "drop", entity = "minecraft:witch", chance = 0.04, note = "学过此卷的女巫死后掉落" },
+]
+
+[[forms]]
+id = "frost_chest_jab"
+type = "thrust"
+role = "常规"
+clip = "quanjiao_dian_ningzhi"
+twist = { kind = "落点", effect = "点胸：冰封加乱呼吸，抬头点颈", part = "躯干", high = "头" }
+arm = "REAR_ARM"
+distance = 2.2
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:freeze", spares_mortals = true }]
+note = "站直侧身，另一手叉在腰侧，单臂把一根食指直直戳到对方胸口高，伸直停住"
+
+[[forms]]
+id = "frost_flick"
+type = "thrust"
+role = "常规"
+clip = "quanjiao_dian_tanzhi_off"
+twist = { kind = "时机", sub = "截击", effect = "弹指最快，对方起手窗口内弹中就打断", part = "躯干", high = "头" }
+arm = "FRONT_ARM"
+distance = 2.0
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:slow" }]
+note = "前手在胸前扣住手指，肘贴着肋不出去，小臂一收一抖把指头弹出去，肩胸随势一拧"
+
+[[forms]]
+id = "frost_palm_seal"
+type = "inch_power"
+role = "群体"
+clip = "quanjiao_tuizhang_fubing"
+twist = { kind = "接续", effect = "目标已迟滞：冰封时长加长", part = "躯干", needs = "已迟滞" }
+arm = "BOTH_ARMS"
+distance = 1.8
+angle = 60
+targets = 2
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:freeze", spares_mortals = true }]
+note = "两掌从胯旁往上抄到肩前，马步一沉，齐肩宽平推出去停住，最多覆住身前两人"

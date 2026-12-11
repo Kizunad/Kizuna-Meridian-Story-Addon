@@ -159,8 +159,8 @@ public final class GhostRelicsGameTest {
                 .filter(item -> "meridian_story".equals(BuiltInRegistries.ITEM.getKey(item).getNamespace()))
                 .filter(item -> WEAPON_TAGS.stream().anyMatch(tag -> inTag(item, tag)))
                 .filter(item -> !inTag(item, NEVER_ISSUED_AT_BIRTH))
-                // 兵器铺的两把刀就是给学了刀法的生人配的寻常货；它们只经附魔标签进来，不在 minecraft:swords 里，见 TownSabersGameTest。
-                .filter(item -> !TownSabers.ALL.contains(item))
+                // 兵器铺的两把刀、白蜡棍就是给学了刀法、棍法的生人配的寻常货；它们只经附魔标签进来，不在 minecraft:swords 里，见 TownSabersGameTest、TownStavesGameTest。
+                .filter(item -> !TownSabers.ALL.contains(item) && !TownStaves.ALL.contains(item))
                 .map(item -> BuiltInRegistries.ITEM.getKey(item).toString())
                 .toList();
         test.assertTrue(missing.isEmpty(), "挂了兵器类标签却不在 #" + NEVER_ISSUED_AT_BIRTH + "：" + missing);

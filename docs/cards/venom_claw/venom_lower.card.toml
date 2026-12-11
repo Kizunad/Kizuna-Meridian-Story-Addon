@@ -1,0 +1,35 @@
+schema = 1
+volume = "venom_lower"
+order = 2
+realm = "真炁"
+tier = "快兵"
+family = "拳掌"
+prerequisite = "venom_upper"
+sources = [
+  { kind = "drop", entity = "minecraft:witch", chance = 0.03, note = "学过此卷的女巫死后少见掉落" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.02, note = "学过此卷的唤魔者死后极少掉落" },
+]
+
+[[forms]]
+id = "venom_wrist_scratch"
+type = "hook"
+role = "功能"
+clip = "quanjiao_zhua_raowan_off"
+twist = { kind = "落点", effect = "划腕：主落臂（臂伤），慢毒留在臂上", part = "臂" }
+arm = "FRONT_ARM"
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:slow_poison" }]
+note = "前手绕一个小圈缠上对方手腕，一扣，顺着小臂往回划到肘弯，划完翻手往外甩开"
+
+[[forms]]
+id = "venom_spin_rake"
+type = "sweep"
+role = "群体"
+clip = "quanjiao_baiquan_luannao"
+twist = { kind = "接续", effect = "目标已中毒：再挂慢毒一档；没中毒只挂毒", part = "躯干", high = "头", needs = "已中毒" }
+arm = "BOTH_ARMS"
+angle = 180
+targets = 3
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:poison" }, { id = "meridian_technique:slow_poison" }]
+note = "身子先往一侧拧过去挠一把，再猛地拧回来横着挠一大弧，最多抓到身前三人，末了蹲低两爪护头"

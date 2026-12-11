@@ -1,0 +1,45 @@
+schema = 1
+volume = "gate_upper"
+order = 1
+realm = "凡人"
+tier = "重兵"
+family = "棍"
+sources = [
+  { kind = "tag", tag = "meridian_merchants:wares/books/manuals", note = "书铺先生案头常备" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.05, note = "学过此卷的卫道士死后掉落" },
+]
+
+[[forms]]
+id = "gate_bar_push"
+type = "ram"
+role = "群体"
+clip = "gun_tui_dengbu"
+targets = 2
+distance = 2.5
+angle = 90
+knockback = 1.4
+twist = { kind = "站位", sub = "逼退", effect = "两人推开约 1.4 格", part = "躯干" }
+note = "两手分开握棍，棍横在胸前，两臂一齐往前推出，后脚蹬直"
+
+[[forms]]
+id = "gate_vertical_block"
+type = "return_cut"
+role = "功能"
+clip = "gun_bo_lizhu"
+targets = 1
+facing = 90
+knockback = 0.8
+twist = { kind = "时机", sub = "截击", effect = "拨开身侧起手的人，打断那一式", part = "臂" }
+note = "棍竖起立在身侧，人往侧边一闪，棍跟着往外一拨，把侧面来的人拨开"
+
+[[forms]]
+id = "gate_ground_stamp"
+type = "heavy_cleave"
+role = "群体"
+clip = "gun_chu_chenxi"
+targets = 3
+distance = 2.5
+angle = 360
+knockback = 0.8
+twist = { kind = "站位", sub = "绊倒", effect = "杵地一圈，站不稳的人倒地", part = "腿" }
+note = "棍竖着高高提起，往脚前地面重重一杵，膝跟着下沉，杵完棍不离地"

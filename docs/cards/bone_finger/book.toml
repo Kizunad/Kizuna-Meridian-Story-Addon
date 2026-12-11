@@ -1,0 +1,20 @@
+# 第 35 部，进阶，来源偏中。区分点：点穴指制住人，透骨指伤经脉——内伤走经脉路；透腑掌伤胸肺和腹，这一部只伤经脉。对凡人不挂。
+schema = 1
+kind = "fist"
+lore = "修行者之间相斗用的阴柔指法：皮肤上只留一点微红，暗劲钻进骨缝堵住经脉，对没修炼的凡人没有这层后果。和截脉封穴指（把人定住）区分：这一部不定人，伤的是经脉。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实指法名）。"
+playstyle = "沿经脉越点越深：点臂、拧脐、透脊、叩顶"
+namespace = "meridian_story"
+book = "bone_finger"
+arm_rules = { require_grounded = false, base_damage = 4 }
+# 学卷：下卷要先会上卷，同档把上卷列在前面；不学就不掉。
+humanoid = [
+  { species = "minecraft:evoker", tier = "true_qi", volume = "bone_upper", chance = 0.10 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "bone_lower", chance = 0.05 },
+  { species = "minecraft:illusioner", tier = "true_qi", volume = "bone_upper", chance = 0.10 },
+  { species = "minecraft:illusioner", tier = "true_qi", volume = "bone_lower", chance = 0.06 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "BoneFingerCardGameTest"

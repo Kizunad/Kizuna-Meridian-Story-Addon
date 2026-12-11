@@ -1,0 +1,24 @@
+schema = 1
+volume = "bone_lower"
+order = 2
+realm = "真炁"
+tier = "快兵"
+family = "拳掌"
+prerequisite = "bone_upper"
+sources = [
+  { kind = "drop", entity = "minecraft:illusioner", chance = 0.03, note = "学过此卷的幻术师死后少见掉落" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.02, note = "学过此卷的唤魔者死后极少掉落" },
+]
+
+[[forms]]
+id = "bone_crown_tap"
+type = "thrust"
+role = "功能"
+clip = "quanjiao_dian_kouding"
+twist = { kind = "接续", effect = "目标已有经脉内伤：加两档并眩晕", part = "头", needs = "已有经脉内伤" }
+arm = "REAR_ARM"
+aim = "head_neck"
+distance = 2.0
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_MERIDIAN", strength = 2, spares_mortals = true }, { id = "meridian_technique:slow" }]
+note = "原地直直拔起，手举到最高，落下时手腕一叩，二指点到对方头顶，落地人是直的，另一手按在小腹"

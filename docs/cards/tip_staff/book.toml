@@ -1,0 +1,24 @@
+# 第 40 部，进阶。区分点：棍梢当指用：轻、准、远，点膝点肩点背，几乎不推人。其他三部棍法都是钝打击退。
+schema = 1
+lore = "以棍梢代指，专点膝眼肩窝，叫人筋骨发软，向来是山林截道的匪首所好。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实棍法名）。"
+playstyle = "远点：棍梢够远，点膝点肩，迟滞了再点穴"
+namespace = "meridian_story"
+book = "tip_staff"
+weapon_tag = "meridian:staves"
+weapon_items = ["meridian_story:white_wax_staff"]
+refusal_key = "technique.meridian_story.staff_required"
+handed_prefix = ["meridian_story:gun_"]
+strike_kind = "blunt"
+# 学卷：下卷要先会上卷，同档把上卷列在前面；不学就不掉。
+humanoid = [
+  { species = "minecraft:evoker", tier = "true_qi", volume = "tip_one", chance = 0.06 },
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "tip_one", chance = 0.05 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "TipStaffCardGameTest"
+weapon = "IRON_SWORD"
+# 只在 GameTest 模组里把铁剑放进 meridian:staves：生成的用例按原版铁剑的数值核剂量。
+weapon_items = ["minecraft:iron_sword"]

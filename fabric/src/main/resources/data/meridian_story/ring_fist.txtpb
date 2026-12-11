@@ -51,12 +51,12 @@ definitions {
     work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
       power { value: 50 unit: WATT } duration { value: 0.15 unit: SECOND } }
   }
-  phases { warmup_millis: 250 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  phases { warmup_millis: 350 active_millis: 0 recovery_millis: 400 interruptible_by_damage: true }
   cooldown_millis: 1000
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhiquan_daofu_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
-    at_millis: 250
+    at_millis: 350
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -105,9 +105,9 @@ definitions {
   }
   cost {
     work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
-      power { value: 100 unit: WATT } duration { value: 0.15 unit: SECOND } }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
     work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
-      power { value: 100 unit: WATT } duration { value: 0.15 unit: SECOND } }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
   }
   follow_up {
     transitions {
@@ -117,12 +117,12 @@ definitions {
       start_millis: 250
     }
   }
-  phases { warmup_millis: 300 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
+  phases { warmup_millis: 400 active_millis: 0 recovery_millis: 450 interruptible_by_damage: true }
   cooldown_millis: 1500
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhiquan_chonghe" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
-    at_millis: 300
+    at_millis: 400
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -182,12 +182,12 @@ definitions {
       start_millis: 300
     }
   }
-  phases { warmup_millis: 350 active_millis: 0 recovery_millis: 500 interruptible_by_damage: true }
+  phases { warmup_millis: 450 active_millis: 0 recovery_millis: 650 interruptible_by_damage: true }
   cooldown_millis: 5500
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_baiquan_hengbai" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
-    at_millis: 350
+    at_millis: 450
     limb_strike {
       shape: SECTOR
       facing: STRIKE_FORWARD

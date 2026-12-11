@@ -1,0 +1,207 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/hawk_grip/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:hawk_grip"
+  display_name: "截道铁扣爪"
+  arm_rules {
+    ignore_held_items: true
+    require_grounded: false
+    base_damage { value: 4 unit: DAMAGE_POINT }
+  }
+}
+
+volumes {
+  id: "meridian_story:hawk_upper"
+  book_id: "meridian_story:hawk_grip"
+  display_name: "截道铁扣爪·扣锁"
+  techniques { id: "meridian_story:hawk_shoulder_clamp" version: 1 }
+  techniques { id: "meridian_story:hawk_wrist_twist" version: 1 }
+  techniques { id: "meridian_story:hawk_collar_drag" version: 1 }
+  scroll_drops { entity_type: "minecraft:pillager" chance: 0.05 }
+}
+
+definitions {
+  id: "meridian_story:hawk_shoulder_clamp"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 1250 target_shielding_weight { value: 10 unit: RATIO } }
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.85 unit: RATIO }
+    maximum { value: 1.25 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 600 active_millis: 0 recovery_millis: 850 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhua_chenjian" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 600
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 3 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: REAR_ARM
+      damage_type_id: "meridian_story:hawk_shoulder_clamp"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "hawk_shoulder_clamp"
+      placement { main: "arms" high: "head" }
+      target_statuses {
+        status_id: "meridian_technique:slow"
+        strength { value: 2 unit: RATIO }
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:hawk_shoulder_clamp"
+    display_name: "高扣沉肩"
+    description: "后手举过头往前一搭，沉膝用全身分量压住身前一人，平视、低头都扣肩臂，抬头抓往颈侧，挨实后腿脚发沉，好一阵都走不快。"
+  }
+}
+
+definitions {
+  id: "meridian_story:hawk_wrist_twist"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 1250 target_shielding_weight { value: 10 unit: RATIO } }
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.85 unit: RATIO }
+    maximum { value: 1.25 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 500 active_millis: 0 recovery_millis: 850 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhua_ningwan_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 500
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 3 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: FRONT_ARM
+      damage_type_id: "meridian_story:hawk_wrist_twist"
+      knockback_kind: SIDEWAYS
+      knockback { value: 0.5 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "hawk_wrist_twist"
+      target_statuses {
+        status_id: "meridian_technique:slow"
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:hawk_wrist_twist"
+    display_name: "拧腕侧带"
+    description: "前手平探拿住身前一人腕部，外拧腰胯并撤半步，将人往身侧甩带出去，挨这一下后步子会变慢一阵。"
+  }
+}
+
+definitions {
+  id: "meridian_story:hawk_collar_drag"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { maximum_warmup_under_attack_millis: 1250 target_shielding_weight { value: 10 unit: RATIO } }
+  }
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.85 unit: RATIO }
+    maximum { value: 1.25 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.15 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.15 unit: SECOND } }
+  }
+  phases { warmup_millis: 550 active_millis: 0 recovery_millis: 900 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  movement_speed_multiplier: 0.4
+  effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhua_jiuling" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 550
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 3 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      arm: BOTH_ARMS
+      damage_type_id: "meridian_story:hawk_collar_drag"
+      knockback_kind: DOWN
+      knockback { value: 0.5 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "hawk_collar_drag"
+      target_statuses {
+        status_id: "meridian_technique:slow"
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:hawk_collar_drag"
+    display_name: "揪领下扯"
+    description: "双手一上一下揪住身前一人衣领，人往后坐并齐力往怀里下扯，把人带跌震开，挨扯后走动会变慢一阵。"
+  }
+}

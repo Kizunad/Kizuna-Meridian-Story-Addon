@@ -1,0 +1,37 @@
+schema = 1
+volume = "seal_lower"
+order = 2
+realm = "真炁"
+tier = "快兵"
+family = "拳掌"
+prerequisite = "seal_upper"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/bequest", note = "守约送佩后，弟子代石榻上的老人相赠" },
+  { kind = "drop", entity = "minecraft:illusioner", chance = 0.03, note = "幻术师身上偶见" },
+]
+
+[[forms]]
+id = "seal_back_tap"
+type = "thrust"
+role = "功能"
+clip = "quanjiao_dian_jiebei"
+twist = { kind = "站位", sub = "换位", effect = "旋到对方身后点背", part = "躯干" }
+arm = "REAR_ARM"
+facing = 180
+distance = 2.0
+knockback_kind = "NONE"
+statuses = [{ id = "meridian_technique:acupoint_seal", spares_mortals = true }]
+note = "以左脚为轴往后一转，二指借着转劲点到身后来人的背心高，点住不动"
+
+[[forms]]
+id = "seal_leap_tap"
+type = "thrust"
+role = "功能"
+clip = "quanjiao_dian_yuesuo"
+twist = { kind = "时机", sub = "截击", effect = "跃下点中起手的人，打断", part = "臂" }
+arm = "REAR_ARM"
+distance = 2.0
+knockback_kind = "NONE"
+lunge = { distance = 1.5 }
+statuses = [{ id = "meridian_technique:acupoint_seal", spares_mortals = true }, { id = "meridian_technique:slow", strength = 2 }]
+note = "先蹲，再往前一跃，二指举过头，下落时自上往下点到对方肩头，落地压成低步"

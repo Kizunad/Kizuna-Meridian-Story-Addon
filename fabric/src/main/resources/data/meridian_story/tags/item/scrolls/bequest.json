@@ -1,3 +1,6 @@
 {
-  "values": ["meridian_story:iron_lung_lower_scroll"]
+  "values": [
+    "meridian_story:iron_lung_lower_scroll",
+    "meridian_story:seal_lower_scroll"
+  ]
 }

@@ -1,3 +1,7 @@
 {
-  "values": ["meridian_story:alley_one_scroll", "meridian_story:swift_one_scroll"]
+  "values": [
+    "meridian_story:alley_one_scroll",
+    "meridian_story:swift_one_scroll",
+    "meridian_story:flower_upper_scroll"
+  ]
 }

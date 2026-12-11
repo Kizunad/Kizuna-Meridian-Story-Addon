@@ -1,0 +1,20 @@
+# 第 30 部，招牌。区分点：掌法挂内伤，伤留在身上、静养才好，按打的部位分胸肺和腹两路。袖手拳寸劲是透劲（打进脏腑一次），开山掌放长打、不透。
+schema = 1
+kind = "fist"
+lore = "白苇馆试掌的正派功夫：贴住了才吐暗劲，专伤肺腑不损皮肉，也留着点到为止的分寸。和开山掌（放长击远）、短打、擂台拳区分。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实掌法名）。"
+playstyle = "按部位分路：俯仰定胸还是腹，内伤走哪一路，叠深了震心"
+namespace = "meridian_story"
+book = "through_palm"
+arm_rules = { require_grounded = false, base_damage = 4 }
+# 学卷：下卷要先会上卷，同档把上卷列在前面；不学就不掉。
+humanoid = [
+  { species = "minecraft:evoker", tier = "true_qi", volume = "through_upper", chance = 0.10 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "through_lower", chance = 0.06 },
+  { species = "minecraft:illusioner", tier = "true_qi", volume = "through_upper", chance = 0.10 },
+  { species = "minecraft:illusioner", tier = "true_qi", volume = "through_lower", chance = 0.06 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "ThroughPalmCardGameTest"

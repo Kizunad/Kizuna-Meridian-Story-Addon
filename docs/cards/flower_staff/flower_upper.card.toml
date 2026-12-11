@@ -1,0 +1,47 @@
+schema = 1
+volume = "flower_upper"
+order = 1
+realm = "游炁"
+tier = "重兵"
+family = "棍"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/ye_tingjiang", note = "江湖榜第四席叶停桨败后相赠" },
+  { kind = "tag", tag = "meridian_story:scrolls/escort_guard", note = "劫镖护车得胜，站着的镖师另递一卷" },
+]
+
+[[forms]]
+id = "flower_figure_eight"
+type = "sweep"
+role = "群体"
+clip = "gun_wuhua_suibu"
+targets = 2
+distance = 3.0
+angle = 90
+knockback = 0.5
+lunge = { distance = 1.0 }
+twist = { kind = "时机", sub = "截击", effect = "盘花任一下在对方起手窗口内命中就打断", part = "臂", low = "腿" }
+note = "两手握中段，棍在身前竖着绕两个八字，两头轮流从上往下拍，脚走小碎步往前"
+
+[[forms]]
+id = "flower_pole_push"
+type = "ram"
+role = "功能"
+clip = "gun_cheng_chenggao"
+targets = 1
+distance = 3.0
+break_shield = true
+knockback = 1.2
+twist = { kind = "站位", sub = "逼退", effect = "顶开约 1.2 格", part = "躯干" }
+note = "棍头抵地像撑篙，人顺着棍往前一送，再把棍头从地上挑起顶向对方胸口"
+
+[[forms]]
+id = "flower_side_wheel"
+type = "sweep"
+role = "群体"
+clip = "gun_wuhua_celun"
+targets = 2
+angle = 100
+facing = 90
+knockback = 0.6
+twist = { kind = "落点", effect = "侧拍：平视落臂（臂伤），抬头落头", part = "臂", high = "头" }
+note = "侧过身，棍在身侧竖着绕一整圈，前梢从后往前拍下来，拍到底弹起"

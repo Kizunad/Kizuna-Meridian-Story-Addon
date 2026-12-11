@@ -1,0 +1,21 @@
+# 第 32 部，进阶，来源偏邪。区分点：类人能学的毒爪，抓到就挂毒，下卷挂慢毒（要解药）；和截脉封穴指一正一邪，一个制人、一个害人；和尸修的尸毒分开。
+schema = 1
+kind = "fist"
+lore = "邪派把爪甲浸在药里练出来的阴狠爪法，甲缝藏药，抓破皮肉毒就渗进去；下卷改用慢毒，不服解药难好。正派见了就要管。写它的阴狠，不要美化，也不要写具体怎么配毒。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实爪法名）。"
+playstyle = "抓脸抓腹叠毒，有毒再挂慢毒"
+namespace = "meridian_story"
+book = "venom_claw"
+arm_rules = { require_grounded = false, base_damage = 4 }
+# 学卷：下卷要先会上卷，同档把上卷列在前面；不学就不掉。
+humanoid = [
+  { species = "minecraft:witch", tier = "wandering_qi", volume = "venom_upper", chance = 0.08 },
+  { species = "minecraft:witch", tier = "true_qi", volume = "venom_upper", chance = 0.14 },
+  { species = "minecraft:witch", tier = "true_qi", volume = "venom_lower", chance = 0.08 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "venom_upper", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "venom_lower", chance = 0.04 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "VenomClawCardGameTest"

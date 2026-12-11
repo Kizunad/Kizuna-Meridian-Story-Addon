@@ -1,0 +1,312 @@
+# 由式卡生成（Kizuna-Meridian-Technique-Framework/scripts/technique_card.py gen），不要手改；改式卡后重跑
+# 式卡：docs/cards/tip_staff/
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:tip_staff"
+  display_name: "指梢点穴诀"
+  held_item_rules {
+    required_item_tags: "meridian:staves"
+    refusals { reason: "你得握住兵器，才能出招。" translation_key: "technique.meridian_story.staff_required" }
+    categories {
+      id: "weapon"
+      item_tags: "meridian:staves"
+      selection_priority: 0
+      base_damage_source: ITEM_ATTACK_DAMAGE
+      base_damage { value: 1 unit: RATIO }
+      injury_kind: CUTTING
+      shield_interaction: NO_SHIELD_BREAK
+      can_break_doors: false
+    }
+    categories {
+      id: "other_items"
+      selection_priority: 1
+      base_damage_source: FIXED_DAMAGE
+      base_damage { value: 0 unit: DAMAGE_POINT }
+      injury_kind: BLUNT
+      shield_interaction: NO_SHIELD_BREAK
+      can_break_doors: false
+    }
+    durability { multiplier { value: 1 unit: RATIO } }
+    selection_order: CATEGORY_PRIORITY
+    selection_order: DURABILITY_MULTIPLIER
+    selection_order: PREFER_MAIN_HAND
+  }
+}
+
+volumes {
+  id: "meridian_story:tip_one"
+  book_id: "meridian_story:tip_staff"
+  display_name: "指梢点穴诀·点穴"
+  techniques { id: "meridian_story:tip_knee_poke" version: 1 }
+  techniques { id: "meridian_story:tip_shoulder_poke" version: 1 }
+  techniques { id: "meridian_story:tip_reverse_poke" version: 1 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.03 }
+}
+
+definitions {
+  id: "meridian_story:tip_knee_poke"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.25 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 450 active_millis: 0 recovery_millis: 550 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:gun_chuo_dianxi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 450
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 4 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "tip_knee_poke"
+      main_hand_damage_type_id: "meridian_story:tip_knee_poke_main_hand"
+      off_hand_damage_type_id: "meridian_story:tip_knee_poke_off_hand"
+      placement { main: "legs" high: "torso" }
+      target_statuses {
+        status_id: "meridian_technique:slow"
+        strength { value: 2 unit: RATIO }
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:tip_knee_poke"
+    display_name: "垂梢点膝"
+    description: "侧身单手握棍往前探出，棍梢点向前方一人即收；平视或低头时落在腿上，抬头则落在躯干，打中后那人腿脚发沉，走动变慢一阵且比平常更重。"
+  }
+}
+
+definitions {
+  id: "meridian_story:tip_shoulder_poke"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.5 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 8 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 500 active_millis: 0 recovery_millis: 550 interruptible_by_damage: true }
+  cooldown_millis: 4500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:gun_liao_dianjian" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 500
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3.5 unit: METER }
+      angle { value: 45 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 3.50 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "tip_shoulder_poke"
+      main_hand_damage_type_id: "meridian_story:tip_shoulder_poke_main_hand"
+      off_hand_damage_type_id: "meridian_story:tip_shoulder_poke_off_hand"
+      target_statuses {
+        status_id: "meridian_technique:acupoint_seal"
+        spares_mortals: true
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:tip_shoulder_poke"
+    display_name: "仰挑点肩"
+    description: "棍梢自低处往上一挑，挑到肩高时一停一点，点向前方一人；点中穴道能让人定住一小会儿动不了，对没修炼的凡人不起作用。"
+  }
+}
+
+definitions {
+  id: "meridian_story:tip_reverse_poke"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_behind_weight { value: 6 unit: RATIO } target_shielding_weight { value: 0 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
+  cost {
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 25 unit: WATT }
+      duration { value: 0.15 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 400 active_millis: 0 recovery_millis: 550 interruptible_by_damage: true }
+  cooldown_millis: 3500
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:gun_chuo_daoba" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 400
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.7 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 180 unit: DEGREE }
+      multiplier { value: 1.80 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "tip_reverse_poke"
+      main_hand_damage_type_id: "meridian_story:tip_reverse_poke_main_hand"
+      off_hand_damage_type_id: "meridian_story:tip_reverse_poke_off_hand"
+      target_statuses {
+        status_id: "meridian_technique:acupoint_seal"
+        spares_mortals: true
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:tip_reverse_poke"
+    display_name: "倒把背点"
+    description: "不回头只将双手一倒，后梢从腋下往后点出再顺势收回，专点身后一人；点中穴道会让人定住一小会儿动不了，对没修炼的凡人不起作用。"
+  }
+}

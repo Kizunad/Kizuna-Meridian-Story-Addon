@@ -1,3 +1,6 @@
 {
-  "values": ["meridian_story:ember_upper_scroll"]
+  "values": [
+    "meridian_story:ember_upper_scroll",
+    "meridian_story:bone_upper_scroll"
+  ]
 }

@@ -1,0 +1,18 @@
+# 第 34 部，入门，来源偏中。区分点：类人的寒指，点到挂冰封；和唤魔者的水霜（真元术）分开，也和截脉封穴指（点穴）分开。只一卷三式。
+schema = 1
+kind = "fist"
+lore = "冬天在河上讨生活的渔人，手指冻僵又活过来，悟出的指法：指头出寒气，隔着衣裳把人冻住一小会儿。不伤筋骨，讲的是冷和静。不是法术。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实指法名）。"
+playstyle = "先慢再冻：弹指截人，迟滞了再覆冰"
+namespace = "meridian_story"
+book = "frost_finger"
+arm_rules = { require_grounded = false, base_damage = 4 }
+# 学卷：不学就不掉。
+humanoid = [
+  { species = "minecraft:witch", tier = "wandering_qi", volume = "frost_one", chance = 0.10 },
+  { species = "minecraft:witch", tier = "true_qi", volume = "frost_one", chance = 0.14 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "FrostFingerCardGameTest"

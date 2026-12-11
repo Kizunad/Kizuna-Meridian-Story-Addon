@@ -1,0 +1,26 @@
+# 第 38 部，招牌。区分点：舞起来打：棍在身前、身侧、头顶绕圈，两头轮流落，护身又打一圈人。和平眉双头棍（一下一下打）、镇门守院棍（站着守）分开。
+schema = 1
+lore = "船家撑篙的手法化成的棍路，舞起花来如拨水行舟，江湖榜上叶停桨使的就是这一路。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实棍法名）。"
+playstyle = "舞起来护身：花里截人、拍臂、挑颔、甩圆推开"
+namespace = "meridian_story"
+book = "flower_staff"
+weapon_tag = "meridian:staves"
+weapon_items = ["meridian_story:white_wax_staff"]
+refusal_key = "technique.meridian_story.staff_required"
+handed_prefix = ["meridian_story:gun_"]
+strike_kind = "blunt"
+# 学卷：下卷要先会上卷，同档把上卷列在前面；不学就不掉。
+humanoid = [
+  { species = "minecraft:pillager", tier = "true_qi", volume = "flower_upper", chance = 0.10 },
+  { species = "minecraft:pillager", tier = "true_qi", volume = "flower_lower", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "flower_upper", chance = 0.10 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "flower_lower", chance = 0.05 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "FlowerStaffCardGameTest"
+weapon = "IRON_SWORD"
+# 只在 GameTest 模组里把铁剑放进 meridian:staves：生成的用例按原版铁剑的数值核剂量。
+weapon_items = ["minecraft:iron_sword"]

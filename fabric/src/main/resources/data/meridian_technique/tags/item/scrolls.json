@@ -33,6 +33,23 @@
     "meridian_story:alley_one_scroll",
     "meridian_story:seam_one_scroll",
     "meridian_story:ember_upper_scroll",
-    "meridian_story:ghost_saber_one_scroll"
+    "meridian_story:ghost_saber_one_scroll",
+    "meridian_story:through_upper_scroll",
+    "meridian_story:through_lower_scroll",
+    "meridian_story:seal_upper_scroll",
+    "meridian_story:seal_lower_scroll",
+    "meridian_story:venom_upper_scroll",
+    "meridian_story:venom_lower_scroll",
+    "meridian_story:hawk_upper_scroll",
+    "meridian_story:frost_one_scroll",
+    "meridian_story:bone_upper_scroll",
+    "meridian_story:bone_lower_scroll",
+    "meridian_story:ghost_claw_one_scroll",
+    "meridian_story:brow_one_scroll",
+    "meridian_story:flower_upper_scroll",
+    "meridian_story:flower_lower_scroll",
+    "meridian_story:gate_upper_scroll",
+    "meridian_story:gate_lower_scroll",
+    "meridian_story:tip_one_scroll"
   ]
 }

@@ -1,0 +1,34 @@
+schema = 1
+volume = "gate_lower"
+order = 2
+realm = "游炁"
+tier = "重兵"
+family = "棍"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/escort_patron", note = "劫镖时护车得胜，镖头随赏银递上" },
+  { kind = "drop", entity = "minecraft:vindicator", chance = 0.03, note = "学过此卷的卫道士死后掉落" },
+]
+
+[[forms]]
+id = "gate_door_slam"
+type = "finale"
+role = "终式"
+clip = "gun_pi_fengpai"
+targets = 3
+distance = 3.0
+angle = 150
+break_shield = true
+knockback = 1.5
+twist = { kind = "接续", needs = "硬直", effect = "目标在硬直中：必落头（眩晕）", part = "头", low = "臂" }
+note = "先矮身把棍压低在右侧，再一上一下抡竖起来，棍梢过头顶划半圆，横着拍到身前腰下，拍完棍横在身前不动"
+
+[[forms]]
+id = "gate_retreat_poke"
+type = "thrust"
+role = "常规"
+clip = "gun_chuo_tuibu"
+distance = 3.0
+knockback = 0.8
+lunge = { distance = 1.0, direction = "BACKWARD" }
+twist = { kind = "落点", effect = "退步点：平视点胸，低头点膝（腿伤）", part = "躯干", low = "腿" }
+note = "后退一步，同时前梢往前一点就收，像赶人别跟上"

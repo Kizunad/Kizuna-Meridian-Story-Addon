@@ -15,9 +15,13 @@
   ],
   "license": "PolyForm-Noncommercial-1.0.0",
   "environment": "*",
-  "mixins": ["meridian_story.mixins.json"],
+  "mixins": [
+    "meridian_story.mixins.json"
+  ],
   "custom": {
-    "bs3d:item_registries": ["bs3d/story/items.txtpb"],
+    "bs3d:item_registries": [
+      "bs3d/story/items.txtpb"
+    ],
     "meridian_technique:catalogs": [
       "data/meridian_story/technique_catalog.txtpb",
       "data/meridian_story/yunxi_lower.txtpb",
@@ -41,12 +45,25 @@
       "data/meridian_story/alley_elbow.txtpb",
       "data/meridian_story/seam_finger.txtpb",
       "data/meridian_story/ember_breath.txtpb",
-      "data/meridian_story/ghost_saber.txtpb"
+      "data/meridian_story/ghost_saber.txtpb",
+      "data/meridian_story/through_palm.txtpb",
+      "data/meridian_story/seal_finger.txtpb",
+      "data/meridian_story/venom_claw.txtpb",
+      "data/meridian_story/hawk_grip.txtpb",
+      "data/meridian_story/frost_finger.txtpb",
+      "data/meridian_story/bone_finger.txtpb",
+      "data/meridian_story/ghost_claw.txtpb",
+      "data/meridian_story/brow_staff.txtpb",
+      "data/meridian_story/flower_staff.txtpb",
+      "data/meridian_story/gate_staff.txtpb",
+      "data/meridian_story/tip_staff.txtpb"
     ],
     "meridian_humanoid:volumes": "data/meridian_story/humanoid_volumes.toml"
   },
   "entrypoints": {
-    "meridian_origin": ["dev.kizuna.meridian.story.fabric.StoryOrigins"],
+    "meridian_origin": [
+      "dev.kizuna.meridian.story.fabric.StoryOrigins"
+    ],
     "main": [
       "dev.kizuna.meridian.story.fabric.StoryFabric"
     ],

@@ -1,0 +1,19 @@
+# 第 31 部，招牌。区分点：全游戏第一部点穴。不重伤人，专让人动不了：点肩、点膝、点背，命中挂定身或迟滞；倍率低、收势长。识缝破甲指是破甲，这一部是封人。
+schema = 1
+kind = "fist"
+lore = "趁人收招那一刹那抢步点穴的正派指功，重准不重劲，点中了肩膝就不听使唤。和识缝破甲指（找甲缝、伤人）区分。式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实指法名）。"
+playstyle = "点哪儿封哪儿：点肩封臂、点膝封腿，续点加长"
+namespace = "meridian_story"
+book = "seal_finger"
+arm_rules = { require_grounded = false, base_damage = 4 }
+# 学卷：下卷要先会上卷，同档把上卷列在前面；不学就不掉。
+humanoid = [
+  { species = "minecraft:evoker", tier = "true_qi", volume = "seal_upper", chance = 0.10 },
+  { species = "minecraft:illusioner", tier = "true_qi", volume = "seal_upper", chance = 0.10 },
+  { species = "minecraft:illusioner", tier = "true_qi", volume = "seal_lower", chance = 0.06 },
+]
+
+[gametest]
+dir = "fabric/src/gametest/java"
+package = "dev.kizuna.meridian.story.fabric"
+class = "SealFingerCardGameTest"

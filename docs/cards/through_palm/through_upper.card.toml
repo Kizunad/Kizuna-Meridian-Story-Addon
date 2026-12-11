@@ -1,0 +1,48 @@
+schema = 1
+volume = "through_upper"
+order = 1
+realm = "游炁"
+tier = "快兵"
+family = "拳掌"
+sources = [
+  { kind = "tag", tag = "meridian_story:scrolls/guan_bosheng", note = "江湖榜第三席关泊声败后相赠" },
+  { kind = "shop", note = "书铺先生有售" },
+]
+
+[[forms]]
+id = "through_chest_press"
+type = "inch_power"
+role = "常规"
+clip = "quanjiao_tuizhang_tiexiong"
+twist = { kind = "落点", effect = "只打躯干；打中胸口伤胸肺，打中肚腹伤腹中", part = "躯干" }
+arm = "REAR_ARM"
+distance = 1.8
+knockback_kind = "PUSH"
+knockback = 0.4
+statuses = [{ id = "meridian_technique:internal_injury" }]
+note = "后手掌先轻轻贴到对方胸前，停半拍，蹬地送胯，掌根一吐，手臂几乎不动"
+
+[[forms]]
+id = "through_belly_twin"
+type = "inch_power"
+role = "常规"
+clip = "quanjiao_tuizhang_shuangan"
+twist = { kind = "时机", sub = "加重", effect = "对方收招窗口内按中，内伤多一档", part = "躯干" }
+arm = "BOTH_ARMS"
+distance = 1.8
+knockback_kind = "DOWN"
+knockback = 0.3
+statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_ABDOMEN" }]
+note = "两掌从胸前并排往下翻，膝一沉，一齐往前下按到对方小腹高"
+
+[[forms]]
+id = "through_side_slap"
+type = "diagonal_cut"
+role = "常规"
+clip = "quanjiao_pizhang_pailei_off"
+twist = { kind = "站位", sub = "换位", effect = "让步到对方侧面再拍", part = "躯干" }
+arm = "FRONT_ARM"
+distance = 2.0
+knockback_kind = "SIDEWAYS"
+knockback = 0.4
+note = "往旁边让出半步，前手掌从耳侧斜着往下拍到对方肋下，拍完贴住不撤"
