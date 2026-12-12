@@ -20,6 +20,7 @@
       "dev.kizuna.meridian.story.fabric.JianghuGameTest",
       "dev.kizuna.meridian.story.fabric.JianghuSitesGameTest",
       "dev.kizuna.meridian.story.fabric.PavingStallGameTest",
+      "dev.kizuna.meridian.story.fabric.TreeSweepGameTest",
       "dev.kizuna.meridian.story.fabric.PavingEntityDataGameTest",
       "dev.kizuna.meridian.story.fabric.WuxiaLedgerTest",
       "dev.kizuna.meridian.story.fabric.MerchantStandingGameTest",

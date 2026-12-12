@@ -391,9 +391,7 @@ final class RoadInns extends SavedData {
             this.origin = origin;
             this.height = height;
             this.sweep = new Groundwork.TreeSweep(box, GroundSettings.current().treeMargin());
-            int reach = GroundSettings.current().treeMargin() + GroundSettings.current().apronDepth()
-                    + GroundSettings.current().edgeBlend() + 1;
-            this.area = box.inflatedBy(reach, 0, reach);
+            this.area = Groundwork.hold(box);
         }
 
         private final BoundingBox area;

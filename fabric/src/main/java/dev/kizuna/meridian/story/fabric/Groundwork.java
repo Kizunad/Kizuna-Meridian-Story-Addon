@@ -29,6 +29,8 @@ final class Groundwork {
     private static final int LEAF_REACH = 6;
     /** 一棵树最多清这么多格，防止连成一片的林子一次清掉一座山。 */
     private static final int TREE_CAP = 4096;
+    /** 清树外圈边上的树，树冠、枝干再往外最多伸这么多格：备区块时把这一圈也备上，免得砍一半。 */
+    private static final int TREE_SPAN = 8;
     /**
      * 不做邻格形状更新（UPDATE_KNOWN_SHAPE）：砍树顺着树能走出已备好的范围，边上那一格的邻格可能在没载入的区块里，
      * 形状更新去读它就会当场生成区块，卡住这一刻。
@@ -38,14 +40,23 @@ final class Groundwork {
 
     private Groundwork() { }
 
+    /** 一座建筑连清树带门前整地要备好区块的范围：占地外扩清树圈，再加上树伸出去的几格或门前、接坡那几格，取远的。 */
+    static BoundingBox hold(BoundingBox footprint) {
+        var settings = GroundSettings.current();
+        int reach = settings.treeMargin() + Math.max(TREE_SPAN, settings.apronDepth() + settings.edgeBlend() + 1);
+        return footprint.inflatedBy(reach, 0, reach);
+    }
+
     /**
      * 占地外扩 margin 格以内碰到的树整棵砍掉，一棵也不留半截。
      * 从每列最上面往下找树：原木连着的树干和枝（26 邻）加上顺着 distance 一格格连到原木的天然树叶，一并清；
-     * 树叶只清不持久的（自然长的），玩家放的和模板自带的都不动。区块没载入的格子不碰，等它载入再做不了就算了。
+     * 树叶只清不持久的（自然长的），玩家放的和模板自带的都不动。树伸进没载入的区块的那部分不算；
+     * 找全以后才卸载的，申请载回、这一刻停手等着，不在主线程上同步载回。
      */
     static final class TreeSweep implements Paving.Job {
         private final BoundingBox area;
         private final int width;
+        private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         private int cursor;
         /** 找到的一整棵树还没清完的格子：一格一查租期，一棵大树也分刻清（12-05 实测客栈一刻 145 ms CPU）。 */
         private final it.unimi.dsi.fastutil.longs.LongArrayList pending = new it.unimi.dsi.fastutil.longs.LongArrayList();
@@ -60,34 +71,47 @@ final class Groundwork {
 
         @Override
         public boolean step(ServerLevel level, Paving.Lease lease) {
-            int columns = width * area.getZSpan();
-            var pos = new BlockPos.MutableBlockPos();
-            while (cursor < columns || !pending.isEmpty() || feller != null) {
-                if (lease.expired()) {
+            while (!done()) {
+                if (lease.expired() || !advance(level)) {
                     return false;
                 }
-                if (!pending.isEmpty()) {
-                    pos.set(pending.removeLong(pending.size() - 1));
-                    var state = level.getBlockState(pos);
-                    if ((state.is(BlockTags.LOGS) || natural(state)) && level.getBlockEntity(pos) == null) {
-                        Paving.place(level, pos, Blocks.AIR.defaultBlockState(), CLEAR_FLAGS);
-                    }
-                    continue;
+            }
+            return true;
+        }
+
+        boolean done() {
+            return cursor >= width * area.getZSpan() && pending.isEmpty() && feller == null;
+        }
+
+        /** 做一小件；下一格的区块卸载了、得等它载回来时返回假。 */
+        boolean advance(ServerLevel level) {
+            if (!pending.isEmpty()) {
+                long at = pending.getLong(pending.size() - 1);
+                pos.set(at);
+                if (!Paving.loaded(level, pos.getX() >> 4, pos.getZ() >> 4)) {
+                    FreshGround.request(level, new BoundingBox(pos));
+                    return false;
                 }
-                if (feller != null) {
-                    if (feller.advance(level)) {
-                        pending.addAll(feller.removed());
-                        feller = null;
-                    }
-                    continue;
+                pending.removeLong(pending.size() - 1);
+                var state = level.getBlockState(pos);
+                if ((state.is(BlockTags.LOGS) || natural(state)) && level.getBlockEntity(pos) == null) {
+                    Paving.place(level, pos, Blocks.AIR.defaultBlockState(), CLEAR_FLAGS);
                 }
-                var tree = findTree(level, area.minX() + cursor % width, area.minZ() + cursor / width);
-                if (tree == null) {
-                    cursor++;
-                } else {
-                    // 这一列清完再看一遍：底下可能还压着别的树。
-                    feller = new Feller(level, tree);
+                return true;
+            }
+            if (feller != null) {
+                if (feller.advance(level)) {
+                    pending.addAll(feller.removed());
+                    feller = null;
                 }
+                return true;
+            }
+            var tree = findTree(level, area.minX() + cursor % width, area.minZ() + cursor / width);
+            if (tree == null) {
+                cursor++;
+            } else {
+                // 这一列清完再看一遍：底下可能还压着别的树。
+                feller = new Feller(level, tree);
             }
             return true;
         }

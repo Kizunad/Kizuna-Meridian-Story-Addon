@@ -102,9 +102,7 @@ final class PropSites {
             this.shape = shape;
             this.origin = origin;
             this.sweep = new Groundwork.TreeSweep(box, GroundSettings.current().treeMargin());
-            this.area = box.inflatedBy(GroundSettings.current().treeMargin() + GroundSettings.current().apronDepth()
-                    + GroundSettings.current().edgeBlend() + 1, 0, GroundSettings.current().treeMargin()
-                    + GroundSettings.current().apronDepth() + GroundSettings.current().edgeBlend() + 1);
+            this.area = Groundwork.hold(box);
         }
 
         private final net.minecraft.world.level.levelgen.structure.BoundingBox area;
