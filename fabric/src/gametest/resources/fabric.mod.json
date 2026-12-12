@@ -28,6 +28,7 @@
       "dev.kizuna.meridian.story.fabric.NewPlayerStartGameTest",
       "dev.kizuna.meridian.story.fabric.TempleSearchGameTest",
       "dev.kizuna.meridian.story.fabric.RumorPapersGameTest",
+      "dev.kizuna.meridian.story.fabric.FameBoardsGameTest",
       "dev.kizuna.meridian.story.fabric.RoadGameTest",
       "dev.kizuna.meridian.story.fabric.CampfireCampGameTest",
       "dev.kizuna.meridian.story.fabric.FallenGameTest",

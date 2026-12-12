@@ -27,7 +27,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * 擂台沿用村外擂台的场地登记，约战时就近借一座，散场归还。
  */
 record WuxiaVillage(BlockPos bell) {
-    private static final int STANDOFF = 3;
+    static final int STANDOFF = 3;
     private static final List<Integer> RING_DISTANCES = List.of(12, 18, 24, 32);
     private static final String SITE_TAG = "meridian_story.wuxia.";
     private static final String SEPARATOR = ".";

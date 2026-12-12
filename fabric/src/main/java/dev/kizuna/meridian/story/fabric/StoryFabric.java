@@ -50,6 +50,7 @@ public final class StoryFabric implements ModInitializer {
     private final OriginGoalNotices goals = new OriginGoalNotices();
     /** 城镇地上的传言纸；验收从这里拿。 */
     static RumorPapers papers;
+    static FameBoards boards;
 
     @Override
     public void onInitialize() {
@@ -58,6 +59,7 @@ public final class StoryFabric implements ModInitializer {
         GraveItems.initialize();
         GhostRelics.initialize();
         RumorPapers.initialize();
+        TownBoard.initialize();
         TownSabers.initialize();
         TownStaves.initialize();
         GhostItems.initialize();
@@ -99,6 +101,8 @@ public final class StoryFabric implements ModInitializer {
         market.register();
         papers = new RumorPapers(store);
         papers.register();
+        boards = new FameBoards(store);
+        boards.register();
         StoryChat.market = market;
         StoryChat.register(dialogue, forge, roadside, fate, rival);
         registerResources();
@@ -137,6 +141,7 @@ public final class StoryFabric implements ModInitializer {
         ServerPlayerEvents.LEAVE.addPhaseOrdering(departure, Event.DEFAULT_PHASE);
         ServerPlayerEvents.LEAVE.register(departure, player -> {
             StoryChat.wuxia.leave(player);
+            boards.leave(player);
             shown.remove(player.getUUID());
             hostFaults.remove(player.getUUID());
             market.leave(player);

@@ -7,17 +7,23 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -467,6 +473,11 @@ public final class JianghuGameTest {
                         expect(test, front(level, at).equals(lines.subList(0, 4)),
                                 node.key() + " 路标 " + front(level, at) + " 应为 " + lines);
                     }
+                    // 榜文从路亭那块牌子上也看得到：给出的位置真是一块告示牌。
+                    expect(test, !layout.pavilionSigns().isEmpty() && layout.pavilionSigns().stream()
+                            .allMatch(at -> level.getBlockEntity(at) instanceof SignBlockEntity),
+                            "路亭告示牌的位置不对 " + layout.pavilionSigns());
+                    pavilionShowsNotice(test, level, pieces.get(pavilion), layout.pavilionSigns().getFirst());
                     var tag = JianghuLayout.CODEC.encodeStart(NbtOps.INSTANCE, layout).getOrThrow();
                     var back = JianghuLayout.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
                     expect(test, back.table().equals(layout.table()) && back.posts().equals(layout.posts())
@@ -474,6 +485,22 @@ public final class JianghuGameTest {
                     LOGGER.info("江湖布局 GameTest 铺设：\n{}", String.join("\n", layout.table()));
                 })
                 .thenSucceed();
+    }
+
+    /** 右键路亭的牌子翻开的是榜文，牌上原来的字不动。看榜文认的是存档里那份布局，这里把这座亭子临时登记进去。 */
+    private static void pavilionShowsNotice(GameTestHelper test, ServerLevel level, JianghuLayout.Piece piece, BlockPos at) {
+        var saved = JianghuLayout.get(level).pieces();
+        var before = front(level, at);
+        try (var reader = StoryPlayer.join(test, StoryPlayer.offered(test))) {
+            saved.add(piece);
+            UseBlockCallback.EVENT.invoker().interact(reader.player(), level, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, at, false));
+            expect(test, reader.inventorySlots().stream().anyMatch(book -> book.is(Items.WRITTEN_BOOK)),
+                    "右键路亭的牌子没翻开榜文");
+            expect(test, front(level, at).equals(before), "看榜文把路亭牌子上的字改成了 " + front(level, at));
+        } finally {
+            saved.remove(piece);
+        }
     }
 
     /** 路标找地面时跳过屋顶：钟边一片木板屋顶，牌子要立到屋外的天然地面上。 */

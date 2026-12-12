@@ -1,0 +1,31 @@
+{
+  "variants": {
+    "facing=north,half=lower": {
+      "model": "meridian_story:block/town_board"
+    },
+    "facing=north,half=upper": {
+      "model": "meridian_story:block/town_board_top"
+    },
+    "facing=east,half=lower": {
+      "model": "meridian_story:block/town_board",
+      "y": 90
+    },
+    "facing=east,half=upper": {
+      "model": "meridian_story:block/town_board_top"
+    },
+    "facing=south,half=lower": {
+      "model": "meridian_story:block/town_board",
+      "y": 180
+    },
+    "facing=south,half=upper": {
+      "model": "meridian_story:block/town_board_top"
+    },
+    "facing=west,half=lower": {
+      "model": "meridian_story:block/town_board",
+      "y": 270
+    },
+    "facing=west,half=upper": {
+      "model": "meridian_story:block/town_board_top"
+    }
+  }
+}

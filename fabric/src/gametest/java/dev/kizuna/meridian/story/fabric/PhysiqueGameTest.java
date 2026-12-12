@@ -288,7 +288,7 @@ public final class PhysiqueGameTest {
         test.assertTrue(Math.abs(actual - expected) < EPSILON, reason + " 实得 " + actual + " 预期 " + expected);
     }
 
-    private static List<OriginOffer> cards(StoryPlayer actor) {
+    static List<OriginOffer> cards(StoryPlayer actor) {
         return actor.packets().filter(packet -> packet.type().equals(OriginNetworking.OFFER.type()))
                 .map(packet -> parse((ProtobufChannel.Payload) packet)).toList();
     }

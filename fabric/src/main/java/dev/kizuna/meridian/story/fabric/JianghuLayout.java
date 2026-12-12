@@ -346,9 +346,7 @@ final class JianghuLayout extends SavedData {
                 // 还没铺完的，铺完时按新坐标写。
                 return true;
             }
-            var at = piece.plan.origin().offset(net.minecraft.world.level.levelgen.structure.templatesystem
-                    .StructureTemplate.transform(sign.get(), net.minecraft.world.level.block.Mirror.NONE,
-                            piece.plan.rotation(), BlockPos.ZERO));
+            var at = signAt(piece, sign.get());
             if (level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) == null) {
                 return false;
             }
@@ -356,6 +354,25 @@ final class JianghuLayout extends SavedData {
             front(level, at, List.of(nodes.get(edge.a()), nodes.get(edge.b())));
             return true;
         });
+    }
+
+    private static BlockPos signAt(Piece piece, BlockPos sign) {
+        return piece.plan.origin().offset(net.minecraft.world.level.levelgen.structure.templatesystem
+                .StructureTemplate.transform(sign, net.minecraft.world.level.block.Mirror.NONE,
+                        piece.plan.rotation(), BlockPos.ZERO));
+    }
+
+    /** 已经放完的路亭里告示牌的位置。 */
+    List<BlockPos> pavilionSigns() {
+        return pieces.stream().filter(piece -> piece.done() && !piece.abandoned
+                        && piece.plan.kind().equals(JianghuPlan.Piece.PAVILION))
+                .flatMap(piece -> JianghuPlan.variant(piece.plan.variant()).flatMap(JianghuPlan.Variant::sign)
+                        .map(sign -> signAt(piece, sign)).stream()).toList();
+    }
+
+    /** 已经立好的路标的位置。 */
+    List<BlockPos> waymarks() {
+        return posts.stream().flatMap(post -> post.at().stream()).toList();
     }
 
     void advance(ServerLevel level) {

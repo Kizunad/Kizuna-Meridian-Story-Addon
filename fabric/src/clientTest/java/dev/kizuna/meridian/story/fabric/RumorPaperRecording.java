@@ -112,13 +112,13 @@ public final class RumorPaperRecording implements FabricClientGameTest {
         }
     }
 
-    private static ServerPlayer player(MinecraftServer server) {
+    static ServerPlayer player(MinecraftServer server) {
         var players = server.getPlayerList().getPlayers();
         return players.isEmpty() ? null : players.getFirst();
     }
 
     /** 落定平常出身，选问剑，再记五案善行到侠义：名满江湖。 */
-    private static boolean start(ServerPlayer player) {
+    static boolean start(ServerPlayer player) {
         if (player == null || CrisisEncounters.current(player).isEmpty()) {
             return false;
         }
@@ -153,7 +153,7 @@ public final class RumorPaperRecording implements FabricClientGameTest {
     }
 
     /** 本人脚下铺一条东西向的土径、东边立一口钟并登记成村子的聚会点。 */
-    private static boolean village(ServerPlayer player) {
+    static boolean village(ServerPlayer player) {
         var level = player.level();
         var feet = player.blockPosition();
         var bell = feet.offset(PATH_HALF + 2, 0, 3);
@@ -218,7 +218,7 @@ public final class RumorPaperRecording implements FabricClientGameTest {
         return "tp @a " + at.x + " " + at.y + " " + at.z + " " + yaw + " " + EYE_PITCH;
     }
 
-    private static int waitFor(ClientGameTestContext context, TestServerContext host,
+    static int waitFor(ClientGameTestContext context, TestServerContext host,
                                Function<MinecraftServer, Boolean> done, int limit) {
         int ticks = 0;
         while (ticks < limit && !host.computeOnServer(server -> done.apply(server))) {

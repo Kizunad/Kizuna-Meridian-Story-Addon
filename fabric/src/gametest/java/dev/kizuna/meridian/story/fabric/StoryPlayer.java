@@ -126,6 +126,14 @@ record StoryPlayer(ServerPlayer player, RecordingConnection connection) implemen
                 instanceof net.minecraft.network.chat.contents.TranslatableContents text && text.getKey().equals(key));
     }
 
+    /** 服务端单独发来改背包某一格的那些东西，按先后。 */
+    List<net.minecraft.world.item.ItemStack> inventorySlots() {
+        return connection.packets().stream()
+                .filter(net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket.class::isInstance)
+                .map(packet -> ((net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket) packet)
+                        .contents()).toList();
+    }
+
     List<Component> chat() {
         return connection.packets().stream()
                 .filter(ClientboundSystemChatPacket.class::isInstance)
