@@ -32,14 +32,37 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 /** 每维单独登记庙址。原点在模板西北角，入口朝南。第一版前庭紧接南阶、开市现搭摊；第二版玄阴古庙南阶下自带两座摊棚。 */
 final class TempleMarkets extends SavedData {
     enum Phase { CLOSED, OPEN, RETIRING }
+    /**
+     * 鬼市的摊：三座售货摊各卖一路货（见 {@link GhostGoods}），加一个收货人。role 定摊主的 UUID，旧档的「seller」「buyer」照旧，
+     * 旧物摊接手原来灯下售货人没卖掉的货。
+     */
     enum Stall {
-        RELICS(-5, "seller"), PARCELS(5, "buyer");
-        final int offset;
-        final String role;
+        // 各摊主自己的皮肤、闲时动作、说话手势（用户 12-04：有角色特点的动作各自单做，不借）。
+        WARES("seller", GhostGoods.Temper.FRANK, "ghost_oddsman", "lamp_tend", "sleeve_pinch"),
+        BUYER("buyer", null, "seal_receiver", "seal_pouch", "condition"),
+        BOOKS("books", GhostGoods.Temper.STUBBORN, "ghost_bookseller", "read_ground", "spine_tap"),
+        MEDICINE("medicine", GhostGoods.Temper.SHREWD, "ghost_herbwife", "weigh_herbs", "sigh_count");
 
-        Stall(int offset, String role) {
-            this.offset = offset;
+        final String role;
+        final GhostGoods.Temper temper;
+        final String skin;
+        final String idle;
+        final String gesture;
+
+        Stall(String role, GhostGoods.Temper temper, String skin, String idle, String gesture) {
             this.role = role;
+            this.temper = temper;
+            this.skin = skin;
+            this.idle = idle;
+            this.gesture = gesture;
+        }
+
+        boolean sells() {
+            return temper != null;
+        }
+
+        String key() {
+            return name().toLowerCase(java.util.Locale.ROOT);
         }
     }
 
@@ -85,20 +108,79 @@ final class TempleMarkets extends SavedData {
             return layout.legacy() ? altar().below().south(YARD_DISTANCE) : layout.origin().offset(YARD);
         }
 
-        /** 摊主站位：第一版在前庭东西各五格现搭的摊里；第二版在庙自带的两座摊棚柜台后。 */
-        BlockPos stall(Stall stall) {
-            if (layout.legacy()) {
-                return yard().east(stall.offset);
-            }
-            return layout.origin().offset(stall == Stall.RELICS ? RELICS_STALL : PARCELS_STALL);
+        /** 这座庙摆得下哪几座摊：第二版四座；第一版旧庙前庭只放得下旧物、收货两座小摊和一处书摊地摊。 */
+        List<Stall> stalls() {
+            return layout.legacy() ? LEGACY_STALLS : List.of(Stall.values());
         }
 
-        /** 来客站位：第一版在摊北三格；第二版在柜台外靠石板路一侧。 */
+        /**
+         * 摊主站位。第二版：旧物摊在西边「旧货杂摊」棚里，药摊在东边「秘药杂符」棚里，书摊是南阶下西侧的地摊，
+         * 收货人站在殿里香案西边。第一版：旧物、收货两座现搭的小摊在前庭东西各五格，书摊地摊在前庭正中偏南。
+         */
+        BlockPos stall(Stall stall) {
+            if (layout.legacy()) {
+                return switch (stall) {
+                    case WARES -> yard().east(-LEGACY_OFFSET);
+                    case BUYER, MEDICINE -> yard().east(LEGACY_OFFSET);
+                    case BOOKS -> yard().south();
+                };
+            }
+            return layout.origin().offset(switch (stall) {
+                case WARES -> WARES_STALL;
+                case MEDICINE -> MEDICINE_STALL;
+                case BOOKS -> BOOKS_STALL;
+                case BUYER -> BUYER_STALL;
+            });
+        }
+
+        /** 来客站位：第一版在摊北三格（书摊北两格）；第二版在柜台外、地摊外或香案前。 */
         BlockPos front(Stall stall) {
             if (layout.legacy()) {
-                return stall(stall).north(3);
+                return stall == Stall.BOOKS ? yard().north(2) : stall(stall).north(3);
             }
-            return layout.origin().offset(stall == Stall.RELICS ? RELICS_FRONT : PARCELS_FRONT);
+            return layout.origin().offset(switch (stall) {
+                case WARES -> WARES_FRONT;
+                case MEDICINE -> MEDICINE_FRONT;
+                case BOOKS -> BOOKS_FRONT;
+                case BUYER -> BUYER_FRONT;
+            });
+        }
+
+        /** 摆货的几格（灯下的柜台或地摊）：货一件件摆在这几格顶上。 */
+        List<BlockPos> counter(Stall stall) {
+            var cells = new java.util.ArrayList<BlockPos>();
+            if (layout.legacy()) {
+                if (stall == Stall.BOOKS) {
+                    var yard = yard();
+                    return List.of(yard.west(), yard, yard.east(), yard.north());
+                }
+                for (int dx = -1; dx <= 2; dx++) {
+                    cells.add(stall(stall).north().east(dx));
+                }
+                return cells;
+            }
+            switch (stall) {
+                case WARES, MEDICINE -> {
+                    var keeper = stall(stall);
+                    for (int dx = stall == Stall.WARES ? -1 : -2; cells.size() < COUNTER_CELLS; dx++) {
+                        cells.add(keeper.south().east(dx));
+                    }
+                }
+                case BOOKS -> {
+                    for (int dz = -1; dz < COUNTER_CELLS - 1; dz++) {
+                        cells.add(stall(stall).east().south(dz));
+                    }
+                }
+                case BUYER -> cells.add(altar().north());
+            }
+            return cells;
+        }
+
+        float facing(Stall stall) {
+            if (layout.legacy()) {
+                return FACE_NORTH;
+            }
+            return stall == Stall.BOOKS ? FACE_EAST : FACE_SOUTH;
         }
 
         float facing() {
@@ -134,14 +216,25 @@ final class TempleMarkets extends SavedData {
     static final String TAG = "meridian_story.midnight_trader";
     private static final float FACE_NORTH = 180.0F;
     private static final float FACE_SOUTH = 0.0F;
+    private static final float FACE_EAST = -90.0F;
+    private static final List<Stall> LEGACY_STALLS = List.of(Stall.WARES, Stall.BUYER, Stall.BOOKS);
+    private static final int LEGACY_OFFSET = 5;
+    /** 庙范围外再放宽这么多格找鬼市摆货（第一版前庭在庙南十三格外）。 */
+    static final int YARD_REACH = 24;
+    private static final int COUNTER_CELLS = 4;
     static final int LEGACY = 1;
     static final int VERSION = 2;
-    // 玄阴古庙（第二版）南阶下的两座摊棚：西边「旧货杂摊」卖旧物，东边「秘药杂符」收货。摊主站柜台后朝南。
+    // 玄阴古庙（第二版）：南阶下两座摊棚，西边「旧货杂摊」放旧物摊，东边「秘药杂符」放药摊，摊主站柜台后朝南；
+    // 书摊是南阶下西侧的地摊，摊主朝东，货摆在他东面一列地上；收货人站在殿里香案西边，客人在他南面两格。
     private static final BlockPos YARD = new BlockPos(23, 1, 46);
-    private static final BlockPos RELICS_STALL = new BlockPos(15, 1, 44);
-    private static final BlockPos PARCELS_STALL = new BlockPos(31, 1, 44);
-    private static final BlockPos RELICS_FRONT = new BlockPos(17, 1, 46);
-    private static final BlockPos PARCELS_FRONT = new BlockPos(29, 1, 46);
+    private static final BlockPos WARES_STALL = new BlockPos(15, 1, 44);
+    private static final BlockPos MEDICINE_STALL = new BlockPos(31, 1, 44);
+    private static final BlockPos BOOKS_STALL = new BlockPos(20, 1, 48);
+    private static final BlockPos BUYER_STALL = new BlockPos(20, 6, 18);
+    private static final BlockPos WARES_FRONT = new BlockPos(17, 1, 46);
+    private static final BlockPos MEDICINE_FRONT = new BlockPos(29, 1, 46);
+    private static final BlockPos BOOKS_FRONT = new BlockPos(22, 1, 48);
+    private static final BlockPos BUYER_FRONT = new BlockPos(20, 6, 20);
     /** 这么远以内有庙就复用。新庙只落在视距外的新地上，复用半径要盖得住（见 {@link HerbLedge}）。 */
     private static final int REUSE = 768;
     private static final int YARD_DISTANCE = 13;
@@ -154,6 +247,9 @@ final class TempleMarkets extends SavedData {
             Site.CODEC.listOf().xmap(TempleMarkets::new, data -> List.copyOf(data.sites.values())), null);
     private final Map<BlockPos, Site> sites = new HashMap<>();
     private final Set<BlockPos> active = new HashSet<>();
+    /** 上一次 {@link #open} 不开市的原因，只给测试和日志看。 */
+    static String refusal = "";
+    private static String arrival = "";
 
     private TempleMarkets(List<Site> saved) {
         saved.forEach(this::index);
@@ -259,7 +355,7 @@ final class TempleMarkets extends SavedData {
             if (!FateSites.standable(level, site.yard())) {
                 return false;
             }
-            for (var stall : Stall.values()) {
+            for (var stall : site.stalls()) {
                 if (!FateSites.standable(level, site.stall(stall)) || !FateSites.standable(level, site.front(stall))) {
                     return false;
                 }
@@ -291,6 +387,7 @@ final class TempleMarkets extends SavedData {
         long clock = level.getOverworldClockTime();
         long dawn = ParcelEscrow.nextDawn(clock);
         if (!MidnightMarket.trading(clock, dawn) || !old.equals(sites.get(old.altar()))) {
+            refusal = "not trading or stale site";
             return null;
         }
         if (old.phase() == Phase.OPEN && old.dawn() == dawn) {
@@ -298,26 +395,32 @@ final class TempleMarkets extends SavedData {
         }
         if (old.phase() != Phase.CLOSED || old.dawn() >= dawn || !intact(level, old)
                 || !room(player, old)) {
+            refusal = "phase " + old.phase() + " dawn " + old.dawn() + "/" + dawn + " intact " + intact(level, old)
+                    + " room " + room(player, old);
             return null;
         }
         var site = new Site(old.layout(), dawn, Phase.OPEN, old.banned(), old.dispersed());
         if (old.layout().legacy()) {
             // 第一版庙前没有摊，开市现搭、收市拆走；第二版庙自带摊棚，不搭不拆。
-            if (!MarketStall.Legacy.place(level, site.stall(Stall.RELICS), MarketStall.Legacy.Light.WHITE)) {
+            if (!MarketStall.Legacy.place(level, site.stall(Stall.WARES), MarketStall.Legacy.Light.WHITE)) {
+                refusal = "legacy wares stall";
                 return null;
             }
-            if (!MarketStall.Legacy.place(level, site.stall(Stall.PARCELS), MarketStall.Legacy.Light.WHITE)) {
-                MarketStall.Legacy.remove(level, site.stall(Stall.RELICS), MarketStall.Legacy.Light.WHITE);
+            if (!MarketStall.Legacy.place(level, site.stall(Stall.BUYER), MarketStall.Legacy.Light.WHITE)) {
+                MarketStall.Legacy.remove(level, site.stall(Stall.WARES), MarketStall.Legacy.Light.WHITE);
+                refusal = "legacy buyer stall";
                 return null;
             }
         }
         save(site);
-        for (var stall : Stall.values()) {
+        for (var stall : site.stalls()) {
             if (!arrive(level, site, stall)) {
+                refusal = "arrive " + stall + ": " + arrival;
                 close(level, site, Optional.empty());
                 return null;
             }
         }
+        MarketSigns.chime(level, site);
         return site;
     }
 
@@ -326,26 +429,30 @@ final class TempleMarkets extends SavedData {
         var guest = HumanoidVisitors.arrive(level, site.stall(stall), site.merchant(stall),
                 Component.translatable(MidnightMarket.KEY + stall.role), form);
         if (guest.isEmpty()) {
+            arrival = "no visitor";
             return false;
         }
         var actor = guest.get();
         actor.addTag(TAG);
-        StorySkins.dress(actor, stall == Stall.RELICS ? "ghost_oddsman" : "seal_receiver");
-        actor.setYRot(site.facing());
-        actor.setYHeadRot(site.facing());
+        actor.setYRot(site.facing(stall));
+        actor.setYHeadRot(site.facing(stall));
+        StoryPoses.keeper(actor, stall);
         try {
             CurrencyService.get(level.getServer()).parcels().arrive(actor, site.visit());
-            if (stall == Stall.RELICS) {
-                return MarketOrders.stock(actor, site);
+            if (stall.sells() && !GhostGoods.stock(level, actor, site, stall)) {
+                arrival = "nothing stocked";
+                return false;
             }
             return true;
         } catch (TradeRejected rejected) {
+            arrival = "parcel rejected " + rejected.getMessage();
             return false;
         }
     }
 
     void tick(ServerLevel level) {
         long clock = level.getOverworldClockTime();
+        MarketSigns.lamps(level, sites.values());
         for (var altar : Set.copyOf(active)) {
             var site = sites.get(altar);
             if (site.phase() == Phase.RETIRING || !MidnightMarket.trading(clock, site.dawn())) {
@@ -358,12 +465,16 @@ final class TempleMarkets extends SavedData {
         if (site.phase() == Phase.OPEN) {
             save(site.retiring(striker));
         }
-        for (var stall : Stall.values()) {
+        for (var stall : site.stalls()) {
             if (!level.isPositionEntityTicking(site.stall(stall)) && site.actor(level, stall) == null) {
                 return;
             }
         }
-        for (var stall : Stall.values()) {
+        GhostWares.clear(level, site);
+        if (StoryChat.market != null) {
+            StoryChat.market.counter.dispersed(site);
+        }
+        for (var stall : site.stalls()) {
             var actor = site.actor(level, stall);
             if (actor != null) {
                 try {
@@ -373,7 +484,7 @@ final class TempleMarkets extends SavedData {
                 }
                 HumanoidVisitors.depart(level, actor.getUUID());
             }
-            if (site.layout().legacy()) {
+            if (site.layout().legacy() && stall != Stall.BOOKS) {
                 MarketStall.Legacy.remove(level, site.stall(stall), MarketStall.Legacy.Light.WHITE);
             }
         }

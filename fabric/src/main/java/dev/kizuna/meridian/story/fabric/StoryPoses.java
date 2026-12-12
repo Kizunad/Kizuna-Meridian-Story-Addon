@@ -13,7 +13,11 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -47,9 +51,33 @@ final class StoryPoses {
     private static final Map<Entity, List<String>> ACTED = new WeakHashMap<>();
     private static final Map<Entity, List<Cue>> CUES = new WeakHashMap<>();
 
-    private record Cue(long at, String gesture) { }
+    /** target 不为空的转身朝那里；gesture 为空的只转身。 */
+    private record Cue(long at, String gesture, Vec3 target) { }
 
     private StoryPoses() { }
+
+    /** 子夜鬼市摊主：自己的皮肤、手里的东西、自己的闲时动作。 */
+    static void keeper(Mob actor, TempleMarkets.Stall stall) {
+        StorySkins.dress(actor, stall.skin);
+        pose(actor, stall.idle);
+        var held = switch (stall) {
+            case WARES -> new ItemStack(Items.LANTERN);
+            case BOOKS -> new ItemStack(Items.BOOK);
+            case BUYER, MEDICINE -> ItemStack.EMPTY;
+        };
+        actor.setItemSlot(EquipmentSlot.MAINHAND, held);
+        if (stall == TempleMarkets.Stall.BUYER) {
+            actor.setItemSlot(EquipmentSlot.OFFHAND,
+                    new ItemStack(Items.BUNDLE));
+        }
+        actor.setDropChance(EquipmentSlot.MAINHAND, 0);
+        actor.setDropChance(EquipmentSlot.OFFHAND, 0);
+    }
+
+    /** 摊主开口（或袖里捏指）时比一个自己的手势。 */
+    static void gesture(Entity actor, TempleMarkets.Stall stall) {
+        gesture(actor, stall.gesture);
+    }
 
     static void pose(Entity actor, String... poses) {
         for (String pose : poses) {
@@ -195,7 +223,37 @@ final class StoryPoses {
      */
     static void cue(Entity actor, String gesture, int delay) {
         CUES.computeIfAbsent(actor, ignored -> new ArrayList<>())
-                .add(new Cue(actor.level().getGameTime() + delay, gesture));
+                .add(new Cue(actor.level().getGameTime() + delay, gesture, null));
+    }
+
+    /**
+     * 过 delay 刻转身朝 target。手势期间 PA-Mobs 锁着朝向，所以要排在前一个手势播完之后，后一个手势要等身子转定。
+     * 有 AI 的人等这几下做完再走动。
+     */
+    static void cueTurn(Mob actor, int delay, Vec3 target) {
+        CUES.computeIfAbsent(actor, ignored -> new ArrayList<>())
+                .add(new Cue(actor.level().getGameTime() + delay, "", target));
+    }
+
+    /** 还有没做完的排队手势（含最后转回来那一下）。 */
+    static boolean busy(Entity actor) {
+        return CUES.containsKey(actor);
+    }
+
+    private static void perform(Entity actor, Cue cue) {
+        if (cue.target() != null && actor instanceof Mob mob) {
+            face(mob, cue.target());
+        }
+        if (!cue.gesture().isEmpty()) {
+            gesture(actor, cue.gesture());
+        }
+    }
+
+    private static void stay(Entity actor, List<Cue> cues) {
+        if (actor instanceof Mob mob && cues.stream().anyMatch(cue -> cue.target() != null)) {
+            mob.getNavigation().stop();
+            mob.getBrain().eraseMemory(MemoryModuleType.WALK_TARGET);
+        }
     }
 
     /** 每刻把到点的手势写出去；演员没了就丢掉。 */
@@ -211,7 +269,8 @@ final class StoryPoses {
                 }
                 long now = actor.level().getGameTime();
                 var due = entry.getValue().stream().filter(cue -> cue.at() <= now).toList();
-                due.forEach(cue -> gesture(actor, cue.gesture()));
+                stay(actor, entry.getValue());
+                due.forEach(cue -> perform(actor, cue));
                 entry.getValue().removeAll(due);
                 if (entry.getValue().isEmpty()) {
                     iterator.remove();

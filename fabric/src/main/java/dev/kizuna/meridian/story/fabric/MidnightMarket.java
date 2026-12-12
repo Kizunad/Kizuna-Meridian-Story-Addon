@@ -33,12 +33,12 @@ final class MidnightMarket {
     private static final int SEARCH_INTERVAL = 16;
     private static final int APPROACH = 10;
     private static final int VISITOR_DISTANCE = 8;
-    static final int TRUE_RELIC = 65;
-    static final int TRUE_SEAL = 60;
     private static final long COOLDOWN = 7L * DAY;
     private final Map<UUID, LoneStarRoad.Step> previous = new HashMap<>();
     private final Map<String, Integer> reminders = new HashMap<>();
     private final StoryStore store;
+    final GhostCounter counter = new GhostCounter(this);
+    final MarketSigns signs = new MarketSigns();
 
     MidnightMarket(StoryStore store) {
         this.store = store;
@@ -75,17 +75,27 @@ final class MidnightMarket {
         });
     }
 
+    /** 潜行右键摊主：没接过邀请的先接上，再在这座摊前打招呼。 */
     private void visitAt(ServerPlayer player, StoryStore.View view, Mob mob) {
         var markets = TempleMarkets.get(player.level());
-        markets.nearby(mob.blockPosition()).map(markets::site)
-                .filter(s -> isTrader(s, mob) && view.progress().containsMarketVisits(key(player, s)))
-                .ifPresent(s -> invite(player, view, s));
+        markets.nearby(mob.blockPosition()).map(markets::site).filter(s -> isTrader(s, mob)).ifPresent(site -> {
+            String key = key(player, site);
+            if (!view.progress().containsMarketVisits(key)) {
+                invite(player, view, site);
+            }
+            store.read(player).map(v -> v.progress().getMarketVisitsOrDefault(key, null))
+                    .filter(visit -> !visit.getClosed())
+                    .ifPresent(visit -> stallOf(site, mob).ifPresent(stall ->
+                            counter.greet(player, key, visit, site, stall)));
+        });
+    }
+
+    static Optional<Stall> stallOf(Site site, Mob mob) {
+        return site.stalls().stream().filter(stall -> site.merchant(stall).equals(mob.getUUID())).findFirst();
     }
 
     private static boolean isTrader(Site site, Mob mob) {
-        var id = mob.getUUID();
-        return site.phase() == Phase.OPEN && (site.merchant(Stall.RELICS).equals(id)
-                || site.merchant(Stall.PARCELS).equals(id));
+        return site.phase() == Phase.OPEN && stallOf(site, mob).isPresent();
     }
 
     private void strike(ServerPlayer player, Mob mob) {
@@ -125,6 +135,8 @@ final class MidnightMarket {
 
     void leave(ServerPlayer player) {
         previous.remove(player.getUUID());
+        counter.forget(player.getUUID());
+        signs.forget(player.getUUID());
         store.read(player).ifPresent(v -> v.progress().getMarketVisitsMap().keySet().forEach(reminders::remove));
     }
 
@@ -140,6 +152,8 @@ final class MidnightMarket {
         for (var entry : view.progress().getMarketVisitsMap().entrySet()) {
             follow(player, entry.getKey(), entry.getValue(), motion);
         }
+        approach(player, markets);
+        hearsay(player, view, markets);
         long clock = level.getOverworldClockTime();
         if (motion != Movement.WALKING || Math.floorMod(clock, DAY) < MIDNIGHT
                 || view.facts().ticks() < view.progress().getMarketRestUntil()) {
@@ -166,6 +180,35 @@ final class MidnightMarket {
         }
     }
 
+    /** 鬼市指路：村里的传闻和夜里货郎的话（{@link MarketSigns}）；只在主世界。 */
+    private void hearsay(ServerPlayer player, StoryStore.View view, TempleMarkets markets) {
+        if (player.level().dimension() != Level.OVERWORLD || player.isSpectator() || player.isCreative()) {
+            return;
+        }
+        long now = view.facts().ticks();
+        if (MarketSigns.rumor(player, markets, now, view.progress().getMarketRumorAt())) {
+            store.change(player, v -> v.progress().toBuilder().setMarketRumorAt(now).build());
+        }
+        signs.peddler(player, markets);
+    }
+
+    /** 本夜开着的那一案：走近哪座摊就由摊前对话打招呼。 */
+    private void approach(ServerPlayer player, TempleMarkets markets) {
+        var view = store.read(player).orElse(null);
+        if (view == null || player.isCreative() || player.isSpectator()) {
+            return;
+        }
+        markets.nearby(player.blockPosition()).map(markets::site).filter(site -> site.phase() == Phase.OPEN)
+                .ifPresent(site -> {
+                    String key = key(player, site);
+                    var visit = view.progress().getMarketVisitsOrDefault(key, null);
+                    if (visit != null && trading(player.level().getOverworldClockTime(), site.dawn())
+                            && !site.banned().contains(player.getUUID())) {
+                        counter.tick(player, key, visit, site);
+                    }
+                });
+    }
+
     static String key(ServerPlayer player, Site site) {
         return TempleMarkets.id(player.getStringUUID() + "/" + site.visit()).toString();
     }
@@ -182,27 +225,75 @@ final class MidnightMarket {
             if (view.progress().getMarketRestUntil() > view.facts().ticks()) {
                 return;
             }
-            var id = UUID.fromString(key);
-            var seed = FallenCultivator.seed(player);
-            var relic = MarketOrders.listed(site, site.actor(player.level(), Stall.RELICS))
-                    .map(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())
-                    .orElse("");
+            // 脏不脏、封银真假都按买到、卖出的那件货定，开案时只记庙和夜。
             var fresh = MarketVisit.newBuilder()
-                    .setRelicItem(relic)
-                    .setCopperPrice(MarketOrders.RELIC_PRICE)
-                    .setSilverFragments(MarketOrders.SILVER)
                     .setAltar(site.altar().asLong())
                     .setDawn(site.dawn())
-                    .setCursed(RoadsideRules.roll(seed, id.getMostSignificantBits()) >= TRUE_RELIC)
-                    .setPaper(RoadsideRules.roll(seed, id.getLeastSignificantBits()) >= TRUE_SEAL)
                     .build();
             if (update(player, key, null, fresh)) {
                 StoryChat.narrate(player, KEY + "opening");
-                new MarketOrders(player, key, fresh).offer(site);
             }
-        } else if (!visit.getClosed()) {
-            new MarketOrders(player, key, visit).offer(site);
         }
+    }
+
+    /** 问了来路或问了姓：当夜被赶，消息传到别的摊。 */
+    void shun(ServerPlayer player, String key) {
+        change(player, key, visit -> visit.toBuilder().setShunned(true).build());
+    }
+
+    /** 买下一件：脏货要招来亡灵的，本案记下夜访。 */
+    void bought(ServerPlayer player, String key, boolean haunted) {
+        change(player, key, visit -> visit.toBuilder().setBought(true).setCursed(visit.getCursed() || haunted)
+                .build());
+    }
+
+    /**
+     * 老人托付的玉佩或老人的行李卖给了收货人：这一案按背约收场。交佩、补佩都走不通；村口的弟子不再等，
+     * 照「归咎」那条路找上门，同伴跟着来。
+     */
+    void betray(ServerPlayer player, String actor) {
+        var changed = store.change(player, v -> {
+            var road = v.progress().getRoadside();
+            var c = road.getMountainHistoryOrDefault(actor, null);
+            if (c == null || !c.hasBequest() || c.getBequest().getSold() || c.getBequest().getDelivered()) {
+                return v.progress();
+            }
+            var terms = c.getBequest().toBuilder().setSold(true).setOverdue(true).build();
+            var next = c.toBuilder().setBequest(terms).setEnding(LastRequest.SOLD)
+                    .setReturnParty(LastRequest.ACCUSER)
+                    .setReturnAt(v.facts().ticks() + LastRequest.BETRAYAL)
+                    .clearTicket()
+                    .build();
+            return v.progress().toBuilder().setRoadside(road.toBuilder().putMountainHistory(actor, next)).build();
+        });
+        if (!changed) {
+            return;
+        }
+        store.read(player).map(v -> v.progress().getRoadside().getMountainHistoryOrDefault(actor, null))
+                .filter(c -> c.getBequest().getSold() && !c.getDisciple().isEmpty()).ifPresent(c -> {
+                    var level = player.level().getServer().overworld();
+                    MountainRetreats.get(level).depart(level, UUID.fromString(c.getDisciple()));
+                    StoryChat.narrate(player, LastRequest.KEY + "sold");
+                });
+    }
+
+    void sold(ServerPlayer player, String key) {
+        change(player, key, visit -> visit.toBuilder().setSold(true).build());
+    }
+
+    /** 收货人报了价：记下包上写的碎银数和真假，卖出前可以换一件再报。 */
+    boolean quoteParcel(ServerPlayer player, String key, int silver, boolean paper) {
+        return change(player, key, visit -> visit.getSold() ? visit
+                : visit.toBuilder().setSilverFragments(silver).setPaper(paper).build());
+    }
+
+    private boolean change(ServerPlayer player, String key, java.util.function.UnaryOperator<MarketVisit> edit) {
+        var visit = store.read(player).map(v -> v.progress().getMarketVisitsOrDefault(key, null)).orElse(null);
+        if (visit == null || visit.getClosed()) {
+            return false;
+        }
+        var after = edit.apply(visit);
+        return after.equals(visit) || update(player, key, visit, after);
     }
 
     private boolean update(ServerPlayer player, String key, MarketVisit before, MarketVisit after) {
@@ -264,9 +355,6 @@ final class MidnightMarket {
         long clock = player.level().getServer().overworld().getOverworldClockTime();
         var next = visit.toBuilder();
         if (!visit.getClosed()) {
-            if (!visit.getBought() && orders.bought()) {
-                next.setBought(true /* bought */);
-            }
             if (!visit.getSold() && orders.sold()) {
                 next.setSold(true /* sold */);
             }
@@ -332,14 +420,14 @@ final class MidnightMarket {
             if (choice.option() == MarketOrders.OPEN || choice.option() == MarketOrders.REISSUE) {
                 return redeem(player, choice, visit, orders);
             }
-            return trade(player, choice, visit, orders, view);
+            return trade(player, choice, visit, view);
         } catch (TradeRejected rejected) {
             return Optional.of(MarketOrders.text("unavailable"));
         }
     }
 
     private Optional<Component> trade(ServerPlayer player, StoryChat.Selection choice, MarketVisit visit,
-                                      MarketOrders orders, StoryStore.View view) {
+                                      StoryStore.View view) {
         var level = player.level();
         if (visit.getClosed()) {
             return Optional.of(Component.translatable("screen.meridian_story.expired"));
@@ -347,7 +435,7 @@ final class MidnightMarket {
         if (level.dimension() != Level.OVERWORLD || !free(view)) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
-        if (!trading(level.getOverworldClockTime(), choice.revision()) || choice.revision() != visit.getDawn()) {
+        if (!trading(level.getOverworldClockTime(), visit.getDawn())) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_wrong_time", "鬼市"));
         }
         var site = TempleMarkets.get(level).site(BlockPos.of(visit.getAltar()));
@@ -355,34 +443,20 @@ final class MidnightMarket {
                 || site.banned().contains(player.getUUID())) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
-        var stall = choice.option() == MarketOrders.BUY ? Stall.RELICS : Stall.PARCELS;
+        int index = choice.option() / GhostCounter.STALL_BASE;
+        if (index < 0 || index >= TempleMarkets.Stall.values().length) {
+            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+        }
+        var stall = TempleMarkets.Stall.values()[index];
         var actor = site.actor(level, stall);
-        if (actor == null) {
+        if (actor == null || !site.stalls().contains(stall)) {
             return Optional.of(Component.translatable("screen.meridian_story.expired"));
         }
         if (!VillageEncounters.near(player, actor)) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
-                    Component.translatable(KEY + (stall == Stall.RELICS ? "buyer" : "seller"))));
+                    Component.translatable(KEY + stall.role)));
         }
-        var next = visit.toBuilder();
-        String line;
-        if (choice.option() == MarketOrders.BUY && !visit.getBought()) {
-            if (!orders.bought() && !orders.buy(site, actor)) {
-                return Optional.of(MarketOrders.text("unavailable"));
-            }
-            next.setBought(true /* bought */);
-            line = "bought";
-        } else if (choice.option() == MarketOrders.SELL && !visit.getSold()) {
-            orders.sell(actor);
-            next.setSold(true /* sold */);
-            line = "sold";
-        } else {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
-        }
-        if (update(player, choice.nonce(), visit, next.build())) {
-            return Optional.of(StoryChat.accepted(player, choice, marketLabel(choice), MarketOrders.text(line)));
-        }
-        return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        return counter.choose(player, choice, visit, site, actor);
     }
 
     private Optional<Component> redeem(ServerPlayer player, StoryChat.Selection choice, MarketVisit visit,
@@ -401,17 +475,7 @@ final class MidnightMarket {
     }
 
     private static Component marketLabel(StoryChat.Selection choice) {
-        String key;
-        if (choice.option() == MarketOrders.BUY) {
-            key = "buy";
-        } else if (choice.option() == MarketOrders.SELL) {
-            key = "sell";
-        } else if (choice.option() == MarketOrders.OPEN) {
-            key = "open";
-        } else {
-            key = "reissue";
-        }
-        return Component.translatable(KEY + key);
+        return Component.translatable(KEY + (choice.option() == MarketOrders.OPEN ? "open" : "reissue"));
     }
 
     private Optional<Component> finishParcel(ServerPlayer player, String key, MarketVisit visit, MarketOrders orders) {

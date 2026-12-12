@@ -423,7 +423,8 @@ final class BlackInn {
             String id = UUID.randomUUID().toString();
             var staff = arrive(player, id, site.get().at(spots.get(index)), "staff", site.get().at(RoadInns.SEAT));
             if (staff.isPresent()) {
-                staff.get().setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.WOODEN_SWORD));
+                staff.get().setItemSlot(EquipmentSlot.MAINHAND,
+                        StolenGoods.foe(new ItemStack(Items.WOODEN_SWORD), "inn_staff"));
                 brawl.putCast(STAFF + index, id);
                 arrived.add(staff.get());
             }
@@ -599,7 +600,8 @@ final class BlackInn {
         var inn = c.getInn().toBuilder().setNightAt(player.level().getGameTime()).build();
         var next = c.toBuilder().setStage(KNIFE).setInn(inn).build();
         if (events.update(player, c, next)) {
-            keeper.get().setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+            keeper.get().setItemSlot(EquipmentSlot.MAINHAND,
+                    StolenGoods.foe(new ItemStack(Items.IRON_SWORD), "inn_keeper"));
             StoryChat.narrate(player, KEY + "night");
             offer(player, next);
         }

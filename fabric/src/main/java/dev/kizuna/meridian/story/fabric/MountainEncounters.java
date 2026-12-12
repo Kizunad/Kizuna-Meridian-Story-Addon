@@ -544,6 +544,11 @@ final class MountainEncounters {
         }
     }
 
+    /** 身上带着鬼市买来的带血令牌，镖局的追兵认得出，来得快一倍。 */
+    static long warrantInterval(ServerPlayer player) {
+        return GhostItems.carriesToken(player) ? EscortCart.WARRANT_INTERVAL / 2 : EscortCart.WARRANT_INTERVAL;
+    }
+
     static void narrate(ServerPlayer player, RoadsideCase c, String ending) {
         StoryChat.narrate(player, PREFIX + c.getKind() + "." + VillageRing.line(player.level(), c, ending));
     }
@@ -599,7 +604,7 @@ final class MountainEncounters {
                 if (c.getWarrants() > 1) {
                     result.setReturnParty(party)
                             .setWarrants(c.getWarrants() - 1)
-                            .setReturnAt(view.facts().ticks() + EscortCart.WARRANT_INTERVAL)
+                            .setReturnAt(view.facts().ticks() + warrantInterval(player))
                             .clearTicket()
                             .clearShouted()
                             .clearFollowupLeader();
@@ -629,7 +634,7 @@ final class MountainEncounters {
             leader.addTag("meridian_story.case." + c.getActor());
             leader.setCustomName(Component.translatable(PREFIX + line + ".name"));
             if (c.getKind().equals(FathersDebt.KIND)) {
-                leader.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+                leader.setItemSlot(EquipmentSlot.MAINHAND, StolenGoods.foe(new ItemStack(Items.IRON_SWORD), "pursuer"));
             }
             narrate(player, c, line);
         }

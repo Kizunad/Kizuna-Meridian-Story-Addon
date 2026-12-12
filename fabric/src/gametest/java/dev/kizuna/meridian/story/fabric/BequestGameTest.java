@@ -35,6 +35,8 @@ public final class BequestGameTest {
     private static final int SEAT_LANE = 10;
     private static final int EARLY_LANE = 11;
     private static final int LEGACY_LANE = 12;
+    private static final int MARKET_LANE = 13;
+    private static final int GOOD = 10;
     private static final String ENV = "meridian_story_test:bequest";
 
     private record Run(GameTestHelper test, BequestScene s) {
@@ -130,6 +132,65 @@ public final class BequestGameTest {
                                 "重登后交佩没存住");
                         test.assertTrue(StoryScrollChecks.count(again.player(), StoryScrolls.BEQUEST) == 1,
                                 "重登以后卷数不对");
+                    }
+                }).thenSucceed();
+    }
+
+    /** 用户 12-03：老人托付的东西拿去鬼市卖了，这一案按背约收场：交佩走不通，弟子不再等，弟子和同伴找上门。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void sellingTheBequestAtTheGhostMarketBreaksThePromise(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var player = owner.player();
+        var scene = new BequestScene[1];
+        var original = new RoadsideCase[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
+                .thenExecute(() -> scene[0] = new BequestScene(player, REGION.east(MARKET_LANE * SPACING)))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].gate(), "等村口登记"))
+                .thenExecute(() -> {
+                    var r = new Run(test, scene[0]);
+                    var c = r.open(GOOD);
+                    original[0] = c;
+                    r.expect(scene[0].choose(c, LastRequest.ACCEPT), "拒绝受功");
+                }).thenWaitUntil(() -> test.assertTrue(scene[0].view().progress().getRoadside()
+                        .containsMountainHistory(original[0].getActor()), "等传功与交佩"))
+                .thenExecute(() -> {
+                    long clock = test.getLevel().getOverworldClockTime();
+                    try (owner) {
+                        var s = scene[0];
+                        var r = new Run(test, s);
+                        var paid = s.history(original[0].getActor());
+                        r.expect(BequestPromise.owed(paid) && BequestGoods.slot(player, Gift.JADE.stack(paid)) >= 0,
+                                "受功后没欠着交佩");
+                        var market = new MidnightScene(player, REGION.east(MARKET_LANE * SPACING).south(SPACING));
+                        market.midnight(MidnightScene.MarketOutcome.ANY);
+                        market.invite();
+                        market.greet(TempleMarkets.Stall.BUYER);
+                        r.expect(market.act(TempleMarkets.Stall.BUYER, GhostCounter.LOOK)
+                                && market.record().getSilverFragments() == GhostCounter.Want.BEQUEST.silver,
+                                "收货人没先看中老人托付的玉佩");
+                        r.expect(market.act(TempleMarkets.Stall.BUYER, GhostCounter.SELL) && market.record().getSold(),
+                                "玉佩没卖出去");
+                        r.expect(BequestGoods.slot(player, Gift.JADE.stack(paid)) < 0, "卖了玉佩还在身上");
+                        var sold = s.history(paid.getActor());
+                        r.expect(sold.getBequest().getSold() && sold.getEnding().equals(LastRequest.SOLD)
+                                && !BequestPromise.owed(sold), "卖掉以后没按背约收场");
+                        r.expect(sold.getReturnParty().equals(LastRequest.ACCUSER), "弟子和同伴没找上门");
+                        r.expect(MountainEncounters.actor(player, sold.getDisciple()).isEmpty(), "弟子还在村口等");
+                        s.move(BlockPos.of(sold.getBequest().getGate()).east());
+                        player.getInventory().add(Gift.JADE.stack(sold));
+                        r.expect(!s.choose(sold, LastRequest.DELIVER) && !s.choose(sold, LastRequest.REPLACE),
+                                "卖了以后还能交佩或补佩");
+                        // 到点以后这一案轮到找上门（真正带人到场归来犯那边管，这里只看鬼市卖佩把案子接上了归咎这条路）。
+                        s.advance(sold.getReturnAt() - 1);
+                        var early = s.history(paid.getActor());
+                        r.expect(early.getReturnAt() > s.view().facts().ticks(), "没到时候就该找上门");
+                        s.advance(sold.getReturnAt());
+                        var due = s.history(paid.getActor());
+                        r.expect(due.getReturnParty().equals(LastRequest.ACCUSER)
+                                && due.getReturnAt() <= s.view().facts().ticks()
+                                && s.events.revisit(player, s.view()), "到时候弟子和同伴没轮到上门");
+                    } finally {
+                        test.setTime(clock);
                     }
                 }).thenSucceed();
     }

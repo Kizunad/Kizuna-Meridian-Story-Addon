@@ -16,6 +16,8 @@ message Progress {
   WuxiaJourney wuxia = 10;
   // 出身长线（悬着的那桩事）；没透露过时为默认值。
   OriginQuest quest = 11;
+  // 上回在村里听到鬼市传闻的时刻（facts.ticks），隔三日才再说。
+  int64 market_rumor_at = 12;
 }
 
 // 出身长线：开局不久由人或物透露的一桩悬着的事。透露以前「江湖」窗的目标一节只显示出身卡上那句来历；
@@ -274,7 +276,7 @@ message RoadsideCase {
   RoadInn inn = 50;
 }
 
-// 每人每庙每夜一案。货款以案号派生的 Currency 订单为准。
+// 每人每庙每夜一案。货款以案号派生的 Currency 订单为准。relic_item、copper_price 是一夜一件旧货时的字段，已不再写。
 message MarketVisit {
   int64 altar = 1;
   int64 dawn = 2;
@@ -290,6 +292,8 @@ message MarketVisit {
   string relic_item = 12;
   int32 copper_price = 13;
   int32 silver_fragments = 14;
+  // 问了货的来路或摊主的姓：当夜各摊都不接这个人。
+  bool shunned = 15;
 }
 
 // 一次托付的接件地、有效佩号及人体终回执随案保存。
@@ -304,6 +308,8 @@ message Bequest {
   bytes funding_digest = 8;
   bool studied = 9;
   bool witnessed_note = 10;
+  // 托付的玉佩或老人的行李被拿去鬼市卖了：按背约收场，交佩走不通，弟子和同伴找上门。
+  bool sold = 11;
 }
 
 // 黑店一案：店址、锁定的路线、昏睡与夜访时刻、本次核到的可失栈、藏点与地窖的领取、桌位出手者和见证者。

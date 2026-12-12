@@ -46,10 +46,11 @@ public final class MidnightRestartGameTest {
                     var scene = new MidnightScene(owner.player(), FIELD.east(outcome.ordinal() * SPACING));
                     scene.midnight(outcome);
                     scene.invite();
-                    scene.approach(Stall.PARCELS);
-                    var stock = scene.site.actor(test.getLevel(), Stall.PARCELS);
+                    var stock = scene.site.actor(test.getLevel(), Stall.BUYER);
                     int before = fragments(stock);
-                    scene.click(MarketOrders.SELL, scene.site.dawn());
+                    scene.greet(Stall.BUYER);
+                    scene.act(Stall.BUYER, GhostCounter.LOOK);
+                    scene.act(Stall.BUYER, GhostCounter.SELL);
                     test.assertTrue(scene.record().getSold(), "停服前未成交");
                     Files.write(note, List.of(owner.player().getStringUUID(),
                             MidnightMarket.key(owner.player(), scene.site), Integer.toString(before),
@@ -107,11 +108,11 @@ public final class MidnightRestartGameTest {
         test.setTime(visit.getDawn() + MidnightMarket.MIDNIGHT);
         var reopened = markets.open(player, site);
         test.assertTrue(reopened != null, "原摊主未能次夜再来");
-        var buyer = reopened.actor(player.level(), Stall.PARCELS);
+        var buyer = reopened.actor(player.level(), Stall.BUYER);
         int before = Integer.parseInt(saved.get(2));
         int expected = before;
         if (outcome == MarketOutcome.SILVER) {
-            expected = before - MarketOrders.SILVER;
+            expected = before - visit.getSilverFragments();
         }
         test.assertTrue(fragments(buyer) == expected && MobInventories.open(buyer).snapshot().stream()
                 .anyMatch(stack -> stack.is(Items.AMETHYST_SHARD)), "收货人重返后账货不符");

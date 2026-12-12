@@ -22,7 +22,9 @@
       "dev.kizuna.meridian.story.fabric.BuildgenRecording",
       "dev.kizuna.meridian.story.fabric.RumorPaperRecording",
       "dev.kizuna.meridian.story.fabric.GhostBooksRecording",
-      "dev.kizuna.meridian.story.fabric.client.BookFormsRecording"
+      "dev.kizuna.meridian.story.fabric.client.BookFormsRecording",
+      "dev.kizuna.meridian.story.fabric.MarketSignsRecording",
+      "dev.kizuna.meridian.story.fabric.GhostMarketRecording"
     ],
     "client": [
       "dev.kizuna.meridian.ui.client.CodexGalleryClientTest",

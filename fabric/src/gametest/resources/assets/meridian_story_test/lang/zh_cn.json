@@ -8,5 +8,9 @@
   "story.test.greeting": "这纸角上的字，你可认得？",
   "story.test.witness": "村民摊开手，等你把那张纸递过来。",
   "story.test.trader": "流浪商人停下脚步，挪出一个座。",
-  "story.test.trader_greeting": "坐下说两句？"
+  "story.test.trader_greeting": "坐下说两句？",
+  "story.meridian_story.midnight.wares.goods.minecraft.skeleton_skull": "（测试占位）独有货一：骷髅头。",
+  "story.meridian_story.midnight.wares.goods.minecraft.chainmail_helmet": "（测试占位）独有货二：锁链头盔。",
+  "story.meridian_story.midnight.wares.goods.minecraft.trident": "（测试占位）独有货三：三叉戟。",
+  "story.meridian_story.midnight.books.goods.minecraft.written_book": "（测试占位）独有书：成书。"
 }

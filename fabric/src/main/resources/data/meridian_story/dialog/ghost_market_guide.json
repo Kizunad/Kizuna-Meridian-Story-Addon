@@ -1,0 +1,52 @@
+{
+  "type": "minecraft:notice",
+  "title": {
+    "translate": "guide.meridian_story.ghost_market.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:bloody_escort_token"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.bloody_escort_token",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.bloody_escort_token.lore"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:burial_jade_cicada"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.burial_jade_cicada",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.burial_jade_cicada.lore"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "translate": "guide.meridian_story.ghost_market.note"
+      }
+    }
+  ]
+}

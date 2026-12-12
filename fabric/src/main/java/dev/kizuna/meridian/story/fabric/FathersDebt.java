@@ -95,7 +95,7 @@ final class FathersDebt {
         youth.addTag(HumanoidVisitors.YOUTH);
         StorySkins.dress(youth, "avenger_youth");
         MountainEncounters.mark(player, youth);
-        youth.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        youth.setItemSlot(EquipmentSlot.MAINHAND, StolenGoods.foe(new ItemStack(Items.IRON_SWORD), "fathers_debt"));
         if (!events.open(player, road, c)) {
             youth.discard();
             return false;

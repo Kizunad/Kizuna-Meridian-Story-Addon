@@ -142,16 +142,18 @@ final class MidnightScene {
         clock(dawn - MidnightMarket.DAY + MidnightMarket.MIDNIGHT);
     }
 
-    enum MarketOutcome { SILVER, PAPER, CURSED }
+    /** 收货人收紫水晶那一夜封银包的真假；ANY 不挑。 */
+    enum MarketOutcome { SILVER, PAPER, ANY }
 
     private boolean matches(long dawn, MarketOutcome outcome) {
-        var night = new Site(site.layout(), dawn, TempleMarkets.Phase.OPEN, java.util.List.of(), java.util.List.of());
-        var key = java.util.UUID.fromString(MidnightMarket.key(player, night));
-        var seed = FallenCultivator.seed(player);
-        if (outcome == MarketOutcome.CURSED) {
-            return RoadsideRules.roll(seed, key.getMostSignificantBits()) >= MidnightMarket.TRUE_RELIC;
+        if (outcome == MarketOutcome.ANY) {
+            return true;
         }
-        boolean paper = RoadsideRules.roll(seed, key.getLeastSignificantBits()) >= MidnightMarket.TRUE_SEAL;
+        var night = new Site(site.layout(), dawn, TempleMarkets.Phase.OPEN, java.util.List.of(), java.util.List.of());
+        var key = MidnightMarket.key(player, night);
+        var id = TempleMarkets.id(key + "/paper/" + GhostCounter.Want.AMETHYST.name());
+        boolean paper = RoadsideRules.roll(FallenCultivator.seed(player), id.getLeastSignificantBits())
+                < GhostCounter.Want.AMETHYST.paper;
         return paper == (outcome == MarketOutcome.PAPER);
     }
 
@@ -159,7 +161,7 @@ final class MidnightScene {
         var markets = TempleMarkets.get(player.level());
         site = markets.open(player, markets.site(altar));
         if (site == null) {
-            throw new IllegalStateException("庙前未能开市 " + altar);
+            throw new IllegalStateException("庙前未能开市 " + altar + "：" + TempleMarkets.refusal);
         }
         StoryChat.market.invite(player, store.read(player).orElseThrow(), site);
     }
@@ -175,6 +177,29 @@ final class MidnightScene {
     boolean click(int option, long revision) {
         var choice = new StoryChat.Selection(MidnightMarket.key(player, site), revision, option);
         return StoryChat.market.choose(player, choice).filter(MidnightScene::accepted).isPresent();
+    }
+
+    /** 在这座摊前打招呼（等于走近或潜行右键摊主）。 */
+    void greet(Stall stall) {
+        approach(stall);
+        StoryChat.market.counter.greet(player, MidnightMarket.key(player, site), record(), site, stall);
+    }
+
+    /** 点眼下这组按钮里的一项。 */
+    boolean act(Stall stall, int action) {
+        return click(GhostCounter.option(stall, action), StoryChat.market.counter.step(player.getUUID()));
+    }
+
+    int lot() {
+        return StoryChat.market.counter.lot(player.getUUID());
+    }
+
+    int offer() {
+        return StoryChat.market.counter.offer(player.getUUID());
+    }
+
+    java.util.List<GhostGoods.Ware> wares(Stall stall) {
+        return GhostGoods.listed(site, stall, site.actor(player.level(), stall));
     }
 
     private static boolean accepted(Component reply) {

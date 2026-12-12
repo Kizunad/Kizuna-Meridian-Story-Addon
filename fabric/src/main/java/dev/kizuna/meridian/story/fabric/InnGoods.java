@@ -89,18 +89,18 @@ final class InnGoods {
         return line;
     }
 
-    /** 酒桌上说的那包货：藏货处破木架下预置的实货。 */
+    /** 酒桌上说的那包货：藏货处破木架下预置的实货。带黑店赃物的记号，鬼市收货人认得。 */
     static List<ItemStack> cacheGoods() {
-        return List.of(new ItemStack(Items.IRON_INGOT, 4), new ItemStack(Items.LEATHER, 3),
-                new ItemStack(Items.COOKED_BEEF, 4));
+        return StolenGoods.inn(List.of(new ItemStack(Items.IRON_INGOT, 4), new ItemStack(Items.LEATHER, 3),
+                new ItemStack(Items.COOKED_BEEF, 4)), "cache");
     }
 
-    /** 地窖里各绣着姓的包袱，每包一份预置实货。 */
+    /** 地窖里各绣着姓的包袱，每包一份预置实货，同样带黑店赃物的记号。 */
     static List<ItemStack> packGoods(int pack) {
-        return switch (pack) {
+        return StolenGoods.inn(switch (pack) {
             case 0 -> List.of(new ItemStack(Items.GOLD_NUGGET, 6), new ItemStack(Items.BREAD, 3));
             case 1 -> List.of(new ItemStack(Items.ARROW, 12), new ItemStack(Items.STRING, 4));
             default -> List.of(new ItemStack(Items.WOOL.white(), 4), new ItemStack(Items.COPPER_INGOT, 5));
-        };
+        }, "pack_" + pack);
     }
 }

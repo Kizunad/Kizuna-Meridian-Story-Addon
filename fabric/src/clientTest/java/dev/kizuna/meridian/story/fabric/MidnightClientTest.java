@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 
 public final class MidnightClientTest implements ClientModInitializer {
-    private enum Stage { START, OPENING, SELL, DAWN, OPEN, SILVER, CAPTURING, DONE }
+    private enum Stage { START, OPENING, GREET, LOOK, SELL, DAWN, OPEN, SILVER, CAPTURING, DONE }
     private static final int LIMIT = 3600;
     private static final int SETTLE = 35;
     private static final int CAMERA = 11;
@@ -55,23 +55,26 @@ public final class MidnightClientTest implements ClientModInitializer {
                     client.gui.hud.getChat().clearMessages(false /* clearSentHistory */);
                     stage = server.submit(() -> prepare(server.getPlayerList().getPlayer(id))).join();
                 }
-                case OPENING -> {
-                    if (choices.offered()) {
-                        capture(client, "midnight-market", Stage.SELL);
-                    }
+                case OPENING -> capture(client, "midnight-market", Stage.GREET);
+                case GREET -> {
+                    // 走到香案旁，收货人开口，第一项是「看货」，看完第一项是「出手」。
+                    server.executeBlocking(() -> scene.greet(TempleMarkets.Stall.BUYER));
+                    stage = Stage.LOOK;
                 }
-                case SELL, OPEN -> {
+                case LOOK, SELL, OPEN -> {
                     if (choices.locate(client)) {
-                        if (stage == Stage.SELL) {
-                            server.executeBlocking(() -> scene.approach(TempleMarkets.Stall.PARCELS));
-                        }
                         choices.click(client);
                         client.gui.setScreen(null);
-                        stage = stage == Stage.SELL ? Stage.DAWN : Stage.SILVER;
+                        stage = switch (stage) {
+                            case LOOK -> Stage.SELL;
+                            case SELL -> Stage.DAWN;
+                            default -> Stage.SILVER;
+                        };
                     }
                 }
                 case DAWN -> {
-                    if (choices.received(MarketOrders.text("sold").copy().withStyle(ChatFormatting.GRAY))) {
+                    var sold = MarketOrders.text("sold").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
+                    if (choices.received(sold)) {
                         server.executeBlocking(() -> sunrise(server.getPlayerList().getPlayer(id)));
                         stage = Stage.OPEN;
                     }

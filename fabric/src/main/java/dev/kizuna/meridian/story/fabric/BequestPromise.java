@@ -52,7 +52,8 @@ final class BequestPromise {
     }
 
     static boolean owed(RoadsideCase c) {
-        return c.hasBequest() && c.getBequest().getDue() > 0 && !c.getBequest().getDelivered();
+        return c.hasBequest() && c.getBequest().getDue() > 0 && !c.getBequest().getDelivered()
+                && !c.getBequest().getSold();
     }
 
     static boolean overdue(Progress progress, long now) {

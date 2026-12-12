@@ -39,6 +39,10 @@ final class LastRequest {
     static final long TERM = 5 * MountainEncounters.DAY;
     static final long RETURN = 3 * MountainEncounters.DAY;
     static final String FUNDED = "receiving";
+    /** 玉佩或行李卖到了鬼市：背约收场。 */
+    static final String SOLD = "sold";
+    /** 卖掉以后弟子和同伴过多久找上门。 */
+    static final long BETRAYAL = MountainEncounters.DAY;
     static final String ENEMY = "meridian_story:bequest_enemy";
     static final String ACCUSER = "meridian_story:bequest_accuser";
     private static final String TAG = "meridian_story.bequest_actor";

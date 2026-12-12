@@ -8,5 +8,9 @@
   "story.test.greeting": "Do you know the writing on this corner?",
   "story.test.witness": "The villager holds out a hand for the paper.",
   "story.test.trader": "The wandering trader stops and makes room beside him.",
-  "story.test.trader_greeting": "Sit and talk a while?"
+  "story.test.trader_greeting": "Sit and talk a while?",
+  "story.meridian_story.midnight.wares.goods.minecraft.skeleton_skull": "[test placeholder] He sets out %s.",
+  "story.meridian_story.midnight.wares.goods.minecraft.chainmail_helmet": "[test placeholder] He sets out %s.",
+  "story.meridian_story.midnight.wares.goods.minecraft.trident": "[test placeholder] He sets out %s.",
+  "story.meridian_story.midnight.books.goods.minecraft.written_book": "[test placeholder] He spreads out %s."
 }
