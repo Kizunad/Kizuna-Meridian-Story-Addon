@@ -51,6 +51,7 @@ public final class StoryFabric implements ModInitializer {
     /** 城镇地上的传言纸；验收从这里拿。 */
     static RumorPapers papers;
     static FameBoards boards;
+    static TownWhispers whispers;
 
     @Override
     public void onInitialize() {
@@ -103,6 +104,8 @@ public final class StoryFabric implements ModInitializer {
         papers.register();
         boards = new FameBoards(store);
         boards.register();
+        whispers = new TownWhispers(store);
+        whispers.register();
         StoryChat.market = market;
         StoryChat.register(dialogue, forge, roadside, fate, rival);
         registerResources();
