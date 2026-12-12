@@ -35,6 +35,7 @@ public final class MountainGameTest {
      */
     private static final int LEDGE_SPACING = 4096;
     private static final int DISARM_HITS = 8;
+    private static final double WALKING = 0.2;
 
     private record Run(GameTestHelper test, StoryPlayer owner, MountainScene scene) {
         ServerPlayer player() {
@@ -192,6 +193,8 @@ public final class MountainGameTest {
         var player = r.player();
         var youth = r.scene.actor(c.getActor());
         var attack = net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.invoker();
+        // 追打途中被打倒：身上带着走路的速度。
+        youth.setDeltaMovement(WALKING, 0, 0);
         for (int hit = 0; hit < DISARM_HITS && !r.scene.current().getStage().equals("down"); hit++) {
             attack.interact(player, player.level(), net.minecraft.world.InteractionHand.MAIN_HAND, youth, null);
             var blow = new VanillaDamageFabric.DirectDamage(youth, player.damageSources().playerAttack(player),
@@ -199,6 +202,11 @@ public final class MountainGameTest {
             r.test.assertTrue(VanillaDamageFabric.damageDirect(blow).isPresent(), "前臂实伤未提交");
         }
         r.test.assertTrue(youth.isAlive() && r.scene.current().getStage().equals("down"), "伤及前臂未活着倒地");
+        // 倒下那一下的击退晚一步到：下一拍也要清掉。速度留着，PA-Mobs 会一直当他在走，不摆待机活计。
+        youth.setDeltaMovement(WALKING, 0, 0);
+        r.scene.tick();
+        r.test.assertTrue(youth.isNoAi() && youth.getDeltaMovement().horizontalDistanceSqr() == 0,
+                "倒下后身上还留着速度：" + youth.getDeltaMovement());
     }
 
     @GameTest(maxTicks = TIMEOUT)

@@ -410,7 +410,8 @@ final class BlackInn {
                 money.stock(till(player, c, "pack_" + pack), InnGoods.packGoods(pack));
             }
             if (events.update(player, c, c.toBuilder().setStage(CELLAR).build())) {
-                HumanoidVisitors.withdraw(keeper, player.getUUID());
+                // 「店家逃出了后门」：是逃，不是走开。
+                HumanoidVisitors.flee(keeper, player.getUUID());
                 openHatch(level, site.get().at(RoadInns.HATCH));
                 StoryChat.narrate(player, KEY + "repelled");
             }
@@ -705,10 +706,18 @@ final class BlackInn {
         var level = player.level().getServer().overworld();
         var inns = RoadInns.get(level);
         var site = inns.inn(c.getInn().getInn());
+        // 打赢了，店家和伙计是夺门逃去的；别的收场、别的人照常走开。
+        var routed = c.getInn().getFight().equals("won") ? brawlers(c) : List.<String>of();
         for (var id : brawlersAndCast(c)) {
             MountainEncounters.actor(player, id).ifPresent(mob -> {
                 mob.removeTag(TAG);
-                HumanoidVisitors.withdraw(mob, player.getUUID());
+                if (routed.contains(id)) {
+                    // 收手时是坐倒的，站起来再逃。
+                    mob.setPose(net.minecraft.world.entity.Pose.STANDING);
+                    HumanoidVisitors.flee(mob, player.getUUID());
+                } else {
+                    HumanoidVisitors.withdraw(mob, player.getUUID());
+                }
             });
         }
         if (site.isPresent() && c.getInn().getTableTipped()) {

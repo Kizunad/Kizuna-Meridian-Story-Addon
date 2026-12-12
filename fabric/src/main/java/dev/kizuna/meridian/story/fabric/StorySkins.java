@@ -31,7 +31,9 @@ public final class StorySkins {
             "ghost_herbwife", "ghost_bookseller", "ghost_oddsman", "seal_receiver", "book_hawker", "herb_buyer",
             "frantic_disciple", "village_disciple", "cart_owner", "inn_traveler", "inn_guest",
             // 村外擂七个角色
-            "ring_patron", "ring_house", "ring_bettor", "ring_white", "ring_second", "ring_third", "ring_master");
+            "ring_patron", "ring_house", "ring_bettor", "ring_white", "ring_second", "ring_third", "ring_master",
+            // 名声旺了找上门的三位访客
+            "fame_challenger", "fame_admirer", "fame_bounty_hunter");
     /** 城镇商人三位掌柜（商人附属的店铺人物穿：{@code StorySkins.dress(mob, "apothecary_keeper")}）。 */
     public static final List<String> TOWN_MERCHANTS = List.of("apothecary_keeper", "smith_keeper", "bookshop_master");
     /** 群演池：给没有人物条目的无名路人。每张带性别和年纪，{@link #dressPasserby} 按调用方要的身份挑。 */

@@ -64,6 +64,8 @@ public final class StoryFabric implements ModInitializer {
         TownSabers.initialize();
         TownStaves.initialize();
         GhostItems.initialize();
+        FamePack.initialize();
+        FameActs.initialize();
         GraveMood.initialize();
         GraveResolve.initialize();
         GraveScabbardRules.configure(FabricLoader.getInstance().getConfigDir()
@@ -108,6 +110,8 @@ public final class StoryFabric implements ModInitializer {
         whispers.register();
         StoryChat.market = market;
         StoryChat.register(dialogue, forge, roadside, fate, rival);
+        StoryChat.fame = new FameVisits(store);
+        StoryChat.fame.register();
         registerResources();
         PeddlerGreetings.register();
         // 复活虚弱提示里守墓人、孤星各自的三句，和人体的通用句混着抽（用户 12-04 定）。

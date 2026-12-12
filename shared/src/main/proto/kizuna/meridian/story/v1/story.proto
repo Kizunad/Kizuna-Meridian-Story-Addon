@@ -18,6 +18,8 @@ message Progress {
   OriginQuest quest = 11;
   // 上回在村里听到鬼市传闻的时刻（facts.ticks），隔三日才再说。
   int64 market_rumor_at = 12;
+  // 名声招来的访客：排期、冷却、赏格、人情、待来名单。
+  FameRecord fame = 20;
 }
 
 // 出身长线：开局不久由人或物透露的一桩悬着的事。透露以前「江湖」窗的目标一节只显示出身卡上那句来历；
@@ -27,6 +29,39 @@ message OriginQuest {
   bool revealed = 1;
   // 透露时的本人在线刻。
   int64 revealed_at = 2;
+}
+
+// 名声招来的访客（每名玩家一份）。时刻都是本人的在线刻。
+message FameRecord {
+  // 下一拨到期的在线刻；0 表示没排（没名气）。
+  int64 next_at = 1;
+  // 已经过去几拨（来了的、作废的都算）。
+  int32 wave = 2;
+  // 每位访客上次来是第几拨，键是访客键。
+  map<string, int32> last_wave = 3;
+  // 上一位访客的大类：HOSTILE、HELP、TRADE。
+  string last_kind = 4;
+  // 到期后从哪一刻起一直忙着；0 表示没在等。
+  int64 due_since = 5;
+  // 赏格档位：0 是还没人出过赏，打退一次 +1，打死 +2。
+  int32 bounty = 6;
+  // 人情：谁欠你几份，键是访客键或人物键。
+  map<string, int32> favors = 7;
+  // 待来名单：上一位留下的、或别的剧情送来的。
+  repeated FameFollowup followups = 8;
+  // 拿命来的访客最近一次是第几拨（给钱了结会往后推）。
+  int32 last_lethal_wave = 9;
+  // 输给挑战者几次：他下次来强一档。
+  int32 challenger_rank = 10;
+}
+
+message FameFollowup {
+  // 访客键。
+  string visitor = 1;
+  // 最早哪一刻（在线刻）能来。
+  int64 earliest = 2;
+  // 带来的上下文（哪一案、哪个地点），由送人的一方解释。
+  string context = 3;
 }
 
 // 江湖路：本人的开局取向、资质、品德账与江湖榜席次，随身体保存。

@@ -1,0 +1,469 @@
+package dev.kizuna.meridian.story.fabric;
+
+import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry;
+import dev.kizuna.meridian.story.server.FameRules.Visitor;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/**
+ * 名声招来的访客：没名气不排；有名气到期就有人从远处走来；挑战者点到为止、赢了入账并可指点结人情；
+ * 慕名的行商备一卷没学过的卷、好价成交记人情、不买就走远消失；赏金客先喊话，动手就接进来犯轻场，打到三成血以下退走、赏格涨。
+ */
+public final class FameVisitsGameTest {
+    private static final int LIMIT = 3600;
+    private static final int APART = 20480;
+    private static final int LANE = 512;
+    private static final int CHUNKS = 5;
+    private static final java.util.Map<UUID, java.util.List<long[]>> FORCED = new java.util.HashMap<>();
+    private static final Identifier COPPER = Identifier.parse("meridian_currency:copper_cash");
+
+    private static FameVisits fame() {
+        return StoryChat.fame;
+    }
+
+    private static GameTestSequence ready(GameTestHelper test, StoryPlayer person, int lane) {
+        return PhysiqueGameTest.choose(test, person, PhysiqueScene.ORDINARY)
+                .thenWaitUntil(() -> test.assertTrue(StoryChat.wuxia.records.read(person.player()).isPresent(),
+                        "等待剧情进度"))
+                .thenExecute(() -> {
+                    stand(test, person.player(), lane);
+                    // 测试玩家进服是创造模式，调度对创造模式的人一律不排，切回生存。
+                    person.player().setGameMode(GameType.SURVIVAL);
+                    test.getLevel().getServer().getCommands().performPrefixedCommand(
+                            test.getLevel().getServer().createCommandSourceStack().withSuppressedOutput(),
+                            "time set noon");
+                })
+                // 区块已经生成好，但要外圈也在后台载完，这一圈才推进实体；没载完来人站着不走。
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
+                    for (long[] chunk : FORCED.getOrDefault(person.player().getUUID(), java.util.List.of())) {
+                        test.assertTrue(test.getLevel().isPositionEntityTicking(
+                                new BlockPos((int) chunk[0] << 4, 64, (int) chunk[1] << 4)),
+                                "来路区块还没推进实体：" + chunk[0] + "," + chunk[1]);
+                    }
+                }));
+    }
+
+    private static boolean deeds(ServerPlayer player, int morality, int... deltas) {
+        return StoryChat.wuxia.records.change(player, (journey, day) -> {
+            var builder = journey.toBuilder().setMorality(morality);
+            for (int i = 0; i < deltas.length; i++) {
+                builder.putLedger("test/" + i + "/act", WuxiaEntry.newBuilder().setDelta(deltas[i]).build());
+            }
+            return Optional.of(builder.build());
+        });
+    }
+
+    private static Supplier<Boolean> waiting(ServerPlayer player) {
+        return () -> fame().stage(player).filter(FameVisits.Stage.WAITING::equals).isPresent();
+    }
+
+    private static void click(GameTestHelper test, ServerPlayer player, int option) {
+        var selection = fame().selection(player, option);
+        test.assertTrue(selection.isPresent(), "没有给出选项");
+        test.assertTrue(fame().choose(player, selection.get()).isPresent(), "选项没被受理");
+    }
+
+    /**
+     * 真从远处走来、真打过一场的人，手势要真的起播。12-10 录像查出：关 AI 时身上留着走路的速度，PA 当他一直在走，
+     * 活计和手势全被吞掉；只拿原地生成的人测剪辑（FameActsGameTest）看不出来。
+     */
+    private static void played(GameTestHelper test, Mob guest, Visitor visitor, String act) {
+        String clip = FameActs.gestureClip(visitor, act);
+        test.assertTrue(dev.kizuna.playeranimation.mobs.MobAnimationServer.snapshot(guest).stream()
+                .anyMatch(request -> request.hasPlay() && request.getPlay().getAnimationId().equals(clip)),
+                "手势没起播：" + clip);
+    }
+
+    private static Mob guest(GameTestHelper test, ServerPlayer player) {
+        UUID id = fame().guest(player).orElseThrow();
+        return (Mob) test.getLevel().getEntity(id);
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void nobodyComesToTheUnknown(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        ready(test, person, 0)
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    var view = StoryChat.wuxia.records.read(person.player());
+                    test.assertTrue(view.isPresent(), "剧情进度没了");
+                    test.assertTrue(fame().guest(person.player()).isEmpty(), "没名气也来了人");
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void renownSchedulesAVisitorWhoWalksUpWhenDue(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        ready(test, person, 1)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(deeds(player, 30, 10, 10, 8), "账没写进去");
+                })
+                // 名气到初闻：下一次检查就排上第一拨，并且在若干在线日后。
+                .thenWaitUntil(() -> test.assertTrue(fame().record(person.player())
+                        .map(record -> record.getNextAt() > 0).orElse(false), "有名气却没排期"))
+                .thenExecute(() -> fame().dueNow(person.player()))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "到期了没人走来"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    var guest = guest(test, player);
+                    test.assertTrue(guest.distanceTo(player) <= HumanoidApproaches.Plan.DEFAULT.stopWithin() + 1,
+                            "到了却离得远：" + guest.distanceTo(player));
+                    var record = fame().record(player).orElseThrow();
+                    test.assertTrue(record.getWave() == 1 && record.getNextAt() > 0, "来人没记一拨：" + record);
+                    guest.discard();
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void challengerSparsToThreeTouchesAndOwesAFavourWhenTaught(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var taught = new java.util.concurrent.atomic.AtomicReference<Mob>();
+        ready(test, person, 2)
+                .thenExecute(() -> fame().force(person.player(), Visitor.CHALLENGER))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "挑战者没走到"))
+                .thenWaitUntil(() -> played(test, guest(test, person.player()), Visitor.CHALLENGER, "arrive"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    click(test, player, FameVisits.ACCEPT);
+                    test.assertTrue(fame().stage(player).filter(FameVisits.Stage.SPARRING::equals).isPresent(),
+                            "应战后没开打");
+                    var challenger = guest(test, player);
+                    for (int hit = 0; hit < FameSpar.HITS; hit++) {
+                        // 同一刻连打会被受击无敌帧吞掉后两下：每下前清掉无敌帧。
+                        challenger.invulnerableTime = 0;
+                        challenger.hurtServer(test.getLevel(), player.damageSources().playerAttack(player), 1.0F);
+                    }
+                })
+                .thenWaitUntil(() -> test.assertTrue(fame().stage(person.player())
+                        .filter(FameVisits.Stage.AFTER::equals).isPresent(), "三下打中没判赢"))
+                .thenWaitUntil(() -> played(test, guest(test, person.player()), Visitor.CHALLENGER, "concede"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    var ledger = StoryChat.wuxia.records.read(player).orElseThrow().getLedgerMap();
+                    test.assertTrue(ledger.keySet().stream().anyMatch(key -> key.endsWith("/spar_won")),
+                            "切磋赢了没入账：" + ledger.keySet());
+                    var challenger = guest(test, player);
+                    taught.set(challenger);
+                    click(test, player, FameVisits.TEACH);
+                    var record = fame().record(player).orElseThrow();
+                    test.assertTrue(record.getFavorsOrDefault(Visitor.CHALLENGER.key, 0) == 1, "指点后没记人情");
+                    test.assertTrue(fame().guest(player).isEmpty(), "指点完还占着来客位");
+                })
+                // 先播完认输、作别手势再转身走远（FameActs.leave）。
+                .thenWaitUntil(() -> test.assertTrue(HumanoidVisitors.withdrawing(taught.get()),
+                        "指点完、手势播完没告辞走远"))
+                .thenExecute(() -> {
+                    var challenger = taught.get();
+                    person.player().setGameMode(GameType.SPECTATOR);
+                    awaitGone(test, person, challenger);
+                });
+    }
+
+    /** 低真气那条看多久。 */
+    private static final int RING_WATCH = 200;
+
+    /** 应战、等挑战者摆开架势：返回开打时他站的地方（圈心）。 */
+    private static GameTestSequence sparring(GameTestHelper test, StoryPlayer person, int lane,
+                                             java.util.concurrent.atomic.AtomicReference<BlockPos> center) {
+        return ready(test, person, lane)
+                .thenExecute(() -> fame().force(person.player(), Visitor.CHALLENGER))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "挑战者没走到"))
+                .thenWaitUntil(() -> played(test, guest(test, person.player()), Visitor.CHALLENGER, "arrive"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    // 玩家不能被打输：这几条只看出圈怎么判。
+                    player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, -1, 4));
+                    click(test, player, FameVisits.ACCEPT);
+                    var challenger = guest(test, player);
+                    center.set(challenger.blockPosition());
+                    test.assertTrue(challenger.hasHome() && challenger.getHomePosition().equals(center.get())
+                            && challenger.getHomeRadius() == FameSpar.RING, "应战后挑战者没设活动范围");
+                });
+    }
+
+    private static double fromCenter(Entity entity, BlockPos center) {
+        double dx = entity.getX() - (center.getX() + 0.5);
+        double dz = entity.getZ() - (center.getZ() + 0.5);
+        return Math.sqrt(dx * dx + dz * dz);
+    }
+
+    private static void moveTo(GameTestHelper test, Entity entity, BlockPos center, double east) {
+        BlockPos column = center.offset((int) Math.ceil(east), 0, 0);
+        BlockPos ground = test.getLevel().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+        entity.teleportTo(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5);
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void challengerLowOnQiStaysInsideTheRing(GameTestHelper test) {
+        // 12-12 实拍：挑战者真气见底就退，退出 16 格比试作废。设了圈以后低真气 200 刻里不出圈、离玩家不过 16 格。
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var center = new java.util.concurrent.atomic.AtomicReference<BlockPos>();
+        var challenger = new java.util.concurrent.atomic.AtomicReference<Mob>();
+        double[] farthest = {0, 0};
+        int[] watched = {0};
+        sparring(test, person, 5, center)
+                .thenExecute(() -> {
+                    challenger.set(guest(test, person.player()));
+                    emptyQi(test, challenger.get());
+                })
+                .thenWaitUntil(() -> {
+                    var player = person.player();
+                    var mob = challenger.get();
+                    boolean sparring = fame().stage(player).filter(FameVisits.Stage.SPARRING::equals).isPresent();
+                    if (sparring) {
+                        farthest[0] = Math.max(farthest[0], fromCenter(mob, center.get()));
+                        farthest[1] = Math.max(farthest[1], mob.distanceTo(player));
+                        if (watched[0] % 20 == 0) {
+                            org.slf4j.LoggerFactory.getLogger("meridian_story/test").info(
+                                    "低真气挑战者 第 {} 刻：离圈心 {} 离玩家 {} 在走 {}", watched[0],
+                                    String.format("%.2f", fromCenter(mob, center.get())),
+                                    String.format("%.2f", mob.distanceTo(player)), !mob.getNavigation().isDone());
+                        }
+                    }
+                    // 比完了（他三下打中玩家）也停：只要不是出圈或走开收的场。
+                    if (sparring && ++watched[0] < RING_WATCH) {
+                        throw test.assertionException(net.minecraft.network.chat.Component.literal("还在看"));
+                    }
+                })
+                .thenExecute(() -> {
+                    org.slf4j.LoggerFactory.getLogger("meridian_story/test").info(
+                            "低真气挑战者看了 {} 刻：离圈心最远 {}，离玩家最远 {}", watched[0],
+                            String.format("%.2f", farthest[0]), String.format("%.2f", farthest[1]));
+                    test.assertTrue(farthest[0] <= FameSpar.RING + FameSpar.RING_SLACK,
+                            "低真气挑战者退出了圈：离圈心最远 " + farthest[0]);
+                    test.assertTrue(farthest[1] <= 16, "低真气挑战者离玩家超过 16 格：" + farthest[1]);
+                    var ledger = StoryChat.wuxia.records.read(person.player()).orElseThrow().getLedgerMap();
+                    test.assertTrue(ledger.keySet().stream().noneMatch(key -> key.endsWith("/spar_won")),
+                            "他没出圈却判了玩家赢");
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void challengerOutOfTheRingConcedes(GameTestHelper test) {
+        // 用户 12-13 定：挑战者自己出了圈算他认输，玩家赢，播认栽收势；活动范围放开。
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var center = new java.util.concurrent.atomic.AtomicReference<BlockPos>();
+        sparring(test, person, 6, center)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    moveTo(test, player, center.get(), 0);
+                    moveTo(test, guest(test, player), center.get(), FameSpar.RING + FameSpar.RING_SLACK + 1);
+                })
+                .thenWaitUntil(() -> test.assertTrue(fame().stage(person.player())
+                        .filter(FameVisits.Stage.AFTER::equals).isPresent(), "挑战者出圈没判玩家赢"))
+                .thenWaitUntil(() -> played(test, guest(test, person.player()), Visitor.CHALLENGER, "concede"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(!guest(test, player).hasHome(), "比完了活动范围没放开");
+                    var ledger = StoryChat.wuxia.records.read(player).orElseThrow().getLedgerMap();
+                    test.assertTrue(ledger.keySet().stream().anyMatch(key -> key.endsWith("/spar_won")),
+                            "出圈判赢没入账：" + ledger.keySet());
+                    guest(test, player).discard();
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void playerOutOfTheRingLeavesItUnfinished(GameTestHelper test) {
+        // 玩家自己出了圈仍算没比完：不入账，挑战者告辞，活动范围放开。
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var center = new java.util.concurrent.atomic.AtomicReference<BlockPos>();
+        var challenger = new java.util.concurrent.atomic.AtomicReference<Mob>();
+        sparring(test, person, 7, center)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    challenger.set(guest(test, player));
+                    moveTo(test, challenger.get(), center.get(), 0);
+                    moveTo(test, player, center.get(), FameSpar.RING + FameSpar.RING_SLACK + 1);
+                })
+                .thenWaitUntil(() -> test.assertTrue(fame().stage(person.player()).isEmpty(), "玩家出圈没收场"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(!challenger.get().hasHome(), "没比完活动范围没放开");
+                    var ledger = StoryChat.wuxia.records.read(player).orElseThrow().getLedgerMap();
+                    test.assertTrue(ledger.keySet().stream().noneMatch(key -> key.endsWith("/spar_won")),
+                            "玩家出圈却判了赢");
+                    challenger.get().discard();
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    private static void emptyQi(GameTestHelper test, Mob mob) {
+        // 内腔、外壁都清空，等同真气见底。
+        var lumen = dev.kizuna.meridian.protocol.pb.MeridianMessages.DebugQi.newBuilder()
+                .setMode(dev.kizuna.meridian.protocol.pb.MeridianMessages.DebugQiMode.SET_INVENTORY)
+                .setAmount(0).setDensity(0.01).build();
+        for (var request : java.util.List.of(lumen, lumen.toBuilder().setWall(true /* wall */).build())) {
+            var status = dev.kizuna.meridian.humanoid.fabric.HumanoidHealthHost.debugQi(mob, request);
+            test.assertTrue(status == dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode
+                    .FAILURE_CODE_UNSPECIFIED, "清空挑战者真元失败：" + status);
+        }
+    }
+
+    private static void awaitGone(GameTestHelper test, StoryPlayer person, Entity guest) {
+        // 玩家转旁观（谁也看不见它）以后它才消失。
+        if (guest.isRemoved()) {
+            test.assertTrue(guest.getRemovalReason() == Entity.RemovalReason.DISCARDED, "不是走远消失的");
+            leave(test, person);
+            test.succeed();
+            return;
+        }
+        test.runAfterDelay(1, () -> awaitGone(test, person, guest));
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void admirerSellsAnUnlearnedScrollAtAGoodPrice(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        ready(test, person, 3)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(deeds(player, 70, 10, 10), "账没写进去");
+                    player.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.getValue(COPPER), 64));
+                    player.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.getValue(COPPER), 64));
+                    fame().force(player, Visitor.ADMIRER);
+                })
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "行商没走到"))
+                .thenWaitUntil(() -> played(test, guest(test, person.player()), Visitor.ADMIRER, "arrive"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    var peddler = guest(test, player);
+                    test.assertTrue(FamePack.isDown(peddler) || peddler.getMainHandItem().is(FamePack.PACK),
+                            "走到跟前，担子既不在肩上也不在地上");
+                    var price = FameVisits.admirerPrice(player);
+                    test.assertTrue(price.units() < FameVisits.ADMIRER_SCROLL_COPPER,
+                            "侠义的人在慕名行商那里没得好价：" + price);
+                    int before = scrolls(player);
+                    click(test, player, FameVisits.ACCEPT);
+                    test.assertTrue(scrolls(player) == before + 1, "买了却没拿到卷");
+                    var record = fame().record(player).orElseThrow();
+                    test.assertTrue(record.getFavorsOrDefault(Visitor.ADMIRER.key, 0) == 1, "买过没记人情");
+                    test.assertTrue(fame().guest(player).isEmpty(), "成交后没告辞");
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    private static int scrolls(ServerPlayer player) {
+        int count = 0;
+        for (var stack : player.getInventory().getNonEquipmentItems()) {
+            if (stack.getItem() instanceof dev.kizuna.meridian.technique.fabric.TechniqueScrollItem) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /** 赏金客挨的伤里实际落到血上的比例，上一下量出来的；起步按全额算。 */
+    private static final float[] HIT_TAKEN = {1F};
+
+    @GameTest(maxTicks = LIMIT)
+    public void bountyHunterShoutsFightsAndBacksOffWhenBroken(GameTestHelper test) {
+        HIT_TAKEN[0] = 1F;
+        var beaten = new java.util.concurrent.atomic.AtomicReference<Mob>();
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        ready(test, person, 4)
+                .thenExecute(() -> fame().force(person.player(), Visitor.BOUNTY_HUNTER))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "赏金客没走到"))
+                .thenWaitUntil(() -> played(test, guest(test, person.player()), Visitor.BOUNTY_HUNTER, "arrive"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(CrisisEncounters.current(player).map(record -> !record.hasPending())
+                            .orElse(false), "喊话时就开打了");
+                    // 只验赏金客被打退：玩家挨打不能死，死了这一拨就按「玩家死在来人手里」收场。
+                    player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, -1, 4));
+                    player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, -1, 4));
+                    beaten.set(guest(test, player));
+                    click(test, player, FameVisits.DECLINE);
+                    test.assertTrue(fame().stage(player).filter(FameVisits.Stage.FIGHTING::equals).isPresent(),
+                            "动手后没接进来犯");
+                    test.assertTrue(CrisisEncounters.current(player).map(record -> record.hasPending()
+                            && record.getPending().getRoadRequest() > 0).orElse(false), "来犯轻场没排上");
+                })
+                .thenWaitUntil(() -> {
+                    // 类人的血量跟着身体走，直接 setHealth 会被同步回去：每十刻真打一下（一成血，留时间让身体把血量同步过来），打到三成以下为止。
+                    var player = person.player();
+                    var id = fame().guest(player);
+                    if (id.isPresent() && test.getLevel().getEntity(id.get()) instanceof Mob hunter
+                            && hunter.isAlive() && hunter.getHealth() > hunter.getMaxHealth() * 0.3F
+                            && test.getTick() % 10 == 0) {
+                        // 不带击退的伤害，免得一下下把他推出视线被算成甩开。
+                        // 身体会吃掉大半伤害（一成血的伤只掉零点二），按上一下实际掉的血折算，每下掉一成左右。
+                        hunter.invulnerableTime = 0;
+                        float before = hunter.getHealth();
+                        // 身体减伤时有时无（12-10 iz：连着几下只掉一成的二十分之一，下一下整整吃满直接打死）：
+                        // 封顶到「全额吃下也还剩两成血」，两成在三成退走线下面，吃满也只会打残不会打死。
+                        float amount = Math.min(hunter.getMaxHealth() * 0.1F / HIT_TAKEN[0],
+                                hunter.getHealth() - hunter.getMaxHealth() * 0.2F);
+                        boolean hurt = hunter.hurtServer(test.getLevel(), test.getLevel().damageSources().generic(),
+                                amount);
+                        float taken = (before - hunter.getHealth()) / amount;
+                        if (taken > 0.01F) {
+                            HIT_TAKEN[0] = Math.min(1F, taken);
+                        }
+                        org.slf4j.LoggerFactory.getLogger("meridian_story/test").info(
+                                "赏金客挨打 hurt={} 伤 {} 血 {}/{} 距离 {}", hurt, amount, hunter.getHealth(), hunter.getMaxHealth(),
+                                hunter.distanceTo(player));
+                    }
+                    test.assertTrue(id.isEmpty(), "打残了没退走");
+                })
+                .thenExecute(() -> {
+                    var record = fame().record(person.player()).orElseThrow();
+                    test.assertTrue(record.getBounty() == 2, "打退后赏格没涨：" + record.getBounty());
+                    test.assertTrue(record.getLastLethalWave() == record.getWave(), "拿命来的这一拨没记");
+                })
+                .thenWaitUntil(() -> played(test, beaten.get(), Visitor.BOUNTY_HUNTER, "yield"))
+                .thenExecute(() -> leave(test, person)).thenSucceed();
+    }
+
+    private static void leave(GameTestHelper test, StoryPlayer person) {
+        // 放掉本用例加的强制加载票，再让玩家下线。
+        for (long[] chunk : FORCED.getOrDefault(person.player().getUUID(), java.util.List.of())) {
+            test.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false /* forced */);
+        }
+        FORCED.remove(person.player().getUUID());
+        person.close();
+    }
+
+    private static void stand(GameTestHelper test, ServerPlayer player, int lane) {
+        // 送到远处平地（不在村子、不在住处），四周区块先生成好：访客从 32–64 格外走来要读得到地面。
+        BlockPos column = test.absolutePos(BlockPos.ZERO).offset(APART, 0, APART + lane * LANE);
+        int chunkX = SectionPos.blockToSectionCoord(column.getX());
+        int chunkZ = SectionPos.blockToSectionCoord(column.getZ());
+        // GameTest 只推进结构所在区块的实体刻，远处的访客生成了也不会走；给这一圈区块加强制加载票，收场时放掉。
+        var forced = new java.util.ArrayList<long[]>();
+        for (int dx = -CHUNKS; dx <= CHUNKS; dx++) {
+            for (int dz = -CHUNKS; dz <= CHUNKS; dz++) {
+                test.getLevel().getChunk(chunkX + dx, chunkZ + dz);
+                if (test.getLevel().setChunkForced(chunkX + dx, chunkZ + dz, true /* forced */)) {
+                    forced.add(new long[] {chunkX + dx, chunkZ + dz});
+                }
+            }
+        }
+        FORCED.put(player.getUUID(), forced);
+        BlockPos ground = test.getLevel().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column);
+        player.teleportTo(ground.getX() + 0.5, ground.getY(), ground.getZ() + 0.5);
+        player.level().getChunkSource().move(player);
+    }
+}

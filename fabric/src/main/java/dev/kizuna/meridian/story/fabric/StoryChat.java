@@ -32,6 +32,7 @@ public final class StoryChat {
     private static RivalVisit rival;
     static MidnightMarket market;
     static WuxiaRoad wuxia;
+    static FameVisits fame;
 
     private StoryChat() { }
 
@@ -87,7 +88,8 @@ public final class StoryChat {
                     } else {
                         result = dialogue.choose(player, selection)
                                 .or(() -> roadside.choose(player, selection))
-                                .or(() -> rival.choose(player, selection));
+                                .or(() -> rival.choose(player, selection))
+                                .or(() -> fame.choose(player, selection));
                     }
                     return result.orElseGet(() -> repeated(player, selection)
                             .orElseGet(() -> Component.translatable("screen.meridian_story.expired")));

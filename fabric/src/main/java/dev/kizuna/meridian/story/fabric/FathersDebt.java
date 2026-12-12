@@ -27,6 +27,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 final class FathersDebt {
     static final String KIND = "debt";
@@ -196,9 +197,8 @@ final class FathersDebt {
                 && c.getLastStrike() == player.level().getGameTime() && losingGrip(body)) {
             var next = c.toBuilder().setStage("down").build();
             if (events.update(player, c, next)) {
-                youth.getNavigation().stop();
                 youth.setTarget(null);
-                youth.setNoAi(true /* noAi */);
+                HumanoidVisitors.halt(youth);
                 youth.setPose(Pose.SITTING);
             }
         }
@@ -240,6 +240,9 @@ final class FathersDebt {
             }
         }
         var actor = MountainEncounters.actor(player, c.getActor());
+        // 倒下是在伤害结算里判的，那一下的击退随后才加到身上：补停一次。
+        actor.filter(youth -> c.getStage().equals("down") && !youth.getDeltaMovement().equals(Vec3.ZERO))
+                .ifPresent(HumanoidVisitors::halt);
         if (actor.isEmpty() && player.level().isLoaded(BlockPos.of(c.getSite()))) {
             events.end(player, c, "gone", "", 0);
         } else if (actor.isPresent() && c.getStage().equals("down")
