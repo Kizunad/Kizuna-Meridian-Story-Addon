@@ -243,6 +243,10 @@ public final class VenueGameTest {
                 }).thenSucceed();
     }
 
+    private static boolean extra(Run r, String source) {
+        return StoryScrollChecks.extraMatches(r.scene.player, source, r.c.getActor());
+    }
+
     private static int scrolls(Run r, String source) {
         return StoryScrollChecks.count(r.scene.player, source);
     }
@@ -260,6 +264,10 @@ public final class VenueGameTest {
             var carried = MobInventories.open(chief).snapshot().stream().filter(stack -> stack.is(chiefPool))
                     .findFirst();
             r.expect(carried.isPresent(), "山贼头目入场没带卷");
+            var more = StoryScrolls.extra(StoryScrolls.ESCORT_CHIEF, r.c.getActor());
+            r.expect(MobInventories.open(chief).snapshot().stream()
+                    .filter(stack -> stack.is(StoryScrolls.extraPool(StoryScrolls.ESCORT_CHIEF))).count()
+                    == (more.isPresent() ? 1 : 0), "山贼头目身上的添头那一卷不对");
             r.expect(chief.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE),
                     "山贼头目到场没穿配给他的铁胸甲");
             // 会不会这一卷看境界：测试池里的卷要真炁，头目是游炁，学不了只记日志，卷照样随身、死了照样掉。
@@ -274,11 +282,13 @@ public final class VenueGameTest {
             r.expect(r.owner.heard("story.meridian_story.escort_cart.scroll.patron")
                     && r.owner.heard("story.meridian_story.escort_cart.scroll.guard"), "给卷那一下没有旁白");
             s.events.tick(s.player, s.view(), fighting);
+            r.expect(extra(r, StoryScrolls.ESCORT_PATRON) && extra(r, StoryScrolls.ESCORT_GUARD), "镖局添头那一卷不对");
             r.expect(scrolls(r, StoryScrolls.ESCORT_PATRON) == 1 && scrolls(r, StoryScrolls.ESCORT_GUARD) == 1,
                     "旧快照再推一刻又给了卷");
         }, r -> {
             r.expect(r.scene.history(r.c).getEnding().equals("paid") && !r.scene.road().hasCurrent(),
                     "重登后护车收场没存住");
+            r.expect(extra(r, StoryScrolls.ESCORT_PATRON) && extra(r, StoryScrolls.ESCORT_GUARD), "镖局添头那一卷不对");
             r.expect(scrolls(r, StoryScrolls.ESCORT_PATRON) == 1 && scrolls(r, StoryScrolls.ESCORT_GUARD) == 1,
                     "重登以后卷数不对");
         });
@@ -327,11 +337,15 @@ public final class VenueGameTest {
             r.hit(s.role(r.c, "master"), s.player);
             r.expect(s.history(r.c).getEnding().equals("won"), "三胜没收场");
             r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 1, "连守三场没给卷");
+            r.expect(StoryScrolls.extra(StoryScrolls.RING_PRIZE, r.c.getActor()).isPresent()
+                    && extra(r, StoryScrolls.RING_PRIZE), "擂台原有那卷之外没再给一卷");
             r.woodenLine("scroll");
+            r.woodenLine("scroll.extra");
             s.events.tick(s.player, s.view(), twoDown.toBuilder()
                     .addBouts("won/" + r.c.getCastOrThrow("master")).build());
             r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 1, "旧快照再推一刻又给了卷");
-        }, r -> r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 1, "重登以后卷数不对"));
+        }, r -> r.expect(scrolls(r, StoryScrolls.RING_PRIZE) == 1 && extra(r, StoryScrolls.RING_PRIZE),
+                "重登以后卷数不对"));
     }
 
     @GameTest(maxTicks = TIMEOUT)

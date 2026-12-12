@@ -9,6 +9,7 @@ prerequisite = "hammer_upper"
 sources = [
   { kind = "drop", entity = "minecraft:vindicator", chance = 0.05, note = "真炁卫道士死后少见掉落" },
   { kind = "drop", entity = "minecraft:evoker", chance = 0.05, note = "唤魔者藏书里偶见" },
+  { kind = "tag", tag = "meridian_story:scrolls/ring_prize_extra", note = "村外擂连守三场，发赏人随赏银给" },
 ]
 
 [[forms]]

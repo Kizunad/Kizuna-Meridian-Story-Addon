@@ -183,6 +183,12 @@ final class EscortCart extends RoadShow {
             StoryScrolls.teach(chief.get(), scroll.get());
             StoryScrolls.arm(chief.get(), new ItemStack(scroll.get()));
         }
+        if (chief.isPresent()) {
+            StoryScrolls.extra(StoryScrolls.ESCORT_CHIEF, c.getActor()).ifPresent(more -> {
+                StoryScrolls.teach(chief.get(), more);
+                StoryScrolls.arm(chief.get(), new ItemStack(more));
+            });
+        }
     }
 
     @Override
@@ -391,6 +397,10 @@ final class EscortCart extends RoadShow {
         if (patron.isPresent() && gift.isPresent()) {
             StoryScrolls.hand(patron.get(), player, new ItemStack(gift.get()), "escort_patron_scroll");
             MountainEncounters.narrate(player, c, "scroll.patron");
+            StoryScrolls.extra(StoryScrolls.ESCORT_PATRON, c.getActor()).ifPresent(more -> {
+                StoryScrolls.give(player, new ItemStack(more));
+                MountainEncounters.narrate(player, c, "scroll.patron.extra");
+            });
         }
         if (guards.size() < GUARDS_STANDING) {
             return;
@@ -401,6 +411,10 @@ final class EscortCart extends RoadShow {
         if (share.isPresent()) {
             StoryScrolls.hand(nearest, player, new ItemStack(share.get()), "escort_guard_scroll");
             MountainEncounters.narrate(player, c, "scroll.guard");
+            StoryScrolls.extra(StoryScrolls.ESCORT_GUARD, c.getActor()).ifPresent(more -> {
+                StoryScrolls.give(player, new ItemStack(more));
+                MountainEncounters.narrate(player, c, "scroll.guard.extra");
+            });
         }
     }
 

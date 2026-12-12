@@ -246,6 +246,9 @@ public final class WuxiaRiverGameTest {
                     v.expect(trail.indexOf("错步化开") > trail.indexOf("见式完")
                             && trail.indexOf("打中") > trail.indexOf("错步化开"), "不是第二场化开再打中的 " + trail);
                     v.expect(WuxiaHallGameTest.spoke(v, fei(v), "river.bout.won").isPresent(), "胜后他没认");
+                    v.expect(StoryScrollChecks.count(v.person.player(), StoryScrolls.FEI_TINGCHAO) == 1
+                            && WuxiaHallGameTest.spoke(v, fei(v), "gift.fei_tingchao.say").isPresent()
+                            && !WuxiaGifts.owed(v.person.player(), v.journey(), Master.FEI_TINGCHAO), "胜后他没赠卷");
                     v.expect(replied(v.person, "next.top"), "榜首没说鸣汀会还开不了");
                     v.expect(StoryChat.wuxia.river.open(v.person.player(), fei(v)).isPresent(), "占了榜首还能再约他");
                     dismiss(v);

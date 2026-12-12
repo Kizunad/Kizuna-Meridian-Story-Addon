@@ -159,6 +159,7 @@ public final class BequestGameTest {
         r.expect(player.hasEffect(GraveMood.EFFECT), "单独欠约未见低落");
         r.expect(s.choose(reissued, LastRequest.DELIVER), "迟交失败");
         r.expect(StoryScrollChecks.count(player, StoryScrolls.BEQUEST) == 1, "守约送到，弟子没代师父给卷");
+        r.expect(StoryScrollChecks.extraMatches(player, StoryScrolls.BEQUEST, paid.getActor()), "弟子添头那一卷不对");
         graves.reconcileMood(player, s.view(), GraveMood.Mood.HOMESICK);
         r.expect(player.hasEffect(GraveMood.EFFECT), "迟交同时解除了离冢低落");
         graves.reconcileMood(player, s.view(), GraveMood.Mood.AT_PEACE);

@@ -147,6 +147,8 @@ public final class MarketRoadGameTest {
             test.assertTrue(StoryScrollChecks.count(f.owner.player(), StoryScrolls.FRANTIC_DISCIPLE) == 1
                     && spared.getGiftItem().equals(BuiltInRegistries.ITEM.getKey(f.scroll()).toString()),
                     "赔礼时取出来的不是怀里那一卷");
+            test.assertTrue(StoryScrollChecks.extraMatches(f.owner.player(), StoryScrolls.FRANTIC_DISCIPLE,
+                    spared.getActor()), "赔礼时添头那一卷不对");
             f.owner.close();
         }).thenSucceed();
     }
@@ -196,6 +198,8 @@ public final class MarketRoadGameTest {
             var player = f.owner.player();
             test.assertTrue(StoryScrollChecks.count(player, StoryScrolls.FRANTIC_DISCIPLE) == 1 && !f.carries(patient),
                     "同门没把师兄怀里那一卷递过来");
+            test.assertTrue(StoryScrollChecks.extraMatches(player, StoryScrolls.FRANTIC_DISCIPLE, c.getActor()),
+                    "师兄怀里添头那一卷不对");
             test.assertTrue(f.owner.heard(FranticCultivator.KEY + "scroll"), "同门给卷没有旁白");
             f.owner.choose(offer);
             test.assertTrue(StoryScrollChecks.count(player, StoryScrolls.FRANTIC_DISCIPLE) == 1, "再点喂药又给了卷");

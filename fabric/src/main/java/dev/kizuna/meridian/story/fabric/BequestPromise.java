@@ -205,6 +205,14 @@ final class BequestPromise {
                 var handed = Component.translatable(LastRequest.KEY + "scroll")
                         .withStyle(net.minecraft.ChatFormatting.ITALIC);
                 reply = Component.empty().append(reply).append("\n").append(handed);
+                var extra = StoryScrolls.extra(StoryScrolls.BEQUEST, c.getActor(),
+                        StoryScrolls.started(player));
+                if (extra.isPresent()) {
+                    StoryScrolls.give(player, new ItemStack(extra.get()));
+                    reply = Component.empty().append(reply).append("\n")
+                            .append(Component.translatable(LastRequest.KEY + "scroll.extra")
+                                    .withStyle(net.minecraft.ChatFormatting.ITALIC));
+                }
             }
             return Optional.of(reply);
         }

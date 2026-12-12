@@ -9,6 +9,7 @@ prerequisite = "saber_upper"
 sources = [
   { kind = "drop", entity = "minecraft:vindicator", chance = 0.04, note = "游炁卫道士死后少见掉落" },
   { kind = "drop", entity = "minecraft:evoker", chance = 0.05, note = "唤魔者藏书里偶见" },
+  { kind = "tag", tag = "meridian_story:scrolls/escort_chief_extra", note = "劫镖的山贼头目随身带着，死后掉落" },
 ]
 
 [[forms]]

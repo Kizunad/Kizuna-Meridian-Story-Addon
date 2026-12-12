@@ -10,6 +10,7 @@ prerequisite = "taiji_zhanchi"
 sources = [
   { kind = "drop", entity = "minecraft:evoker", chance = 0.10, note = "学过此卷的唤魔者死后掉落" },
   { kind = "drop", entity = "minecraft:vindicator", chance = 0.04, note = "真炁档卫道士偶尔带着" },
+  { kind = "tag", tag = "meridian_story:scrolls/bequest_extra", note = "守约送佩后，弟子代石榻老人给" },
 ]
 
 [[forms]]

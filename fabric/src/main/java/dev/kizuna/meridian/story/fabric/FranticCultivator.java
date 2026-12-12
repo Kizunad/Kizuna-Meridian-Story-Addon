@@ -130,6 +130,8 @@ final class FranticCultivator {
         StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.FRANTIC_DISCIPLE),
                 StoryScrolls.seed(c.getActor(), StoryScrolls.FRANTIC_DISCIPLE))
                 .ifPresent(scroll -> StoryScrolls.arm(actor.get(), new ItemStack(scroll)));
+        StoryScrolls.extra(StoryScrolls.FRANTIC_DISCIPLE, c.getActor())
+                .ifPresent(more -> StoryScrolls.arm(actor.get(), new ItemStack(more)));
         return true;
     }
 
@@ -334,6 +336,7 @@ final class FranticCultivator {
                         player.drop(gift, false /* random velocity */);
                     }
                     StoryChat.narrate(player, KEY + "hold.good");
+                    more(player, actor, "hold.extra");
                     return;
                 }
             }
@@ -363,6 +366,16 @@ final class FranticCultivator {
         }
         StoryScrolls.hand(disciple.get(), player, scroll, "frantic_fellow_scroll");
         StoryChat.narrate(player, KEY + "scroll");
+        more(player, patient, "scroll.extra");
+    }
+
+    /** 修士怀里还带着添头那一卷的，跟着一并给。 */
+    private static void more(ServerPlayer player, Mob patient, String line) {
+        var extra = StoryScrolls.takeFrom(patient, StoryScrolls.extraPool(StoryScrolls.FRANTIC_DISCIPLE));
+        if (!extra.isEmpty()) {
+            StoryScrolls.give(player, extra);
+            StoryChat.narrate(player, KEY + line);
+        }
     }
 
     private static void escape(Villager villager, BlockPos refuge) {

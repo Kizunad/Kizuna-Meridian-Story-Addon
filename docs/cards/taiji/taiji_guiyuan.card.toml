@@ -9,6 +9,7 @@ prerequisite = "taiji_chuansuo"
 sources = [
   { kind = "drop", entity = "minecraft:evoker", chance = 0.06, note = "学过此卷的唤魔者死后掉落" },
   { kind = "drop", entity = "minecraft:vindicator", chance = 0.03, note = "真炁档卫道士极少带着" },
+  { kind = "tag", tag = "meridian_story:scrolls/fei_tingchao", note = "江湖榜榜首费听潮败后相赠，一人一次" },
 ]
 
 [[forms]]

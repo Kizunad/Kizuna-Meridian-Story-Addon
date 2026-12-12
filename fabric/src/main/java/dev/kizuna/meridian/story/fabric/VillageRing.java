@@ -27,7 +27,7 @@ import net.minecraft.world.phys.AABB;
 final class VillageRing extends RoadShow implements LethalHitVeto {
     static final String KIND = "village_ring";
     private static final String STONE = "stone.";
-    private static final Set<String> STONE_LINES = Set.of("opening", "won", "left", "exposed", "scroll");
+    private static final Set<String> STONE_LINES = Set.of("opening", "won", "left", "exposed", "scroll", "scroll.extra");
     static final String ENFORCERS = "meridian_story:ring_enforcers";
     static final int ENTER = 1;
     static final int BET = 2;
@@ -302,6 +302,10 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
             StoryScrolls.hand(patron.get(), player, new ItemStack(scroll.get()),
                     stone ? "ring_patron_stone_scroll" : "ring_patron_scroll");
             MountainEncounters.narrate(player, c, "scroll");
+            StoryScrolls.extra(StoryScrolls.RING_PRIZE, c.getActor()).ifPresent(more -> {
+                StoryScrolls.give(player, new ItemStack(more));
+                MountainEncounters.narrate(player, c, "scroll.extra");
+            });
         }
     }
 

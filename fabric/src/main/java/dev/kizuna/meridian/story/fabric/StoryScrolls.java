@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -32,6 +33,7 @@ import org.slf4j.LoggerFactory;
 /**
  * 剧情人物给的功法卷：每类来源一个物品标签 {@code meridian_story:scrolls/<来源>}，量产流水线的式卡写
  * {@code { kind = "tag", tag = "meridian_story:scrolls/<来源>" }} 就把卷轴并进来，加书不改这里。
+ * 后来给老来源添的卷写进 {@code <来源>_extra}：另抽一回，原来那池每卷的几率不变。
  *
  * <p>同一场按场次身份和来源名定种子挑卷，重试挑到的是同一卷。标签还空着（那部书还没出）时什么都不给，也不报错。
  * 给的那一下由各事件先把「已给」落进存档，再调这里放进背包，读档重进不会再给。</p>
@@ -46,7 +48,13 @@ final class StoryScrolls {
     static final String GUAN_BOSHENG = "guan_bosheng";
     static final String JIANG_ZHAOYAN = "jiang_zhaoyan";
     static final String YE_TINGJIANG = "ye_tingjiang";
+    static final String FEI_TINGCHAO = "fei_tingchao";
     static final String TEMPLE_MASTER = "temple_master";
+    /** 添头池的后缀：{@code scrolls/<来源>_extra}。 */
+    private static final String EXTRA = "_extra";
+    /** 添头几场里出一回；没列的来源没有添头。 */
+    private static final Map<String, Integer> EXTRA_ONE_IN = Map.of(RING_PRIZE, 1, ESCORT_PATRON, 3,
+            FRANTIC_DISCIPLE, 3, BEQUEST, 3, ESCORT_GUARD, 4, ESCORT_CHIEF, 4);
     private static final String NAMESPACE = "meridian_story";
     private static final long SALT = 0x5DEECE66DL;
     private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story/scrolls");
@@ -78,6 +86,25 @@ final class StoryScrolls {
         var preferred = all.stream().filter(prefer).toList();
         var from = preferred.isEmpty() ? all : preferred;
         return Optional.of(from.get(RandomSource.create(seed).nextInt(from.size())));
+    }
+
+    static TagKey<Item> extraPool(String source) {
+        return pool(source + EXTRA);
+    }
+
+    static Optional<Item> extra(String source, String scene) {
+        return extra(source, scene, item -> false);
+    }
+
+    /**
+     * 原来那一卷之外的添头：另一个池、另抽一回，不占原来那池的份额。按场次定种子，同一场抽出来的总是同一个结果；
+     * 添头池里有合 prefer 的卷就必出那一卷。
+     */
+    static Optional<Item> extra(String source, String scene, Predicate<Item> prefer) {
+        var drawn = pick(extraPool(source), seed(scene, source + EXTRA), prefer);
+        long chance = seed(scene, source + EXTRA + "/chance");
+        return drawn.filter(item -> prefer.test(item)
+                || RandomSource.create(chance).nextInt(EXTRA_ONE_IN.get(source)) == 0);
     }
 
     static boolean holds(ItemStack stack, TagKey<Item> pool) {
