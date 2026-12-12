@@ -196,7 +196,10 @@ public final class YunxiComboTest {
         if (drained) {
             test.assertTrue(sustained.getExhausted() && !guarding(defender), "加倍命中费未在同笔打破持守");
             test.assertTrue(progress(defender).containsGuardBreakEnds(GUARD), "破架没有写禁守期");
-            List<HitFeel> breakFeels = hitFeels(pair.attackerSeat());
+            // 命中消息会发给附近所有人，同批另一对的破架也会收到，只数自己这一对的。
+            List<HitFeel> breakFeels = hitFeels(pair.attackerSeat()).stream()
+                    .filter(hit -> hit.getAttackerEntityId() == pair.attacker().getId())
+                    .toList();
             test.assertTrue(breakFeels.stream().filter(hit -> hit.getTier() == HitTier.BREAK).count() == 1,
                     "破架手感消息应恰好一条，实际 " + breakFeels);
             return;

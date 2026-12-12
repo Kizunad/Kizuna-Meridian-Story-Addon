@@ -24,6 +24,11 @@ public final class JianghuSections {
         /** 现在要摆的几行，从上到下。 */
         List<Row> rows();
 
+        /** 行下面再摆一幅风评轮盘；占窗口剩下的高度，所以至多一节给。没有就是空。 */
+        default Optional<RumorWheelComponent.View> wheel() {
+            return Optional.empty();
+        }
+
         /** 窗口收小以后那一行；这一节眼下没什么可说时返回空，由排在后面的节来给。 */
         Optional<Component> summary();
 

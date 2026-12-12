@@ -4,6 +4,7 @@ import dev.kizuna.inventoryui.client.ClientModule;
 import dev.kizuna.inventoryui.theme.ThemeTokens;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
 import dev.kizuna.meridian.story.fabric.client.JianghuSections.Row;
+import dev.kizuna.meridian.story.server.RumorRules;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
@@ -13,10 +14,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
 /**
- * 「江湖」窗里品德那一节：品德带正中刻度和段名，取向与资质，再列最近三笔缘由。
+ * 「江湖」窗里品德那一节：一幅风评轮盘（{@link RumorWheelComponent}），中心画随品德段换，词是江湖上传你的话；
+ * 品德数、刻度、取向资质和最近三笔的分值在悬停中心画时看。
  * 数据就是服务端发给本人的身体快照里那份剧情进度，旧档未迁入正式账的照迁移后的样子显示。
  * 快照不管有没有读过修炼卷都会发给本人，所以这一节不受内观锁。
  */
@@ -35,29 +38,45 @@ public final class JianghuSheet implements JianghuSections.Section {
         return rows(journey());
     }
 
-    /** 一份江湖账摆成几行；还没定取向、账上也没有一笔时只有一行说明。 */
+    /** 还没定取向、账上也没有一笔时只有一行说明；定了以后整节都在轮盘上，不再摆行。 */
     static List<Row> rows(WuxiaJourney journey) {
-        var rows = new ArrayList<Row>();
-        if (unset(journey)) {
-            rows.add(new Row(text("sheet.unset"), ThemeTokens.MUTED_TEXT));
-            return rows;
+        return unset(journey) ? List.of(new Row(text("sheet.unset"), ThemeTokens.MUTED_TEXT)) : List.of();
+    }
+
+    @Override
+    public Optional<RumorWheelComponent.View> wheel() {
+        var player = Minecraft.getInstance().player;
+        var journey = journey();
+        if (player == null || unset(journey)) {
+            return Optional.empty();
         }
-        int morality = journey.getMorality();
-        // 每行都短到不折行：品德和段名一行，刻度尺单独一行。
-        rows.add(new Row(morality(journey), ThemeTokens.TEXT));
-        rows.add(new Row(gauge(morality), ThemeTokens.TEXT));
+        var id = player.getUUID();
+        return Optional.of(wheel(journey,
+                RumorRules.seed(id.getMostSignificantBits(), id.getLeastSignificantBits())));
+    }
+
+    /** 一份江湖账摆成轮盘。数字只进悬停那几行；画面上的最近三笔不带分值。 */
+    static RumorWheelComponent.View wheel(WuxiaJourney journey, long seed) {
+        Band band = Band.of(journey.getMorality());
+        var foot = Component.empty().append(text("band." + band.key));
+        var hover = new ArrayList<Component>();
+        hover.add(morality(journey));
+        hover.add(gauge(journey.getMorality()));
         if (!journey.getPath().isEmpty()) {
-            rows.add(new Row(text("sheet.aptitude", text("path." + journey.getPath()), journey.getAptitude()),
-                    ThemeTokens.TEXT));
+            var path = text("path." + journey.getPath());
+            foot.append(" · ").append(path);
+            hover.add(text("sheet.aptitude", path, journey.getAptitude()));
         }
+        var recent = new ArrayList<Component>();
         if (journey.getRecentCount() > 0) {
-            rows.add(new Row(text("sheet.recent"), ThemeTokens.MUTED_TEXT));
-            for (var deed : journey.getRecentList()) {
-                rows.add(new Row(text("deed." + deed.getReason(), WuxiaRules.signed(deed.getDelta())),
-                        ThemeTokens.MUTED_TEXT));
-            }
+            hover.add(text("sheet.recent"));
         }
-        return rows;
+        for (var deed : journey.getRecentList()) {
+            hover.add(text("deed." + deed.getReason(), WuxiaRules.signed(deed.getDelta())));
+            recent.add(text("deed." + deed.getReason(), ""));
+        }
+        return new RumorWheelComponent.View(RumorRules.words(journey, seed), band, foot, hover, text("sheet.recent"),
+                recent);
     }
 
     @Override

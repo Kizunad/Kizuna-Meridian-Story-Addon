@@ -15,6 +15,7 @@ import java.util.SplittableRandom;
 import java.util.UUID;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -35,6 +36,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.WrittenBookItem;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.component.WrittenBookContent;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -214,9 +216,15 @@ final class RumorPapers {
         rumor.put(NOTICED, new ListTag());
         data.put(DATA, rumor);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-        var title = Component.translatable(KEY + "paper.title").getString();
-        var author = Component.translatable(KEY + "paper.author." + paper.voice().key).getString();
-        stack.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(title), author,
+        // 书里的标题和作者只能存死一种语言，都留空：标题走物品名，作者写进物品说明，两处都按读者的语言显示。
+        stack.set(DataComponents.ITEM_NAME, Component.translatable(KEY + "paper.title"));
+        var lines = new ArrayList<Component>();
+        lines.add(Component.translatable("book.byAuthor",
+                        Component.translatable(KEY + "paper.author." + paper.voice().key))
+                .withStyle(style -> style.withColor(ChatFormatting.GRAY).withItalic(false)));
+        lines.addAll(stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines());
+        stack.set(DataComponents.LORE, new ItemLore(lines));
+        stack.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(""), "",
                 0, List.of(Filterable.passThrough(page(subject.getName(), paper))), true /* resolved */));
         return stack;
     }

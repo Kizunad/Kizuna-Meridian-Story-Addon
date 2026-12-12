@@ -179,6 +179,15 @@ public final class RumorPapersGameTest {
         }
         var content = entity.getItem().get(DataComponents.WRITTEN_BOOK_CONTENT);
         test.assertTrue(content != null && content.pages().size() == 1, "传言纸应只有一页");
+        test.assertTrue(content.title().raw().isEmpty() && content.author().isEmpty(),
+                "标题或作者在服务端写死了一种语言：" + content.title().raw() + " / " + content.author());
+        test.assertTrue(entity.getItem().getHoverName().equals(Component.translatable(RumorPapers.KEY + "paper.title")),
+                "显示名不走语言键 " + entity.getItem().getHoverName());
+        var lines = new ArrayList<String>();
+        entity.getItem().get(DataComponents.LORE).lines().forEach(line -> collect(line, lines));
+        test.assertTrue(lines.equals(List.of("book.byAuthor",
+                        RumorPapers.KEY + "paper.author." + paper.voice().key, "item.meridian_story.rumor_paper.lore")),
+                "说明里的作者和物品说明不对 " + lines);
         var keys = new ArrayList<String>();
         collect(content.pages().getFirst().raw(), keys);
         for (String word : paper.words()) {

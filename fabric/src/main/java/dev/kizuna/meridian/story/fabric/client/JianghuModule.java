@@ -26,7 +26,7 @@ import net.minecraft.resources.Identifier;
  */
 public final class JianghuModule implements ClientModule {
     public static final String FEATURE = "meridian_story:jianghu";
-    static final String WINDOW = "meridian_story:jianghu_window";
+    public static final String WINDOW = "meridian_story:jianghu_window";
     private static final int MIN_WIDTH = 160;
     private static final int MIN_HEIGHT = 60;
     private static final int WIDTH = JianghuPanel.TEXT_WIDTH + 16;
@@ -34,8 +34,11 @@ public final class JianghuModule implements ClientModule {
     /** 新版入口列排在最上：先看自己在江湖上走到哪了。 */
     private static final int ENTRY_ORDER = 5;
     private static final Identifier ENTRY_ICON = Identifier.fromNamespaceAndPath("meridian_story", "jianghu");
-    private static final List<JianghuPanel> OPEN = new ArrayList<>();
+    private static final List<Open> OPEN = new ArrayList<>();
     private static final JianghuSheet SHEET = new JianghuSheet();
+
+    /** 一扇开着的江湖窗和重摆它的动作。 */
+    private record Open(JianghuPanel panel, Runnable fit) { }
 
     @Override
     public FrameworkCatalog.Module definition() {
@@ -50,20 +53,24 @@ public final class JianghuModule implements ClientModule {
     public void register(ClientBindings bindings) {
         // 不登记 featureAccess：入口对谁都开着。窗口开着时哪一节变了就重摆，关窗撤掉监听。
         JianghuSections.register(JianghuSections.SHEET_ORDER, SHEET);
-        ClientTickEvents.END_CLIENT_TICK.register(client -> SHEET.poll());
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            SHEET.poll();
+            List.copyOf(OPEN).stream().filter(open -> open.panel().stale()).forEach(open -> open.fit().run());
+        });
         bindings.entry(FEATURE, ENTRY_ORDER, ENTRY_ICON);
         bindings.compact(WINDOW, new SummaryLine());
         bindings.window(WINDOW, (runtime, window) -> {
             var panel = new JianghuPanel(runtime);
             var sections = JianghuSections.ordered();
-            OPEN.add(panel);
             var key = window.key();
             Runnable fit = () -> runtime.fitContent(key, WIDTH, panel.update(sections));
             fit.run();
+            var open = new Open(panel, fit);
+            OPEN.add(open);
             var stops = sections.stream().map(section -> section.listen(fit)).toList();
             window.scope().addCleanup(() -> {
                 stops.forEach(Runnable::run);
-                OPEN.remove(panel);
+                OPEN.remove(open);
             });
             return panel.root();
         });
@@ -71,7 +78,12 @@ public final class JianghuModule implements ClientModule {
 
     /** 开着的江湖窗里现在摆的字（取最先开的一扇），各节的行连在一起；验收用。 */
     public static Optional<List<Component>> shown() {
-        return OPEN.stream().findFirst().map(JianghuPanel::shown);
+        return OPEN.stream().findFirst().map(open -> open.panel().shown());
+    }
+
+    /** 开着的江湖窗里那幅风评轮盘；还没选路时没有。验收用。 */
+    public static Optional<RumorWheelComponent> wheel() {
+        return OPEN.stream().findFirst().flatMap(open -> open.panel().wheel());
     }
 
     /** 收小以后那一行：排在最上、眼下有话可说的那一节的摘要。 */
