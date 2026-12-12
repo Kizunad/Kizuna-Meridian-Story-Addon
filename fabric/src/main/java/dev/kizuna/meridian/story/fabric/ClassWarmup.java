@@ -37,6 +37,8 @@ final class ClassWarmup {
     private static final String PACKAGE = "dev/kizuna/meridian/story/fabric/";
     private static final Set<BlockEntityType<?>> WARMED = ConcurrentHashMap.newKeySet();
     private static final Set<BlockState> TICKED = ConcurrentHashMap.newKeySet();
+    /** 告示牌预热读多少遍：一遍十几次文字解码，几百遍够 JIT 编译。 */
+    private static final int SIGN_ROUNDS = 400;
 
     private ClassWarmup() { }
 
@@ -108,10 +110,37 @@ final class ClassWarmup {
                 if (level != null && TICKED.add(cell.state())) {
                     cell.state().getTicker(level, entity.getType());
                 }
+                if (level != null && entity instanceof net.minecraft.world.level.block.entity.SignBlockEntity) {
+                    signs(block, cell, registries, level);
+                }
             } catch (Throwable error) {
                 LOGGER.debug("预读方块实体：{} 没读上", cell.state(), error);
             }
         }
+    }
+
+    /**
+     * 告示牌反复读到 JIT 编译好：一块牌子正反八行，每行走一整套文字解码器，只读过一遍时还是解释执行，
+     * 主线程上落一块就 2–4 ms（12-11 整仓：擂台落格一刻 3.15、4.91 ms，采样都停在读牌子里）。
+     * 挂上世界才走逐行解析那一段；只是记下世界是谁，实例不进世界，读完就扔。
+     */
+    private static void signs(EntityBlock block, StructureTemplate.StructureBlockInfo cell, HolderLookup.Provider registries,
+                              net.minecraft.world.level.Level level) {
+        long began = System.nanoTime();
+        long first = 0;
+        long last = 0;
+        for (int round = 0; round < SIGN_ROUNDS; round++) {
+            long at = System.nanoTime();
+            var sign = block.newBlockEntity(BlockPos.ZERO, cell.state());
+            sign.setLevel(level);
+            sign.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, registries, cell.nbt()));
+            last = System.nanoTime() - at;
+            if (round == 0) {
+                first = last;
+            }
+        }
+        LOGGER.info("预热告示牌：头一遍 {} µs，第 {} 遍 {} µs，共 {} ms", first / 1_000, SIGN_ROUNDS, last / 1_000,
+                (System.nanoTime() - began) / 1_000_000);
     }
 
     /**
@@ -134,6 +163,25 @@ final class ClassWarmup {
             }
         } catch (Throwable error) {
             LOGGER.warn("预热摘兴趣点没走通", error);
+        }
+    }
+
+    /**
+     * 原版登记计划刻的路径先在后台走一遍：整地清掉树叶旁边的方块时，邻近树叶会登记计划刻，
+     * {@code LevelTicks} 的回调头一回调用 {@code ScheduledTick.equals}，JVM 当场连方法句柄，
+     * 压在主线程上一小件就 3 ms 多（12-11 两趟整仓：丘陵擂台一刻 3.65、4.56 ms，采样都停在这里）。
+     * 记在一份不挂世界的登记表上；触发时刻一半越来越早、一半靠后，比出相同和不同的两条路都走到。
+     */
+    static void ticks() {
+        try {
+            var ticks = new net.minecraft.world.ticks.LevelTicks<Block>(chunk -> true);
+            ticks.addContainer(new net.minecraft.world.level.ChunkPos(0, 0), new net.minecraft.world.ticks.LevelChunkTicks<>());
+            for (int i = 0; i < 256; i++) {
+                ticks.schedule(new net.minecraft.world.ticks.ScheduledTick<>(net.minecraft.world.level.block.Blocks.OAK_LEAVES,
+                        new BlockPos(i & 15, i >> 4, 0), i % 2 == 0 ? 1000 - i : 5000 + i, i));
+            }
+        } catch (Throwable error) {
+            LOGGER.warn("预热计划刻没走通", error);
         }
     }
 

@@ -58,6 +58,7 @@ final class StoryTemplates {
         var classes = CompletableFuture.runAsync(() -> {
             ClassWarmup.classes();
             ClassWarmup.points(level);
+            ClassWarmup.ticks();
             ClassWarmup.vanilla(registries);
         }, Util.backgroundExecutor());
         var reads = new ArrayList<CompletableFuture<Long>>();
