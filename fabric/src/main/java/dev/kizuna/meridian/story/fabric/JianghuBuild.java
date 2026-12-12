@@ -49,6 +49,8 @@ final class JianghuBuild {
     private final Long2ObjectOpenHashMap<IntArrayList> byChunk = new Long2ObjectOpenHashMap<>();
     private final Long2IntOpenHashMap lowest = new Long2IntOpenHashMap();
     private final List<BlockPos> villagers = new ArrayList<>();
+    /** 模板实心格的世界坐标：砍树时不许顺着原木砍进模板里的木柱、木梁。 */
+    private final it.unimi.dsi.fastutil.longs.LongOpenHashSet own = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
     private final Mode mode;
     private final int columns;
 
@@ -76,6 +78,7 @@ final class JianghuBuild {
                 continue;
             }
             var pos = at(info.pos());
+            own.add(pos.asLong());
             lowest.mergeInt(column(pos.getX(), pos.getZ()), pos.getY(), Math::min);
             if (PoiTypes.forState(info.state()).filter(type -> type.is(PoiTypeTags.VILLAGE)).isPresent()) {
                 villagers.add(pos);
@@ -158,6 +161,30 @@ final class JianghuBuild {
         return origin.offset(StructureTemplate.transform(local, Mirror.NONE, rotation, BlockPos.ZERO));
     }
 
+    /** 模板实心格（世界坐标），只读。 */
+    it.unimi.dsi.fastutil.longs.LongOpenHashSet own() {
+        return own;
+    }
+
+    /**
+     * 这一块区块里要先砍树的范围：占地连整地外沿和这块区块的交集；只有据点（先整地的）有，别的给空。
+     * 整地会把占地和外沿各列削到地面，不先整棵砍掉，削剩的树干、树冠就成了半截树、浮叶（12-09 江湖审计每处 16–27 棵）。
+     */
+    java.util.Optional<BoundingBox> trees(long chunk) {
+        if (mode != Mode.SITE) {
+            return java.util.Optional.empty();
+        }
+        var pos = new ChunkPos(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
+        int minX = Math.max(pos.getMinBlockX(), box.minX() - apron);
+        int maxX = Math.min(pos.getMaxBlockX(), box.maxX() + apron);
+        int minZ = Math.max(pos.getMinBlockZ(), box.minZ() - apron);
+        int maxZ = Math.min(pos.getMaxBlockZ(), box.maxZ() + apron);
+        if (minX > maxX || minZ > maxZ) {
+            return java.util.Optional.empty();
+        }
+        return java.util.Optional.of(new BoundingBox(minX, box.minY(), minZ, maxX, box.maxY(), maxZ));
+    }
+
     /** 每块区块开头整地的那几件（每列一件）；叠上去、整块落的没有。 */
     int columns() {
         return columns;
@@ -214,8 +241,10 @@ final class JianghuBuild {
             fill(level, x, z, low - 1, low - 1 - FILL);
             return;
         }
-        int outside = Math.max(Math.max(box.minX() - x, x - box.maxX()), Math.max(box.minZ() - z, z - box.maxZ()));
-        if (outside <= 0 || outside > apron) {
+        // 占地框里整列没有模板格的地方（院子、缺角）按地面高整平（outside 记 0），不留原地形的土包和坑：
+        // 12-09 江湖审计 mingting_hui 边缘高出 8 格、陡边 143/480，外沿 6 圈按比例接坡出不来这么陡。
+        int outside = Math.max(0, Math.max(Math.max(box.minX() - x, x - box.maxX()), Math.max(box.minZ() - z, z - box.maxZ())));
+        if (outside > apron) {
             return;
         }
         int natural = ground(level, x, z);

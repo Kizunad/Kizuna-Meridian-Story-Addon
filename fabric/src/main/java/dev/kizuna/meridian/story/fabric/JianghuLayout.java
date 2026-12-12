@@ -197,6 +197,9 @@ final class JianghuLayout extends SavedData {
     private int working = -1;
     private long workingTile;
     private int workingFrom;
+    /** 这块区块动工前先整棵砍掉占地和外沿里的树（{@link JianghuBuild#trees}）；砍完才整地落格。 */
+    private Groundwork.TreeSweep workingTrees;
+    private boolean workingSwept;
     private long sweepAt;
 
     JianghuLayout() {
@@ -832,8 +835,9 @@ final class JianghuLayout extends SavedData {
         if (broken.contains(index)) {
             return Optional.empty();
         }
-        var future = preparing.computeIfAbsent(index, i -> {
-            var piece = pieces.get(i);
+        var future = preparing.get(index);
+        if (future == null) {
+            var piece = pieces.get(index);
             var manager = level.getStructureManager();
             var id = JianghuPlan.template(piece.plan.variant());
             var origin = piece.plan.origin();
@@ -842,7 +846,7 @@ final class JianghuLayout extends SavedData {
             int apron = piece.apron();
             // 用具名的匿名类而不是 lambda：lambda 头一回走到要在主线程现连（12-08 复测单刻 8.9 ms）；
             // 匿名类是本模组的普通类，开服时 ClassWarmup 已在后台定义好。
-            return CompletableFuture.supplyAsync(new java.util.function.Supplier<JianghuBuild>() {
+            future = CompletableFuture.supplyAsync(new java.util.function.Supplier<JianghuBuild>() {
                 @Override
                 public JianghuBuild get() {
                     long began = System.nanoTime();
@@ -851,7 +855,8 @@ final class JianghuLayout extends SavedData {
                     return build;
                 }
             });
-        });
+            preparing.put(index, future);
+        }
         if (!future.isDone()) {
             return Optional.empty();
         }
@@ -878,9 +883,15 @@ final class JianghuLayout extends SavedData {
                     if (ready(level, i).isEmpty()) {
                         break;
                     }
+                    var felling = builders.get(i).trees(tile);
+                    if (felling.isPresent() && !Groundwork.ready(level, felling.get())) {
+                        continue; // 隔壁区块还没载入：砍到边界会留半边树冠，先做别的。
+                    }
                     working = i;
                     workingTile = tile;
                     workingFrom = 0;
+                    workingTrees = null;
+                    workingSwept = false;
                     return true;
                 }
             }
@@ -924,6 +935,25 @@ final class JianghuLayout extends SavedData {
                 var piece = pieces.get(working);
                 var builder = builders.get(working);
                 long sliceBegan = System.nanoTime();
+                if (!workingSwept) {
+                    var area = builder.trees(workingTile);
+                    if (area.isPresent() && !Groundwork.ready(level, area.get())) {
+                        working = -1; // 砍到一半隔壁卸载了：等它回来，这一块从头再做。
+                        continue;
+                    }
+                    if (workingTrees == null) {
+                        workingTrees = area.isPresent() ? new Groundwork.TreeSweep(area.get(), 0, builder.own()) : null;
+                    }
+                    boolean felled = workingTrees == null || workingTrees.step(level, lease);
+                    piece.nanos += System.nanoTime() - sliceBegan;
+                    spent.merge(working, System.nanoTime() - sliceBegan, Long::sum);
+                    if (!felled) {
+                        continue;
+                    }
+                    workingTrees = null;
+                    workingSwept = true;
+                    sliceBegan = System.nanoTime();
+                }
                 int total = builder.work(workingTile);
                 int next = builder.step(level, workingTile, workingFrom, total, lease);
                 long spentNow = System.nanoTime() - sliceBegan;
@@ -975,6 +1005,10 @@ final class JianghuLayout extends SavedData {
         long began = System.nanoTime();
         for (long tile : List.copyOf(piece.pending)) {
             level.getChunk(ChunkPos.getX(tile), ChunkPos.getZ(tile));
+            var trees = builder.trees(tile);
+            if (trees.isPresent()) {
+                new Groundwork.TreeSweep(trees.get(), 0, builder.own()).finish(level);
+            }
             builder.step(level, tile, 0, builder.work(tile));
             piece.pending.remove(Long.valueOf(tile));
         }

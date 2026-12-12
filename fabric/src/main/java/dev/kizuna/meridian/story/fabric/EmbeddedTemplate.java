@@ -67,6 +67,8 @@ final class EmbeddedTemplate {
     final int depth;
     private final int[] top;
     private final int[] bottom;
+    /** 整列悬在山脚那一层以上的列（药崖的崖檐、崖边的木桶和灯）：模板在山脚那层没有格子，整地时要补上地皮。 */
+    private final boolean[] hung;
     private final List<StructureBlockInfo> cells;
     private final List<Column> columns;
     private final boolean standing;
@@ -98,6 +100,7 @@ final class EmbeddedTemplate {
         depth = size.getZ();
         top = new int[width * depth];
         bottom = new int[width * depth];
+        hung = new boolean[width * depth];
         Arrays.fill(top, OUTSIDE);
         Arrays.fill(bottom, Integer.MAX_VALUE);
         var all = ((GraveTemplateAccessor) template).meridianStory$palettes().getFirst().blocks();
@@ -111,6 +114,7 @@ final class EmbeddedTemplate {
         if (overhang) {
             for (int index = 0; index < bottom.length; index++) {
                 if (top[index] != OUTSIDE) {
+                    hung[index] = bottom[index] > 0;
                     bottom[index] = 0;
                 }
             }
@@ -155,6 +159,11 @@ final class EmbeddedTemplate {
 
     int bottom(int x, int z) {
         return top(x, z) == OUTSIDE ? OUTSIDE : bottom[index(x, z)];
+    }
+
+    /** 这一列整列悬在山脚那一层以上（只有立在地上的模板有）。 */
+    boolean hung(int x, int z) {
+        return top(x, z) != OUTSIDE && hung[index(x, z)];
     }
 
     private int index(int x, int z) {
@@ -387,6 +396,11 @@ final class EmbeddedTemplate {
             }
         }
         if (column.footprint()) {
+            // 悬着的列：山脚那一层模板没有格子，原地面低于山脚时不补就在檐下、木桶底下留一格空（药崖审计每处 8 格）。
+            if (hung[index(column.x(), column.z())] && cover(level.getBlockState(pos.set(x, floor, z)))
+                    && !(fill(level, pos, Blocks.DIRT.defaultBlockState()) && surface(level, pos, skin))) {
+                return false;
+            }
             for (int y = low; y > low - FILL_CAP && cover(level.getBlockState(pos.set(x, y, z))); y--) {
                 if (!fill(level, pos, Blocks.DIRT.defaultBlockState())) {
                     return false;

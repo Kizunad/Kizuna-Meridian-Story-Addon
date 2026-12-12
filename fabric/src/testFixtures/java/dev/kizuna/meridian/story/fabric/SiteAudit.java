@@ -32,6 +32,8 @@ public final class SiteAudit {
     private static final int LEAF_REACH = 6;
     /** 地基边上和外面地面差这么多格以上算陡墙。 */
     static final int STEEP = 3;
+    /** 明细每样最多列几处。 */
+    private static final int DETAIL = 4;
 
     private SiteAudit() { }
 
@@ -43,20 +45,22 @@ public final class SiteAudit {
      * @param floatingLeaves 六格内连不到原木的天然树叶（会枯落、浮在空中）
      * @param floatingLogs  下面没有支撑的天然原木
      * @param cutTrees      被切的树：没支撑的原木团和浮空树叶团
+     * @param loose         没了着落还悬着的小东西：冠没了留下的雪层、没处攀的藤蔓（模板自带的不算）
      * @param fluids        占地里不是模板自带的水、岩浆格
      * @param edges         地基边上的列数；steep 是和外面一格地面差 {@link #STEEP} 格以上的列数
+     * @param detail        查原因用：头几处悬空列（底下是什么）、被切的树（在哪、离占地几格）、陡边（哪列、差几格）；不进表
      */
     public record Report(int hollowColumns, int hollowCells, int doors, int buriedDoors, int windows, int buriedWindows,
-                         int floatingLeaves, int floatingLogs, int cutTrees, int fluids, int edges, int steep, int maxUp,
-                         int maxDown) {
+                         int floatingLeaves, int floatingLogs, int cutTrees, int loose, int fluids, int edges, int steep, int maxUp,
+                         int maxDown, String detail) {
         public String row() {
             return hollowColumns + "\t" + hollowCells + "\t" + buriedDoors + "/" + doors + "\t" + buriedWindows + "/"
-                    + windows + "\t" + cutTrees + "\t" + floatingLeaves + "\t" + floatingLogs + "\t" + fluids + "\t"
+                    + windows + "\t" + cutTrees + "\t" + floatingLeaves + "\t" + floatingLogs + "\t" + loose + "\t" + fluids + "\t"
                     + steep + "/" + edges + "\t+" + maxUp + "/-" + maxDown;
         }
 
         public static String header() {
-            return "悬空列\t悬空格\t埋门\t埋窗\t半截树\t浮叶\t浮木\t压水\t陡边\t边缘落差";
+            return "悬空列\t悬空格\t埋门\t埋窗\t半截树\t浮叶\t浮木\t没着落\t压水\t陡边\t边缘落差";
         }
     }
 
@@ -137,6 +141,8 @@ public final class SiteAudit {
             }
         }
         var pos = new BlockPos.MutableBlockPos();
+        var detail = new StringBuilder();
+        int hollowShown = 0;
         for (var floor : building.floors().keySet()) {
             int x = (int) (floor >> 32);
             int z = (int) floor.longValue();
@@ -149,6 +155,12 @@ public final class SiteAudit {
             if (hollow > 0) {
                 hollowColumns++;
                 hollowCells += hollow;
+                if (hollowShown++ < DETAIL) {
+                    // 空洞最上面那格和空洞底下那格各是什么：模板的空气、洞穴空气、水，还是填土没填到。
+                    detail.append("悬空 ").append(x).append(',').append(y).append(',').append(z).append(' ').append(hollow)
+                            .append("格 顶=").append(name(level.getBlockState(pos.set(x, y, z))))
+                            .append(" 底下=").append(name(level.getBlockState(pos.set(x, y - hollow, z)))).append("；");
+                }
             }
         }
         // 门：下半格两侧（门板朝向前后），脚和头两格，有一侧被不是模板的方块堵住就算埋。
@@ -187,7 +199,8 @@ public final class SiteAudit {
         // 树：占地外扩一圈里的天然原木和树叶。
         var around = new BoundingBox(box.minX() - TREE_REACH, box.minY() - 4, box.minZ() - TREE_REACH,
                 box.maxX() + TREE_REACH, box.maxY() + 2 * TREE_REACH, box.maxZ() + TREE_REACH);
-        int[] trees = trees(level, building, around);
+        int[] trees = trees(level, building, around, box, detail);
+        int loose = loose(level, building, around, detail);
         // 压水：占地各列里不是模板自带的水、岩浆。
         int fluids = 0;
         for (long key : lows.keySet()) {
@@ -207,6 +220,7 @@ public final class SiteAudit {
         int steep = 0;
         int maxUp = 0;
         int maxDown = 0;
+        int steepShown = 0;
         for (var entry : building.floors().entrySet()) {
             int x = (int) (entry.getKey() >> 32);
             int z = (int) entry.getKey().longValue();
@@ -218,7 +232,7 @@ public final class SiteAudit {
                     continue;
                 }
                 edge = true;
-                int drop = surface(level, building, x + side.getStepX(), z + side.getStepZ()) - entry.getValue();
+                int drop = footing(level, building, x + side.getStepX(), z + side.getStepZ()) - entry.getValue();
                 maxUp = Math.max(maxUp, drop);
                 maxDown = Math.max(maxDown, -drop);
                 worst = Math.max(worst, Math.abs(drop));
@@ -226,14 +240,19 @@ public final class SiteAudit {
             if (edge) {
                 edges++;
                 steep += worst >= STEEP ? 1 : 0;
+                if (worst >= STEEP && steepShown++ < DETAIL) {
+                    detail.append("陡边 ").append(x).append(',').append(entry.getValue()).append(',').append(z)
+                            .append(" 差").append(worst).append("；");
+                }
             }
         }
         return new Report(hollowColumns, hollowCells, doors, buriedDoors, windows, buriedWindows, trees[0], trees[1],
-                trees[2], fluids, edges, steep, maxUp, maxDown);
+                trees[2], loose, fluids, edges, steep, maxUp, maxDown, detail.toString());
     }
 
     /** 浮空树叶、没支撑的原木、被切的树（没支撑的原木团加浮空树叶团）。 */
-    private static int[] trees(ServerLevel level, Building building, BoundingBox around) {
+    private static int[] trees(ServerLevel level, Building building, BoundingBox around, BoundingBox box,
+                               StringBuilder detail) {
         var logs = new LongOpenHashSet();
         var leaves = new LongOpenHashSet();
         var pos = new BlockPos.MutableBlockPos();
@@ -250,6 +269,8 @@ public final class SiteAudit {
                         logs.add(pos.asLong());
                     } else if (state.is(BlockTags.LEAVES) && state.hasProperty(LeavesBlock.PERSISTENT)
                             && !state.getValue(LeavesBlock.PERSISTENT)) {
+                        // distance 7 的天然树叶是世界生成自己就离原木太远的，原版随机刻会让它枯落，不是我们砍出来的；
+                        // 我们削掉原木留下的树叶不做形状更新，distance 还是旧的 1–6，照样数得到（见下面数浮叶那一步）。
                         leaves.add(pos.asLong());
                     }
                 }
@@ -279,7 +300,7 @@ public final class SiteAudit {
         var floating = new LongOpenHashSet();
         for (long leaf : leaves) {
             if (!distance.containsKey(leaf) && around.isInside(BlockPos.getX(leaf), BlockPos.getY(leaf),
-                    BlockPos.getZ(leaf))) {
+                    BlockPos.getZ(leaf)) && level.getBlockState(BlockPos.of(leaf)).getValue(LeavesBlock.DISTANCE) < 7) {
                 floating.add(leaf);
             }
         }
@@ -305,6 +326,10 @@ public final class SiteAudit {
                         && under.getFluidState().isEmpty()) {
                     supported = true;
                 }
+                // 树干往下伸出了扫描框（坡下长上来的高树）：框外那截没扫到，不能当它悬空。
+                if (under.is(BlockTags.LOGS) && !logs.contains(below.asLong()) && !building.cells().containsKey(below)) {
+                    supported = true;
+                }
                 for (int dx = -1; dx <= 1; dx++) {
                     for (int dy = -1; dy <= 1; dy++) {
                         for (int dz = -1; dz <= 1; dz++) {
@@ -318,7 +343,9 @@ public final class SiteAudit {
             }
             if (!supported) {
                 floatingLogs += group.size();
-                cut++;
+                if (cut++ < DETAIL) {
+                    tree(detail, "浮木", log, group.size(), box);
+                }
             }
         }
         // 浮空树叶按六邻连成团，一团算一棵被切的树冠。
@@ -327,11 +354,13 @@ public final class SiteAudit {
             if (!visited.add(leaf)) {
                 continue;
             }
-            cut++;
+            boolean show = cut++ < DETAIL;
+            int size = 0;
             var walk = new LongArrayFIFOQueue();
             walk.enqueue(leaf);
             while (!walk.isEmpty()) {
                 long at = walk.dequeueLong();
+                size++;
                 for (var side : Direction.values()) {
                     long next = BlockPos.offset(at, side);
                     if (floating.contains(next) && visited.add(next)) {
@@ -339,8 +368,41 @@ public final class SiteAudit {
                     }
                 }
             }
+            if (show) {
+                tree(detail, "浮叶", leaf, size, box);
+            }
         }
         return new int[] {floating.size(), floatingLogs, cut};
+    }
+
+    /** 悬着的小东西：不是模板的、也不是树的格子，自己说在这里待不住。 */
+    private static int loose(ServerLevel level, Building building, BoundingBox around, StringBuilder detail) {
+        int count = 0;
+        for (var pos : BlockPos.betweenClosed(around.minX(), around.minY(), around.minZ(), around.maxX(), around.maxY(),
+                around.maxZ())) {
+            var state = level.getBlockState(pos);
+            if (state.isAir() || building.cells().containsKey(pos) || !state.getFluidState().isEmpty()
+                    || state.canSurvive(level, pos)) {
+                continue;
+            }
+            if (count++ < DETAIL) {
+                detail.append("没着落 ").append(pos.toShortString()).append(' ').append(name(state)).append("；");
+            }
+        }
+        return count;
+    }
+
+    /** 一处被切的树：坐标、格数、离占地框几格（0 是在框里）。 */
+    private static void tree(StringBuilder detail, String what, long at, int size, BoundingBox box) {
+        int x = BlockPos.getX(at);
+        int z = BlockPos.getZ(at);
+        int out = Math.max(0, Math.max(Math.max(box.minX() - x, x - box.maxX()), Math.max(box.minZ() - z, z - box.maxZ())));
+        detail.append(what).append(' ').append(x).append(',').append(BlockPos.getY(at)).append(',').append(z).append(' ')
+                .append(size).append("格 离占地").append(out).append("；");
+    }
+
+    private static String name(BlockState state) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
     }
 
     /** 这一列的地面：从高度图往下跳过树、草、雪、水和模板格，第一格实地的高度。 */
@@ -348,6 +410,16 @@ public final class SiteAudit {
         var pos = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
         while (pos.getY() > level.getMinY()
                 && (!ground(level.getBlockState(pos)) || building.cells().containsKey(pos))) {
+            pos.move(0, -1, 0);
+        }
+        return pos.getY();
+    }
+
+    /** 边上那一列看得见的高度：水边量到水面，不量到水底（12-11 客栈临水那处报 -17，是量到了海床）。 */
+    static int footing(ServerLevel level, Building building, int x, int z) {
+        int ground = surface(level, building, x, z);
+        var pos = new BlockPos.MutableBlockPos(x, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z), z);
+        while (pos.getY() > ground && (level.getFluidState(pos).isEmpty() || building.cells().containsKey(pos))) {
             pos.move(0, -1, 0);
         }
         return pos.getY();

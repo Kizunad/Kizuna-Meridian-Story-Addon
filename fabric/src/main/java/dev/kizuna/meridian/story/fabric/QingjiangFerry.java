@@ -153,6 +153,9 @@ final class QingjiangFerry extends SavedData {
     /** 当前这块区块铺到哪：前 {@link #SLABS} 步分层平整，之后逐块模板、每块从第 from 格接着落。不进存档，重开服从这块的平整重来。 */
     private int phase;
     private int from;
+    /** 正在砍的这块区块里的树；砍完才平整。 */
+    private Groundwork.TreeSweep trees;
+    private boolean felled;
     private List<JianghuBuild> builds;
     private CompletableFuture<List<JianghuBuild>> preparing;
     /** 动工前正在查的新地；查出不是新地、正在等布局给新地方（只记在内存里）。 */
@@ -267,6 +270,21 @@ final class QingjiangFerry extends SavedData {
             if (level.getChunkSource().getChunkNow(next.x(), next.z()) == null) {
                 break;
             }
+            if (!felled) {
+                // 平整会削掉树干、留下浮着的树冠，先把这块区块里的树整棵砍掉；隔壁没载入就等，免得留半边。
+                var area = overlap(site, next);
+                if (!Groundwork.ready(level, area)) {
+                    break;
+                }
+                if (trees == null) {
+                    trees = new Groundwork.TreeSweep(area, 0, builds.getFirst().own());
+                }
+                if (!trees.step(level, lease)) {
+                    break;
+                }
+                trees = null;
+                felled = true;
+            }
             long stepBegan = System.nanoTime();
             int part = phase < SLABS ? 0 : phase - SLABS + 1;
             if (phase < SLABS) {
@@ -285,6 +303,7 @@ final class QingjiangFerry extends SavedData {
             slowestSteps[part] = Math.max(slowestSteps[part], System.nanoTime() - stepBegan);
             if (phase >= SLABS + builds.size()) {
                 phase = 0;
+                felled = false;
                 tile++;
             }
         }
@@ -366,6 +385,8 @@ final class QingjiangFerry extends SavedData {
         moving = false;
         phase = 0;
         from = 0;
+        trees = null;
+        felled = false;
         builds = null;
         preparing = null;
         complete = false;
@@ -378,6 +399,7 @@ final class QingjiangFerry extends SavedData {
         builds = builds(level.getStructureManager(), site);
         for (var chunk : tiles(site)) {
             level.getChunk(chunk.x(), chunk.z());
+            new Groundwork.TreeSweep(overlap(site, chunk), 0, builds.getFirst().own()).finish(level);
             for (int slab = 0; slab < SLABS; slab++) {
                 level(level, site, slab(level, site, chunk, slab), 0, null);
             }
@@ -414,6 +436,10 @@ final class QingjiangFerry extends SavedData {
             list.add(JianghuBuild.cells(manager, piece.id(), site.at(piece.at()), site.rotation(),
                     piece.overlay() ? JianghuBuild.Mode.OVERLAY : JianghuBuild.Mode.WHOLE));
         }
+        // 四块的占格并到头一块上：砍树时哪一块的木头都不许动。在后台并好，主线程只查。
+        for (int i = 1; i < list.size(); i++) {
+            list.getFirst().own().addAll(list.get(i).own());
+        }
         return List.copyOf(list);
     }
 
@@ -435,6 +461,13 @@ final class QingjiangFerry extends SavedData {
             preparing = null;
         }
         return Optional.of(builds);
+    }
+
+    /** 整座渡口落在这块区块里的那一片。 */
+    private static BoundingBox overlap(Site site, ChunkPos chunk) {
+        var bounds = site.bounds();
+        return new BoundingBox(Math.max(bounds.minX(), chunk.getMinBlockX()), bounds.minY(), Math.max(bounds.minZ(), chunk.getMinBlockZ()),
+                Math.min(bounds.maxX(), chunk.getMaxBlockX()), bounds.maxY(), Math.min(bounds.maxZ(), chunk.getMaxBlockZ()));
     }
 
     /** 这块区块里第 slab 层（四格高；最底一层往下、最顶一层往上都算进去）。 */

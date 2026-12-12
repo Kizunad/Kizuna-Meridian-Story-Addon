@@ -377,12 +377,16 @@ final class GraveSite extends SavedData {
         return started;
     }
 
+    private Groundwork.TreeSweep trees;
+    private boolean treesFelled;
+
     private void build(ServerLevel level, long tick) {
         // 先整地再落模板。重读存档后从头再整一遍，已平的列不再改动；只有方块实体会让施工停下等它移走。
         // 每刻按时间限铺：做一列、落一格查一次表，到时就留到下一刻接着做。
         var origin = base.orElseThrow();
-        // 先备好占地和收坡圈的区块（加载票续上，等后台生成），铺设步里不取区块、不生成区块。
-        if (!Paving.ready(level, footprint().inflatedBy(1, 0, 1))) {
+        // 先备好占地、收坡圈和四周树冠伸得到的区块（加载票续上，等后台生成），铺设步里不取区块、不生成区块。
+        int margin = GroundSettings.current().treeMargin();
+        if (!Paving.ready(level, Groundwork.hold(footprint()))) {
             waitedChunks++;
             nextTick = tick + 1;
             return;
@@ -392,8 +396,22 @@ final class GraveSite extends SavedData {
         var cells = shape.cells();
         int total = columns.size() + cells.size();
         int before = cursor;
+        boolean felling = cursor == 0 && !treesFelled;
         var lease = Paving.lease(level.getServer());
         try {
+            // 整地前先把占地外扩 margin 格里的树整棵砍掉，同药崖、山洞（PropSites）：整地削列会削掉树干或树冠，留半截树。
+            // 只记在内存里：重读存档后从头整地时再砍一遍，已经砍掉的找不到树，很快过去。
+            if (felling) {
+                if (trees == null) {
+                    trees = new Groundwork.TreeSweep(footprint(), margin);
+                }
+                if (!trees.step(level, lease)) {
+                    nextTick = tick + 1;
+                    return;
+                }
+                trees = null;
+                treesFelled = true;
+            }
             while (cursor < total && (!lease.expired()
                     || cursor > columns.size() && Paving.holds(cells.get(cursor - columns.size() - 1), cells.get(cursor - columns.size())))) {
                 boolean done = cursor < columns.size() ? shape.grade(level, origin, columns.get(cursor))
@@ -406,7 +424,7 @@ final class GraveSite extends SavedData {
             }
         } finally {
             lease.close();
-            if (cursor > before) {
+            if (cursor > before || felling) {
                 workedTicks++;
             } else {
                 waitedTurn++;

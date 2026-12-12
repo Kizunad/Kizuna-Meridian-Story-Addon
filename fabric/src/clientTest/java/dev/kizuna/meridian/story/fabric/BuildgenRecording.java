@@ -24,7 +24,7 @@ import static org.apache.commons.lang3.Validate.isTrue;
 /**
  * 建筑落地摸底（任务 BUILDGEN）：给 {@code -PstoryScene=buildgen -PstoryBuildgen=种子,…} 才跑。
  * 每个种子建一个真实主世界，每种剧情建筑放五处以上，记落地（悬空、埋门窗、半截树、压水、边缘落差）和铺设耗时，逐处拍一张斜俯视图。
- * 药崖、山洞、古庙、客栈和藏货处走「量地后当刻整地落成」；剑冢、擂台、江湖布局、清江渡走各自的逐刻施工，耗时按真实施工刻量。
+ * 药崖、山洞、古庙、客栈和藏货处自己量地，落成走铺设引擎分刻；剑冢、擂台、江湖布局、清江渡走各自的逐刻施工，耗时按真实施工刻量。
  * 调试入口放置，不查新地（新地规矩只管正式选址）。报告 {@code buildgen-<标签>.tsv} 写在运行目录。
  */
 public final class BuildgenRecording implements FabricClientGameTest {
@@ -101,6 +101,11 @@ public final class BuildgenRecording implements FabricClientGameTest {
                     report.append(value).append('\t').append(site.kind()).append('\t').append(number).append('\t')
                             .append(site.where().toShortString()).append('\t').append(audit.row()).append('\t')
                             .append(site.timing().text()).append('\t').append(site.note()).append('\n');
+                    // 明细不进表（太长），打进日志：悬空列、被切的树、陡边各在哪，好查原因。
+                    if (!audit.detail().isEmpty()) {
+                        System.out.println("BUILDGEN-DETAIL " + value + " " + site.kind() + "#" + number + " "
+                                + site.where().toShortString() + "：" + audit.detail());
+                    }
                     save(label, report, cold, false);
                 }
                 // 画面慢（软件渲染一张近一分钟）：只给头一个种子的每种建筑拍头一处，表是全的。
@@ -175,7 +180,7 @@ public final class BuildgenRecording implements FabricClientGameTest {
         return true;
     }
 
-    // ---- 药崖、山洞、古庙：量地后当刻整地落成 ----
+    // ---- 药崖、山洞、古庙：自己量地，落成走铺设引擎 ----
 
     private static BlockPos spot(BlockPos spawn, int kind, int attempt) {
         double angle = attempt * GOLDEN + kind * 1.1;
@@ -189,42 +194,56 @@ public final class BuildgenRecording implements FabricClientGameTest {
         List<Placed> out = new ArrayList<>();
         for (int kind = 0; kind < ids.size(); kind++) {
             Identifier id = ids.get(kind);
-            int index = kind;
-            boolean[] first = {true};
-            int attempt = 0;
-            for (; attempt < TRIES && out.stream().filter(site -> site.kind().equals(id.getPath())).count() < WANT; attempt++) {
-                int tried = attempt;
-                var placed = host.computeOnServer(server -> prop(server.overworld(), id, spot(spawn, index, tried), first));
+            int built = 0;
+            for (int attempt = 0; attempt < TRIES && built < WANT; attempt++) {
+                var placed = prop(context, host, id, spot(spawn, kind, attempt), built == 0);
                 placed.ifPresent(out::add);
+                built += placed.isPresent() ? 1 : 0;
                 context.waitTick();
             }
         }
         return out;
     }
 
-    private static Optional<Placed> prop(ServerLevel level, Identifier id, BlockPos at, boolean[] first) {
-        double cold = 0;
-        if (first[0]) {
+    /** 量地是摸底自己找地；落成走玩家那条路：登记、清树、整地、门前，排进铺设队分刻做。 */
+    private static Optional<Placed> prop(ClientGameTestContext context, net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext host,
+                                         Identifier id, BlockPos at, boolean first) {
+        String prefix = "buildgen_" + id.getPath();
+        double[] cold = {0};
+        var landed = new java.util.concurrent.atomic.AtomicBoolean();
+        var origin = host.computeOnServer(server -> {
+            var level = server.overworld();
             long began = System.nanoTime();
-            EmbeddedTemplate.of(level, id);
-            cold = (System.nanoTime() - began) / 1e6;
-            first[0] = false;
-        }
-        var shape = EmbeddedTemplate.of(level, id);
-        var origin = PropSites.survey(level, id, at.getX() - shape.width / 2, at.getZ() - shape.depth / 2, LIMIT);
+            var shape = EmbeddedTemplate.of(level, id);
+            cold[0] = first ? (System.nanoTime() - began) / 1e6 : 0;
+            var found = PropSites.survey(level, id, at.getX() - shape.width / 2, at.getZ() - shape.depth / 2, LIMIT);
+            found.ifPresent(pos -> {
+                Paving.resetStats();
+                PropSites.stage(level, id, prefix, pos, ignored -> landed.set(true));
+            });
+            return found;
+        });
         if (origin.isEmpty()) {
             return Optional.empty();
         }
-        long began = System.nanoTime();
-        boolean built = PropSites.build(level, id, origin.get());
-        double total = (System.nanoTime() - began) / 1e6;
-        if (!built) {
+        int waited = 0;
+        while (waited++ < ENGINE_TIMEOUT && host.computeOnServer(server -> Paving.busyPrefix(server.overworld(), prefix))) {
+            context.waitTick();
+        }
+        isTrue(waited < ENGINE_TIMEOUT, "%s %d 刻内没铺完", id, ENGINE_TIMEOUT);
+        if (!landed.get()) {
             return Optional.empty();
         }
-        var cells = cellsAt(level, id, origin.get());
-        return Optional.of(new Placed(id.getPath(), origin.get().offset(shape.width / 2, 0, shape.depth / 2),
-                SiteAudit.Building.of(cells, 0, origin.get()),
-                new Timing(cold, total, 1, total), Math.max(shape.width, shape.depth) + 24, "一刻落成"));
+        var stats = host.computeOnServer(server -> Paving.stats());
+        paving(id.getPath() + " " + origin.get().toShortString(), stats);
+        return Optional.of(host.computeOnServer(server -> {
+            var level = server.overworld();
+            var shape = EmbeddedTemplate.of(level, id);
+            return new Placed(id.getPath(), origin.get().offset(shape.width / 2, 0, shape.depth / 2),
+                    SiteAudit.Building.of(cellsAt(level, id, origin.get()), 0, origin.get()),
+                    new Timing(cold[0], stats.totalMillis(), stats.ticks(), stats.worstTickMillis()),
+                    Math.max(shape.width, shape.depth) + 24, "引擎分刻");
+        }));
     }
 
     private static List<Map.Entry<BlockPos, BlockState>> cellsAt(ServerLevel level, Identifier id, BlockPos origin) {
