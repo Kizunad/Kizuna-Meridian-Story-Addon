@@ -87,6 +87,16 @@ public final class RumorRulesTest {
     }
 
     @Test
+    public void mixedThresholdIsAdjustable() {
+        var mixed = RumorRules.renown(journey("sword", 0, 40, -45));
+        assertTrue(mixed.mixed(2));
+        assertFalse("每边只有两个词，门槛三个时不算", mixed.mixed(3));
+        assertEquals("门槛小于 1 按 1 算", mixed.mixed(1), mixed.mixed(0));
+        var empty = RumorRules.renown(journey("sword", 0));
+        assertFalse("账是空的不算毁誉参半", empty.mixed(0));
+    }
+
+    @Test
     public void wordsStayStableWithinABandAndOnlyGrow() {
         var two = RumorRules.words(journey("sword", 0, 25, 20), SEED);
         var three = RumorRules.words(journey("sword", 0, 25, 20, 15, -5), SEED);

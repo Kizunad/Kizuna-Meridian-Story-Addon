@@ -75,7 +75,8 @@ public final class JianghuSheet implements JianghuSections.Section {
             hover.add(text("deed." + deed.getReason(), WuxiaRules.signed(deed.getDelta())));
             recent.add(text("deed." + deed.getReason(), ""));
         }
-        return new RumorWheelComponent.View(RumorRules.words(journey, seed), band, foot, hover, text("sheet.recent"),
+        return new RumorWheelComponent.View(RumorRules.words(journey, seed), band,
+                RumorRules.renown(journey).mixed(), foot, hover, text("sheet.recent"),
                 recent);
     }
 

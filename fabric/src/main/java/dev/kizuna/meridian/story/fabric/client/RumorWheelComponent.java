@@ -63,8 +63,8 @@ public final class RumorWheelComponent extends BaseUIComponent {
     private static final int BLAME_ON_LIGHT = 0x5B34A8;
     private static final int MID_GREY = 128;
 
-    /** 轮盘要摆的东西：词、品德段、底下一行、悬停中心画的几行、最近几笔（由旧到新）和它的标题。 */
-    public record View(List<Word> words, Band band, Component foot, List<Component> hover, Component recentTitle,
+    /** 轮盘要摆的东西：词、品德段、毁誉参半与否、底下一行、悬停中心画的几行、最近几笔（由旧到新）和它的标题。 */
+    public record View(List<Word> words, Band band, boolean mixed, Component foot, List<Component> hover, Component recentTitle,
                 List<Component> recent) {
         public View {
             words = List.copyOf(words);
@@ -99,8 +99,10 @@ public final class RumorWheelComponent extends BaseUIComponent {
         return Component.translatable("story.meridian_story.rumor.word_hint." + word.id());
     }
 
-    static Identifier portrait(Band band) {
-        return Identifier.fromNamespaceAndPath("meridian_story", "textures/gui/jianghu/whisper_" + band.key + ".png");
+    /** 中心画：按品德段一幅；毁誉参半另换一幅两人争执的。 */
+    static Identifier portrait(Band band, boolean mixed) {
+        String key = mixed ? "mixed" : band.key;
+        return Identifier.fromNamespaceAndPath("meridian_story", "textures/gui/jianghu/whisper_" + key + ".png");
     }
 
     /** 中心画圆心在屏幕上的位置（界面像素）。 */
@@ -147,7 +149,7 @@ public final class RumorWheelComponent extends BaseUIComponent {
             line(context, lay, spoke);
         }
         int disc = lay.disc();
-        context.blit(RenderPipelines.GUI_TEXTURED, portrait(view.band()), x + (int) Math.round(lay.centerX() - disc / 2.0),
+        context.blit(RenderPipelines.GUI_TEXTURED, portrait(view.band(), view.mixed()), x + (int) Math.round(lay.centerX() - disc / 2.0),
                 y + (int) Math.round(lay.centerY() - disc / 2.0), 0, 0, disc, disc, TEXTURE, TEXTURE, TEXTURE, TEXTURE,
                 UNTINTED);
         for (Spoke spoke : lay.spokes()) {

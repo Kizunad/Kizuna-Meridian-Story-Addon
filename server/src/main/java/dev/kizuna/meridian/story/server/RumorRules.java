@@ -20,6 +20,8 @@ public final class RumorRules {
     /** 每攒这么多分，那一边多一个词。 */
     public static final int POINTS_PER_WORD = 20;
     public static final int MAX_WORDS_PER_SIDE = 6;
+    /** 毁誉参半的默认门槛：褒、贬两边各至少攒出几个词（净值另须落在中立段）。 */
+    public static final int MIXED_MIN_WORDS_EACH = 1;
     /** 一边有这么多词时，排头的那个是重词；再多到第二个门槛，前两个都是。 */
     public static final int ONE_HEAVY = 3;
     public static final int TWO_HEAVY = 5;
@@ -92,9 +94,15 @@ public final class RumorRules {
             return Math.min(MAX_WORDS_PER_SIDE, blame / POINTS_PER_WORD);
         }
 
-        /** 两边都有词、净值又落在中立段：毁誉参半。 */
+        /** 毁誉参半：按默认门槛 {@link #MIXED_MIN_WORDS_EACH}。 */
         public boolean mixed() {
-            return praiseWords() > 0 && blameWords() > 0 && band == Band.NEUTRAL;
+            return mixed(MIXED_MIN_WORDS_EACH);
+        }
+
+        /** 褒、贬两边各至少 minWordsEach 个词，净值又落在中立段：毁誉参半。门槛小于 1 按 1 算。 */
+        public boolean mixed(int minWordsEach) {
+            int least = Math.max(1, minWordsEach);
+            return praiseWords() >= least && blameWords() >= least && band == Band.NEUTRAL;
         }
 
         /**
