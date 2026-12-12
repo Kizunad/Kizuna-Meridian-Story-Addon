@@ -32,6 +32,7 @@ id = "ghost_neck_flick"
 type = "rising_cut"
 role = "功能"
 clip = "dao_puliao_tiaohou"
+aim = "head_neck"
 twist = { kind = "接续", effect = "目标已腿伤（站不稳）：挑喉必落头（眩晕）", part = "头", low = "躯干", needs = "已腿伤" }
 distance = 2.5
 lunge = { distance = 0.8 }

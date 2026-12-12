@@ -26,6 +26,7 @@ id = "flower_water_split"
 type = "rising_cut"
 role = "功能"
 clip = "gun_liao_fenshui"
+aim = "head_neck"
 distance = 3.0
 break_shield = true
 twist = { kind = "接续", needs = "硬直", effect = "目标在硬直中：挑颔必落头（眩晕）", part = "头", low = "躯干" }

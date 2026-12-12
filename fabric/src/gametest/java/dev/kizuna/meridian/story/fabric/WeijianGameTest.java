@@ -14,9 +14,13 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -49,6 +53,11 @@ public final class WeijianGameTest {
     private static final List<String> MIDDLE = ids("reed_cleave", "leaf_lift", "water_skim", "wind_sweep", "tail_cut",
             "shuttle_wipe");
     private static final List<String> LOWER = ids("boat_guard", "wave_draw", "pole_point", "turn_point", "post_coil");
+
+    private static final List<String> THROAT_FORMS = ids("reed_thrust", "ferry_throat_thrust", "ghost_neck_flick",
+            "taiji_hornet", "flower_water_split");
+    private static final TagKey<DamageType> AIM_HEAD_NECK = aim("head_neck");
+    private static final TagKey<DamageType> AIM_TORSO = aim("torso");
 
     /** 式、到位刻、武器伤害倍率、真元费（上卷为 0）、起手与收势刻数之和。 */
     private record Form(String id, int hit, double multiplier, double price, int length) {
@@ -100,6 +109,20 @@ public final class WeijianGameTest {
                     "真炁境没学齐十七式");
             test.succeed();
         }
+    }
+
+    /** 文字写着刺喉、刺头面的剑、矛、刀式，左右手的伤害类型都瞄头颈，不再瞄躯干（瞄躯干打不到脖子）。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void throatFormsAimAtHeadAndNeck(GameTestHelper test) {
+        var types = test.getLevel().registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE);
+        for (String form : THROAT_FORMS) {
+            for (String suffix : List.of("_main_hand", "_off_hand")) {
+                var type = types.getOrThrow(ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.parse(form + suffix)));
+                test.assertTrue(type.is(AIM_HEAD_NECK), form + suffix + " 没有瞄头颈");
+                test.assertTrue(!type.is(AIM_TORSO), form + suffix + " 还挂在躯干组");
+            }
+        }
+        test.succeed();
     }
 
     @GameTest(maxTicks = TIMEOUT)
@@ -544,6 +567,11 @@ public final class WeijianGameTest {
                 test.succeed();
             }
         });
+    }
+
+    /** 伤害仓的瞄准标签。 */
+    private static TagKey<DamageType> aim(String group) {
+        return TagKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath("meridian", "aim/" + group));
     }
 
     private static void pay(GameTestHelper test, ServerPlayer player, Form form) {

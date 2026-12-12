@@ -35,6 +35,7 @@ id = "ferry_throat_thrust"
 type = "thrust"
 role = "常规"
 clip = "changbing_chuo_suohou"
+aim = "head_neck"
 distance = 4.0
 note = "后脚蹬直、身子拔高，矛从腰间往前上方送到对方喉高，矛尾抬到胸前；收时后坐"
 follow_up = [{ from = "ferry_shield_lift", start_ms = 300 }]

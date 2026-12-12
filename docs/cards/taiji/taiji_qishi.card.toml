@@ -50,6 +50,7 @@ id = "taiji_hornet"
 type = "thrust"
 role = "常规"
 clip = "taiji_huangfeng_rudong"
+aim = "head_neck"
 name_hint = "黄蜂入洞"
 knockback = 0.6
 note = "剑从耳侧放平，向前平刺到头的高度，刺中把人顶退"
