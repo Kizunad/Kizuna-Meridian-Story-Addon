@@ -15,7 +15,6 @@ import dev.kizuna.meridian.human.fabric.HumanWhetstone;
 import dev.kizuna.meridian.story.fabric.client.ClientFrames;
 import dev.kizuna.playeranimation.client.PlayerAnimationClient;
 import dev.kizuna.playeranimation.client.PlayerPlayback;
-import dev.kizuna.playeranimation.server.ServerPlayerAnimations;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -45,8 +44,8 @@ import static org.apache.commons.lang3.Validate.isTrue;
  * 切回原版栏收剑 → 走正式转移把鞘解回背包（解鞘）。
  * 每刻存一帧到 ../grave-scabbard-frames/&lt;正面|背面&gt;/，frames.tsv 记世界刻、本人正在播的片段和主手、副手。
  *
- * <p>拔剑动作：BS3D 清单里声明了 draw_animation，但主线上没有哪个模组在切到鞘里那一格时播它，
- * 这里由录像在切格前直接播，切格放在剪辑的 equip 事件（0.70 s）那一刻。
+ * <p>拔剑段只切格：动作由快捷栏附属照清单的 draw_animation 播，快慢按玩家此刻的爆发算，
+ * 剑在剪辑的 equip 事件那一刻到手。
  */
 public final class GraveScabbardRecording implements FabricClientGameTest {
     static final String SCENE = "grave-scabbard";
@@ -61,8 +60,8 @@ public final class GraveScabbardRecording implements FabricClientGameTest {
     // 系鞘 2.9 s（58 刻）后多看一会儿；GraveScabbard 每 5 刻看一次身上，开播最多晚 5 刻。
     private static final int DON_TICKS = 80;
     private static final String DRAW_CLIP = "grave_scabbard_draw";
-    private static final int DRAW_EQUIP_TICK = 14;
-    private static final int DRAW_TICKS = 34;
+    // 常人 20 刻拔完、第 14 刻剑到手；身体最差时放慢到 1.5 倍，留够这么久。
+    private static final int DRAW_TICKS = 40;
     private static final int GRIND_MAX_TICKS = 200;
     private static final int GRIND_AFTER = 16;
     private static final int SLIP_TICKS = 40;
@@ -128,15 +127,15 @@ public final class GraveScabbardRecording implements FabricClientGameTest {
         host.runOnServer(server -> wear(player(server)));
         take.roll(context, host, DON_TICKS);
         take.expect("grave_scabbard_don");
-        // 拔剑：先播，到 equip 事件那一刻切到鞘里那一格。
-        host.runOnServer(server -> ServerPlayerAnimations.play(player(server), DRAW_CLIP));
-        take.roll(context, host, DRAW_EQUIP_TICK);
+        // 拔剑：只切到鞘里那一格，别的都由挂件取用那一套自己来。
         host.runOnServer(server -> HeldRedirect.switchBar(player(server), true,
                 QuickSlotRef.newBuilder().setAccessory(wornId(player(server))).setSlot(0).build()));
-        take.roll(context, host, DRAW_TICKS - DRAW_EQUIP_TICK);
+        boolean early = host.computeOnServer(server -> player(server).getMainHandItem().isEmpty());
+        isTrue(early, "刚切到鞘里那一格，剑不该已经在手里");
+        take.roll(context, host, DRAW_TICKS);
         take.expect(DRAW_CLIP);
         boolean drawn = host.computeOnServer(server -> player(server).getMainHandItem().is(GraveItems.SWORD));
-        isTrue(drawn, "切到鞘里那一格后主手不是旧剑");
+        isTrue(drawn, "拔剑放完主手不是旧剑");
         // 磨剑：副手拿磨石右键，读条读满。
         host.runOnServer(server -> {
             var player = player(server);
