@@ -64,6 +64,13 @@ final class FateSeer {
     private static final float WALK_SPEED = 0.5F;
     private static final int SECOND = 20;
     private static final double ARRIVED = 1.2;
+    /**
+     * 比火堆四邻那格中心再往外退这么多（格）：生火吹火时头前探到离脚 18 px，摆卦俯身时头到 14 px，
+     * 不退就把脸和手伸进火里。身后那格被挡就不退。
+     */
+    static final double BACK_OFF = 0.5;
+    /** 摆卦坐下时离火中心多远（格）：火边坐姿的 18 px 再退 {@link #BACK_OFF}。 */
+    static final double SEAT = StoryPoses.SEAT_DISTANCE + BACK_OFF;
     private static final int[] HEARTH_DISTANCES = {7, 6, 8, 5, 9};
     private static final int[] HEARTH_ANGLES = {0, 30, -30, 60, -60, 90, -90};
     private static final int SPAWN_MIN = 18;
@@ -131,7 +138,7 @@ final class FateSeer {
         long now = level.getGameTime();
         var kindle = kindling.get(seer.getUUID());
         if (kindle == null) {
-            walk(level, seer, hearth.get(), now);
+            walk(level, owner, seer, hearth.get(), now);
             return false;
         }
         long elapsed = now - kindle.start();
@@ -169,12 +176,14 @@ final class FateSeer {
         StoryPoses.rise(seer, DIVINE);
     }
 
-    private void walk(ServerLevel level, Mob seer, BlockPos hearth, long now) {
-        var seat = seat(level, hearth, seer.position());
+    private void walk(ServerLevel level, ServerPlayer owner, Mob seer, BlockPos hearth, long now) {
+        // 坐在你这一侧，烟柱在他身后：隔着火坐，头顶的话会被烟挡住。你走动了，他还没到的话跟着换边。
+        var seat = seat(level, hearth, owner.position());
         if (seat.isEmpty()) {
             return;
         }
-        var feet = Vec3.atBottomCenterOf(seat.get());
+        var out = Vec3.atLowerCornerOf(seat.get().subtract(hearth));
+        var feet = Vec3.atBottomCenterOf(seat.get()).add(out.scale(roomBehind(level, hearth, seat.get()) ? BACK_OFF : 0));
         long since = walking.computeIfAbsent(seer.getUUID(), id -> now);
         boolean stuck = now - since >= WALK_LIMIT;
         if (seer.position().distanceToSqr(feet) <= ARRIVED * ARRIVED || stuck) {
@@ -201,11 +210,11 @@ final class FateSeer {
     }
 
     private static void sit(ServerLevel level, Mob seer, BlockPos hearth) {
-        // 照火边坐姿的距离坐到火前（中心离火 18 px），面朝火，盘腿摆卦。
+        // 比火边坐姿再退半格坐到火前（中心离火 26 px，身后被挡就 18 px），面朝火，盘腿摆卦。
         var center = Vec3.atBottomCenterOf(hearth);
         var away = seer.position().subtract(center).multiply(1, 0, 1);
         if (away.lengthSqr() > 0) {
-            var spot = center.add(away.normalize().scale(StoryPoses.SEAT_DISTANCE));
+            var spot = center.add(away.normalize().scale(seatReach(level, hearth, seer.position())));
             seer.setPos(spot.x, hearth.getY(), spot.z);
         }
         StoryPoses.face(seer, center);
@@ -275,11 +284,26 @@ final class FateSeer {
                 && level.getFluidState(pos.below()).isEmpty();
     }
 
-    /** 火堆四邻里能坐的一格，离 from 最近的那格。 */
+    /** 火堆四邻里能坐的一格：离 from 最近的那格（坐在你这一侧）；一样近的取身后有退的余地的。 */
     private static Optional<BlockPos> seat(ServerLevel level, BlockPos hearth, Vec3 from) {
         return Direction.Plane.HORIZONTAL.stream().map(hearth::relative)
                 .filter(pos -> FateSites.standable(level, pos))
-                .min(Comparator.comparingDouble(pos -> from.distanceToSqr(Vec3.atBottomCenterOf(pos))));
+                .min(Comparator.comparingDouble((BlockPos pos) -> from.distanceToSqr(Vec3.atBottomCenterOf(pos)))
+                        .thenComparing(pos -> !roomBehind(level, hearth, pos)));
+    }
+
+    /** 从 at 那一侧坐下摆卦时离火中心多远（格）：身后有余地就是 {@link #SEAT}，否则火边坐姿的 18 px。 */
+    static double seatReach(ServerLevel level, BlockPos hearth, Vec3 at) {
+        var away = at.subtract(Vec3.atBottomCenterOf(hearth));
+        var seat = hearth.relative(Direction.getApproximateNearest(away.x, 0, away.z));
+        return roomBehind(level, hearth, seat) ? SEAT : StoryPoses.SEAT_DISTANCE;
+    }
+
+    /** 座位那格再往外一格没挡着（脚下和头顶两格都是空的），人能往外退 {@link #BACK_OFF}。 */
+    private static boolean roomBehind(ServerLevel level, BlockPos hearth, BlockPos seat) {
+        var behind = seat.offset(seat.subtract(hearth));
+        return level.isLoaded(behind) && level.getBlockState(behind).getCollisionShape(level, behind).isEmpty()
+                && level.getBlockState(behind.above()).getCollisionShape(level, behind.above()).isEmpty();
     }
 
     /** 落脚点：离玩家 18–26 格，玩家看不见（在身后半边视野外，或视线被挡）；从身后正中往两边找。 */

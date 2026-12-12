@@ -67,6 +67,9 @@ dependencies {
     compileOnly files(kizunaWorkspace.artifact('inventory-ui', '', false))
     compileOnly libs.owo
     testImplementation libs.junit4
+    // 剧情调用的动作名逐个对 PA 的剪辑表（PoseClipCoverageTest）：查表走 PA-Mobs 的公开入口，表在 PA 的 JAR 里。
+    testImplementation files(kizunaWorkspace.artifact('players-animation-mobs', '', false),
+            kizunaWorkspace.artifact('players-animation', '', false))
 }
 
 test { useJUnit() }
@@ -202,7 +205,8 @@ loom {
             vmArg "-Dmeridian.story.buildgen.label=${providers.gradleProperty('storyBuildgenLabel').getOrElse('run')}"
             def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'npc-skins2', 'weapon-reach', 'grave-terrain', 'leitai-terrain',
                             'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground', 'grave-scabbard', 'buildgen', 'rumor-papers', 'ghost-books',
-                            'book-forms', 'market-signs', 'ghost-market', 'fame-board', 'town-whispers']
+                            'book-forms', 'market-signs', 'ghost-market', 'fame-board', 'town-whispers',
+                            'seer-actions', 'seer-seat']
             if (providers.gradleProperty('storyScene').getOrElse('') in recorded) {
                 // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'

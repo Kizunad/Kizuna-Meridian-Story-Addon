@@ -40,6 +40,7 @@ public final class FateGameTest {
     /** 算命人从视线外走来最多半分钟、生火四秒半，留足。 */
     private static final int LIMIT = 2400;
     private static final int SECOND = 20;
+    private static final double KNEEL_TOLERANCE = 0.05;
     private static final int SCROLL_SEARCH = 64;
     /**
      * 各用例的路段落在固定远处、相隔 2048 格（大于庙的复用半径 768 的两倍）。原先按本用例原点外推 360 格、
@@ -52,6 +53,7 @@ public final class FateGameTest {
     private static final int SILVER_FRAGMENT = 100;
     private static final int OUTSIDE_TALK_RANGE = 8;
     private static final int BEHIND_WALL = 3;
+    private static final double WALKED_ON = 8;
     private static final int READING_OPTIONS = 2;
     private static final int ESCORT_OPENING_ROW = 3;
     private static final double LOW = 0.34;
@@ -164,7 +166,10 @@ public final class FateGameTest {
                         !run.owner.offers(FateScenes.ACTION).isEmpty(), "批命未自动开场"));
         sequence.thenExecuteAfter(SECOND, () -> {
             // 算命人坐在自己生的火边摆卦，开场那一刻侧耳听你。
-            StoryPoseChecks.seatedAtFire(test, run.scene.actor(), FateSeer.DIVINE);
+            var actor = run.scene.actor();
+            var fire = FateSeer.hearth(actor).orElseThrow();
+            StoryPoseChecks.seatedAtFire(test, actor, FateSeer.DIVINE,
+                    FateSeer.seatReach(run.owner.player().level(), fire, actor.position()));
             String seer = run.scene.actor().getAttached(StorySkins.SKIN);
             test.assertTrue("blind_seer".equals(seer), "算命人穿的是 " + seer);
             test.assertTrue(StoryPoses.acted(run.scene.actor()).contains(FateSeer.LISTEN), "批命开场时算命人没有侧耳");
@@ -199,15 +204,25 @@ public final class FateGameTest {
             test.assertTrue(player.level().getBlockState(hearth[0]).isAir(), "算命人还没到，火已经在了");
             test.assertTrue(BlockPos.findClosestMatch(player.blockPosition(), 3, 2,
                     pos -> player.level().getBlockState(pos).is(BlockTags.CAMPFIRES)).isEmpty(), "场地上有现成的篝火");
+            // 他还在路上，你已经走过去了：站到他来路的对面，他该绕到你这一侧坐。
+            var center = Vec3.atBottomCenterOf(hearth[0]);
+            var onward = center.subtract(seer[0].position()).multiply(1, 0, 1).normalize();
+            player.setPos(center.add(onward.scale(WALKED_ON)));
         }).thenWaitUntil(() -> test.assertTrue(StoryPoses.acted(seer[0]).contains(FateSeer.KINDLE),
                 "算命人没有走到火堆前蹲下生火，还在 " + seer[0].blockPosition() + "，火堆 " + hearth[0]))
-                .thenExecute(() -> test.assertTrue(seer[0].position().distanceTo(Vec3.atBottomCenterOf(hearth[0])) < 2,
-                        "生火时离火堆太远"))
+                .thenExecute(() -> {
+                    // 空地上身后有余地：跪在火堆四邻那格中心再往外退半格，吹火时脸不进火里。
+                    double kneel = seer[0].position().subtract(Vec3.atBottomCenterOf(hearth[0])).horizontalDistance();
+                    test.assertTrue(Math.abs(kneel - (1 + FateSeer.BACK_OFF)) < KNEEL_TOLERANCE,
+                            "生火时离火堆中心 " + kneel + " 格，该是 " + (1 + FateSeer.BACK_OFF));
+                })
                 .thenWaitUntil(() -> test.assertTrue(seer[0].entityTags().contains(FateSeer.SETTLED), "算命人没坐定"))
                 .thenExecute(() -> {
                     var level = run.owner.player().level();
                     test.assertTrue(level.getBlockState(hearth[0]).is(Blocks.CAMPFIRE), "算命人生的火不在");
-                    StoryPoseChecks.seatedAtFire(test, seer[0], FateSeer.DIVINE);
+                    // 坐在玩家这一侧，身后有余地，比火边坐姿再退半格。
+                    StoryPoseChecks.seatedThisSideOfFire(test, seer[0], FateSeer.DIVINE, FateSeer.SEAT,
+                            run.owner.player().position());
                     test.assertTrue(seer[0].entityTags().contains(StoryPoses.GROUNDED), "摆卦的算命人没标坐地，交谈会让他起身");
                     test.assertTrue(seer[0].entityTags().contains(StoryPoses.PLAYER_SKELETON),
                             "穿专属皮肤的算命人没标玩家骨架，会去播村民袍子版");

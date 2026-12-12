@@ -19,6 +19,7 @@ final class StoryPoseChecks {
     private static final double BUBBLE_HALF = 1.55;
     private static final double SMOKE_HALF = 0.6;
     private static final float FACING_OFFSET = 90;
+    private static final double NEAR_SIDE = 46;
 
     private StoryPoseChecks() { }
 
@@ -51,7 +52,19 @@ final class StoryPoseChecks {
         test.assertTrue(aside > BUBBLE_HALF + SMOKE_HALF, "烟柱挡着气泡，只偏开 " + aside + " 格");
     }
 
-    private static Vec3 seatedAtFire(GameTestHelper test, Mob actor, String pose, double reach) {
+    /**
+     * 坐在 {@code viewer} 这一侧（四邻里最近的那格，偏开不过 45°）、中心离火 reach 格：烟柱在他身后，挡不到头顶的话。
+     */
+    static void seatedThisSideOfFire(GameTestHelper test, Mob actor, String pose, double reach, Vec3 viewer) {
+        var fire = seatedAtFire(test, actor, pose, reach);
+        var toActor = actor.position().subtract(fire).multiply(1, 0, 1).normalize();
+        var toViewer = viewer.subtract(fire).multiply(1, 0, 1).normalize();
+        double off = Math.toDegrees(Math.acos(Mth.clamp(toActor.dot(toViewer), -1, 1)));
+        test.assertTrue(off < NEAR_SIDE, "没坐在玩家这一侧，偏开 " + off + "°");
+    }
+
+    /** 坐在营火边摆的是 pose，中心离火 reach 格，面朝火；返回火堆中心。 */
+    static Vec3 seatedAtFire(GameTestHelper test, Mob actor, String pose, double reach) {
         var fire = BlockPos.findClosestMatch(actor.blockPosition(), FIRE_SEARCH, 1,
                 pos -> actor.level().getBlockState(pos).is(BlockTags.CAMPFIRES));
         test.assertTrue(fire.isPresent(), "演员身边没有营火");

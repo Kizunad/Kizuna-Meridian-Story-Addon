@@ -26,7 +26,9 @@
       "dev.kizuna.meridian.story.fabric.MarketSignsRecording",
       "dev.kizuna.meridian.story.fabric.GhostMarketRecording",
       "dev.kizuna.meridian.story.fabric.FameBoardRecording",
-      "dev.kizuna.meridian.story.fabric.TownWhispersRecording"
+      "dev.kizuna.meridian.story.fabric.TownWhispersRecording",
+      "dev.kizuna.meridian.story.fabric.SeerActionsRecording",
+      "dev.kizuna.meridian.story.fabric.SeerSeatRecording"
     ],
     "client": [
       "dev.kizuna.meridian.ui.client.CodexGalleryClientTest",
