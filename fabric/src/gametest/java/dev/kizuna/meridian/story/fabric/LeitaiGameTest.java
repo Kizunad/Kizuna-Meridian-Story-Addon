@@ -204,6 +204,17 @@ public final class LeitaiGameTest {
         return survey.toString();
     }
 
+    /** Roads 依赖：地表换成这一种量一次，不能因为「有人盖过」不宜；再照原样放回去。 */
+    private static void softGround(GameTestHelper test, BlockPos corner, BlockPos at, BlockState soft) {
+        var level = test.getLevel();
+        var before = level.getBlockState(at);
+        level.setBlock(at, soft, Block.UPDATE_CLIENTS);
+        String reason = reason(level, corner);
+        level.setBlock(at, before, Block.UPDATE_CLIENTS);
+        expect(test, !reason.contains("地面有人盖过东西"), soft.getBlock().getName().getString()
+                + " 是道路附属软地带用的材料，量地不该当成有人盖过：" + reason);
+    }
+
     private static void refused(GameTestHelper test, BlockPos corner, BlockPos at, BlockState obstacle, String why) {
         // 摆上一格障碍量一次，再照原样放回去。
         var level = test.getLevel();
@@ -231,6 +242,12 @@ public final class LeitaiGameTest {
             refused(test, corner, inside, Blocks.ICE.defaultBlockState(), "有岩浆或冰");
             refused(test, corner, inside, Blocks.OAK_PLANKS.defaultBlockState(), "地面有人盖过东西");
             refused(test, corner, inside, Blocks.DIRT_PATH.defaultBlockState(), "地面有人盖过东西");
+            // Roads 依赖：道路附属在村子四周论剑观武台候选地的「软地带」里只铺这四种，靠的就是量地不把它们当成有人盖过。
+            // 改 LeitaiPlot 的「有人盖过」清单碰到这几条，先找 Roads 那边商量。
+            softGround(test, corner, inside, Blocks.GRAVEL.defaultBlockState());
+            softGround(test, corner, inside, Blocks.COARSE_DIRT.defaultBlockState());
+            softGround(test, corner, inside, Blocks.MOSSY_COBBLESTONE.defaultBlockState());
+            softGround(test, corner, inside, Blocks.ROOTED_DIRT.defaultBlockState());
             refused(test, corner, inside.below(), Blocks.CHEST.defaultBlockState(), "有方块实体");
             var skirt = new BlockPos(corner.getX() - 1, ground.surface, inside.getZ());
             refused(test, corner, skirt, Blocks.WATER.defaultBlockState(), "水面高过台基");

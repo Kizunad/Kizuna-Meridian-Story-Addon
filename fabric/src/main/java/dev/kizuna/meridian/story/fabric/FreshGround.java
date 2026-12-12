@@ -475,6 +475,14 @@ final class FreshGround extends SavedData {
                 .map(entry -> Map.entry(entry.getKey(), entry.getValue())).toList();
     }
 
+    /** 全部登记，抄给 {@link dev.kizuna.meridian.story.api.StoryClaims}（按键排好，次序稳定）。 */
+    List<dev.kizuna.meridian.story.api.StoryClaims.Claim> claims() {
+        return claims.entrySet().stream().sorted(Map.Entry.comparingByKey())
+                .map(entry -> new dev.kizuna.meridian.story.api.StoryClaims.Claim(entry.getKey(), entry.getValue().box(),
+                        dev.kizuna.meridian.story.api.StoryClaims.State.valueOf(entry.getValue().state().name())))
+                .toList();
+    }
+
     Optional<Claim> claim(String key) {
         return Optional.ofNullable(claims.get(key));
     }

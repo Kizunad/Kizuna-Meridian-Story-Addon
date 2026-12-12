@@ -177,6 +177,33 @@ public final class FreshGroundTest {
         }).thenSucceed();
     }
 
+    /** 只读口 StoryClaims（道路附属拿它避让剧情占地）：定址、开工、建成三种进度都照实读出，包围盒原样。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void storyClaimsReadEveryState(GameTestHelper test) {
+        var level = test.getLevel().getServer().overworld();
+        var fresh = FreshGround.get(level);
+        // 不碰地，只在登记里写三处又当场清掉；放在没人用的第 20 道，不挡别的用例选址。
+        var base = far(test, 20);
+        var boxes = new BoundingBox[] {square(base), square(base.east(64)), square(base.east(128))};
+        test.startSequence().thenExecute(() -> {
+            fresh.reserve("test_claims/a", boxes[0]);
+            fresh.begin("test_claims/b", boxes[1]);
+            fresh.built("test_claims/c", boxes[2]);
+            var seen = dev.kizuna.meridian.story.api.StoryClaims.of(level).stream()
+                    .filter(claim -> claim.key().startsWith("test_claims/")).toList();
+            fresh.forgetForTest("test_claims/");
+            var states = dev.kizuna.meridian.story.api.StoryClaims.State.values();
+            test.assertTrue(seen.size() == 3, "读出的登记不是三处：" + seen);
+            for (int i = 0; i < 3; i++) {
+                var claim = seen.get(i);
+                test.assertTrue(claim.key().equals("test_claims/" + (char) ('a' + i)) && claim.state() == states[i]
+                        && claim.box().equals(boxes[i]), "第 " + i + " 处读得不对：" + claim);
+            }
+            test.assertTrue(dev.kizuna.meridian.story.api.StoryClaims.of(level).stream()
+                    .noneMatch(claim -> claim.key().startsWith("test_claims/")), "清掉以后还读得到");
+        }).thenSucceed();
+    }
+
     /**
      * ④ 村子（原版结构；Wild-Houses 的屋子同样是注册结构，走同一条结构引用检查）不被顶。超平坦测试世界不出村，
      * 这里照原版生成流程造一座平原村的结构起点，起点和引用登记进区块（区块记成剧情生成，算新地），再在村心选址：

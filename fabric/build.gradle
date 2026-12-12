@@ -166,6 +166,9 @@ loom {
             runDir gametestRunDirectory
             vmArg '-Dfabric-api.gametest'
             vmArg('-Dmeridian.story.restart=' + restartPhase)
+            // 装配清单 12-13 起把道路附属装进了测试服。它在测试场地的村钟之间铺路、事后补铺旧区块，
+            // 会盖掉用例自己铺好的地和落好的模板（擂台东边的地、剑冢坡上的灰化土）。剧情不依赖道路附属，GameTest 里关掉。
+            vmArg '-Dmeridian.roads.disabled=true'
             if (providers.gradleProperty('gametestFilter').isPresent()) {
                 vmArg "-Dfabric-api.gametest.filter=${providers.gradleProperty('gametestFilter').get()}"
             }

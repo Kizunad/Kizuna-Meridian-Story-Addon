@@ -61,6 +61,7 @@ record LeitaiPlot(BlockPos origin, Rotation rotation) {
             Blocks.MOSS_CARPET, Blocks.PALE_HANGING_MOSS, Blocks.MUSHROOM_STEM);
     // 地表是这些就算有人盖过东西，不在上面动土：木板、台阶、楼梯、墙、栅栏、门、羊毛、石砖、玻璃、作物、床、铁轨、
     // 告示牌、篝火、蜡烛，以及耕地、土径、圆石、砖块、平滑石头、干草块和火把。
+    // 沙砾、砂土、苔石、缠根泥土不在里面：道路附属在候选地软地带里只铺这几种（Roads 依赖，LeitaiGameTest 有用例看着）。
     private static final List<TagKey<Block>> BUILT_TAGS = List.of(BlockTags.PLANKS, BlockTags.STAIRS, BlockTags.SLABS,
             BlockTags.WALLS, BlockTags.FENCES, BlockTags.FENCE_GATES, BlockTags.DOORS, BlockTags.TRAPDOORS,
             BlockTags.WOOL, BlockTags.WOOL_CARPETS, BlockTags.STONE_BRICKS, BlockTags.IMPERMEABLE, BlockTags.CROPS,
