@@ -43,6 +43,26 @@ public final class WuxiaRulesTest {
     }
 
     @Test
+    public void rebornPastLandsEveryPathInTheCrookedBand() {
+        // 用户 12-05 勾定重生开局品德 −20：问剑、寻亲落在 −20；讨债本来就是 −20，再扣到 −40。都在偏邪段。
+        var blank = WuxiaJourney.getDefaultInstance();
+        assertTrue("没选取向就记了前世旧账", WuxiaRules.rebornPast(blank).isEmpty());
+        for (Path path : Path.values()) {
+            var opened = WuxiaRules.start(blank, path, path.aptitude).orElseThrow();
+            var reborn = WuxiaRules.rebornPast(opened).orElseThrow();
+            int expected = path.morality < 0 ? path.morality + WuxiaRules.REBORN_MORALITY : WuxiaRules.REBORN_MORALITY;
+            assertEquals(path + " 的重生开局品德", expected, reborn.getMorality());
+            assertEquals(path + " 没落在偏邪段", Band.CROOKED, Band.of(reborn.getMorality()));
+            assertEquals("opening/" + path.key, reborn.getRecent(0).getDeed());
+            assertEquals("reborn_past/early_years", reborn.getRecent(1).getDeed());
+            assertEquals("reborn_past.early_years", reborn.getRecent(1).getReason());
+            assertTrue("前世旧账记了两次", WuxiaRules.rebornPast(reborn).isEmpty());
+        }
+        assertEquals(-40, WuxiaRules.rebornPast(WuxiaRules.start(blank, Path.DEBT, Path.DEBT.aptitude).orElseThrow())
+                .orElseThrow().getMorality());
+    }
+
+    @Test
     public void fareBooksOnceAndBlocksTheOtherChoice() {
         var blank = WuxiaRules.start(WuxiaJourney.getDefaultInstance(), Path.SWORD, Path.SWORD.aptitude)
                 .orElseThrow();

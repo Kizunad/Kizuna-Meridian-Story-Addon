@@ -2,7 +2,9 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.fabric.MeridianCommands;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.origin.fabric.Origins;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.OriginGoals;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
@@ -562,7 +564,7 @@ final class WuxiaRoad {
         }
         int aptitude = Integer.parseInt(picked);
         var path = offer.path();
-        if (!records.change(player, (journey, day) -> WuxiaRules.start(journey, path, aptitude))) {
+        if (!records.change(player, (journey, day) -> start(player, journey, path, aptitude))) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (atBell) {
@@ -877,6 +879,17 @@ final class WuxiaRoad {
 
     private static void speak(Mob actor, ServerPlayer player, Component line) {
         HumanoidSpeech.SPOKE.invoker().spoke(actor, player, line);
+    }
+
+    /**
+     * 开局入账：取向那一笔；重生归来紧跟着再记一笔早年旧账（用户 12-05 勾定开局品德 −20）。
+     * 测试和村钟选项走同一个入口。
+     */
+    static Optional<WuxiaJourney> start(ServerPlayer player, WuxiaJourney journey, Path path, int aptitude) {
+        var started = WuxiaRules.start(journey, path, aptitude);
+        boolean reborn = Origins.chosen(player).filter(origin -> origin.id().toString().equals(OriginGoals.REBORN))
+                .isPresent();
+        return reborn ? started.map(opened -> WuxiaRules.rebornPast(opened).orElse(opened)) : started;
     }
 
     private static void narrate(ServerPlayer player, String key, Object... args) {

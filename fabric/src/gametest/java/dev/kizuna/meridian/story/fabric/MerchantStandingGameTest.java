@@ -1,11 +1,16 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.peddler.PeddlerVisits;
+import dev.kizuna.meridian.origin.fabric.Origins;
 import dev.kizuna.meridian.story.server.MerchantStanding;
 import dev.kizuna.meridian.story.server.MerchantStanding.Leaning;
 import dev.kizuna.meridian.story.server.MerchantStanding.Tone;
+import dev.kizuna.meridian.story.server.OriginGoals;
+import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Band;
+import dev.kizuna.meridian.story.server.WuxiaRules.Path;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -30,6 +35,8 @@ public final class MerchantStandingGameTest {
     private static final int BASE = 100;
     private static final int RADIUS = 16;
     private static final int HERO_GOSSIP = 20;
+    private static final int REBORN_UPRIGHT = 1300;
+    private static final int REBORN_CROOKED = 900;
 
     private static boolean set(ServerPlayer player, int morality) {
         return StoryChat.wuxia.records.change(player, (journey, day) ->
@@ -62,6 +69,47 @@ public final class MerchantStandingGameTest {
                     var neutral = MerchantStandings.judge(player, Leaning.NEUTRAL);
                     test.assertTrue(neutral.serves() && neutral.ask(BASE) > BASE, "中立店对邪极没加价 " + neutral);
                     person.close();
+                }).thenSucceed();
+    }
+
+    /**
+     * 用户 12-05 勾定重生开局品德 −20：重生选问剑，账上紧跟取向记一笔早年旧账，品德 −20 落在偏邪段；
+     * 正派店照卖加三成、中立店原价、邪派店九折。同样选问剑的平常出身仍是 0。
+     */
+    @GameTest(maxTicks = LIMIT)
+    public void rebornSetsOutCrookedAndUprightShopsAskMore(GameTestHelper test) {
+        var reborn = StoryPlayer.join(test, StoryPlayer.offered(test, OriginGoals.REBORN));
+        var plain = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        PhysiqueGameTest.choose(test, reborn, OriginGoals.REBORN)
+                .thenExecute(() -> PhysiqueGameTest.choose(test, plain, PhysiqueScene.ORDINARY))
+                .thenWaitUntil(() -> test.assertTrue(StoryChat.wuxia.records.read(reborn.player()).isPresent()
+                        && StoryChat.wuxia.records.read(plain.player()).isPresent()
+                        && Origins.chosen(plain.player()).isPresent(), "等待剧情进度"))
+                .thenExecute(() -> {
+                    for (var person : List.of(reborn, plain)) {
+                        var player = person.player();
+                        test.assertTrue(StoryChat.wuxia.records.change(player, (journey, day) ->
+                                WuxiaRoad.start(player, journey, Path.SWORD, Path.SWORD.aptitude)), "问剑开局没入账");
+                    }
+                    var player = reborn.player();
+                    var journey = StoryChat.wuxia.records.read(player).orElseThrow();
+                    test.assertTrue(journey.getMorality() == WuxiaRules.REBORN_MORALITY,
+                            "重生问剑开局品德 " + journey.getMorality());
+                    test.assertTrue(journey.getRecentCount() == 2
+                            && journey.getRecent(1).getReason().equals("reborn_past.early_years"),
+                            "账上没有早年旧账那一笔 " + journey.getRecentList());
+                    test.assertTrue(Language.getInstance().has("story.meridian_story.wuxia.deed.reborn_past.early_years"),
+                            "早年旧账那一笔没有字");
+                    var upright = MerchantStandings.judge(player, Leaning.UPRIGHT);
+                    test.assertTrue(upright.serves() && upright.permille() == REBORN_UPRIGHT, "正派店对重生 " + upright);
+                    var neutral = MerchantStandings.judge(player, Leaning.NEUTRAL);
+                    test.assertTrue(neutral.serves() && neutral.permille() == MerchantStanding.PAR, "中立店对重生 " + neutral);
+                    var crooked = MerchantStandings.judge(player, Leaning.CROOKED);
+                    test.assertTrue(crooked.serves() && crooked.permille() == REBORN_CROOKED, "邪派店对重生 " + crooked);
+                    int ordinary = StoryChat.wuxia.records.read(plain.player()).orElseThrow().getMorality();
+                    test.assertTrue(ordinary == Path.SWORD.morality, "平常出身问剑开局品德 " + ordinary);
+                    reborn.close();
+                    plain.close();
                 }).thenSucceed();
     }
 

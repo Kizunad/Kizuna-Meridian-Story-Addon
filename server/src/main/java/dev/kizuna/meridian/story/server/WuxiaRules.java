@@ -36,6 +36,11 @@ public final class WuxiaRules {
     /** 渡口旧案里账房多付的那笔证钱：退还或扣下，两者只能择一。 */
     public static final String FERRY_FARE = "ferry_fare";
     public static final int FARE = 8;
+    /** 重生归来的前世旧账：案号和行为；缘由键是「reborn_past.early_years」。 */
+    public static final String REBORN_PAST = "reborn_past";
+    public static final String EARLY_YEARS = "early_years";
+    /** 用户 12-05 勾定：重生开局品德 −20，偏邪段的顶。 */
+    public static final int REBORN_MORALITY = -20;
     /** 同类路遇的善行、恶行三个本人在线日内只计一案。 */
     public static final long DAY = 24_000L;
     public static final long STREAK_WINDOW = 3 * DAY;
@@ -238,6 +243,19 @@ public final class WuxiaRules {
                 .setMorality(0)
                 .build();
         return book(chosen, OPENING, path.key, path.morality);
+    }
+
+    /**
+     * 重生归来开局取向入账之后紧跟的一笔「早年缺德事」（用户 12-04「草草一笔带过……声望低开局」）：
+     * 本来不低于 0 的压到 {@link #REBORN_MORALITY}，本来就是负的（讨债）再扣同样多。
+     * 问剑 0 → −20，寻亲 +20 → −20，讨债 −20 → −40，都在偏邪段。还没选取向、或已记过这一笔时不受理。
+     */
+    public static Optional<WuxiaJourney> rebornPast(WuxiaJourney journey) {
+        if (journey.getPath().isEmpty()) {
+            return Optional.empty();
+        }
+        int delta = REBORN_MORALITY - Math.max(0, journey.getMorality());
+        return book(journey, REBORN_PAST, EARLY_YEARS, delta);
     }
 
     /** 本取向的首站当事人接待过一次后，其余两位才肯开口。 */
