@@ -181,6 +181,16 @@ final class JianghuLayout extends SavedData {
     private final Map<Integer, JianghuBuild> builders = new HashMap<>();
     private final Map<Integer, CompletableFuture<JianghuBuild>> preparing = new HashMap<>();
     private final java.util.Set<Integer> broken = new java.util.HashSet<>();
+    /** 布局定下以后还没查过新地的：件号，清江渡排最后（{@link #FERRY_TURN}）。只记在内存里，重开世界时没登记的重新排。 */
+    private final java.util.ArrayDeque<Integer> unvetted = new java.util.ArrayDeque<>();
+    private static final int FERRY_TURN = -1;
+    private boolean resumed;
+    private final Map<Integer, FreshGround.Check> checks = new HashMap<>();
+    private final Map<Integer, Shift<Piece>> shifts = new HashMap<>();
+    /** 挪地方的那几件，原处为什么不行。 */
+    private final Map<Integer, String> reasons = new HashMap<>();
+    private FreshGround.Check ferryCheck;
+    private Shift<QingjiangFerry.Site> ferryShift;
     /** 清江渡挪了位置以后，还没载入、没来得及改写的路标（节点号）和路亭（件号）。 */
     private final java.util.Set<Integer> stalePosts = new java.util.HashSet<>();
     private final java.util.Set<Integer> stalePavilions = new java.util.HashSet<>();
@@ -209,7 +219,7 @@ final class JianghuLayout extends SavedData {
     static void register() {
         // 清江渡的位置由布局定：布局没定好之前不选，定好以后交出布局里的那一处。已经定下的旧位置不受影响。
         QingjiangFerry.chooseWith((level, attempt) -> get(level).settleFerry(level));
-        QingjiangFerry.relocateWith((level, planned) -> get(level).relocateFerry(level, planned));
+        QingjiangFerry.relocateWith((level, planned, lease) -> get(level).relocateFerry(level, planned, lease));
         registerCommand();
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             if (!server.getPlayerList().getPlayers().isEmpty()) {
@@ -263,7 +273,7 @@ final class JianghuLayout extends SavedData {
      * 挪了位置就改坐标表里清江渡那一处，已经写好的路标、路亭牌子跟着改。区块没载入时为空，下一刻再问。
      */
     Optional<QingjiangFerry.Site> settleFerry(ServerLevel level) {
-        if (ferry.isEmpty() || !QingjiangFerry.loadedAround(level, ferry.get(), SETTLE_REACH)) {
+        if (ferry.isEmpty() || !unvetted.isEmpty() || !QingjiangFerry.loadedAround(level, ferry.get(), SETTLE_REACH)) {
             return Optional.empty();
         }
         var planned = ferry.get();
@@ -350,6 +360,10 @@ final class JianghuLayout extends SavedData {
             plan(level);
             return;
         }
+        if (!resumed) {
+            resumed = true;
+            resumeVetting(level);
+        }
         build(level);
         long now = level.getGameTime();
         if (now % SLOW == 0) {
@@ -364,14 +378,17 @@ final class JianghuLayout extends SavedData {
             if (now < retryAt || level.getChunkSource().getGenerator() instanceof FlatLevelSource) {
                 return;
             }
-            long began = System.nanoTime();
-            var start = JianghuPlan.startVillage(level);
             var terrain = JianghuPlan.Terrain.of(level);
+            var villages = JianghuPlan.Villages.of(level, terrain);
             var placed = QingjiangFerry.get(level).planned();
             long seed = level.getSeed();
-            LOGGER.info("江湖布局：起点村 {}（找村子用了 {} ms），后台定位置", start.toShortString(),
-                    (System.nanoTime() - began) / 1_000_000);
-            planning = CompletableFuture.supplyAsync(() -> JianghuPlan.plan(terrain, start, seed, placed));
+            planning = CompletableFuture.supplyAsync(() -> {
+                long began = System.nanoTime();
+                var start = villages.nearest();
+                LOGGER.info("江湖布局：起点村 {}（后台找村子用了 {} ms），接着定位置", start.toShortString(),
+                        (System.nanoTime() - began) / 1_000_000);
+                return JianghuPlan.plan(terrain, start, seed, placed);
+            });
             return;
         }
         if (!planning.isDone()) {
@@ -379,7 +396,7 @@ final class JianghuLayout extends SavedData {
         }
         try {
             adopt(planning.join());
-            vet(level);
+            queueVetting();
         } catch (RuntimeException failure) {
             LOGGER.error("江湖布局没定下来，过一阵再试", failure);
             retryAt = now + RETRY;
@@ -405,43 +422,140 @@ final class JianghuLayout extends SavedData {
             posts.add(new Post(i, Optional.empty()));
         }
         ferry = result.ferry();
+        resumed = true;
+        unvetted.clear();
+        checks.clear();
+        shifts.clear();
+        reasons.clear();
+        ferryCheck = null;
+        ferryShift = null;
         setDirty();
         LOGGER.info("江湖布局定好了，用了 {} ms：\n{}", result.nanos() / 1_000_000, String.join("\n", table()));
     }
 
-    /**
-     * 布局定好以后在主线程逐件查是不是新地（{@link FreshGround}）：过了就登记成已定址、把这些区块记成剧情的；
-     * 路亭、土地庙不过就不放；据点、清江渡不过就往四周挪到新地上。
-     */
-    void vet(ServerLevel level) {
-        var fresh = FreshGround.get(level);
-        var terrain = JianghuPlan.Terrain.of(level);
+    private void queueVetting() {
         for (int i = 0; i < pieces.size(); i++) {
-            var piece = pieces.get(i);
-            if (piece.abandoned || piece.done()) {
-                continue;
-            }
-            var unfit = fresh.unfit(level, piece.reach(), piece.claim());
-            if (unfit.isEmpty()) {
-                fresh.reserve(piece.claim(), piece.reach());
-                fresh.surveying(level, piece.reach());
-                continue;
-            }
-            if (!piece.plan.kind().equals(JianghuPlan.Piece.SITE) || !relocate(level, terrain, i)) {
-                abandon(level, i, unfit.get());
-            }
+            unvetted.add(i);
         }
         if (ferry.isPresent()) {
-            var unfit = fresh.unfit(level, ferry.get().bounds(), FERRY_CLAIM);
-            if (unfit.isEmpty()) {
-                fresh.reserve(FERRY_CLAIM, ferry.get().bounds());
-                fresh.surveying(level, ferry.get().bounds());
-            } else {
-                LOGGER.info("江湖布局：清江渡 {} 不是新地（{}），往外找岸", ferry.get().origin().toShortString(), unfit.get());
-                relocateFerry(level, ferry.get());
+            unvetted.add(FERRY_TURN);
+        }
+    }
+
+    /** 上次关服时还没查完的：没动工、又没登记过的几件，接着查。 */
+    private void resumeVetting(ServerLevel level) {
+        var fresh = FreshGround.get(level);
+        for (int i = 0; i < pieces.size(); i++) {
+            var piece = pieces.get(i);
+            if (!piece.abandoned && !piece.started() && fresh.claim(piece.claim()).isEmpty()) {
+                unvetted.add(i);
             }
         }
+        if (ferry.isPresent() && fresh.claim(FERRY_CLAIM).isEmpty() && QingjiangFerry.get(level).planned().isEmpty()) {
+            unvetted.add(FERRY_TURN);
+        }
+    }
+
+    /**
+     * 布局定好以后在主线程逐件查是不是新地（{@link FreshGround}）：过了就登记成已定址、把这些区块记成剧情的；
+     * 路亭、土地庙不过就不放；据点、清江渡不过就往四周挪到新地上。这里一口气查完（测试用），平时在 {@link #build} 里按租期分刻查。
+     */
+    void vet(ServerLevel level) {
+        queueVetting();
+        while (!unvetted.isEmpty()) {
+            vetNext(level, null);
+        }
+    }
+
+    /** 查排在最前的一件；查完返回真，租期用完或在等后台返回假。 */
+    private boolean vetNext(ServerLevel level, Paving.Lease lease) {
+        int index = unvetted.peek();
+        if (index == FERRY_TURN) {
+            if (!vetFerry(level, lease)) {
+                return false;
+            }
+        } else {
+            var piece = pieces.get(index);
+            if (!piece.abandoned && !piece.done() && !piece.started()) {
+                var verdict = inspect(level, index, lease);
+                if (verdict == Verdict.PENDING) {
+                    return false;
+                }
+                if (verdict == Verdict.FRESH) {
+                    FreshGround.get(level).reserve(piece.claim(), piece.reach());
+                }
+            }
+        }
+        unvetted.remove();
         setDirty();
+        return true;
+    }
+
+    private boolean vetFerry(ServerLevel level, Paving.Lease lease) {
+        if (ferryShift != null) {
+            return relocateFerry(level, ferry.orElseThrow(), lease) != null;
+        }
+        var site = ferry.orElseThrow();
+        if (ferryCheck == null) {
+            ferryCheck = new FreshGround.Check(site.bounds(), FERRY_CLAIM);
+        }
+        if (!ferryCheck.step(level, lease)) {
+            return false;
+        }
+        var check = ferryCheck;
+        ferryCheck = null;
+        if (check.unfit().isEmpty()) {
+            var fresh = FreshGround.get(level);
+            fresh.reserve(FERRY_CLAIM, site.bounds());
+            fresh.surveyed(check);
+            return true;
+        }
+        LOGGER.info("江湖布局：清江渡 {} 不是新地（{}），往外找岸", site.origin().toShortString(), check.unfit().get());
+        return relocateFerry(level, site, lease) != null;
+    }
+
+    private enum Verdict { PENDING, FRESH, MOVED, GONE }
+
+    /**
+     * 查一件是不是新地，据点不是就给它挪地方；按租期一步步来，没查完给 PENDING。
+     * FRESH：是新地，区块已记成剧情的，登记由调用的地方做。MOVED：已挪到新地上、登记好。GONE：不放了。
+     */
+    private Verdict inspect(ServerLevel level, int index, Paving.Lease lease) {
+        var piece = pieces.get(index);
+        var shift = shifts.get(index);
+        if (shift == null) {
+            var check = checks.get(index);
+            if (check == null) {
+                check = new FreshGround.Check(piece.reach(), piece.claim());
+                checks.put(index, check);
+            }
+            if (!check.step(level, lease)) {
+                return Verdict.PENDING;
+            }
+            checks.remove(index);
+            if (check.unfit().isEmpty()) {
+                FreshGround.get(level).surveyed(check);
+                return Verdict.FRESH;
+            }
+            if (!piece.plan.kind().equals(JianghuPlan.Piece.SITE)) {
+                abandon(level, index, check.unfit().get());
+                return Verdict.GONE;
+            }
+            shift = new SiteShift(piece, nodes.get(piece.plan.node()).anchor(), JianghuPlan.Terrain.of(level));
+            shifts.put(index, shift);
+            reasons.put(index, check.unfit().get());
+        }
+        if (!shift.step(level, lease)) {
+            return Verdict.PENDING;
+        }
+        shifts.remove(index);
+        var reason = reasons.remove(index);
+        if (shift.found().isEmpty()) {
+            abandon(level, index, reason);
+            return Verdict.GONE;
+        }
+        relocate(level, index, shift.found().get(), shift.check());
+        return Verdict.MOVED;
     }
 
     private void abandon(ServerLevel level, int index, String reason) {
@@ -458,65 +572,191 @@ final class JianghuLayout extends SavedData {
         setDirty();
     }
 
-    /** 据点往四周挪：一圈圈找新地、地形过得去（不近岩浆、水不多、不太陡）的一处，挪过去，坐标表、路标跟着改。 */
-    private boolean relocate(ServerLevel level, JianghuPlan.Terrain terrain, int index) {
-        var piece = pieces.get(index);
-        var fresh = FreshGround.get(level);
-        var anchor = nodes.get(piece.plan.node()).anchor();
-        var size = piece.size();
-        int half = Math.max(size.getX(), size.getZ()) / 2;
-        for (int radius = SHIFT_STEP; radius <= SHIFT_REACH; radius += SHIFT_STEP) {
-            for (int k = 0; k < 8 * radius / SHIFT_STEP; k++) {
-                double angle = Math.TAU * k / (8.0 * radius / SHIFT_STEP);
-                int x = anchor.getX() + (int) Math.round(Math.cos(angle) * radius);
-                int z = anchor.getZ() + (int) Math.round(Math.sin(angle) * radius);
-                var survey = JianghuPlan.survey(terrain, x, z, half);
-                if (survey.lava() || (double) survey.wet() / survey.samples() > WET_SHARE || survey.range() > STEEP) {
-                    continue;
+    /**
+     * 往四周挪：一圈圈往外，每圈先在后台问生成器挑出地形过得去的几处，再回主线程按租期逐处查新地，头一处新地就是。
+     * 地形这一问每处要估几十列地面、问群系，整圈问下来一两秒，不能压在主线程上（12-11 普查：鸣汀会挪一次，一刻 1.7 秒）。
+     */
+    private abstract static class Shift<T> {
+        private final String claim;
+        private final int stride;
+        private final int limit;
+        private int radius;
+        private CompletableFuture<List<T>> ring;
+        private List<T> spots = List.of();
+        private int next;
+        private FreshGround.Check check;
+        private T found;
+
+        Shift(String claim, int stride, int limit) {
+            this.claim = claim;
+            this.stride = stride;
+            this.limit = limit;
+        }
+
+        /** 这个方向、这么远处地形过得去的一处；后台跑。 */
+        abstract Optional<T> at(double angle, int radius);
+
+        abstract BoundingBox box(T spot);
+
+        private List<T> around(int radius) {
+            var spots = new ArrayList<T>();
+            for (int k = 0; k < 8 * radius / stride; k++) {
+                at(Math.TAU * k / (8.0 * radius / stride), radius).ifPresent(spots::add);
+            }
+            return spots;
+        }
+
+        /** 找到一处、或推到头返回真；租期用完或在等后台返回假。lease 为 null 时等到找完（测试用）。 */
+        boolean step(ServerLevel level, Paving.Lease lease) {
+            while (true) {
+                if (lease != null && lease.expired()) {
+                    return false;
                 }
-                var moved = new JianghuPlan.Piece(piece.plan.kind(), piece.plan.variant(),
-                        JianghuPlan.origin(size, piece.ground(), piece.plan.rotation(), new BlockPos(x, survey.median(), z)),
-                        piece.plan.rotation(), piece.plan.node(), piece.plan.edge());
-                var candidate = new Piece(moved, List.of(), false /* swept */, 0);
-                if (fresh.unfit(level, candidate.reach(), piece.claim()).isPresent()) {
-                    continue;
+                if (ring != null) {
+                    if (lease != null && !ring.isDone()) {
+                        return false;
+                    }
+                    try {
+                        spots = ring.join();
+                    } catch (RuntimeException failure) {
+                        LOGGER.error("江湖布局：{} 往外 {} 格这一圈没找成", claim, radius, failure);
+                        spots = List.of();
+                    }
+                    next = 0;
+                    ring = null;
+                } else if (check != null) {
+                    if (!check.step(level, lease)) {
+                        return false;
+                    }
+                    if (check.unfit().isEmpty()) {
+                        found = spots.get(next);
+                        return true;
+                    }
+                    check = null;
+                    next++;
+                } else if (next < spots.size()) {
+                    check = new FreshGround.Check(box(spots.get(next)), claim);
+                } else if (radius >= limit) {
+                    return true;
+                } else {
+                    radius += stride;
+                    int reach = radius;
+                    ring = CompletableFuture.supplyAsync(() -> around(reach));
                 }
-                candidate.pending.addAll(tiles(candidate.box(), candidate.apron()));
-                fresh.release(piece.claim());
-                pieces.set(index, candidate);
-                builders.remove(index);
-                preparing.remove(index);
-                fresh.reserve(candidate.claim(), candidate.reach());
-                fresh.surveying(level, candidate.reach());
-                moveNode(level, piece.plan.node(), JianghuPlan.centre(candidate.box()));
-                LOGGER.info("江湖布局：{} 原处不是新地，挪到 {}", piece.plan.variant(), candidate.plan.origin().toShortString());
-                return true;
             }
         }
-        return false;
+
+        String progress() {
+            return "半径 " + radius + "/" + limit + "，这圈 " + next + "/" + spots.size()
+                    + (ring == null ? "" : ring.isDone() ? "，圈已算好" : "，圈还在算")
+                    + (check == null ? "" : "，查 " + check.progress());
+        }
+
+        Optional<T> found() {
+            return Optional.ofNullable(found);
+        }
+
+        /** 找到的那一处的新地查验。 */
+        FreshGround.Check check() {
+            return check;
+        }
     }
 
-    /** 清江渡往四周找岸：照布局的找岸法问生成器，找到落在新地上的一处就挪过去。 */
-    Optional<QingjiangFerry.Site> relocateFerry(ServerLevel level, QingjiangFerry.Site planned) {
-        var fresh = FreshGround.get(level);
-        var terrain = JianghuPlan.Terrain.of(level);
-        var centre = JianghuPlan.centre(planned.bounds());
-        for (int radius = SHORE_STEP; radius <= SHORE_REACH; radius += SHORE_STEP) {
-            for (int k = 0; k < 8 * radius / SHORE_STEP; k++) {
-                double angle = Math.TAU * k / (8.0 * radius / SHORE_STEP);
-                var probe = new BlockPos(centre.getX() + (int) Math.round(Math.cos(angle) * radius), centre.getY(),
-                        centre.getZ() + (int) Math.round(Math.sin(angle) * radius));
-                var found = QingjiangFerry.search(terrain, probe, false /* shoreOnly */);
-                if (found.isPresent() && fresh.unfit(level, found.get().bounds(), FERRY_CLAIM).isEmpty()) {
-                    fresh.reserve(FERRY_CLAIM, found.get().bounds());
-                    fresh.surveying(level, found.get().bounds());
-                    moveFerry(level, found.get());
-                    return found;
-                }
-            }
+    /** 据点挪地方：地形过得去（不近岩浆、水不多、不太陡）。 */
+    private static final class SiteShift extends Shift<Piece> {
+        private final Piece piece;
+        private final BlockPos anchor;
+        private final JianghuPlan.Terrain terrain;
+
+        SiteShift(Piece piece, BlockPos anchor, JianghuPlan.Terrain terrain) {
+            super(piece.claim(), SHIFT_STEP, SHIFT_REACH);
+            this.piece = piece;
+            this.anchor = anchor;
+            this.terrain = terrain;
         }
-        LOGGER.warn("江湖布局：清江渡 {} 四周 {} 格内没找到新地上的岸", planned.origin().toShortString(), SHORE_REACH);
-        return Optional.empty();
+
+        @Override
+        Optional<Piece> at(double angle, int radius) {
+            var size = piece.size();
+            int half = Math.max(size.getX(), size.getZ()) / 2;
+            int x = anchor.getX() + (int) Math.round(Math.cos(angle) * radius);
+            int z = anchor.getZ() + (int) Math.round(Math.sin(angle) * radius);
+            var survey = JianghuPlan.survey(terrain, x, z, half);
+            if (survey.lava() || (double) survey.wet() / survey.samples() > WET_SHARE || survey.range() > STEEP) {
+                return Optional.empty();
+            }
+            var moved = new JianghuPlan.Piece(piece.plan.kind(), piece.plan.variant(),
+                    JianghuPlan.origin(size, piece.ground(), piece.plan.rotation(), new BlockPos(x, survey.median(), z)),
+                    piece.plan.rotation(), piece.plan.node(), piece.plan.edge());
+            var candidate = new Piece(moved, List.of(), false /* swept */, 0);
+            candidate.pending.addAll(tiles(candidate.box(), candidate.apron()));
+            return Optional.of(candidate);
+        }
+
+        @Override
+        BoundingBox box(Piece spot) {
+            return spot.reach();
+        }
+    }
+
+    /** 清江渡挪地方：照布局的找岸法问生成器。 */
+    private static final class FerryShift extends Shift<QingjiangFerry.Site> {
+        private final BlockPos centre;
+        private final JianghuPlan.Terrain terrain;
+
+        FerryShift(BlockPos centre, JianghuPlan.Terrain terrain) {
+            super(FERRY_CLAIM, SHORE_STEP, SHORE_REACH);
+            this.centre = centre;
+            this.terrain = terrain;
+        }
+
+        @Override
+        Optional<QingjiangFerry.Site> at(double angle, int radius) {
+            var probe = new BlockPos(centre.getX() + (int) Math.round(Math.cos(angle) * radius), centre.getY(),
+                    centre.getZ() + (int) Math.round(Math.sin(angle) * radius));
+            return QingjiangFerry.search(terrain, probe, false /* shoreOnly */);
+        }
+
+        @Override
+        BoundingBox box(QingjiangFerry.Site spot) {
+            return spot.bounds();
+        }
+    }
+
+    /** 据点挪到找好的新地上：登记跟着换，坐标表、路标跟着改。 */
+    private void relocate(ServerLevel level, int index, Piece candidate, FreshGround.Check check) {
+        var piece = pieces.get(index);
+        var fresh = FreshGround.get(level);
+        fresh.release(piece.claim());
+        pieces.set(index, candidate);
+        builders.remove(index);
+        preparing.remove(index);
+        fresh.reserve(candidate.claim(), candidate.reach());
+        fresh.surveyed(check);
+        moveNode(level, piece.plan.node(), JianghuPlan.centre(candidate.box()));
+        setDirty();
+        LOGGER.info("江湖布局：{} 原处不是新地，挪到 {}", piece.plan.variant(), candidate.plan.origin().toShortString());
+    }
+
+    /** 清江渡往四周找岸，找到落在新地上的一处就挪过去；四周都没有为空，还没找完给 null，下一刻再问。 */
+    Optional<QingjiangFerry.Site> relocateFerry(ServerLevel level, QingjiangFerry.Site planned, Paving.Lease lease) {
+        if (ferryShift == null) {
+            ferryShift = new FerryShift(JianghuPlan.centre(planned.bounds()), JianghuPlan.Terrain.of(level));
+        }
+        if (!ferryShift.step(level, lease)) {
+            return null;
+        }
+        var shift = ferryShift;
+        ferryShift = null;
+        if (shift.found().isEmpty()) {
+            LOGGER.warn("江湖布局：清江渡 {} 四周 {} 格内没找到新地上的岸", planned.origin().toShortString(), SHORE_REACH);
+            return Optional.empty();
+        }
+        var fresh = FreshGround.get(level);
+        fresh.reserve(FERRY_CLAIM, shift.found().get().bounds());
+        fresh.surveyed(shift.check());
+        moveFerry(level, shift.found().get());
+        return shift.found();
     }
 
     /** 老档迁移：布局里各件、清江渡报给新地登记。 */
@@ -537,6 +777,20 @@ final class JianghuLayout extends SavedData {
             }
         }
         return tiles;
+    }
+
+    /** 查新地、挪地方走到哪了（测试报错用）。 */
+    String progress() {
+        var out = new StringBuilder("待查 ").append(unvetted).append("，在铺 ").append(working);
+        checks.forEach((index, check) -> out.append("，查 ").append(index).append(' ').append(check.progress()));
+        shifts.forEach((index, shift) -> out.append("，挪 ").append(index).append(' ').append(shift.progress()));
+        if (ferryCheck != null) {
+            out.append("，渡口查 ").append(ferryCheck.progress());
+        }
+        if (ferryShift != null) {
+            out.append("，渡口挪 ").append(ferryShift.progress());
+        }
+        return out.toString();
     }
 
     /** 坐标表：每处在哪、每条连线多长、每件铺到哪了。 */
@@ -614,11 +868,11 @@ final class JianghuLayout extends SavedData {
     }
 
     /** 挑下一块要铺的：已经载入、模板也读好了的区块；模板还在读的先跳过，看别的。 */
-    private boolean pick(ServerLevel level) {
+    private boolean pick(ServerLevel level, Paving.Lease lease) {
         for (int i = 0; i < pieces.size(); i++) {
             for (long tile : pieces.get(i).pending) {
                 if (level.getChunkSource().getChunkNow(ChunkPos.getX(tile), ChunkPos.getZ(tile)) != null) {
-                    if (!pieces.get(i).started() && !startable(level, i)) {
+                    if (!pieces.get(i).started() && !startable(level, i, lease)) {
                         break;
                     }
                     if (ready(level, i).isEmpty()) {
@@ -638,18 +892,13 @@ final class JianghuLayout extends SavedData {
      * 一件动工前再查一次是不是新地：区块要么还没生成，要么是布局定下以后才生成、没人去过的（InhabitedTime 为 0）。
      * 过了就登记成施工中；不过（老档、或者铺得慢有人先走到了）就照定址未动土处理：据点挪地方，路亭、土地庙不放。
      */
-    private boolean startable(ServerLevel level, int index) {
+    private boolean startable(ServerLevel level, int index, Paving.Lease lease) {
         var piece = pieces.get(index);
-        var fresh = FreshGround.get(level);
-        var unfit = fresh.unfit(level, piece.reach(), piece.claim());
-        if (unfit.isEmpty()) {
-            fresh.begin(piece.claim(), piece.reach());
-            return true;
+        if (inspect(level, index, lease) != Verdict.FRESH) {
+            return false;
         }
-        if (!piece.plan.kind().equals(JianghuPlan.Piece.SITE) || !relocate(level, JianghuPlan.Terrain.of(level), index)) {
-            abandon(level, index, unfit.get());
-        }
-        return false;
+        FreshGround.get(level).begin(piece.claim(), piece.reach());
+        return true;
     }
 
     /** 每刻按时间限铺（{@link Paving}）；一块区块铺完还有余量就接着铺下一块，到时就留到下一刻。 */
@@ -658,7 +907,13 @@ final class JianghuLayout extends SavedData {
         var spent = new HashMap<Integer, Long>();
         try {
             while (!lease.expired()) {
-                if (working < 0 && !pick(level)) {
+                if (!unvetted.isEmpty()) {
+                    if (!vetNext(level, lease)) {
+                        break;
+                    }
+                    continue;
+                }
+                if (working < 0 && !pick(level, lease)) {
                     break;
                 }
                 if (level.getChunkSource().getChunkNow(ChunkPos.getX(workingTile), ChunkPos.getZ(workingTile)) == null) {

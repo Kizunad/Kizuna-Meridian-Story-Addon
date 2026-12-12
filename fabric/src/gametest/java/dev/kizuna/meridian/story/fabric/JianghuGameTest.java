@@ -294,6 +294,89 @@ public final class JianghuGameTest {
                 .thenSucceed();
     }
 
+    /** 后台找起点村：和原版找村子同一个结果；按真实地形单算时，找到的那一块真能长出村子。 */
+    @GameTest(maxTicks = LIMIT)
+    public void startVillageMatchesVanilla(GameTestHelper test) {
+        var level = test.getLevel();
+        var spawn = level.getRespawnData().globalPos().pos();
+        var villages = level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
+                .get(net.minecraft.tags.StructureTags.VILLAGE).orElseThrow();
+        var here = JianghuPlan.Villages.of(level, JianghuPlan.Terrain.of(level));
+        var vanilla = here.sets().isEmpty() ? null : level.getChunkSource().getGenerator()
+                .findNearestMapStructure(level, villages, spawn, 64, false /* skipKnownStructures */);
+        expect(test, here.nearest().equals(vanilla == null ? spawn : vanilla.getFirst()),
+                "后台找到 " + here.nearest() + "，原版找到 " + vanilla);
+        for (long seed : new long[] {1, 2, 3}) {
+            var terrain = JianghuPlan.Terrain.overworld(level, seed);
+            var sets = new java.util.LinkedHashMap<net.minecraft.world.level.levelgen.structure.placement
+                    .RandomSpreadStructurePlacement, Set<net.minecraft.world.level.levelgen.structure.Structure>>();
+            for (var village : villages) {
+                for (var placement : terrain.structures().getPlacementsForStructure(village)) {
+                    if (placement instanceof net.minecraft.world.level.levelgen.structure.placement
+                            .RandomSpreadStructurePlacement spread) {
+                        sets.computeIfAbsent(spread, ignored -> new java.util.LinkedHashSet<>()).add(village.value());
+                    }
+                }
+            }
+            expect(test, !sets.isEmpty(), "原版主世界没有村子的布点");
+            long began = System.nanoTime();
+            var found = new JianghuPlan.Villages(terrain, BlockPos.ZERO, sets, level.registryAccess(),
+                    level.getStructureManager()).nearest();
+            LOGGER.info("江湖布局 GameTest：种子 {} 的起点村 {}，用了 {} ms", seed, found.toShortString(),
+                    (System.nanoTime() - began) / 1_000_000);
+            var chunk = ChunkPos.containing(found);
+            boolean grows = false;
+            for (var village : villages) {
+                grows |= village.value().generate(village, net.minecraft.world.level.Level.OVERWORLD, level.registryAccess(),
+                        terrain.generator(), terrain.generator().getBiomeSource(), terrain.random(),
+                        level.getStructureManager(), seed, chunk, 0, level, village.value().biomes()::contains).isValid();
+            }
+            expect(test, !found.equals(BlockPos.ZERO) && grows, "种子 " + seed + " 找到的 " + found + " 长不出村子");
+        }
+        test.succeed();
+    }
+
+    /** 据点动工前原处有人去过：分刻挪到别处的新地上，登记、坐标表跟着换；主线程每刻只干租期里那一点。 */
+    @GameTest(maxTicks = LIMIT)
+    public void visitedSiteMovesAcrossTicks(GameTestHelper test) {
+        var level = test.getLevel();
+        var base = test.absolutePos(BlockPos.ZERO).offset(-2 * REMOTE, 0, -2 * REMOTE);
+        var result = JianghuPlan.plan(JianghuPlan.Terrain.of(level), base, level.getSeed(), Optional.empty());
+        var layout = new JianghuLayout();
+        layout.adopt(result);
+        layout.vet(level);
+        int inn = indexOf(layout.pieces(), JianghuPlan.Piece.SITE, "hui_zhan");
+        var before = layout.pieces().get(inn);
+        var anchor = layout.nodes().get(before.plan.node()).anchor();
+        long tile = before.pending.getFirst();
+        level.setChunkForced(ChunkPos.getX(tile), ChunkPos.getZ(tile), true);
+        level.getChunk(ChunkPos.getX(tile), ChunkPos.getZ(tile)).setInhabitedTime(1);
+        var fresh = FreshGround.get(level);
+        expect(test, fresh.claim(before.claim()).isPresent(), "定址没登记");
+        var spent = new ArrayList<Long>();
+        test.startSequence()
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
+                    // 挪地方要等后台算一圈地形、读盘看新地，按真实时间等（空转的测试服一秒能走上千刻）。
+                    long began = System.nanoTime();
+                    layout.advance(level);
+                    spent.add(System.nanoTime() - began);
+                    expect(test, layout.pieces().get(inn) != before && !before.abandoned, "还没挪：" + layout.progress());
+                }))
+                .thenExecute(() -> {
+                    var after = layout.pieces().get(inn);
+                    level.setChunkForced(ChunkPos.getX(tile), ChunkPos.getZ(tile), false);
+                    LOGGER.info("江湖布局 GameTest 挪据点：{} 刻，每刻 {}", spent.size(), spread(spent));
+                    // 只躲开有人去过的区块：原处其余区块还是新地，挪四十来格、和原处占地有交叠是正常的。
+                    expect(test, !after.abandoned && !after.box().equals(before.box())
+                            && !JianghuLayout.tiles(after.reach(), 0).contains(tile), "挪完还压着有人去过的区块 " + after.reach());
+                    expect(test, fresh.claim(before.claim()).isEmpty() && fresh.claim(after.claim()).isPresent(), "登记没跟着换");
+                    var moved = layout.nodes().get(after.plan.node()).anchor();
+                    expect(test, !moved.equals(anchor), "坐标表没跟着改");
+                    expect(test, percentile(spent, 0.95) <= P95_ALLOWED, "挪据点每刻 " + spread(spent));
+                })
+                .thenSucceed();
+    }
+
     @GameTest(maxTicks = LIMIT)
     public void piecesWaitForChunksThenBuildWithSigns(GameTestHelper test) {
         var level = test.getLevel();

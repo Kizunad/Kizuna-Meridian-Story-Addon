@@ -111,13 +111,13 @@ final class QingjiangFerry extends SavedData {
         chooser = next;
     }
 
-    /** 已定址、还没动土的渡口不是新地时，往哪挪（江湖布局给）；没有就为空。 */
+    /** 已定址、还没动土的渡口不是新地时，往哪挪（江湖布局给）；没有就为空，还在找就给 null，下一刻再问。 */
     @FunctionalInterface
     interface Relocator {
-        Optional<Site> relocate(ServerLevel level, Site planned);
+        Optional<Site> relocate(ServerLevel level, Site planned, Paving.Lease lease);
     }
 
-    private static Relocator relocator = (level, planned) -> Optional.empty();
+    private static Relocator relocator = (level, planned, lease) -> Optional.empty();
 
     static void relocateWith(Relocator next) {
         relocator = next;
@@ -155,6 +155,9 @@ final class QingjiangFerry extends SavedData {
     private int from;
     private List<JianghuBuild> builds;
     private CompletableFuture<List<JianghuBuild>> preparing;
+    /** 动工前正在查的新地；查出不是新地、正在等布局给新地方（只记在内存里）。 */
+    private FreshGround.Check check;
+    private boolean moving;
     /** 从原点往上分几层、每层几格：码头、渡口亭、船户、岸上平整都在原点往上 48 格以内。一层一整块区块，两格高约一千格方块。 */
     private static final int SLAB = 2;
     private static final int SLABS = 24;
@@ -301,17 +304,40 @@ final class QingjiangFerry extends SavedData {
      * 不过就照定址未动土处理，挪到新地上的岸；挪不开就隔一阵再看。过了登记成施工中。
      */
     private boolean started(ServerLevel level, Site site) {
-        var fresh = FreshGround.get(level);
-        var unfit = fresh.unfit(level, site.bounds(), JianghuLayout.FERRY_CLAIM);
-        if (unfit.isEmpty()) {
-            fresh.surveying(level, site.bounds());
-            fresh.begin(JianghuLayout.FERRY_CLAIM, site.bounds());
-            began = true;
-            setDirty();
-            return true;
+        var lease = Paving.lease(level.getServer());
+        try {
+            return started(level, site, lease);
+        } finally {
+            lease.close();
         }
-        LOGGER.info("清江渡 {} 还没动土，地不是新地（{}），换地方", site.origin().toShortString(), unfit.get());
-        var moved = relocator.relocate(level, site);
+    }
+
+    private boolean started(ServerLevel level, Site site, Paving.Lease lease) {
+        if (!moving) {
+            if (check == null) {
+                check = new FreshGround.Check(site.bounds(), JianghuLayout.FERRY_CLAIM);
+            }
+            if (!check.step(level, lease)) {
+                return false;
+            }
+            var checked = check;
+            check = null;
+            if (checked.unfit().isEmpty()) {
+                var fresh = FreshGround.get(level);
+                fresh.surveyed(checked);
+                fresh.begin(JianghuLayout.FERRY_CLAIM, site.bounds());
+                began = true;
+                setDirty();
+                return true;
+            }
+            LOGGER.info("清江渡 {} 还没动土，地不是新地（{}），换地方", site.origin().toShortString(), checked.unfit().get());
+            moving = true;
+        }
+        var moved = relocator.relocate(level, site, lease);
+        if (moved == null) {
+            return false;
+        }
+        moving = false;
         if (moved.isPresent()) {
             assign(moved.get());
         } else {
@@ -336,6 +362,8 @@ final class QingjiangFerry extends SavedData {
         rotation = site.rotation();
         tile = 0;
         began = false;
+        check = null;
+        moving = false;
         phase = 0;
         from = 0;
         builds = null;

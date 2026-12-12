@@ -11,6 +11,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -19,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
@@ -33,8 +35,11 @@ import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
 /**
  * 江湖布局简版的选位：以起点村为原点，给六处武侠据点各定一个位置，相邻两处相隔约千格（允许 ±200），按地形挑。
@@ -286,17 +291,71 @@ final class JianghuPlan {
         }
     }
 
-    /** 起点村：出生点附近最近的村子；找不到就用出生点。要在主线程里问。 */
-    static BlockPos startVillage(ServerLevel level) {
-        var spawn = level.getRespawnData().globalPos().pos();
-        var villages = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
-                .get(net.minecraft.tags.StructureTags.VILLAGE);
-        if (villages.isEmpty()) {
+    /**
+     * 找起点村：出生点附近最近的村子；找不到就用出生点。{@link #of} 在主线程里备好要问的东西，{@link #nearest} 放后台跑。
+     * 找法同原版 {@code findNearestMapStructure}（一圈圈问村子可能落的区块，那一圈里取最近的），
+     * 只是「那一块出不出村」直接问生成器，不把区块载进来核——原版那样找全在主线程上，新世界头一回有人进来就卡 0.7–5 秒（12-11 普查）。
+     */
+    record Villages(Terrain terrain, BlockPos spawn, Map<RandomSpreadStructurePlacement, Set<Structure>> sets,
+                    RegistryAccess registries, StructureTemplateManager templates) {
+        static Villages of(ServerLevel level, Terrain terrain) {
+            var sets = new java.util.LinkedHashMap<RandomSpreadStructurePlacement, Set<Structure>>();
+            var villages = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                    .get(net.minecraft.tags.StructureTags.VILLAGE);
+            if (villages.isPresent() && level.getServer().getWorldGenSettings().options().generateStructures()) {
+                for (var village : villages.get()) {
+                    for (var placement : terrain.structures().getPlacementsForStructure(village)) {
+                        if (placement instanceof RandomSpreadStructurePlacement spread) {
+                            sets.computeIfAbsent(spread, ignored -> new java.util.LinkedHashSet<>()).add(village.value());
+                        }
+                    }
+                }
+            }
+            return new Villages(terrain, level.getRespawnData().globalPos().pos(), sets, level.registryAccess(),
+                    level.getStructureManager());
+        }
+
+        BlockPos nearest() {
+            for (int ring = 0; ring <= VILLAGE_SEARCH; ring++) {
+                BlockPos best = null;
+                for (var entry : sets.entrySet()) {
+                    var found = ring(entry.getKey(), entry.getValue(), ring);
+                    if (found != null && (best == null || spawn.distSqr(found) < spawn.distSqr(best))) {
+                        best = found;
+                    }
+                }
+                if (best != null) {
+                    return best;
+                }
+            }
             return spawn;
         }
-        var found = level.getChunkSource().getGenerator().findNearestMapStructure(level, villages.get(), spawn,
-                VILLAGE_SEARCH, false /* skipKnownStructures */);
-        return found == null ? spawn : found.getFirst();
+
+        /** 一种布点法的第 ring 圈里头一处出村的。 */
+        private BlockPos ring(RandomSpreadStructurePlacement placement, Set<Structure> structures, int ring) {
+            long seed = terrain.structures().getLevelSeed();
+            for (int i = -ring; i <= ring; i++) {
+                for (int j = -ring; j <= ring; j++) {
+                    if (Math.max(Math.abs(i), Math.abs(j)) != ring) {
+                        continue;
+                    }
+                    var chunk = placement.getPotentialStructureChunk(seed, (spawn.getX() >> 4) + placement.spacing() * i,
+                            (spawn.getZ() >> 4) + placement.spacing() * j);
+                    if (placement.isStructureChunk(terrain.structures(), chunk.x(), chunk.z())
+                            && structures.stream().anyMatch(structure -> grows(structure, chunk, seed))) {
+                        return placement.getLocatePos(chunk);
+                    }
+                }
+            }
+            return null;
+        }
+
+        /** 这种村子落在这一块过不过得了群系那一关：和原版判断「要不要载入区块细看」是同一问。 */
+        private boolean grows(Structure structure, ChunkPos chunk, long seed) {
+            return structure.findValidGenerationPoint(new Structure.GenerationContext(registries, terrain.generator(),
+                    terrain.generator().getBiomeSource(), terrain.random(), templates, seed, chunk, terrain.heights(),
+                    structure.biomes()::contains)).isPresent();
+        }
     }
 
     /** 定布局。ferry 是已经定下的清江渡（第四段先放的），有就沿用，不再另找。 */

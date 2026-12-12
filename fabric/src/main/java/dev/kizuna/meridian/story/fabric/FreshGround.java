@@ -131,6 +131,15 @@ final class FreshGround extends SavedData {
 
     // ---- 区块是不是新地 ----
 
+    /**
+     * 区块里玩家待过多久。已载入的区块按 EMPTY 取到的是原版的 ImposterProtoChunk，它不转发 InhabitedTime，
+     * 自己那份一直是 0（12-12 挪据点用例：原处有人去过也判成新地），要拆到里面那块 LevelChunk 上读。
+     */
+    static long inhabited(net.minecraft.world.level.chunk.ChunkAccess chunk) {
+        return chunk instanceof net.minecraft.world.level.chunk.ImposterProtoChunk imposter
+                ? imposter.getWrapped().getInhabitedTime() : chunk.getInhabitedTime();
+    }
+
     /** 一块区块是不是新地。不生成区块：先看内存，再看磁盘上的 Status 和 InhabitedTime 两个字段。 */
     Ground ground(ServerLevel level, int x, int z) {
         long packed = ChunkPos.pack(x, z);
@@ -139,7 +148,7 @@ final class FreshGround extends SavedData {
         long inhabited;
         if (loaded != null) {
             full = loaded.getPersistedStatus().isOrAfter(ChunkStatus.FULL);
-            inhabited = loaded.getInhabitedTime();
+            inhabited = inhabited(loaded);
         } else {
             var fields = new CollectFields(new FieldSelector(StringTag.TYPE, STATUS),
                     new FieldSelector(LongTag.TYPE, INHABITED));
@@ -156,11 +165,143 @@ final class FreshGround extends SavedData {
             full = status.isOrAfter(ChunkStatus.FULL);
             inhabited = tag.getLongOr(INHABITED, 0L);
         }
+        return judge(packed, full, inhabited);
+    }
+
+    private Ground judge(long packed, boolean full, long inhabited) {
         if (story.contains(packed)) {
             return inhabited == 0 ? Ground.STORY : Ground.USED;
         }
         // 没到 FULL 的半成品只是生成器给邻块备的，玩家进不去，也算新地。
         return full ? Ground.USED : Ground.FRESH;
+    }
+
+    /**
+     * 不卡主线程的 {@link #unfit}（加上查过以后的 {@link #surveying}）：一步看一块，按租期分刻；
+     * 不在内存里的区块，盘上那两个字段由后台读，读到了再看，不在主线程上等
+     * （12-11 普查：大据点动工前一口气查几十块，一刻 CPU 19.7 ms、墙钟 54 ms，停在等读盘上）。
+     */
+    static final class Check {
+        /** 最多提前让后台读这么多块。 */
+        private static final int AHEAD = 32;
+        /** 停下来超过这么多刻没接着查，就从头查：隔久了前面查过的那几块可能有人去过。 */
+        private static final int STALE = 40;
+
+        private record Scan(CollectFields fields, java.util.concurrent.CompletableFuture<Void> read) { }
+
+        private final BoundingBox box;
+        private final String except;
+        private final List<ChunkPos> chunks;
+        private final Map<Integer, Scan> scans = new HashMap<>();
+        private final List<ChunkPos> untouched = new ArrayList<>();
+        private int cursor = -1;
+        private long steppedAt;
+        private Optional<String> unfit;
+
+        Check(BoundingBox box, String except) {
+            this.box = box;
+            this.except = except;
+            this.chunks = chunks(box, MARGIN);
+        }
+
+        /** 推到租期用完、或要等后台读盘为止；查完返回真。lease 为 null 时等到查完（测试用）。 */
+        boolean step(ServerLevel level, Paving.Lease lease) {
+            var fresh = FreshGround.get(level);
+            long now = level.getGameTime();
+            if (unfit == null && now - steppedAt > STALE) {
+                cursor = -1;
+                scans.clear();
+                untouched.clear();
+            }
+            steppedAt = now;
+            while (unfit == null) {
+                if (lease != null && lease.expired()) {
+                    return false;
+                }
+                if (cursor < 0) {
+                    var taken = fresh.overlap(box, except);
+                    if (taken.isPresent()) {
+                        unfit = Optional.of("压到别的剧情建筑：" + taken.get());
+                    }
+                    cursor = 0;
+                } else if (cursor >= chunks.size()) {
+                    unfit = Optional.empty();
+                } else {
+                    var ground = look(fresh, level, lease == null);
+                    if (ground == null) {
+                        return false;
+                    }
+                    var chunk = chunks.get(cursor++);
+                    if (ground == Ground.USED) {
+                        unfit = Optional.of("区块生成过或有人去过：" + chunk);
+                    } else if (ground == Ground.FRESH) {
+                        untouched.add(chunk);
+                    }
+                }
+            }
+            return true;
+        }
+
+        /** 看 cursor 那一块；还在后台读就给 null。 */
+        private Ground look(FreshGround fresh, ServerLevel level, boolean wait) {
+            var chunk = chunks.get(cursor);
+            var source = level.getChunkSource();
+            var future = source.getChunkFuture(chunk.x(), chunk.z(), ChunkStatus.EMPTY, false /* load */);
+            if (!future.isDone()) {
+                if (!wait) {
+                    return null;
+                }
+                source.getChunk(chunk.x(), chunk.z(), ChunkStatus.EMPTY, false /* load */);
+            }
+            var loaded = future.isDone() ? future.join().orElse(null) : null;
+            if (loaded != null) {
+                return fresh.judge(chunk.pack(), loaded.getPersistedStatus().isOrAfter(ChunkStatus.FULL),
+                        inhabited(loaded));
+            }
+            for (int i = cursor; i < Math.min(chunks.size(), cursor + AHEAD); i++) {
+                if (!scans.containsKey(i)) {
+                    var fields = new CollectFields(new FieldSelector(StringTag.TYPE, STATUS),
+                            new FieldSelector(LongTag.TYPE, INHABITED));
+                    scans.put(i, new Scan(fields, source.chunkScanner().scanChunk(chunks.get(i), fields)));
+                }
+            }
+            var scan = scans.get(cursor);
+            if (!wait && !scan.read().isDone()) {
+                return null;
+            }
+            scans.remove(cursor);
+            try {
+                scan.read().join();
+            } catch (RuntimeException failure) {
+                LOGGER.warn("新地判断：读不出区块 {}，按用过算", chunk, failure);
+                return Ground.USED;
+            }
+            if (!(scan.fields().getResult() instanceof CompoundTag tag) || tag.isEmpty()) {
+                return fresh.judge(chunk.pack(), false /* full */, 0);
+            }
+            return fresh.judge(chunk.pack(),
+                    ChunkStatus.byName(tag.getStringOr(STATUS, "minecraft:empty")).isOrAfter(ChunkStatus.FULL),
+                    tag.getLongOr(INHABITED, 0L));
+        }
+
+        String progress() {
+            return cursor + "/" + chunks.size() + " 块，后台读 " + scans.size() + (unfit == null ? "" : "，已定 " + unfit);
+        }
+
+        /** 查完以后问：不是新地的原因；是新地就为空。 */
+        Optional<String> unfit() {
+            return unfit;
+        }
+    }
+
+    /** 查过是新地的这一处：还没生成过的区块记成剧情生成，同 {@link #surveying}，不再读一遍盘。 */
+    void surveyed(Check check) {
+        for (var chunk : check.untouched) {
+            story.add(chunk.pack());
+        }
+        if (!check.untouched.isEmpty()) {
+            setDirty();
+        }
     }
 
     /** box 连外扩边压到的区块。 */
