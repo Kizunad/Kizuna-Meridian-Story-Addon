@@ -29,7 +29,8 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * 村钟旁的榜文牌：有钟的村子有且只有一块，位置避开路标和当事人；右键各人看到各人的榜文，告示板和手里的东西不动；
- * 走近提示一次；拆了不补；旧告示牌换成告示板。独占一个环境：放牌子看附近的村钟，别的用例的村子会搅进来。
+ * 走近提示一次；拆了不补；旧告示牌换成告示板。独占一个环境：放牌子看附近的村钟，别的用例的村子会搅进来；
+ * 前面批次留在存档里的牌子记录也先抹掉。
  */
 public final class FameBoardsGameTest {
     private static final int LIMIT = 2400;
@@ -57,7 +58,12 @@ public final class FameBoardsGameTest {
                     var player = hero.player();
                     var level = player.level();
                     var boards = StoryFabric.boards;
+                    // 整仓跑时前面批次的村子也立过牌子，记录存在世界存档里不随场地清掉；
+                    // 场地复用，旧记录的钟离这口钟不到一村远，就会当成这村已经立过。先把这些旧记录抹掉。
+                    var stale = FameBoards.Posted.get(level).boards;
+                    stale.removeIf(one -> one.bell().closerThan(bell[0], FameBoards.VILLAGE));
                     stand(hero, bell[0].west(10));
+                    test.assertTrue(level.isVillage(player.blockPosition()), "站的地方不算村子");
                     boards.raise(player);
                     boards.raise(player);
                     var posted = FameBoards.Posted.get(level).boards.stream()

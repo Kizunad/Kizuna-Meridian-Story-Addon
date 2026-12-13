@@ -59,7 +59,7 @@ final class FameBoards {
     static final Block BOARD = TownBoard.BLOCK;
     private static final int INTERVAL = 20;
     /** 玩家离村钟这么近才去看要不要放牌子。 */
-    private static final int VILLAGE = 48;
+    static final int VILLAGE = 48;
     /** 牌子离钟最近、最远几格，上下最多差几格。 */
     private static final int NEAREST = 2;
     private static final int FARTHEST = 4;
