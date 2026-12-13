@@ -29,7 +29,7 @@ public final class RumorRules {
     public static final int NEUTRAL_QUIET = 1;
     public static final int NEUTRAL_STIRRED = 2;
 
-    /** 褒词池（事实稿，字待 Gemini 定稿；键不随定稿改）。 */
+    /** 褒词池。 */
     public static final List<String> PRAISE = List.of("loyal", "benevolent", "trustworthy", "brave", "forthright",
             "wise", "gallant", "upright", "magnanimous", "modest", "resolute", "heroic");
     /** 贬词池。 */
