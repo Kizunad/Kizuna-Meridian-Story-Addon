@@ -414,8 +414,10 @@ public final class FameVisitsGameTest {
                         float before = hunter.getHealth();
                         // 身体减伤时有时无（12-10 iz：连着几下只掉一成的二十分之一，下一下整整吃满直接打死）：
                         // 封顶到「全额吃下也还剩两成血」，两成在三成退走线下面，吃满也只会打残不会打死。
-                        float amount = Math.min(hunter.getMaxHealth() * 0.1F / HIT_TAKEN[0],
-                                hunter.getHealth() - hunter.getMaxHealth() * 0.2F);
+                        // 「全额」也不可靠（12-13 yk：九点四五血挨四点六五的一下直接打死，掉的血比伤还多）：
+                        // 每下的伤再封到一成半血，快到线上时一下下小步往下压，不靠一记大的越线。
+                        float amount = Math.min(Math.min(hunter.getMaxHealth() * 0.1F / HIT_TAKEN[0],
+                                hunter.getHealth() - hunter.getMaxHealth() * 0.2F), hunter.getMaxHealth() * 0.15F);
                         boolean hurt = hunter.hurtServer(test.getLevel(), test.getLevel().damageSources().generic(),
                                 amount);
                         float taken = (before - hunter.getHealth()) / amount;
