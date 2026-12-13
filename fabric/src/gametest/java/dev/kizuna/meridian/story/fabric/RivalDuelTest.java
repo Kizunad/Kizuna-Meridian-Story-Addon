@@ -10,6 +10,7 @@ import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.EndActiveRequest;
 import dev.kizuna.meridian.technique.server.TechniqueHost;
+import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -487,6 +488,10 @@ public final class RivalDuelTest {
 
     private static void guarding(GameTestHelper test, Scene scene) {
         test.assertTrue(TechniqueFabric.service().activeGuard(scene.rival().getUUID()).isPresent(), "陈恪未成架");
+        // 他的横剑架是自己的剪辑，不借通用格挡的抱架、兵器架。
+        var clips = MobAnimationServer.snapshot(scene.rival()).stream()
+                .map(request -> request.getPlay().getAnimationId()).toList();
+        test.assertTrue(clips.contains("rival_guard"), "陈恪守架没播自己的 rival_guard：" + clips);
     }
 
     private static GameTestSequence combo(GameTestSequence sequence, Scene[] holder, int chainAfterHit,

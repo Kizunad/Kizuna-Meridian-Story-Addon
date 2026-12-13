@@ -66,6 +66,12 @@ definitions {
   # 第二刻就横挪（原来第四刻）：看见对面追风直刺起手再按还来得及，直刺第四刻落剑时人已离开剑路；收势补回 100 毫秒，整式时长不变。
   phases { warmup_millis: 100 active_millis: 100 recovery_millis: 450 interruptible_by_damage: true }
   cooldown_millis: 3000
+  # 错步避锋自己的步法（PA xunxi_side_step_left/_right，副手 _off）：前脚横迈一步、侧身让剑，剑尖仍指正前方；
+  # 生人宿主按 SIDE 冲量同一取向挑左右。
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:xunxi_side_step" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
   effects {
     at_millis: 0
     sound {
@@ -127,6 +133,11 @@ definitions {
   }
   phases { warmup_millis: 500 active_millis: 0 recovery_millis: 450 interruptible_by_damage: true }
   cooldown_millis: 4000
+  # 顿剑直刺（PA xunxi_held_thrust，副手 _off）：剑拉回右颊下贴着视线瞄住、顿一顿，第 10 刻直直送到胸口高。
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:xunxi_held_thrust" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
   effects {
     at_millis: 0
     sound {
@@ -248,6 +259,11 @@ definitions {
   }
   phases { warmup_millis: 200 active_millis: 250 recovery_millis: 400 interruptible_by_damage: true }
   cooldown_millis: 4000
+  # 撤步回撩（PA xunxi_back_lift，副手 _off）：重心后坐、剑尖垂到右后下方，再从身侧兜上来撩到身前。
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:xunxi_back_lift" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
   effects {
     at_millis: 200
     impulse {

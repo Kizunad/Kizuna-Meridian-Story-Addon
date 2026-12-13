@@ -221,14 +221,20 @@ public final class StoryNotablesGameTest {
 
     @GameTest(maxTicks = LIMIT, environment = CLIPS)
     public void onlyAFormWithItsOwnClipIsPractised(GameTestHelper test) {
-        // 练新式只播那一式自己的剪辑，不借别的式的。眼下寻隙三式在目录里没有表现效果，陈恪守架写的是通用格挡的片段：
-        // 这四式都不比划。有自己剪辑的式（云溪下卷的裁云斜劈）认得出来，动作库里也有这一段。
-        // 四式的剪辑交付以后，这条用例前半要跟着改。
+        // 练新式只播那一式自己的剪辑，不借别的式的。寻隙三式和陈恪守架各有自己的剪辑（12-06 交付），
+        // 认得出来、动作库里也有那一段；云溪下卷的裁云斜劈同样。
         var registry = TechniqueFabric.service().registry();
-        for (String form : List.of(WuxiaRiver.THRUST, WuxiaRiver.LIFT, SIDE_STEP, RivalDuel.GUARD)) {
+        var expected = Map.of(
+                WuxiaRiver.THRUST, List.of("meridian_story:xunxi_held_thrust", "xunxi_held_thrust"),
+                WuxiaRiver.LIFT, List.of("meridian_story:xunxi_back_lift", "xunxi_back_lift"),
+                SIDE_STEP, List.of("meridian_story:xunxi_side_step", "xunxi_side_step_left"),
+                RivalDuel.GUARD, List.of("meridian_story:rival_guard", "rival_guard"));
+        expected.forEach((form, clip) -> {
             var own = StoryPractice.own(registry.findLatest(form).orElseThrow());
-            test.assertTrue(own.isEmpty(), form + " 没有自己的剪辑，却认出了一段表现 " + own);
-        }
+            test.assertTrue(own.isPresent() && own.get().getId().equals(clip.get(0)),
+                    form + " 有自己的剪辑 " + clip.get(0) + "，没认出来 " + own);
+            test.assertTrue(MobAnimationServer.hasAnimation(clip.get(1)), "动作库里没有 " + clip.get(1));
+        });
         var cleaver = StoryPractice.own(registry.findLatest(CLOUD_CLEAVER).orElseThrow());
         test.assertTrue(cleaver.isPresent() && cleaver.get().getId().equals("meridian_story:yunxi_cloud_cleaver"),
                 "裁云斜劈有自己的剪辑，没认出来 " + cleaver);

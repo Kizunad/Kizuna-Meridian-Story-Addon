@@ -153,6 +153,9 @@ dependencies {
             kizunaWorkspace.artifact('technique', 'shared', false), kizunaWorkspace.artifact('technique', 'server', false))
     gametestImplementation('dev.kizuna.meridian.origin:shared') { transitive = false }
     gametestImplementation files(kizunaWorkspace.artifact('humanoid-taunts', 'fabric', false))
+    // 陈恪守架核对 PA-Mobs 实际下发的剪辑（运行时由类人附属的硬依赖装入，这里只补编译）。
+    gametestCompileOnly files(kizunaWorkspace.artifact('players-animation', '', false),
+            kizunaWorkspace.artifact('players-animation-mobs', '', false))
 }
 
 loom {

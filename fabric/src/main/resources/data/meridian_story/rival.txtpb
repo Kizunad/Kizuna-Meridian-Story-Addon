@@ -29,8 +29,9 @@ definitions {
   effects {
     at_millis: 0
     presentation {
-      # 生人宿主按主手选择抱架片段，与通用格挡同一表现。
-      id: "meridian_basic_techniques:guard_arms"
+      # 陈恪自己的横剑架：生人宿主播 rival_guard 保持、rival_guard_hit 受击、rival_guard_lower 收势，
+      # 不随主手换抱架、兵器架，也不借通用格挡的剪辑。进入段 0.50 s，比 0.40 s 起手略长：架子在成架后再落稳一下。
+      id: "meridian_story:rival_guard"
       duration: UNTIL_ACTIVE_END
       start_millis: 0
     }
