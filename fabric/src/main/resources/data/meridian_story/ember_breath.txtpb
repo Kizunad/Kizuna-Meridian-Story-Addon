@@ -56,6 +56,13 @@ definitions {
   cooldown_millis: 12000
   effects {
     at_millis: 0
+    sound {
+      sound_id: "meridian_story:technique.ember_strike_flint" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 0
     presentation { id: "meridian_story:inner_jishi" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
@@ -131,6 +138,13 @@ definitions {
   cooldown_millis: 14000
   effects {
     at_millis: 0
+    sound {
+      sound_id: "meridian_story:technique.ember_stamp_ash" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 0
     presentation { id: "meridian_story:inner_tahui" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
@@ -204,6 +218,13 @@ definitions {
   }
   phases { warmup_millis: 2050 active_millis: 0 recovery_millis: 1800 interruptible_by_damage: true }
   cooldown_millis: 10000
+  effects {
+    at_millis: 0
+    sound {
+      sound_id: "meridian_story:technique.ember_burst_chest" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 0
     presentation { id: "meridian_story:inner_bengyan" duration: UNTIL_RECOVERY_END start_millis: 0 }

@@ -62,6 +62,13 @@ definitions {
   cooldown_millis: 18000
   effects {
     at_millis: 0
+    sound {
+      sound_id: "meridian_story:technique.iron_push_mill" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 0
     presentation { id: "meridian_story:inner_tuimo" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
@@ -137,6 +144,13 @@ definitions {
   cooldown_millis: 28000
   effects {
     at_millis: 0
+    sound {
+      sound_id: "meridian_story:technique.iron_hold_bar" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 0
     presentation { id: "meridian_story:inner_dangang" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
@@ -210,6 +224,13 @@ definitions {
   }
   phases { warmup_millis: 5450 active_millis: 0 recovery_millis: 1200 interruptible_by_damage: true }
   cooldown_millis: 22000
+  effects {
+    at_millis: 0
+    sound {
+      sound_id: "meridian_story:technique.iron_root_stake" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 0
     presentation { id: "meridian_story:inner_chenzhuang" duration: UNTIL_RECOVERY_END start_millis: 0 }

@@ -74,6 +74,13 @@ definitions {
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_tuizhang_tiexiong" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
     at_millis: 550
+    sound {
+      sound_id: "meridian_story:technique.through_chest_press" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 550
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -139,6 +146,13 @@ definitions {
   cooldown_millis: 4500
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_tuizhang_shuangan" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 600
+    sound {
+      sound_id: "meridian_story:technique.through_belly_twin" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 600
     limb_strike {
@@ -207,6 +221,13 @@ definitions {
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_pizhang_pailei_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.through_side_slap" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -272,6 +293,13 @@ definitions {
   cooldown_millis: 4500
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_tuizhang_fanan" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 650
+    sound {
+      sound_id: "meridian_story:technique.through_back_palm" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 650
     limb_strike {
@@ -346,6 +374,13 @@ definitions {
   effects { at_millis: 500 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 0.8 unit: METER } } }
   effects {
     at_millis: 700
+    sound {
+      sound_id: "meridian_story:technique.through_double_heart" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 700
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -415,6 +450,13 @@ definitions {
   cooldown_millis: 5500
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_baiquan_sanzhuang" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 950
+    sound {
+      sound_id: "meridian_story:technique.through_stake_finale" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 950
     limb_strike {

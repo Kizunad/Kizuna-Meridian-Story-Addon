@@ -57,6 +57,13 @@ definitions {
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhouji" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
     at_millis: 300
+    sound {
+      sound_id: "meridian_story:technique.alley_elbow_sweep" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 300
     limb_strike {
       shape: SECTOR
       facing: STRIKE_FORWARD
@@ -113,6 +120,13 @@ definitions {
   cooldown_millis: 4000
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_shanggou" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.alley_rising_hook" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 350
     limb_strike {
@@ -180,6 +194,13 @@ definitions {
   cooldown_millis: 1000
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhiquan_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 300
+    sound {
+      sound_id: "meridian_story:technique.alley_lead_jab" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 300
     limb_strike {

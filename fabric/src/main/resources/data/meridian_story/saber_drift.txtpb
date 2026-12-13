@@ -122,6 +122,13 @@ definitions {
   effects { at_millis: 200 impulse { direction: TOWARD_TARGET speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 2 unit: METER } } }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.drift_glide" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     weapon_strike {
       shape: SECTOR
       distance { value: 2.6 unit: METER }
@@ -216,6 +223,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:dao_cebai" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.drift_flank" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 350
@@ -324,6 +338,13 @@ definitions {
   effects { at_millis: 200 impulse { direction: BACKWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.drift_withdraw" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     weapon_strike {
       shape: SECTOR
       distance { value: 2.2 unit: METER }
@@ -418,6 +439,13 @@ definitions {
     presentation { id: "meridian_story:dao_puliao" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects { at_millis: 250 impulse { direction: TOWARD_TARGET speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 2.5 unit: METER } } }
+  effects {
+    at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.drift_pounce" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 400
     weapon_strike {
@@ -519,6 +547,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:dao_fenliao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.drift_part" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 400
@@ -630,6 +665,13 @@ definitions {
     presentation { id: "meridian_story:dao_xuansao" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects { at_millis: 300 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
+  effects {
+    at_millis: 500
+    sound {
+      sound_id: "meridian_story:technique.drift_spiral" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 500
     weapon_strike {

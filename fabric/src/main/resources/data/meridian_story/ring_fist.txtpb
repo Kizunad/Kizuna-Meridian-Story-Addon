@@ -57,6 +57,13 @@ definitions {
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhiquan_daofu_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
     at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.ring_body_jab" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 350
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -123,6 +130,13 @@ definitions {
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_zhiquan_chonghe" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.ring_chin_cross" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -186,6 +200,13 @@ definitions {
   cooldown_millis: 5500
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_baiquan_hengbai" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 450
+    sound {
+      sound_id: "meridian_story:technique.ring_hook_finish" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 450
     limb_strike {

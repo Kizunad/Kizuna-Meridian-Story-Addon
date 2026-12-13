@@ -21,6 +21,13 @@ definitions {
   allow_use_while_casting: false
   effects {
     at_millis: 0
+    sound {
+      sound_id: "meridian_story:technique.rival_guard" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 0
     presentation {
       # 生人宿主按主手选择抱架片段，与通用格挡同一表现。
       id: "meridian_basic_techniques:guard_arms"

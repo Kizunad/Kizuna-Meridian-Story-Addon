@@ -123,6 +123,13 @@ definitions {
   }
   effects {
     at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.shadow_return" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 350
     weapon_strike {
       shape: SECTOR
       distance { value: 2.2 unit: METER }
@@ -178,6 +185,13 @@ definitions {
   }
   effects {
     at_millis: 300
+    sound {
+      sound_id: "meridian_story:technique.twin_pearls" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 300
     weapon_strike {
       shape: SECTOR
       distance { value: 2.3 unit: METER }
@@ -197,6 +211,13 @@ definitions {
       dedup_group: "twin_pearls_first"
       main_hand_damage_type_id: "meridian_story:twin_pearls_main_hand"
       off_hand_damage_type_id: "meridian_story:twin_pearls_off_hand"
+    }
+  }
+  effects {
+    at_millis: 650
+    sound {
+      sound_id: "meridian_story:technique.twin_pearls" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
     }
   }
   effects {

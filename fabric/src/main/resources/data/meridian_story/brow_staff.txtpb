@@ -96,6 +96,13 @@ definitions {
   }
   effects {
     at_millis: 650
+    sound {
+      sound_id: "meridian_story:technique.brow_overhead_split" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 650
     weapon_strike {
       shape: SECTOR
       distance { value: 3 unit: METER }
@@ -181,6 +188,13 @@ definitions {
   }
   effects {
     at_millis: 550
+    sound {
+      sound_id: "meridian_story:technique.brow_low_sweep" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 550
     weapon_strike {
       shape: SECTOR
       distance { value: 3 unit: METER }
@@ -257,6 +271,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:gun_chuo_chouba" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 500
+    sound {
+      sound_id: "meridian_story:technique.brow_butt_jab" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 500

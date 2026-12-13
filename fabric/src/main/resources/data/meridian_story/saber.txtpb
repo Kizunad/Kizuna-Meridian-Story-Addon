@@ -110,6 +110,13 @@ definitions {
   }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.saber_cleave" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     weapon_strike {
       shape: SECTOR
       distance { value: 2.6 unit: METER }
@@ -203,6 +210,13 @@ definitions {
   }
   effects {
     at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.saber_lift" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 350
     weapon_strike {
       shape: SECTOR
       distance { value: 1.8 unit: METER }
@@ -287,6 +301,13 @@ definitions {
   }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.saber_turn" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     weapon_strike {
       shape: SECTOR
       distance { value: 2.2 unit: METER }
@@ -368,6 +389,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:dao_dingpi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 550
+    sound {
+      sound_id: "meridian_story:technique.saber_split" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 550
@@ -461,6 +489,13 @@ definitions {
     presentation { id: "meridian_story:dao_tiedi" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects { at_millis: 250 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
+  effects {
+    at_millis: 450
+    sound {
+      sound_id: "meridian_story:technique.saber_skim" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 450
     weapon_strike {
@@ -564,6 +599,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:dao_chantou" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    sound {
+      sound_id: "meridian_story:technique.saber_wheel" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 600

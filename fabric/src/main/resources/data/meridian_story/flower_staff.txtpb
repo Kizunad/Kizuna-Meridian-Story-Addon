@@ -120,6 +120,13 @@ definitions {
   effects { at_millis: 800 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1 unit: METER } } }
   effects {
     at_millis: 1150
+    sound {
+      sound_id: "meridian_story:technique.flower_figure_eight" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 1150
     weapon_strike {
       shape: SECTOR
       distance { value: 3 unit: METER }
@@ -205,6 +212,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:gun_cheng_chenggao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 700
+    sound {
+      sound_id: "meridian_story:technique.flower_pole_push" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 700
@@ -294,6 +308,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:gun_wuhua_celun" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 850
+    sound {
+      sound_id: "meridian_story:technique.flower_side_wheel" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 850
@@ -391,6 +412,13 @@ definitions {
   }
   effects {
     at_millis: 1150
+    sound {
+      sound_id: "meridian_story:technique.flower_overhead_wheel" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 1150
     weapon_strike {
       shape: SECTOR
       distance { value: 3.2 unit: METER }
@@ -476,6 +504,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:gun_liao_fenshui" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 800
+    sound {
+      sound_id: "meridian_story:technique.flower_water_split" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 800
@@ -569,6 +604,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:gun_xuan_dutou" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 1100
+    sound {
+      sound_id: "meridian_story:technique.flower_ferry_finale" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 1100

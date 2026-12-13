@@ -99,6 +99,13 @@ definitions {
   }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.tieqiang_long_thrust" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     weapon_strike {
       shape: SECTOR
       distance { value: 4 unit: METER }
@@ -183,6 +190,13 @@ definitions {
   }
   effects {
     at_millis: 550
+    sound {
+      sound_id: "meridian_story:technique.tieqiang_sweep" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 550
     weapon_strike {
       shape: SECTOR
       distance { value: 3 unit: METER }
@@ -259,6 +273,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:changbing_tiao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.tieqiang_lift" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 350
@@ -352,6 +373,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:changbing_huishen" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 500
+    sound {
+      sound_id: "meridian_story:technique.tieqiang_turn_thrust" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 500

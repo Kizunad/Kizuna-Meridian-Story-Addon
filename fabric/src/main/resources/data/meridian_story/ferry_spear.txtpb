@@ -114,6 +114,13 @@ definitions {
   }
   effects {
     at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.ferry_knee_point" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 350
     weapon_strike {
       shape: SECTOR
       distance { value: 3.5 unit: METER }
@@ -196,6 +203,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:changbing_tiao_shudun" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.ferry_shield_lift" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 400
@@ -288,6 +302,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:changbing_chuo_suohou" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.ferry_throat_thrust" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 400
@@ -387,6 +408,13 @@ definitions {
   effects { at_millis: 300 impulse { direction: BACKWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
   effects {
     at_millis: 550
+    sound {
+      sound_id: "meridian_story:technique.ferry_return_horse" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 550
     weapon_strike {
       shape: SECTOR
       distance { value: 3.5 unit: METER }
@@ -480,6 +508,13 @@ definitions {
   }
   effects {
     at_millis: 550
+    sound {
+      sound_id: "meridian_story:technique.ferry_low_sweep" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 550
     weapon_strike {
       shape: SECTOR
       distance { value: 3 unit: METER }
@@ -570,6 +605,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:changbing_lun" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 800
+    sound {
+      sound_id: "meridian_story:technique.ferry_mast_finale" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 800

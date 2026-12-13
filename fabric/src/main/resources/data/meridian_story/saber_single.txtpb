@@ -102,6 +102,13 @@ definitions {
   }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.single_rise" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     weapon_strike {
       shape: SECTOR
       distance { value: 1.8 unit: METER }
@@ -190,6 +197,13 @@ definitions {
   }
   effects {
     at_millis: 450
+    sound {
+      sound_id: "meridian_story:technique.single_fall" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 450
     weapon_strike {
       shape: SECTOR
       distance { value: 2.6 unit: METER }
@@ -271,6 +285,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:dao_beiliao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 450
+    sound {
+      sound_id: "meridian_story:technique.single_behind" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 450

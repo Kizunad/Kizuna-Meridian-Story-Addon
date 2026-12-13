@@ -110,6 +110,13 @@ definitions {
   }
   effects {
     at_millis: 550
+    sound {
+      sound_id: "meridian_story:technique.gate_bar_push" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 550
     weapon_strike {
       shape: SECTOR
       distance { value: 2.5 unit: METER }
@@ -189,6 +196,13 @@ definitions {
   }
   effects {
     at_millis: 500
+    sound {
+      sound_id: "meridian_story:technique.gate_vertical_block" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 500
     weapon_strike {
       shape: SECTOR
       distance { value: 2.2 unit: METER }
@@ -265,6 +279,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:gun_chu_chenxi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 700
+    sound {
+      sound_id: "meridian_story:technique.gate_ground_stamp" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 700
@@ -354,6 +375,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:gun_pi_fengpai" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 750
+    sound {
+      sound_id: "meridian_story:technique.gate_door_slam" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 750
@@ -447,6 +475,13 @@ definitions {
     presentation { id: "meridian_story:gun_chuo_tuibu" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects { at_millis: 200 impulse { direction: BACKWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1 unit: METER } } }
+  effects {
+    at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.gate_retreat_poke" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 400
     weapon_strike {

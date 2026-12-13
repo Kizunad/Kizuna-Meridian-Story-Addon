@@ -66,6 +66,13 @@ definitions {
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_pizhang_off" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
     at_millis: 450
+    sound {
+      sound_id: "meridian_story:technique.kaishan_chop" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 450
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -133,6 +140,13 @@ definitions {
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_tuizhang" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
     at_millis: 400
+    sound {
+      sound_id: "meridian_story:technique.kaishan_push" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 400
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -187,6 +201,13 @@ definitions {
   cooldown_millis: 4000
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_xizhuang" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 500
+    sound {
+      sound_id: "meridian_story:technique.kaishan_knee" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 500
     limb_strike {
@@ -246,6 +267,13 @@ definitions {
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_saotui" duration: UNTIL_RECOVERY_END start_millis: 0 } }
   effects {
     at_millis: 800
+    sound {
+      sound_id: "meridian_story:technique.kaishan_leg_sweep" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 800
     limb_strike {
       shape: SINGLE_TARGET
       facing: STRIKE_FORWARD
@@ -301,6 +329,13 @@ definitions {
   cooldown_millis: 4500
   movement_speed_multiplier: 0.4
   effects { at_millis: 0 presentation { id: "meridian_story:quanjiao_baiquan" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.kaishan_swing" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 350
     limb_strike {

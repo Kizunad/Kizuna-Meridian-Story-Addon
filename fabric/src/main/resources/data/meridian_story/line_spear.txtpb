@@ -97,6 +97,13 @@ definitions {
   }
   effects {
     at_millis: 450
+    sound {
+      sound_id: "meridian_story:technique.line_long_reach" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 450
     weapon_strike {
       shape: SECTOR
       distance { value: 5 unit: METER }
@@ -173,6 +180,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:changbing_chuo_tabu" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 500
+    sound {
+      sound_id: "meridian_story:technique.line_step_pierce" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 500
@@ -253,6 +267,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:changbing_chuo_huidian" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 350
+    sound {
+      sound_id: "meridian_story:technique.line_withdraw_stab" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 350

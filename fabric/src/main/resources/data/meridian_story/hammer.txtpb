@@ -114,6 +114,13 @@ definitions {
   }
   effects {
     at_millis: 600
+    sound {
+      sound_id: "meridian_story:technique.hammer_knock" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 600
     weapon_strike {
       shape: SECTOR
       distance { value: 2.5 unit: METER }
@@ -206,6 +213,13 @@ definitions {
   }
   effects {
     at_millis: 600
+    sound {
+      sound_id: "meridian_story:technique.hammer_hook" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 600
     weapon_strike {
       shape: SECTOR
       distance { value: 3 unit: METER }
@@ -292,6 +306,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:chui_bengdi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 700
+    sound {
+      sound_id: "meridian_story:technique.hammer_cleave" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 700
@@ -389,6 +410,13 @@ definitions {
     presentation { id: "meridian_story:chui_hengzhuang" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects { at_millis: 450 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 3 unit: METER } } }
+  effects {
+    at_millis: 600
+    sound {
+      sound_id: "meridian_story:technique.hammer_ram" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 600
     weapon_strike {
@@ -492,6 +520,13 @@ definitions {
     presentation { id: "meridian_story:chui_puzhuang" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects { at_millis: 400 impulse { direction: TOWARD_TARGET speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 2 unit: METER } } }
+  effects {
+    at_millis: 650
+    sound {
+      sound_id: "meridian_story:technique.hammer_close" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
   effects {
     at_millis: 650
     weapon_strike {
@@ -598,6 +633,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:chui_xuanzhen" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 750
+    sound {
+      sound_id: "meridian_story:technique.hammer_finale" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
   }
   effects {
     at_millis: 750
