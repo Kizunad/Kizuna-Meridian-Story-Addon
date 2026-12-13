@@ -25,7 +25,7 @@ import net.minecraft.network.chat.Component;
  */
 public final class JianghuSheet implements JianghuSections.Section {
     private static final String PREFIX = "story.meridian_story.wuxia.";
-    private static final int GAUGE_CELLS = 11;
+    private static final int GAUGE_CELLS = 9;
     private static final char TRACK = '─';
     private static final char CENTER = '┼';
     private static final char MARK = '●';

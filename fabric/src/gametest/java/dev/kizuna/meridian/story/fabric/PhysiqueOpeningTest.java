@@ -125,7 +125,7 @@ public final class PhysiqueOpeningTest {
         test.assertTrue(paused.openingTask().requiredMillis() == expected, "暂停丢了冻结目标");
         double spent = loaded.totalQi() - complete.totalQi();
         PhysiqueGameTest.near(test, spent, expected * FEE_PER_SECOND / SECOND, "实际维持元数");
-        org.slf4j.LoggerFactory.getLogger("meridian_story_test").info("开脉实际 {} ms，账户支出 {} 元", expected, spent);
+        org.slf4j.LoggerFactory.getLogger("meridian_story_test").info("开脉实际 {} ms，账户支出 {} 真元", expected, spent);
     }
 
     private static BodySnapshot hold(BodySnapshot start, long duration) {
