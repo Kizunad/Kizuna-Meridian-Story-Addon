@@ -157,11 +157,12 @@ definitions {
       cast_target_limit: 1
       arm: REAR_ARM
       damage_type_id: "meridian_story:kaishan_push"
-      knockback_kind: PUSH
-      knockback { value: 1.2 unit: RATIO }
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "kaishan_push"
+      shove { kind: SHOVE_PUSH distance { value: 1.2 unit: METER } }
     }
   }
   presentation {
@@ -289,6 +290,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "kaishan_leg_sweep"
+      shove { kind: SHOVE_TRIP down_millis: 1500 }
     }
   }
   presentation {

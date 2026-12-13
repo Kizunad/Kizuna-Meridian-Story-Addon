@@ -228,7 +228,7 @@ definitions {
       multiplier { value: 2.40 unit: RATIO }
       maximum_targets: 1
       cast_target_limit: 1
-      knockback { value: 0.5 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: true
@@ -237,6 +237,7 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 0
       dedup_group: "hammer_hook"
+      shove { kind: SHOVE_PULL distance { value: 1 unit: METER } }
       main_hand_damage_type_id: "meridian_story:hammer_hook_main_hand"
       off_hand_damage_type_id: "meridian_story:hammer_hook_off_hand"
     }

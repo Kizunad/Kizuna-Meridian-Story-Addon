@@ -123,6 +123,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "tieqiang_long_thrust"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:tieqiang_long_thrust_main_hand"
       off_hand_damage_type_id: "meridian_story:tieqiang_long_thrust_off_hand"
     }
@@ -205,7 +206,7 @@ definitions {
       multiplier { value: 1.45 unit: RATIO }
       maximum_targets: 3
       cast_target_limit: 3
-      knockback { value: 0.6 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -214,6 +215,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "tieqiang_sweep"
+      shove { kind: SHOVE_PUSH distance { value: 0.6 unit: METER } }
       main_hand_damage_type_id: "meridian_story:tieqiang_sweep_main_hand"
       off_hand_damage_type_id: "meridian_story:tieqiang_sweep_off_hand"
     }
@@ -400,6 +402,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "tieqiang_turn_thrust"
+      shove { kind: SHOVE_SWAP }
       main_hand_damage_type_id: "meridian_story:tieqiang_turn_thrust_main_hand"
       off_hand_damage_type_id: "meridian_story:tieqiang_turn_thrust_off_hand"
     }
