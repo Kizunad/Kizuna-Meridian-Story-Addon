@@ -148,6 +148,8 @@ dependencies {
             kizunaWorkspace.artifact('technique', 'fabric', false), kizunaWorkspace.artifact('technique', 'shared', false),
             kizunaWorkspace.artifact('technique', 'server', false))
     gametestImplementation files(kizunaWorkspace.artifact('vanilla-damage', 'fabric', false))
+    // 断手刷物品的回归测试要问治伤附属「这只手拿不拿得住」（运行时由完整装配装入，这里只补编译）。
+    gametestCompileOnly files(kizunaWorkspace.artifact('vanilla-healing', 'fabric', false))
     gametestImplementation files(kizunaWorkspace.artifact('human', 'fabric', false))
     gametestImplementation files(kizunaWorkspace.artifact('technique', 'fabric', false),
             kizunaWorkspace.artifact('technique', 'shared', false), kizunaWorkspace.artifact('technique', 'server', false))

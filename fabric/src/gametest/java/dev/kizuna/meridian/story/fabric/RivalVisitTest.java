@@ -231,7 +231,7 @@ public final class RivalVisitTest {
         });
     }
 
-    private static GameTestSequence returned(GameTestHelper test, StoryPlayer owner) {
+    static GameTestSequence returned(GameTestHelper test, StoryPlayer owner) {
         // 学齐两式、记下首次祭扫，空手先走远再回到冢前。
         var player = owner.player();
         return settled(test, owner)

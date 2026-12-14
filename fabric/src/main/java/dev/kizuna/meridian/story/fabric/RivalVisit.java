@@ -61,6 +61,8 @@ final class RivalVisit {
      * 抱剑等人的姿态，认出旧剑、问那两手、约剑、口授剑谱的手势。架子被拆时的笑骂在 {@link RivalDuel}。
      */
     static final String WAIT = "chenke_wait";
+    /** 已发过剑的陈恪带这个标签；带着的不再补剑。 */
+    static final String ARMED = "meridian_story.rival_armed";
     static final String RECOGNIZE = "chenke_recognize";
     static final String ASK = "chenke_ask";
     static final String INVITE = "chenke_invite";
@@ -307,9 +309,15 @@ final class RivalVisit {
             // 宿主在这两步之间走掉（区块恰好卸下）：下一刻再来，不让异常冒到服务器 tick 外。
             return false;
         }
-        if (!rival.getMainHandItem().is(Items.IRON_SWORD)) {
-            rival.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        // 剑只在头一回发：守墓人在冢前时每刻都会走到这里，之后被打掉、手断脱手都不再补，
+        // 否则手断着每刻掉一把、下一刻再发一把，等于刷剑（12-14 用户实测）。旧档里已拿着剑的同样记下。
+        if (rival.addTag(ARMED)) {
+            if (rival.getMainHandItem().isEmpty()) {
+                rival.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+            }
         }
+        // 他的剑是戏服，不是战利品：打死、手断都不掉给玩家（同鬼市摊主、行商担子）。
+        rival.setDropChance(EquipmentSlot.MAINHAND, 0);
         return true;
     }
 
