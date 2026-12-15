@@ -151,6 +151,80 @@ public final class FameBoardsGameTest {
                 .thenSucceed();
     }
 
+    /**
+     * 「站的地方不算村子」偶发的负对照：钟边有一口前面批次留下、有人占号的旧钟时，isVillage 已经是真，
+     * 照旧的写法就不给本钟占号，旧钟一拆村子跟着没了；改成看本钟自己占没占号，旧钟拆了照样算村子。
+     */
+    @GameTest(maxTicks = 100, environment = "meridian_story_test:village_bell")
+    public void leftoverBellDoesNotStandInForTheVillageBell(GameTestHelper test) {
+        var level = test.getLevel();
+        var bell = test.absolutePos(new BlockPos(1, 1, 1));
+        var old = bell.east(3);
+        var stand = bell.west(10);
+        level.getPoiManager().findAll(type -> type.is(PoiTypes.MEETING), level::isLoaded, bell,
+                2 * FameBoards.VILLAGE, PoiManager.Occupancy.ANY).toList().forEach(at -> level.removeBlock(at, false));
+        test.assertFalse(level.isVillage(stand), "清掉附近的钟以后还算村子");
+
+        // 照旧的写法：isVillage 已真就不占号。
+        leftover(level, old);
+        level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+        test.assertTrue(level.isVillage(bell), "旧钟没让这里算村子，对照不成立");
+        level.removeBlock(old, false);
+        test.assertFalse(level.isVillage(stand), "本钟没人占号也算村子，对照不成立");
+
+        // 现在的写法：看本钟自己的号。
+        level.removeBlock(bell, false);
+        leftover(level, old);
+        level.setBlockAndUpdate(bell, Blocks.BELL.defaultBlockState());
+        test.assertTrue(FateScene.occupied(level, bell), "本钟没登记上");
+        level.removeBlock(old, false);
+        test.assertTrue(level.isVillage(stand), "拆了旧钟，站在本钟边上不算村子");
+        level.removeBlock(bell, false);
+        test.succeed();
+    }
+
+    /** 旧钟：有村民占过号。 */
+    private static void leftover(ServerLevel level, BlockPos at) {
+        level.setBlockAndUpdate(at, Blocks.BELL.defaultBlockState());
+        level.getPoiManager().take(type -> type.is(PoiTypes.MEETING), (t, p) -> p.equals(at), at, 1);
+    }
+
+    /**
+     * 镇讯：别的仓报来一座新镇，榜文第二页说它在牌子的哪个方向（离牌子最近的那座）；同一编号再报顶掉旧的；
+     * 方向和那句话都有字。同步跑完、撤掉自己报的，别的用例翻榜文还是一页。
+     */
+    @GameTest
+    public void townNewsTellsWhichWayTheNewTownLies(GameTestHelper test) {
+        var level = test.getLevel();
+        var board = test.absolutePos(new BlockPos(1, 1, 1));
+        String east = "test_town_east_" + System.nanoTime();
+        String north = "test_town_north_" + System.nanoTime();
+        try {
+            test.assertTrue(dev.kizuna.meridian.story.api.TownNews.announce(level, east, "东测镇", board.offset(3000, 0, 40)), "没报上");
+            test.assertFalse(dev.kizuna.meridian.story.api.TownNews.announce(level, east, "东测镇", board.offset(3000, 0, 40)), "一样的又记了一遍");
+            test.assertTrue(dev.kizuna.meridian.story.api.TownNews.announce(level, north, "北测镇", board.offset(0, 0, -9000)), "没报上");
+            var page = (TranslatableContents) TownNewsData.page(level, board).orElseThrow().getContents();
+            test.assertTrue(page.getKey().equals(TownNewsData.KEY + "heard"), "第二页 " + page.getKey());
+            var dir = (TranslatableContents) ((Component) page.getArgs()[0]).getContents();
+            test.assertTrue(dir.getKey().equals(TownNewsData.KEY + "dir.east") && page.getArgs()[1].equals("东测镇"),
+                    "最近的那座该在东边 " + dir.getKey() + " " + page.getArgs()[1]);
+            // 同一编号改报到西北：最近的还是它，方向跟着变。
+            dev.kizuna.meridian.story.api.TownNews.announce(level, east, "东测镇", board.offset(-2000, 0, -2000));
+            dir = (TranslatableContents) ((Component) ((TranslatableContents) TownNewsData.page(level, board).orElseThrow()
+                    .getContents()).getArgs()[0]).getContents();
+            test.assertTrue(dir.getKey().equals(TownNewsData.KEY + "dir.northwest"), "改报以后方向 " + dir.getKey());
+            var language = Language.getInstance();
+            test.assertTrue(language.has(TownNewsData.KEY + "heard"), "缺镇讯那句");
+            for (var way : List.of("north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest")) {
+                test.assertTrue(language.has(TownNewsData.KEY + "dir." + way), "缺方向 " + way);
+            }
+        } finally {
+            TownNewsData.get(level).remove(east);
+            TownNewsData.get(level).remove(north);
+        }
+        test.succeed();
+    }
+
     /** 每种榜文、每种写法、题头和没有榜文那句都有字。 */
     @GameTest
     public void everyNoticeHasText(GameTestHelper test) {

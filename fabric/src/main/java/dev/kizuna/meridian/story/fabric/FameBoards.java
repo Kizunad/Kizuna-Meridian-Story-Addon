@@ -52,7 +52,8 @@ import net.minecraft.world.phys.Vec3;
 /**
  * 村钟旁的榜文牌：每座有钟的村子一块告示板；右键各人看到的是关于自己的那张榜文，
  * 用翻书的界面读。路上茶棚那块告示牌右键也一样，牌上原来的字不动。榜文的种类和词在 {@link BoardRules}。
- * 牌子只放一次，位置记进存档；被拆了不再补。
+ * 牌子只放一次，位置记进存档；被拆了不再补。别的仓（镇）模板里自带的告示板经
+ * {@link dev.kizuna.meridian.story.api.NoticeBoards} 登记后右键也能看；玩家自己放的告示板不登记，看不到。
  */
 final class FameBoards {
     static final String KEY = "story.meridian_story.board.";
@@ -93,7 +94,7 @@ final class FameBoards {
         UseBlockCallback.EVENT.register((user, level, hand, hit) -> {
             if (user instanceof ServerPlayer player && hand == InteractionHand.MAIN_HAND && !player.isSpectator()
                     && board(player.level(), hit.getBlockPos())) {
-                open(player);
+                open(player, hit.getBlockPos());
                 return InteractionResult.SUCCESS_SERVER;
             }
             return InteractionResult.PASS;
@@ -121,7 +122,7 @@ final class FameBoards {
         posted.boards.stream().filter(board -> board.at().closerThan(player.blockPosition(), VILLAGE))
                 .forEach(board -> renew(level, board));
         for (var bell : bells) {
-            if (posted.boards.stream().noneMatch(board -> board.bell().closerThan(bell, VILLAGE))) {
+            if (posted.boards.stream().noneMatch(board -> board.covers(bell))) {
                 spot(level, bell).ifPresent(at -> {
                     place(level, at, bell);
                     posted.add(new Board(bell, at));
@@ -247,10 +248,14 @@ final class FameBoards {
      * 用原版翻书界面读这一页，和传言纸同一个界面。客户端只会翻手里的书，所以先让它以为主手那格是这本，
      * 叫它翻开，再把那格原来的东西发回去；服务端的背包从头到尾没动过。
      */
-    private void open(ServerPlayer player) {
+    private void open(ServerPlayer player, BlockPos at) {
+        var pages = new ArrayList<Filterable<Component>>();
+        pages.add(Filterable.passThrough(page(player)));
+        // 有镇讯就翻到第二页：离这块牌子最近的那座新镇在哪个方向。
+        TownNewsData.page(player.level(), at).ifPresent(news -> pages.add(Filterable.passThrough(news)));
         var book = new ItemStack(Items.WRITTEN_BOOK);
         book.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(""), "", 0,
-                List.of(Filterable.passThrough(page(player))), true /* resolved */));
+                List.copyOf(pages), true /* resolved */));
         int slot = player.getInventory().getSelectedSlot();
         player.connection.send(new ClientboundSetPlayerInventoryPacket(slot, book));
         player.connection.send(new ClientboundOpenBookPacket(InteractionHand.MAIN_HAND));
@@ -289,10 +294,41 @@ final class FameBoards {
 
     // ---- 存档 ----
 
-    record Board(BlockPos bell, BlockPos at) {
+    /**
+     * 一块看得到榜文的牌子。
+     * @param bell 村钟旁立的那块是钟的位置；别的仓登记的（镇里模板自带的）就是牌子自己的位置
+     * @param at   牌子（告示板的下半格）
+     * @param area 登记时给的聚落范围：范围里的村钟不再自动立牌（0.1.1 存档里的牌子没有）
+     */
+    record Board(BlockPos bell, BlockPos at, Optional<net.minecraft.world.level.levelgen.structure.BoundingBox> area) {
         private static final Codec<Board> CODEC = RecordCodecBuilder.create(fields -> fields.group(
                 BlockPos.CODEC.fieldOf("bell").forGetter(Board::bell),
-                BlockPos.CODEC.fieldOf("at").forGetter(Board::at)).apply(fields, Board::new));
+                BlockPos.CODEC.fieldOf("at").forGetter(Board::at),
+                net.minecraft.world.level.levelgen.structure.BoundingBox.CODEC.optionalFieldOf("area").forGetter(Board::area)
+        ).apply(fields, Board::new));
+
+        Board(BlockPos bell, BlockPos at) {
+            this(bell, at, Optional.empty());
+        }
+
+        /** 这口钟旁边不用再立：离已有的牌子的钟不到 {@link #VILLAGE} 格，或者落在登记过的聚落范围里。 */
+        boolean covers(BlockPos otherBell) {
+            return bell.closerThan(otherBell, VILLAGE) || area.map(box -> box.isInside(otherBell)).orElse(false);
+        }
+    }
+
+    /**
+     * 别的仓登记一块看得到榜文的告示板（镇里模板自带的那种），area 是它所在聚落的范围：范围里的村钟不再自动立牌。
+     * 同一格登记过就不再记。只在服务端主线程调。
+     */
+    static boolean registerBoard(ServerLevel level, BlockPos at, net.minecraft.world.level.levelgen.structure.BoundingBox area) {
+        var posted = Posted.get(level);
+        var base = TownBoardBlock.base(level, at);
+        if (posted.boards.stream().anyMatch(board -> board.at().equals(base))) {
+            return false;
+        }
+        posted.add(new Board(base, base, Optional.of(area)));
+        return true;
     }
 
     /** 立过的牌子。拆了也留着这一条，免得再补。 */

@@ -12,7 +12,31 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 public final class JianghuSitesReader {
     private static final Set<String> TRUNK = Set.of(JianghuPlan.START, "hui_zhan");
 
+    /** 快照多少刻抄一次。 */
+    private static final int SNAPSHOT_TICKS = 20;
+    private static volatile Optional<JianghuSites.Layout> snapshot = Optional.empty();
+
     private JianghuSitesReader() { }
+
+    /** 开服后每秒在主线程抄一份快照；关服清掉，免得下一个世界读到上一个的。 */
+    public static void register() {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (server.getTickCount() % SNAPSHOT_TICKS == 0) {
+                publish(server.overworld());
+            }
+        });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STARTED.register(server -> publish(server.overworld()));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> snapshot = Optional.empty());
+    }
+
+    /** 立刻抄一份（主线程）。 */
+    public static void publish(ServerLevel level) {
+        snapshot = read(level);
+    }
+
+    public static Optional<JianghuSites.Layout> snapshot() {
+        return snapshot;
+    }
 
     public static Optional<JianghuSites.Layout> read(ServerLevel level) {
         return read(JianghuLayout.get(level));

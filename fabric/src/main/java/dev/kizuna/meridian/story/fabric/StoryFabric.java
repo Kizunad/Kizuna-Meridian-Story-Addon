@@ -176,6 +176,7 @@ public final class StoryFabric implements ModInitializer {
             }
         });
         registerInteractions();
+        JianghuSitesReader.register();
     }
 
     private void registerResources() {

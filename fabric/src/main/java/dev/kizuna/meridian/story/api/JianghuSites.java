@@ -10,7 +10,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /**
  * 给别的仓用的只读查询：江湖布局定下的七处（起点村和六处据点）、它们之间的连线、连线上的路亭和土地庙、各处路标。
- * 只读不写，选位和放置都不经过这里。只在服务端主线程调用；布局还没定好时为空。
+ * 只读不写，选位和放置都不经过这里。{@link #of} 只在服务端主线程调用，别的线程用 {@link #snapshot}；布局还没定好时为空。
  */
 public final class JianghuSites {
     /** 起点村的键；它没有占地，中心是村钟附近定下的起点。 */
@@ -23,6 +23,14 @@ public final class JianghuSites {
     /** 主世界里定下的江湖布局；还没定好为空。 */
     public static Optional<Layout> of(ServerLevel level) {
         return JianghuSitesReader.read(level);
+    }
+
+    /**
+     * 世界生成线程、后台线程上读的快照：主线程每秒抄一份不可变的布局发布出来，任何线程都能读，最多晚一秒。
+     * 布局还没定好、服务器没开时为空。结构选址避让剧情场地用它（选址时布局可能还没定，读到空要当作没有）。
+     */
+    public static Optional<Layout> snapshot() {
+        return JianghuSitesReader.snapshot();
     }
 
     /**

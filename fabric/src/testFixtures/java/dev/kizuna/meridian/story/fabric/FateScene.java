@@ -5,9 +5,11 @@ import dev.kizuna.meridian.story.server.StoryProgress;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.level.block.Blocks;
 
@@ -35,11 +37,28 @@ record FateScene(ServerPlayer player) {
     }
 
     boolean registered(BlockPos gate) {
-        var level = player.level();
-        if (!level.isVillage(gate)) {
-            level.getPoiManager().take(type -> type.is(PoiTypes.MEETING), (t, p) -> p.equals(gate), gate, 1);
+        return occupied(player.level(), gate);
+    }
+
+    /**
+     * 让这口钟自己算村心：原版只把有人占号的聚会点当村心，测试里没有村民，替它占一个号。看的是这口钟自己占没占，
+     * 不看 isVillage——整仓跑时场地复用，附近前面批次留下的旧钟（有村民占着）也会让这里「算村子」，从前就因此
+     * 不占号，等用例把旧钟拆掉，这口钟没人占，站在钟边也不算村子（12-14、12-15 三次「站的地方不算村子」）。
+     */
+    static boolean occupied(ServerLevel level, BlockPos gate) {
+        var poi = level.getPoiManager();
+        if (!poi.existsAtPosition(PoiTypes.MEETING, gate)) {
+            return false;
         }
-        return level.isVillage(gate);
+        if (!ownTicket(level, gate)) {
+            poi.take(type -> type.is(PoiTypes.MEETING), (t, p) -> p.equals(gate), gate, 1);
+        }
+        return ownTicket(level, gate) && level.isVillage(gate);
+    }
+
+    private static boolean ownTicket(ServerLevel level, BlockPos gate) {
+        return level.getPoiManager().getInRange(type -> type.is(PoiTypes.MEETING), gate, 0,
+                PoiManager.Occupancy.IS_OCCUPIED).anyMatch(record -> record.getPos().equals(gate));
     }
 
     Progress progress() {
