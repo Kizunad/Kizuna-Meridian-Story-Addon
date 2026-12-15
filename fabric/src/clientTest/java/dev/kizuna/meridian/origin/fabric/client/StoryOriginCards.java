@@ -6,6 +6,7 @@ import dev.kizuna.meridian.story.fabric.PhysiqueScene;
 import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 
 /** 通过正式出身界面的挑选和确认回调操作，截图前核实屏幕上的卡片。 */
 public final class StoryOriginCards {
@@ -54,10 +55,51 @@ public final class StoryOriginCards {
         screen.settle();
     }
 
-    public static boolean offers(OriginScreen screen, Set<String> ids) {
-        // 候选恰好是这几张，还没选，且并排排着。
-        var offer = screen.offer();
+    public static boolean lotsOpen(Screen screen) {
+        return screen instanceof OriginLotsScreen;
+    }
+
+    public static boolean lotsDealt(Screen screen, Set<String> ids) {
+        // 新版签筒：候选恰好是这几支，还没选，签都发完立稳了。
+        if (!(screen instanceof OriginLotsScreen lots)) {
+            return false;
+        }
+        var offer = lots.offer();
         var shown = offer.getCardsList().stream().map(card -> card.getId()).collect(Collectors.toSet());
-        return !offer.getChosen() && screen.sideBySide() && shown.equals(ids);
+        return !offer.getChosen() && shown.equals(ids) && lots.stage().phase() == OriginStage.Phase.IDLE;
+    }
+
+    public static void lookAtLot(Screen screen, String id) {
+        // 与玩家点那支签经过同一个入口。
+        var lots = (OriginLotsScreen) screen;
+        var cards = lots.offer().getCardsList();
+        for (int index = 0; index < cards.size(); index++) {
+            if (cards.get(index).getId().equals(id)) {
+                if (!lots.focus(index)) {
+                    throw new IllegalStateException("签没提起来：" + id);
+                }
+                return;
+            }
+        }
+        throw new IllegalStateException("签筒里没有这一支：" + id);
+    }
+
+    public static boolean lotPaperOpen(Screen screen) {
+        // 签文纸完全摊开，可以点「就是它」了。
+        return screen instanceof OriginLotsScreen lots && lots.paperOpen()
+                && lots.stage().phase() == OriginStage.Phase.CONFIRMING;
+    }
+
+    public static void settleLot(Screen screen) {
+        // 点「就是它」，问一遍，再确认；之后签筒盖印、自己合上。
+        var lots = (OriginLotsScreen) screen;
+        lots.ask();
+        if (!lots.asked()) {
+            throw new IllegalStateException("点了「就是它」没有先问一遍");
+        }
+        lots.settle();
+        if (lots.stage().phase() != OriginStage.Phase.SEALING) {
+            throw new IllegalStateException("定下以后没有开始盖印");
+        }
     }
 }

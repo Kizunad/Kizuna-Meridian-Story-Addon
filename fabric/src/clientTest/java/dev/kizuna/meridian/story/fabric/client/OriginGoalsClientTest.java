@@ -3,7 +3,6 @@ package dev.kizuna.meridian.story.fabric.client;
 import dev.kizuna.inventoryui.client.InventoryUiClient;
 import dev.kizuna.inventoryui.workspace.UiVersion;
 import dev.kizuna.meridian.origin.fabric.Origins;
-import dev.kizuna.meridian.origin.fabric.client.OriginScreen;
 import dev.kizuna.meridian.origin.fabric.client.StoryOriginCards;
 import dev.kizuna.meridian.story.fabric.GoalsFixture;
 import dev.kizuna.meridian.story.server.OriginGoals;
@@ -23,14 +22,14 @@ import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * 出身长线实拍（守墓人）：三张出身卡并排（名字下面各一行来历钩子），选守墓人；
+ * 出身长线实拍（守墓人）：新版签筒里立着三支剧情出身的签，点守墓人那支看签文（名字、一句来历），「就是它」定下；
  * 透露以前打开「江湖」窗，目标那一段只有钩子一行；服务端记成已透露，截「目标初显」横幅；
  * 再记村里那桩旧闻听过了，截阶段横幅；最后在新版、旧版的 E 界面各打开一次「江湖」窗截图，
  * 核对最上面目标那一段的几行字，下面紧接着是品德那一段。
  */
 public final class OriginGoalsClientTest implements ClientModInitializer {
     private static final String SCENE = "origin_goals";
-    private enum Stage { CARDS, CHOOSE, CHOSEN, HIDDEN, HIDDEN_SHOT, REVEAL, REVEAL_BANNER, RUMOR, RUMOR_BANNER,
+    private enum Stage { CARDS, LOOK, PAPER, CHOOSE, CHOSEN, HIDDEN, HIDDEN_SHOT, REVEAL, REVEAL_BANNER, RUMOR, RUMOR_BANNER,
         MODERN, MODERN_SHOT, CLASSIC, CLASSIC_SHOT, DONE }
     private static final int TIMEOUT = 6000;
     private static final int FRAMES = 5;
@@ -82,13 +81,21 @@ public final class OriginGoalsClientTest implements ClientModInitializer {
     private void step(Minecraft client) {
         switch (stage) {
             case CARDS -> {
-                if (client.gui.screen() instanceof OriginScreen screen && frames >= FRAMES
-                        && StoryOriginCards.offers(screen, CARDS)) {
-                    capture(client, "01-cards", Stage.CHOOSE);
+                if (frames >= FRAMES && StoryOriginCards.lotsDealt(client.gui.screen(), CARDS)) {
+                    capture(client, "01-cards", Stage.LOOK);
+                }
+            }
+            case LOOK -> {
+                StoryOriginCards.lookAtLot(client.gui.screen(), ORIGIN);
+                stage = Stage.PAPER;
+            }
+            case PAPER -> {
+                if (StoryOriginCards.lotPaperOpen(client.gui.screen())) {
+                    capture(client, "01-paper", Stage.CHOOSE);
                 }
             }
             case CHOOSE -> {
-                StoryOriginCards.choose((OriginScreen) client.gui.screen(), ORIGIN);
+                StoryOriginCards.settleLot(client.gui.screen());
                 stage = Stage.CHOSEN;
             }
             case CHOSEN -> chosen(client);
@@ -132,7 +139,10 @@ public final class OriginGoalsClientTest implements ClientModInitializer {
     }
 
     private void chosen(Minecraft client) {
-        // 等服务端落定守墓人、发来目标基线（还没透露），再关掉出身卡。
+        // 等签筒盖完印自己合上、服务端落定守墓人并发来目标基线（还没透露），再关掉盖印后接着开的界面。
+        if (StoryOriginCards.lotsOpen(client.gui.screen())) {
+            return;
+        }
         var server = client.getSingleplayerServer();
         var id = client.player.getUUID();
         boolean chosen = server.submit(() -> {
