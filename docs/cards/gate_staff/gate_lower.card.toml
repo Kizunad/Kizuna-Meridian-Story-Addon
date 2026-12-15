@@ -18,6 +18,7 @@ targets = 3
 distance = 3.0
 angle = 150
 break_shield = true
+break_through = true  # 连盾带人：先破盾，这一下照样打到人（orch 12-16 推荐，待用户定）
 knockback = 1.5
 twist = { kind = "接续", needs = "硬直", effect = "目标在硬直中：必落头（眩晕）", part = "头", low = "臂" }
 note = "先矮身把棍压低在右侧，再一上一下抡竖起来，棍梢过头顶划半圆，横着拍到身前腰下，拍完棍横在身前不动"

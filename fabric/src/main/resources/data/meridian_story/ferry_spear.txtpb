@@ -17,7 +17,7 @@ books {
       base_damage_source: ITEM_ATTACK_DAMAGE
       base_damage { value: 1 unit: RATIO }
       injury_kind: CUTTING
-      shield_interaction: NO_SHIELD_BREAK
+      shield_interaction: COOLDOWN_AFTER_BLOCK
       can_break_doors: false
     }
     categories {

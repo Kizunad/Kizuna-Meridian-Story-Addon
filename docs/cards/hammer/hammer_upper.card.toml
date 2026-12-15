@@ -22,6 +22,7 @@ note = "锤头短促前点，把身前一人点退"
 
 [[forms]]
 id = "hammer_hook"
+shove = { kind = "SHOVE_PULL", distance = 1 }  # 锤沿钩盾把人带近一格（站位结算，击退出 0）
 type = "hook"
 role = "功能"
 clip = "chui_gouyan"

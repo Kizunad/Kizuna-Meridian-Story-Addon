@@ -19,6 +19,7 @@ role = "常规"
 clip = "dao_dingpi"
 twist = { kind = "接续", effect = "目标已破盾：这一刀加重并落臂", part = "臂", needs = "已破盾" }
 break_shield = true
+break_through = true  # 连盾带人：先破盾，这一下照样打到人（orch 12-16 推荐，待用户定）
 # 双手待框架：two_hand = 1.4（Framework 允许显式身份配双手后去掉「# 双手待框架：」，见 card-format.md 双手清单）
 deviation = [{ quantity = "冷却", sigma = 1.5, reason = "破盾重劈不能连着用", pays = "" }]
 # 双手待框架，原 note："举刀过顶停一停再整刀劈落，连盾带人劈开；双手抱刀更沉"

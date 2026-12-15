@@ -9,7 +9,7 @@
 | gate_upper | gate_bar_push | ram | 群体 | `gun_tui_dengbu` | 550/600 | 4000 | 2.15 | 2 | 2.5/90°/0° | 1.4 |  |  | 30 W × 0.2 s | 腿、腰腹·力量 ×0.8–1.4 |  |
 | gate_upper | gate_vertical_block | return_cut | 功能 | `gun_bo_lizhu` | 500/600 | 4000 | 1.80 | 1 | 2.2/80°/90° | 0.8 |  |  | 25 W × 0.25 s | 臂、腰腹·爆发 ×0.8–1.3 | M 中心借快兵档；倍率 1.60 抬到下限 1.80；冷却 中心借快兵档；距离 中心借快兵档 |
 | gate_upper | gate_ground_stamp | heavy_cleave | 群体 | `gun_chu_chenxi` | 700/700 | 4500 | 2.10 | 3 | 2.5/360°/0° | 0.8 |  |  | 30 W × 0.2 s | 臂、腰腹·力量 ×0.8–1.4 |  |
-| gate_lower | gate_door_slam | finale | 终式 | `gun_pi_fengpai` | 750/700 | 15000 | 2.40 | 3 | 3/150°/0° | 1.5 | 是 |  | 40 W × 0.25 s | 腰腹、腿、臂·力量 ×0.75–1.45 |  |
+| gate_lower | gate_door_slam | finale | 终式 | `gun_pi_fengpai` | 750/700 | 15000 | 2.40 | 3 | 3/150°/0° | 1.5 | 是（连盾带人） |  | 40 W × 0.25 s | 腰腹、腿、臂·力量 ×0.75–1.45 |  |
 | gate_lower | gate_retreat_poke | thrust | 常规 | `gun_chuo_tuibu` | 400/550 | 3500 | 1.90 | 1 | 3/24°/0° | 0.8 |  | 1.0 格 | 25 W × 0.2 s | 臂、腰腹、腿·爆发 ×0.8–1.3 | M 中心借快兵档；倍率 1.36 抬到下限 1.90；冷却 中心借快兵档 |
 
 ## 整卷占用率 U（规划 39 §2.1）

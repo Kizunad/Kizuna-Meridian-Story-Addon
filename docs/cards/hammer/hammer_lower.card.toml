@@ -21,6 +21,7 @@ twist = { kind = "站位", sub = "逼退", effect = "基准 1.5 格", part = "�
 lunge = { distance = 3.0 }
 knockback = 1.5
 break_shield = true
+break_through = true  # 连盾带人：先破盾，这一下照样打到人（orch 12-16 推荐，待用户定）
 note = "锤横胸前冲撞上去，连人带盾撞开"
 
 [[forms]]

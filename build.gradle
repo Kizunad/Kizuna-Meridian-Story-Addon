@@ -40,7 +40,7 @@ tasks.named('assemble') {
     dependsOn ':shared:assemble', ':server:assemble', ':fabric:assemble', ':client:assemble'
 }
 tasks.named('check') {
-    dependsOn ':shared:check', ':server:check', ':fabric:check', ':client:check', 'checkDocs'
+    dependsOn ':shared:check', ':server:check', ':fabric:check', ':client:check', 'checkDocs', 'checkCards'
 }
 tasks.named('clean') {
     dependsOn ':shared:clean', ':server:clean', ':fabric:clean', ':client:clean'
@@ -52,4 +52,12 @@ tasks.register('test') {
 tasks.register('checkDocs', Exec) {
     group = 'verification'
     commandLine 'python3', 'scripts/check_docs.py'
+}
+// 式卡生成物只认式卡：对 docs/cards 下每部书重跑 Technique 的生成器（不写文件），和仓里的不逐字节一致就失败。
+// 手改了生成的 txtpb、标签、GameTest，或改了式卡、换了剪辑没重跑 gen，都在这里红。
+tasks.register('checkCards', Exec) {
+    group = 'verification'
+    def generator = new File(kizunaWorkspace.directory('technique'), 'scripts/technique_card.py')
+    def animation = kizunaWorkspace.directory('players-animation')
+    commandLine 'python3', generator.path, 'gen', 'docs/cards', '--check', '--pa', animation.path
 }

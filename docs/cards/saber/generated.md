@@ -9,7 +9,7 @@
 | saber_upper | saber_cleave | diagonal_cut | 常规 | `dao_xiepi` | 400/350 | 4000 | 1.90 | 1 | 2.6/70°/0° | 0 |  |  | 25 W × 0.2 s | 腰腹、臂·力量 ×0.8–1.4 |  |
 | saber_upper | saber_lift | rising_cut | 入门 | `dao_houliao` | 350/350 | 4000 | 1.80 | 1 | 1.8/55°/0° | 0 |  |  | 20 W × 0.15 s | 臂、腿、腰腹·爆发 ×0.8–1.3 | 倍率 1.36 抬到下限 1.80 |
 | saber_upper | saber_turn | return_cut | 功能 | `dao_yexia` | 400/400 | 4000 | 1.80 | 2 | 2.2/90°/180° | 0 |  |  | 25 W × 0.2 s | 腿、腰腹、臂·爆发 ×0.8–1.35 | 倍率 1.20 抬到下限 1.80 |
-| saber_lower | saber_split | diagonal_cut | 常规 | `dao_dingpi` | 550/400 | 5750 | 1.90 | 1 | 2.6/70°/0° | 0 | 是 |  | 25 W × 0.15 s | 腰腹、臂·力量 ×0.8–1.4 |  |
+| saber_lower | saber_split | diagonal_cut | 常规 | `dao_dingpi` | 550/400 | 5750 | 1.90 | 1 | 2.6/70°/0° | 0 | 是（连盾带人） |  | 25 W × 0.15 s | 腰腹、臂·力量 ×0.8–1.4 |  |
 | saber_lower | saber_skim | sweep | 群体 | `dao_tiedi` | 450/400 | 5500 | 1.45 | 3 | 2.4/150°/0° | 0 |  | 1.5 格 | 30 W × 0.2 s | 腰腹、腿、臂·力量、爆发 ×0.75–1.4 | 倍率 0.86 抬到下限 1.44 |
 | saber_lower | saber_wheel | sweep | 终式 | `dao_chantou` | 600/400 | 7000 | 2.00 | 4 | 2.4/360°/0° | 0 |  |  | 40 W × 0.3 s | 腰腹、腿、臂·力量 ×0.75–1.4 | 倍率 0.86 抬到下限 2.00 |
 

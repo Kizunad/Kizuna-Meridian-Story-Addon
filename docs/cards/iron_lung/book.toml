@@ -1,4 +1,6 @@
 schema = 1
+# 每式出手那一刻放自己的声音事件 technique.<式>（公共音效池，Story 417974c 接线；音量、音高、抖动）。
+sound = { volume = 0.7, pitch = 1, jitter = 0.05 }
 kind = "inner"
 namespace = "meridian_story"
 book = "iron_lung"

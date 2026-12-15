@@ -13,6 +13,7 @@ sources = [
 
 [[forms]]
 id = "tieqiang_long_thrust"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 对方起手窗口内戳中就打断，踉跄 0.6 秒
 type = "thrust"
 role = "常规"
 clip = "changbing_chuo"
@@ -23,6 +24,7 @@ deviation = [{ quantity = "距离", sigma = 2.0, reason = "长兵以长制短，
 
 [[forms]]
 id = "tieqiang_sweep"
+shove = { kind = "SHOVE_PUSH", distance = 0.6 }  # 扫开 0.6 格（站位结算，击退出 0）
 type = "sweep"
 role = "群体"
 clip = "changbing_sao"
@@ -41,6 +43,7 @@ note = "沉胯把枪尖压低，起身抖腕，枪尖从下往上挑对方持兵
 
 [[forms]]
 id = "tieqiang_turn_thrust"
+shove = { kind = "SHOVE_SWAP" }  # 回身和对方互换位置
 type = "return_cut"
 role = "功能"
 clip = "changbing_huishen"

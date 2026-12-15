@@ -17,7 +17,7 @@ books {
       base_damage_source: ITEM_ATTACK_DAMAGE
       base_damage { value: 1 unit: RATIO }
       injury_kind: CUTTING
-      shield_interaction: NO_SHIELD_BREAK
+      shield_interaction: COOLDOWN_AFTER_BLOCK
       can_break_doors: false
     }
     categories {
@@ -414,10 +414,11 @@ definitions {
       last_strike: true
       durability_base: 1
       shield_cooldown_millis: 2000
-      shield_break_millis: 0
+      shield_break_millis: 5000
       dedup_group: "saber_split"
       main_hand_damage_type_id: "meridian_story:saber_split_main_hand"
       off_hand_damage_type_id: "meridian_story:saber_split_off_hand"
+      shield_interaction: BREAK_BEFORE_HIT
     }
   }
   presentation {

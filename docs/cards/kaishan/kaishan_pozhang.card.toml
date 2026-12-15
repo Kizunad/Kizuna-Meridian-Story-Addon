@@ -24,6 +24,7 @@ note = "前手（左手）掌举过头，沉身转胯，掌根从上往下斜劈
 
 [[forms]]
 id = "kaishan_push"
+shove = { kind = "SHOVE_PUSH", distance = 1.2 }  # 推出 1.2 格（站位结算，击退方式出 NONE）
 type = "inch_power"
 role = "功能"
 clip = "quanjiao_tuizhang"
@@ -44,6 +45,7 @@ note = "趁对方收招前倾，两手下按，后腿（右腿）提膝往前上
 
 [[forms]]
 id = "kaishan_leg_sweep"
+shove = { kind = "SHOVE_TRIP", down_millis = 1500 }  # 扫倒 1.5 秒
 type = "roundhouse"
 role = "功能"
 clip = "quanjiao_saotui"

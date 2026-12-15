@@ -9,7 +9,7 @@
 | hammer_upper | hammer_knock | opener | 入门 | `chui_duanchui` | 600/500 | 1500 | 2.25 | 1 | 2.5/40°/0° | 1 |  |  | 20 W × 0.2 s | 臂、腰腹·力量 ×0.8–1.35 |  |
 | hammer_upper | hammer_hook | hook | 功能 | `chui_gouyan` | 600/550 | 5750 | 2.40 | 1 | 3/70°/0° | 0.5 | 是 |  | 25 W × 0.2 s | 腰腹、臂·力量 ×0.8–1.4 |  |
 | hammer_upper | hammer_cleave | heavy_cleave | 群体 | `chui_bengdi` | 700/600 | 5750 | 2.10 | 3 | 3/120°/0° | 0.8 |  |  | 30 W × 0.2 s | 腰腹、腿、臂·力量 ×0.75–1.5 |  |
-| hammer_lower | hammer_ram | ram | 常规 | `chui_hengzhuang` | 600/550 | 4000 | 2.90 | 1 | 3/90°/0° | 1.5 | 是 | 3.0 格 | 25 W × 0.15 s | 腿、腰腹·爆发 ×0.8–1.4 |  |
+| hammer_lower | hammer_ram | ram | 常规 | `chui_hengzhuang` | 600/550 | 4000 | 2.90 | 1 | 3/90°/0° | 1.5 | 是（连盾带人） | 3.0 格 | 25 W × 0.15 s | 腿、腰腹·爆发 ×0.8–1.4 |  |
 | hammer_lower | hammer_close | ram | 群体 | `chui_puzhuang` | 650/550 | 4000 | 2.15 | 2 | 3/90°/0° | 1 |  | 2.0 格 | 30 W × 0.25 s | 腿、腰腹·爆发 ×0.8–1.4 |  |
 | hammer_lower | hammer_finale | finale | 终式 | `chui_xuanzhen` | 750/550 | 15000 | 2.40 | 4 | 3.8/360°/0° | 1.2 |  |  | 40 W × 0.2 s | 腿、腰腹、臂·力量 ×0.75–1.45 |  |
 
