@@ -22,6 +22,7 @@ note = "刀提到头侧立住，顺势往上挑，挑身前一人"
 
 [[forms]]
 id = "single_fall"
+exploit = { when = ["臂伤"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed" }] }  # 已臂伤（架不住）：沉劈必落头并眩晕
 type = "diagonal_cut"
 role = "终式"
 clip = "dao_fanpi"

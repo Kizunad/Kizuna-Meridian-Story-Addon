@@ -221,6 +221,13 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "single_fall"
+      exploit {
+        any { state: EXPLOIT_ARM_HURT }
+        placement { main: "head" }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+        }
+      }
       main_hand_damage_type_id: "meridian_story:single_fall_main_hand"
       off_hand_damage_type_id: "meridian_story:single_fall_off_hand"
     }

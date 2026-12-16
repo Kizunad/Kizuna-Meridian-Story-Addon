@@ -499,7 +499,7 @@ definitions {
       multiplier { value: 1.80 unit: RATIO }
       maximum_targets: 2
       cast_target_limit: 2
-      knockback { value: 1 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -508,6 +508,11 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "escort_shoulder_ram"
+      shove { kind: SHOVE_PUSH distance { value: 1 unit: METER } }
+      exploit {
+        any { state: EXPLOIT_LEG_HURT }
+        shove { kind: SHOVE_TRIP down_millis: 1500 }
+      }
       main_hand_damage_type_id: "meridian_story:escort_shoulder_ram_main_hand"
       off_hand_damage_type_id: "meridian_story:escort_shoulder_ram_off_hand"
     }

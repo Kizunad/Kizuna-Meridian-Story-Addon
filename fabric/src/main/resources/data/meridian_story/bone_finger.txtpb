@@ -296,6 +296,18 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "bone_crown_tap"
+      exploit {
+        any { state: EXPLOIT_HAS_STATUS status_id: "meridian_technique:internal_injury" route: INJURY_ROUTE_MERIDIAN }
+        target_statuses {
+          status_id: "meridian_technique:internal_injury"
+          strength { value: 2 unit: RATIO }
+          spares_mortals: true
+          route: INJURY_ROUTE_MERIDIAN
+        }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+        }
+      }
       target_statuses {
         status_id: "meridian_technique:internal_injury"
         strength { value: 2 unit: RATIO }

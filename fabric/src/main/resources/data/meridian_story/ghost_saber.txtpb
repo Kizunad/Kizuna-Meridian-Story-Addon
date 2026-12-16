@@ -330,6 +330,13 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "ghost_neck_flick"
+      exploit {
+        any { state: EXPLOIT_LEG_HURT }
+        placement { main: "head" }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+        }
+      }
       main_hand_damage_type_id: "meridian_story:ghost_neck_flick_main_hand"
       off_hand_damage_type_id: "meridian_story:ghost_neck_flick_off_hand"
       caster_cost {

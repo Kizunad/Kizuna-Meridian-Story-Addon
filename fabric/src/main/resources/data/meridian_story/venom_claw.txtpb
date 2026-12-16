@@ -363,11 +363,14 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "venom_spin_rake"
-      target_statuses {
-        status_id: "meridian_technique:poison"
+      exploit {
+        any { state: EXPLOIT_HAS_STATUS status_id: "meridian_technique:poison" }
+        target_statuses {
+          status_id: "meridian_technique:slow_poison"
+        }
       }
       target_statuses {
-        status_id: "meridian_technique:slow_poison"
+        status_id: "meridian_technique:poison"
       }
     }
   }

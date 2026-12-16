@@ -330,6 +330,13 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "ferry_throat_thrust"
+      exploit {
+        any { state: EXPLOIT_STAGGERED }
+        placement { main: "head" }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+        }
+      }
       main_hand_damage_type_id: "meridian_story:ferry_throat_thrust_main_hand"
       off_hand_damage_type_id: "meridian_story:ferry_throat_thrust_off_hand"
     }

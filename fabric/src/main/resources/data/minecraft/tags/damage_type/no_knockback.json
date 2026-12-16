@@ -214,6 +214,10 @@
     "meridian_story:taiji_return_origin_off_hand",
     "meridian_story:through_side_slap",
     "meridian_story:tieqiang_sweep_main_hand",
-    "meridian_story:tieqiang_sweep_off_hand"
+    "meridian_story:tieqiang_sweep_off_hand",
+    "meridian_story:escort_shoulder_ram_main_hand",
+    "meridian_story:escort_shoulder_ram_off_hand",
+    "meridian_story:hammer_close_main_hand",
+    "meridian_story:hammer_close_off_hand"
   ]
 }

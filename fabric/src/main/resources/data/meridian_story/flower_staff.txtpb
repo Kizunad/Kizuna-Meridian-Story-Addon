@@ -534,6 +534,13 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 0
       dedup_group: "flower_water_split"
+      exploit {
+        any { state: EXPLOIT_STAGGERED }
+        placement { main: "head" }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+        }
+      }
       main_hand_damage_type_id: "meridian_story:flower_water_split_main_hand"
       off_hand_damage_type_id: "meridian_story:flower_water_split_off_hand"
     }

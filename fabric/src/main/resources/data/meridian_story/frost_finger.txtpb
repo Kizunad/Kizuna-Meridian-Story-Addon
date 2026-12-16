@@ -211,6 +211,14 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "frost_palm_seal"
+      exploit {
+        any { state: EXPLOIT_HAS_STATUS status_id: "meridian_technique:slow" }
+        target_statuses {
+          status_id: "meridian_technique:freeze"
+          duration_millis: 3750
+          spares_mortals: true
+        }
+      }
       target_statuses {
         status_id: "meridian_technique:freeze"
         spares_mortals: true

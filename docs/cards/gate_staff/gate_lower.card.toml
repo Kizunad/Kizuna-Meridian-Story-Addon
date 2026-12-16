@@ -11,6 +11,7 @@ sources = [
 
 [[forms]]
 id = "gate_door_slam"
+exploit = { when = ["硬直"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed" }] }  # 硬直中：必落头并眩晕
 type = "finale"
 role = "终式"
 clip = "gun_pi_fengpai"

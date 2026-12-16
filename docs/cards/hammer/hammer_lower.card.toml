@@ -27,6 +27,8 @@ note = "锤横胸前冲撞上去，连人带盾撞开"
 
 [[forms]]
 id = "hammer_close"
+shove = { kind = "SHOVE_PUSH", distance = 1 }  # 没破盾只逼退（取原击退 1.0）
+exploit = { when = ["破盾"], shove = { kind = "SHOVE_TRIP", down_millis = 1500 } }  # 已破盾：撞倒（倒地基准 1.5 秒）
 type = "ram"
 role = "群体"
 clip = "chui_puzhuang"

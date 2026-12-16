@@ -33,6 +33,7 @@ twist = { kind = "时机", sub = "截击", effect = "对方起手窗口内挑中
 
 [[forms]]
 id = "ferry_throat_thrust"
+exploit = { when = ["硬直"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed" }] }  # 硬直中：必落喉（头）并眩晕
 type = "thrust"
 role = "常规"
 clip = "changbing_chuo_suohou"

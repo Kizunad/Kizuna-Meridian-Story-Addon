@@ -36,6 +36,7 @@ note = "前手在胸前扣住手指，肘贴着肋不出去，小臂一收一抖
 
 [[forms]]
 id = "frost_palm_seal"
+exploit = { when = [{ status = "meridian_technique:slow" }], statuses = [{ id = "meridian_technique:freeze", duration_ms = 3750, spares_mortals = true }] }  # 已迟滞：冰封时长加长（缺省 2.5 秒的 1.5 倍，占位）
 type = "inch_power"
 role = "群体"
 clip = "quanjiao_tuizhang_fubing"

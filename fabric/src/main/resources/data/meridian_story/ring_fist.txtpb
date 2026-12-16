@@ -152,6 +152,14 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "ring_chin_cross"
+      exploit {
+        any { state: EXPLOIT_WINDED }
+        placement { main: "head" }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+          duration_millis: 4500
+        }
+      }
     }
   }
   presentation {

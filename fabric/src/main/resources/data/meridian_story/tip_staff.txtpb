@@ -318,6 +318,14 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "tip_reverse_poke"
+      exploit {
+        any { state: EXPLOIT_HAS_STATUS status_id: "meridian_technique:slow" }
+        target_statuses {
+          status_id: "meridian_technique:acupoint_seal"
+          duration_millis: 4500
+          spares_mortals: true
+        }
+      }
       main_hand_damage_type_id: "meridian_story:tip_reverse_poke_main_hand"
       off_hand_damage_type_id: "meridian_story:tip_reverse_poke_off_hand"
       target_statuses {

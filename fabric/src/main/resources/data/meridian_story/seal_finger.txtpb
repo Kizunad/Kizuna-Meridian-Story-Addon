@@ -231,6 +231,14 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "seal_twin_tap"
+      exploit {
+        any { state: EXPLOIT_HAS_STATUS status_id: "meridian_technique:acupoint_seal" }
+        any { state: EXPLOIT_HAS_STATUS status_id: "meridian_technique:slow" }
+        target_statuses {
+          status_id: "meridian_technique:slow"
+          duration_millis: 7500
+        }
+      }
       target_statuses {
         status_id: "meridian_technique:slow"
       }

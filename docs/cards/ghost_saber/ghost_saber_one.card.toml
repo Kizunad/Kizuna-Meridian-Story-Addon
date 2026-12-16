@@ -30,6 +30,7 @@ note = "刀从左腋下翻腕抹出，刃口朝上，斜往右上走一条短线
 
 [[forms]]
 id = "ghost_neck_flick"
+exploit = { when = ["腿伤"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed" }] }  # 已腿伤（站不稳）：挑喉必落头并眩晕
 type = "rising_cut"
 role = "功能"
 clip = "dao_puliao_tiaohou"

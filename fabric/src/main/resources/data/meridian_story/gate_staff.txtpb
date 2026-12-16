@@ -405,6 +405,13 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 5000
       dedup_group: "gate_door_slam"
+      exploit {
+        any { state: EXPLOIT_STAGGERED }
+        placement { main: "head" }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+        }
+      }
       main_hand_damage_type_id: "meridian_story:gate_door_slam_main_hand"
       off_hand_damage_type_id: "meridian_story:gate_door_slam_off_hand"
       shield_interaction: BREAK_BEFORE_HIT

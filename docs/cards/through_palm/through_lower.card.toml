@@ -27,6 +27,7 @@ note = "背对着来人，后手掌从腰侧往身后反手按出去，胯往后
 
 [[forms]]
 id = "through_double_heart"
+exploit = { when = [{ status = "meridian_technique:internal_injury", route = "INJURY_ROUTE_CHEST_LUNG" }], statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_CHEST_LUNG", strength = 1 }, { id = "meridian_technique:winded" }] }  # 已有胸肺路内伤：再加一档并乱呼吸（岔气）
 type = "inch_power"
 role = "常规"
 clip = "quanjiao_tuizhang_hezhang"

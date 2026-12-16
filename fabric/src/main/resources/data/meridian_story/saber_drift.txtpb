@@ -694,6 +694,10 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "drift_spiral"
+      exploit {
+        any { state: EXPLOIT_LEG_HURT }
+        shove { kind: SHOVE_TRIP down_millis: 1500 }
+      }
       main_hand_damage_type_id: "meridian_story:drift_spiral_main_hand"
       off_hand_damage_type_id: "meridian_story:drift_spiral_off_hand"
     }

@@ -23,6 +23,7 @@ note = "前手绕一个小圈缠上对方手腕，一扣，顺着小臂往回划
 
 [[forms]]
 id = "venom_spin_rake"
+exploit = { when = [{ status = "meridian_technique:poison" }], statuses = [{ id = "meridian_technique:slow_poison" }] }  # 已中毒：再挂慢毒一档
 type = "sweep"
 role = "群体"
 clip = "quanjiao_baiquan_luannao"
@@ -31,5 +32,5 @@ arm = "BOTH_ARMS"
 angle = 180
 targets = 3
 knockback_kind = "NONE"
-statuses = [{ id = "meridian_technique:poison" }, { id = "meridian_technique:slow_poison" }]
+statuses = [{ id = "meridian_technique:poison" }]  # 没中毒只挂毒；慢毒移到接续
 note = "身子先往一侧拧过去挠一把，再猛地拧回来横着挠一大弧，最多抓到身前三人，末了蹲低两爪护头"

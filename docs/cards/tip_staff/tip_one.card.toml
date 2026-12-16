@@ -33,6 +33,7 @@ note = "棍梢从低处往上一挑，挑到肩高时一停一点"
 
 [[forms]]
 id = "tip_reverse_poke"
+exploit = { when = [{ status = "meridian_technique:slow" }], statuses = [{ id = "meridian_technique:acupoint_seal", duration_ms = 4500, spares_mortals = true }] }  # 已迟滞：点穴时长加长（缺省 3 秒的 1.5 倍，占位）
 type = "thrust"
 role = "功能"
 clip = "gun_chuo_daoba"

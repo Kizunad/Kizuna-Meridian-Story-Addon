@@ -73,6 +73,7 @@ angle = 18
 
 [[forms]]
 id = "taiji_crane_wings"
+exploit = { when = ["眩晕"], dose = 2 }  # 眩晕中：两侧两剑都中——一下打击写不出「两剑」，按两剑的伤害折成 ×2（近似，报 orch）
 twist = { kind = "接续", effect = "目标在眩晕中：两侧两剑都中", part = "躯干", needs = "眩晕" }
 type = "sweep"
 role = "群体"

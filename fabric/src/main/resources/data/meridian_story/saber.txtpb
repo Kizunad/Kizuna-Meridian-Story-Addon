@@ -418,6 +418,11 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 5000
       dedup_group: "saber_split"
+      exploit {
+        any { state: EXPLOIT_SHIELD_DOWN }
+        placement { main: "arms" }
+        dose_multiplier { value: 1.5 unit: RATIO }
+      }
       main_hand_damage_type_id: "meridian_story:saber_split_main_hand"
       off_hand_damage_type_id: "meridian_story:saber_split_off_hand"
       shield_interaction: BREAK_BEFORE_HIT

@@ -399,6 +399,17 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "through_double_heart"
+      exploit {
+        any { state: EXPLOIT_HAS_STATUS status_id: "meridian_technique:internal_injury" route: INJURY_ROUTE_CHEST_LUNG }
+        target_statuses {
+          status_id: "meridian_technique:internal_injury"
+          strength { value: 1 unit: RATIO }
+          route: INJURY_ROUTE_CHEST_LUNG
+        }
+        target_statuses {
+          status_id: "meridian_technique:winded"
+        }
+      }
       target_statuses {
         status_id: "meridian_technique:internal_injury"
         strength { value: 2 unit: RATIO }

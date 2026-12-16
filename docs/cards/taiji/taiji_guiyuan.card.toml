@@ -65,6 +65,7 @@ note = "转身一周，剑横扫身周，收成横架"
 
 [[forms]]
 id = "taiji_ivory_tablet"
+exploit = { when = ["硬直"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed" }] }  # 硬直中：平送必落头并眩晕
 twist = { kind = "接续", effect = "目标在硬直中：平送必落头（眩晕）", part = "躯干", high = "头", needs = "硬直" }
 type = "thrust"
 role = "常规"

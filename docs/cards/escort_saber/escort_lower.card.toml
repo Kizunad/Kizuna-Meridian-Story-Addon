@@ -24,6 +24,8 @@ ai = { "combat.target_behind_weight" = 6.0 }
 
 [[forms]]
 id = "escort_shoulder_ram"
+shove = { kind = "SHOVE_PUSH", distance = 1 }  # 没腿伤只逼退（取原击退 1.0）
+exploit = { when = ["腿伤"], shove = { kind = "SHOVE_TRIP", down_millis = 1500 } }  # 已腿伤：撞倒（倒地基准 1.5 秒）
 type = "diagonal_cut"
 role = "群体"
 clip = "dao_puliao_kangzhuang"

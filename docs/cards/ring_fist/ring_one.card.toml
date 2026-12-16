@@ -23,6 +23,7 @@ note = "前手直拳，膝一沉、上身前俯，拳打到对方腹高，收拳
 
 [[forms]]
 id = "ring_chin_cross"
+exploit = { when = ["呼吸乱"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed", duration_ms = 4500 }] }  # 呼吸已乱：必落颌（头），眩晕加长（缺省 3 秒的 1.5 倍，占位）
 type = "opener"
 role = "常规"
 clip = "quanjiao_zhiquan_chonghe"

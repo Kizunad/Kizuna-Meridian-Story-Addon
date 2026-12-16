@@ -35,6 +35,7 @@ follow_up = [{ from = "drift_pounce", start_ms = 200 }]
 
 [[forms]]
 id = "drift_spiral"
+exploit = { when = ["腿伤"], shove = { kind = "SHOVE_TRIP", down_millis = 1500 } }  # 已腿伤：圆扫带倒（倒地基准 1.5 秒）
 type = "sweep"
 role = "终式"
 clip = "dao_xuansao"

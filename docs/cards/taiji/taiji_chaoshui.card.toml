@@ -73,6 +73,7 @@ note = "两臂张开，剑在身侧低位随转腰扫一周"
 
 [[forms]]
 id = "taiji_bees_to_wood"
+exploit = { when = ["臂伤"], placement = { main = "torso" }, unblockable = true }  # 已臂伤（架不住）：送剑必落躯干且不被格挡
 twist = { kind = "接续", effect = "目标已臂伤（架不住）：送剑必落躯干且不被格挡", part = "躯干", needs = "臂伤（架不住）" }
 type = "return_cut"
 role = "常规"

@@ -14,6 +14,7 @@ sources = [
 
 [[forms]]
 id = "saber_split"
+exploit = { when = ["破盾"], dose = 1.5, placement = { main = "arms" } }  # 已破盾：这一刀加重（×1.5 占位）并落臂
 type = "diagonal_cut"
 role = "常规"
 clip = "dao_dingpi"

@@ -60,6 +60,7 @@ lunge = { distance = 2.5 }
 
 [[forms]]
 id = "taiji_tiger_tail"
+exploit = { when = ["臂伤"], stagger_millis = 600 }  # 已臂伤：搅住兵器，对方硬直（0.6 秒占位）
 twist = { kind = "接续", effect = "目标已臂伤：搅住兵器，对方硬直", part = "臂", needs = "臂伤" }
 type = "return_cut"
 role = "功能"

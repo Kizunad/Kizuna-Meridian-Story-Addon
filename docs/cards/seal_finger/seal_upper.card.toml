@@ -36,6 +36,7 @@ note = "身子一沉蹲到底，前手二指斜着往下戳到对方膝高，点
 
 [[forms]]
 id = "seal_twin_tap"
+exploit = { when = [{ status = "meridian_technique:acupoint_seal" }, { status = "meridian_technique:slow" }], statuses = [{ id = "meridian_technique:slow", duration_ms = 7500 }] }  # 已被点穴或迟滞：迟滞时长续上加长（缺省 5 秒的 1.5 倍，占位）
 type = "thrust"
 role = "常规"
 clip = "quanjiao_dian_shuanglian"

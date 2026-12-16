@@ -75,6 +75,7 @@ ai = { "combat.target_casting_weight" = 6.0 }
 
 [[forms]]
 id = "taiji_carp_leap"
+exploit = { when = ["硬直"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed" }] }  # 硬直中：跳起刺必落头并眩晕
 twist = { kind = "接续", effect = "目标在硬直中：跳起刺，必落头（眩晕）", part = "头", needs = "硬直" }
 type = "thrust"
 role = "常规"

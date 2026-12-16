@@ -12,6 +12,7 @@ sources = [
 
 [[forms]]
 id = "bone_crown_tap"
+exploit = { when = [{ status = "meridian_technique:internal_injury", route = "INJURY_ROUTE_MERIDIAN" }], statuses = [{ id = "meridian_technique:internal_injury", route = "INJURY_ROUTE_MERIDIAN", strength = 2, spares_mortals = true }, { id = "meridian_technique:dazed" }] }  # 已有经脉内伤：再加两档并眩晕
 type = "thrust"
 role = "功能"
 clip = "quanjiao_dian_kouding"

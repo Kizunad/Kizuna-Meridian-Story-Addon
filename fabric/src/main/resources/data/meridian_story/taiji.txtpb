@@ -604,6 +604,13 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_carp_leap"
+      exploit {
+        any { state: EXPLOIT_STAGGERED }
+        placement { main: "head" }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+        }
+      }
       main_hand_damage_type_id: "meridian_story:taiji_carp_leap_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_carp_leap_off_hand"
     }
@@ -1139,6 +1146,11 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_bees_to_wood"
+      exploit {
+        any { state: EXPLOIT_ARM_HURT }
+        placement { main: "torso" }
+        unblockable: true
+      }
       main_hand_damage_type_id: "meridian_story:taiji_bees_to_wood_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_bees_to_wood_off_hand"
     }
@@ -1675,6 +1687,10 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_crane_wings"
+      exploit {
+        any { state: EXPLOIT_DAZED }
+        dose_multiplier { value: 2 unit: RATIO }
+      }
       main_hand_damage_type_id: "meridian_story:taiji_crane_wings_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_crane_wings_off_hand"
     }
@@ -2134,6 +2150,10 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 0
       dedup_group: "taiji_tiger_tail"
+      exploit {
+        any { state: EXPLOIT_ARM_HURT }
+        stagger_millis: 600
+      }
       main_hand_damage_type_id: "meridian_story:taiji_tiger_tail_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_tiger_tail_off_hand"
     }
@@ -2699,6 +2719,13 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_ivory_tablet"
+      exploit {
+        any { state: EXPLOIT_STAGGERED }
+        placement { main: "head" }
+        target_statuses {
+          status_id: "meridian_technique:dazed"
+        }
+      }
       main_hand_damage_type_id: "meridian_story:taiji_ivory_tablet_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_ivory_tablet_off_hand"
     }

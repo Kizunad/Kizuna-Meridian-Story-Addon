@@ -24,6 +24,7 @@ note = "两手一上一下把棍斜架过头顶，人带着棍腾身转一整圈
 
 [[forms]]
 id = "flower_water_split"
+exploit = { when = ["硬直"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed" }] }  # 硬直中：挑颔必落头并眩晕
 type = "rising_cut"
 role = "功能"
 clip = "gun_liao_fenshui"
