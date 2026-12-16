@@ -312,6 +312,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "single_behind"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:single_behind_main_hand"
       off_hand_damage_type_id: "meridian_story:single_behind_off_hand"
     }

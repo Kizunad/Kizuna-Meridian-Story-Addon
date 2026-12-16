@@ -226,6 +226,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "kaishan_knee"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
     }
   }
   presentation {
@@ -355,6 +356,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "kaishan_swing"
+      timing { kind: INTERCEPT stagger_millis: 600 }
     }
   }
   presentation {

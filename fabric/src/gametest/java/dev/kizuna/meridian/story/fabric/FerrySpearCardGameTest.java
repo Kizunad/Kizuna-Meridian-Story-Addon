@@ -132,8 +132,20 @@ public final class FerrySpearCardGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
+    public void ferryKneePointLandsOnLegs(GameTestHelper test) {
+        lands(test, PREFIX + "ferry_knee_point", 7, 3.5, 0, true, InteractionHand.MAIN_HAND, "legs");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
     public void ferryShieldLiftLandsOnTick8(GameTestHelper test) {
         strike(test, FERRY_SHIELD_LIFT, InteractionHand.MAIN_HAND);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void ferryShieldLiftSettlesIntercept(GameTestHelper test) {
+        timing(test, PREFIX + "ferry_shield_lift", 8, 3, 0, true, InteractionHand.MAIN_HAND,
+                PREFIX + "ferry_knee_point", true, 0, 7,
+                true, 1);
     }
 
     @GameTest(maxTicks = TIMEOUT)
@@ -152,8 +164,20 @@ public final class FerrySpearCardGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
+    public void ferryLowSweepSettlesShoveTrip(GameTestHelper test) {
+        trip(test, PREFIX + "ferry_low_sweep", 11, 3, 0, true, InteractionHand.OFF_HAND);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
     public void ferryMastFinaleLandsOnTick16(GameTestHelper test) {
         strike(test, FERRY_MAST_FINALE, InteractionHand.OFF_HAND);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void ferryMastFinaleSettlesPunish(GameTestHelper test) {
+        timing(test, PREFIX + "ferry_mast_finale", 16, 3.2, 0, true, InteractionHand.OFF_HAND,
+                PREFIX + "ferry_knee_point", true, 0, 8,
+                false, 1.5);
     }
 
     private static void strike(GameTestHelper test, Form form, InteractionHand hand) {
@@ -279,6 +303,289 @@ public final class FerrySpearCardGameTest {
                         }
                     }
                 }).thenSucceed();
+    }
+
+    /** 站位、时机用例的施放者：读完各卷、按需握兵器，站在石地上。 */
+    private static ServerPlayer fighter(GameTestHelper test, StoryPlayer actor, boolean armed, InteractionHand hand) {
+        var player = actor.player();
+        YunxiGameTest.prepare(test, player);
+        YunxiPracticeBody.practitioner(player);
+        for (String volume : VOLUMES) {
+            test.assertTrue(read(player, volume), "读不了 " + volume);
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        if (armed) {
+            player.setItemInHand(hand, new ItemStack(Items.IRON_SPEAR));
+        }
+        floor(test, player);
+        return player;
+    }
+
+    private static void floor(GameTestHelper test, ServerPlayer player) {
+        // 脚下铺一片石地并算站着：测试玩家刚加入时 onGround 是假，书级规则要求着地的会回 NOT_GROUNDED。
+        var below = player.blockPosition().below();
+        for (int x = -4; x <= 4; x++) {
+            for (int z = -4; z <= 4; z++) {
+                test.getLevel().setBlockAndUpdate(below.offset(x, 0, z), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            }
+        }
+        player.setOnGround(true);
+    }
+
+    private static void spare(ServerPlayer caster) {
+        // 时机用例里施放者不吃对手那一下：对手先出手，打到施放者会给受击硬直、打断起手，这条只测施放者打对手。
+        // 带落点的一下走伤害附属的直接伤害，不经原版受伤入口，拦 ALLOW_DAMAGE 拦不住；直接伤害认无敌，所以让施放者无敌。
+        caster.getAbilities().invulnerable = true;
+    }
+
+    /** 站位用例的牛的血量：比任何一式的一下都多。 */
+    private static final float SHOVE_TARGET_HP = 1000;
+
+    /** 落点用例记下每个目标挨的那一下落在哪一组（伤害附属挑部位前问到的）；监听只登记一次。 */
+    private static final java.util.Map<UUID, String> LANDINGS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean listeningLandings;
+
+    private static void listenLandings() {
+        // 受伤入口里落点还绑着，这时问得到组；只记，不拦伤害。
+        if (listeningLandings) {
+            return;
+        }
+        listeningLandings = true;
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
+            dev.kizuna.meridian.technique.fabric.world.TechniquePlacementScope.aimedGroup(entity, source)
+                    .ifPresent(group -> LANDINGS.put(entity.getUUID(), group));
+            return true;
+        });
+    }
+
+    private static void lands(GameTestHelper test, String id, int hit, double distance, double facing, boolean armed,
+                              InteractionHand hand, String group) {
+        // 落点：施放者平视对方躯干（和 NPC 平视同一个点）出这一式，这一下要落在式卡写的主组。
+        // 只借视线的俯仰，朝向不动：往身后出的式照样打身后的目标。
+        listenLandings();
+        var actor = StoryPlayer.join(test, UUID.randomUUID());
+        var player = fighter(test, actor, armed, hand);
+        double reach = Math.min(1.6, distance - 0.4);
+        double radians = Math.toRadians(facing);
+        var target = enemy(test, player, Math.sin(radians) * reach, Math.cos(radians) * reach);
+        float yaw = player.getYRot();
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                dev.kizuna.meridian.technique.fabric.world.TechniquePlacementScope.gazePoint(player, target,
+                        dev.kizuna.meridian.technique.fabric.world.TechniquePlacementScope.Lean.LEVEL));
+        player.setYRot(yaw);
+        player.setYHeadRot(yaw);
+        var result = cast(player, id);
+        test.assertTrue(result.hasBinding(), "施放未受理 " + id + " " + result);
+        test.startSequence()
+                .thenExecuteAfter(hit, () -> {
+                    try (actor) {
+                        TechniqueFabric.service().tick();
+                        test.assertTrue(target.hits == 1, "到位那一刻未中 " + target.hits);
+                        String landed = LANDINGS.get(target.getUUID());
+                        test.assertTrue(group.equals(landed), "落点：平视这一下落在 " + landed + "，式卡写的是 " + group + " " + id);
+                    }
+                }).thenSucceed();
+    }
+
+    private static double flat(net.minecraft.world.phys.Vec3 a, net.minecraft.world.phys.Vec3 b) {
+        // 水平距离。
+        return Math.hypot(a.x - b.x, a.z - b.z);
+    }
+
+    private static void shove(GameTestHelper test, String id, int hit, double distance, double facing, boolean armed,
+                              InteractionHand hand, String kind) {
+        // 站位：真出这一式，打中石地上一头有物理、没有自主行动的牛，核这一下的站位结算真的发生了。
+        // 逼退：人贴地滑开（原版受击击退会把它抛起来，站位接管位移以后不抛）；拉近：离施放者更近；
+        // 拉开：施放者自己有往后退的速度；换位：两人对调。绊倒另走 trip。
+        var actor = StoryPlayer.join(test, UUID.randomUUID());
+        var player = fighter(test, actor, armed, hand);
+        double reach = Math.min(1.6, distance - 0.4);
+        double radians = Math.toRadians(facing);
+        var target = enemy(test, player, Math.sin(radians) * reach, Math.cos(radians) * reach);
+        target.setNoAi(false);
+        target.setNoGravity(false);
+        target.removeFreeWill();
+        // 牛只有 10 点血，倍率高的式一下就打死，死了的不挪、不绊、不换；血给足，这条只测站位。
+        target.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(SHOVE_TARGET_HP);
+        target.setHealth(SHOVE_TARGET_HP);
+        var casterStart = player.position();
+        var targetStart = target.position();
+        double[] highest = {Double.NEGATIVE_INFINITY};
+        var result = cast(player, id);
+        test.assertTrue(result.hasBinding(), "施放未受理 " + id + " " + result);
+        test.startSequence()
+                .thenExecuteAfter(hit, () -> {
+                    TechniqueFabric.service().tick();
+                    test.assertTrue(target.hits == 1, "到位那一刻未中 " + target.hits);
+                    switch (kind) {
+                        case "SHOVE_SWAP" -> {
+                            test.assertTrue(flat(player.position(), targetStart) < 0.3, "换位：施放者没到对方的位置 " + id);
+                            test.assertTrue(flat(target.position(), casterStart) < 0.3, "换位：对方没到施放者的位置 " + id);
+                        }
+                        case "SHOVE_RETREAT" -> {
+                            var back = casterStart.subtract(targetStart);
+                            var velocity = player.getDeltaMovement();
+                            test.assertTrue(velocity.x * back.x + velocity.z * back.z > 0.05,
+                                    "拉开：施放者没有往后退的速度 " + velocity + " " + id);
+                        }
+                        default -> { }
+                    }
+                })
+                .thenExecuteFor(30, () -> highest[0] = Math.max(highest[0], target.getY()))
+                .thenExecute(() -> {
+                    try (actor) {
+                        double before = flat(targetStart, casterStart);
+                        double after = flat(target.position(), player.position());
+                        if (kind.equals("SHOVE_PUSH")) {
+                            test.assertTrue(after > before + 0.1, "逼退：人没被推开 " + before + " → " + after + " " + id);
+                            test.assertTrue(highest[0] - targetStart.y < 0.2,
+                                    "逼退：人被原版击退抛起来了（站位没接管位移）高出 " + (highest[0] - targetStart.y) + " " + id);
+                        }
+                        if (kind.equals("SHOVE_PULL")) {
+                            test.assertTrue(after < before - 0.2, "拉近：人没被拉过来 " + before + " → " + after + " " + id);
+                        }
+                    }
+                }).thenSucceed();
+    }
+
+    private static void face(ServerPlayer player, ServerPlayer partner, double distance, double facing) {
+        // 对手站在这一式打得到的方位和距离上，面朝施放者。
+        double reach = Math.min(1.6, distance - 0.4);
+        double radians = Math.toRadians(facing);
+        var at = player.position().add(-Math.sin(radians) * reach, 0, Math.cos(radians) * reach);
+        partner.teleportTo(at.x, at.y, at.z);
+        partner.setYRot(player.getYRot() + 180);
+        partner.setYHeadRot(player.getYRot() + 180);
+    }
+
+    /** 绊倒用例里对手的腿：比站位设置里「站不稳」的门槛低得多（同 Technique TechniqueShoveGameTest）。 */
+    private static final double LAME_LEGS = 0.3;
+    /** 绊倒用例里腿伤了的人；名单外的不报，监听只登记一次。 */
+    private static final java.util.Set<UUID> LAME = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static boolean listeningLame;
+
+    private static void trip(GameTestHelper test, String id, int hit, double distance, double facing, boolean armed,
+                             InteractionHand hand) {
+        // 绊倒：真出这一式，打中一个腿伤过门槛的人，他要倒地。站得稳的只踉跄（受击硬直），可伤害附属每一下都给
+        // 受击硬直，看踉跄分不出接没接；倒地只有绊倒给。牛没有功法身体，挂不上倒地，所以对手用人。
+        if (!listeningLame) {
+            listeningLame = true;
+            dev.kizuna.meridian.technique.fabric.world.TechniqueShoveScope.LEG_CAPABILITY.register(entity ->
+                    LAME.contains(entity.getUUID()) ? java.util.OptionalDouble.of(LAME_LEGS) : java.util.OptionalDouble.empty());
+        }
+        var actor = StoryPlayer.join(test, UUID.randomUUID());
+        var other = StoryPlayer.join(test, UUID.randomUUID());
+        var player = fighter(test, actor, armed, hand);
+        var target = fighter(test, other, false, InteractionHand.MAIN_HAND);
+        face(player, target, distance, facing);
+        LAME.add(target.getUUID());
+        float before = target.getHealth();
+        var result = cast(player, id);
+        test.assertTrue(result.hasBinding(), "施放未受理 " + id + " " + result);
+        test.runAfterDelay(hit, () -> {
+            try (actor; other) {
+                // 到期的那一下可能正在这次 tick 里才交付，腿伤名单要留到核完再撤。
+                TechniqueFabric.service().tick();
+                test.assertTrue(target.getHealth() < before, "这一下没打中对手，测不出绊倒 " + id);
+                var service = TechniqueFabric.service();
+                test.assertTrue(service.staggerRemainingMillis(target.getUUID(),
+                        dev.kizuna.meridian.technique.server.TechniqueService.StaggerKind.DOWN) > 0,
+                        "绊倒：腿伤了的人挨这一下没倒地 " + id + "（" + (target.isAlive() ? "活着" : "打死了") + "，血 "
+                        + before + " → " + target.getHealth() + "，受击硬直 " + service.staggerRemainingMillis(target.getUUID(),
+                        dev.kizuna.meridian.technique.server.TechniqueService.StaggerKind.HIT) + " 毫秒，腿 "
+                        + dev.kizuna.meridian.technique.fabric.world.TechniqueShoveScope.footing(target).legCapability() + "）");
+                test.succeed();
+            } finally {
+                LAME.remove(target.getUUID());
+            }
+        });
+    }
+
+    /** 时机用例的对照组抬高这么多格，两组的式都够不着另一组。 */
+    private static final int CONTROL_RISE = 8;
+
+    private static void timing(GameTestHelper test, String id, int hit, double distance, double facing, boolean armed,
+                               InteractionHand hand, String partnerId, boolean partnerArmed, int casterStart,
+                               int partnerStart, boolean intercept, double punish) {
+        // 时机：对手（另一个读了本书的人）正在出式，这一式在它的起手（截击）或收势（加重）里打中。
+        // 伤害附属每一下都给受击硬直，看硬直分不出接没接；所以头顶另摆一组对照（同样两个人，对手不出式），
+        // 截击看出手者收到的命中提示标了截击、对照那边不标；加重看这边掉的血比对照多出倍率的一半以上。
+        var actor = StoryPlayer.join(test, UUID.randomUUID());
+        var other = StoryPlayer.join(test, UUID.randomUUID());
+        var watcher = StoryPlayer.join(test, UUID.randomUUID());
+        var idle = StoryPlayer.join(test, UUID.randomUUID());
+        var player = fighter(test, actor, armed, hand);
+        var partner = fighter(test, other, partnerArmed, InteractionHand.MAIN_HAND);
+        var calm = fighter(test, watcher, armed, hand);
+        var still = fighter(test, idle, partnerArmed, InteractionHand.MAIN_HAND);
+        calm.teleportTo(calm.getX(), calm.getY() + CONTROL_RISE, calm.getZ());
+        floor(test, calm);
+        face(player, partner, distance, facing);
+        face(calm, still, distance, facing);
+        // 加重时对手先出手，它那一下打到施放者会打断施放者的起手；这条只测施放者打对手。
+        spare(player);
+        float[] health = {0, 0};
+        // 两人按各自的起手刻出式：对手先或后起手，由用例算好，到位那一刻对手正好在窗口里。对照组的对手不出式。
+        Runnable partnerCast = () -> {
+            var result = cast(partner, partnerId);
+            test.assertTrue(result.hasBinding(), "对手没起手 " + partnerId + " " + result);
+        };
+        if (partnerStart == 0) {
+            partnerCast.run();
+        } else {
+            test.runAfterDelay(partnerStart, partnerCast);
+        }
+        Runnable casterCast = () -> {
+            for (var caster : List.of(player, calm)) {
+                var result = cast(caster, id);
+                test.assertTrue(result.hasBinding(), "施放未受理 " + id + " " + result);
+            }
+        };
+        if (casterStart == 0) {
+            casterCast.run();
+        } else {
+            test.runAfterDelay(casterStart, casterCast);
+        }
+        test.runAfterDelay(casterStart + hit - 1, () -> {
+            health[0] = partner.getHealth();
+            health[1] = still.getHealth();
+        });
+        test.runAfterDelay(casterStart + hit, () -> {
+            try (actor; other; watcher; idle) {
+                TechniqueFabric.service().tick();
+                float timed = health[0] - partner.getHealth();
+                float plain = health[1] - still.getHealth();
+                test.assertTrue(timed > 0, "这一下没打中对手，测不出时机 " + id + "（施放者硬直 "
+                        + TechniqueFabric.service().staggerRemainingMillis(player.getUUID()) + " 毫秒，两人相距 "
+                        + flat(player.position(), partner.position()) + "）");
+                test.assertTrue(plain > 0, "对照那一下没打中，比不出时机 " + id);
+                if (intercept) {
+                    test.assertTrue(intercepted(actor, partner), "截击：在对手起手里打中，命中提示却没标截击 " + id);
+                    test.assertTrue(!intercepted(watcher, still), "截击：对手没出式也标了截击 " + id);
+                } else {
+                    test.assertTrue(timed > plain * (1 + (punish - 1) / 2),
+                            "加重：收势里打中掉了 " + timed + "，平常一下 " + plain + "，没加重 " + id);
+                }
+                test.succeed();
+            }
+        });
+    }
+
+    private static boolean intercepted(StoryPlayer seat, ServerPlayer target) {
+        // 出手者收到的命中提示里，有没有打在这个人身上、标了截击的。
+        return seat.packets()
+                .filter(payload -> payload.type().equals(
+                        dev.kizuna.meridian.technique.fabric.world.TechniqueHitFeel.CHANNEL.type()))
+                .map(payload -> {
+                    try {
+                        return dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.HitFeel.parseFrom(
+                                ((dev.kizuna.meridian.fabric.ProtobufChannel.Payload) payload).bytes());
+                    } catch (com.google.protobuf.InvalidProtocolBufferException failure) {
+                        throw new IllegalStateException("命中提示无法解码", failure);
+                    }
+                })
+                .anyMatch(feel -> feel.getTargetEntityId() == target.getId() && feel.getIntercepted());
     }
 
     private static boolean read(ServerPlayer player, String volume) {

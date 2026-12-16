@@ -155,6 +155,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "bone_navel_press"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       target_statuses {
         status_id: "meridian_technique:internal_injury"
         spares_mortals: true
@@ -222,6 +223,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "bone_spine_drive"
+      shove { kind: SHOVE_SWAP }
       target_statuses {
         status_id: "meridian_technique:internal_injury"
         strength { value: 2 unit: RATIO }

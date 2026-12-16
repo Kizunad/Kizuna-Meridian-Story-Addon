@@ -12,6 +12,7 @@ sources = [
 
 [[forms]]
 id = "hammer_knock"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 端锤直点，对方起手窗口内命中就打断
 type = "opener"
 role = "入门"
 clip = "chui_duanchui"

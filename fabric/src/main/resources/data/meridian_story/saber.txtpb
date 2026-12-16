@@ -234,6 +234,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "saber_lift"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:saber_lift_main_hand"
       off_hand_damage_type_id: "meridian_story:saber_lift_off_hand"
     }
@@ -325,6 +326,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "saber_turn"
+      shove { kind: SHOVE_SWAP }
       main_hand_damage_type_id: "meridian_story:saber_turn_main_hand"
       off_hand_damage_type_id: "meridian_story:saber_turn_off_hand"
     }
@@ -627,6 +629,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "saber_wheel"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:saber_wheel_main_hand"
       off_hand_damage_type_id: "meridian_story:saber_wheel_off_hand"
     }

@@ -144,6 +144,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "frost_flick"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       target_statuses {
         status_id: "meridian_technique:slow"
       }

@@ -123,7 +123,7 @@ definitions {
       multiplier { value: 1.90 unit: RATIO }
       maximum_targets: 1
       cast_target_limit: 1
-      knockback { value: 0.8 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -132,6 +132,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "escort_flat_slap"
+      shove { kind: SHOVE_PUSH distance { value: 0.8 unit: METER } }
       main_hand_damage_type_id: "meridian_story:escort_flat_slap_main_hand"
       off_hand_damage_type_id: "meridian_story:escort_flat_slap_off_hand"
     }
@@ -310,6 +311,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "escort_ring_sweep"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:escort_ring_sweep_main_hand"
       off_hand_damage_type_id: "meridian_story:escort_ring_sweep_off_hand"
     }
@@ -593,7 +595,7 @@ definitions {
       multiplier { value: 2.00 unit: RATIO }
       maximum_targets: 4
       cast_target_limit: 4
-      knockback { value: 1 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -602,6 +604,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "escort_gate_close"
+      shove { kind: SHOVE_PUSH distance { value: 1 unit: METER } }
       main_hand_damage_type_id: "meridian_story:escort_gate_close_main_hand"
       off_hand_damage_type_id: "meridian_story:escort_gate_close_off_hand"
     }

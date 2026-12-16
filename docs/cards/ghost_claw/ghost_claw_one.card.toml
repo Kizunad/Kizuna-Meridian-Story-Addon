@@ -11,6 +11,7 @@ sources = [
 
 [[forms]]
 id = "ghost_half_rake"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 对方起手时半途改按，打断
 type = "hook"
 role = "常规"
 clip = "quanjiao_zhua_banzhua"
@@ -33,6 +34,7 @@ note = "两膝深屈、上身伏低，前手爪压到脚踝高，往自己脚边
 
 [[forms]]
 id = "ghost_poison_nail"
+shove = { kind = "SHOVE_RETREAT", distance = 1 }  # 划完后跳约 1 格
 type = "thrust"
 role = "功能"
 clip = "quanjiao_dian_chuxiu"

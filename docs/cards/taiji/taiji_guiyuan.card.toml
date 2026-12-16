@@ -14,6 +14,8 @@ sources = [
 
 [[forms]]
 id = "taiji_swallow_nest"
+twist = { kind = "时机", sub = "加重", effect = "对方收招窗口内刺中则加重", part = "躯干" }
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内刺中则加重
 type = "return_cut"
 role = "群体"
 clip = "taiji_yanzi_ruchao"
@@ -25,6 +27,8 @@ note = "转身把剑收到肩上，顺势刺向身前两人"
 
 [[forms]]
 id = "taiji_coil_pillar"
+twist = { kind = "站位", sub = "绊倒", effect = "贴地绞，站不稳的人倒地", part = "腿" }
+shove = { kind = "SHOVE_TRIP", down_millis = 1500 }  # 贴地绞，站不稳的人倒地
 type = "sweep"
 role = "终式"
 clip = "taiji_wulong_jiaozhu"
@@ -38,6 +42,8 @@ follow_up = [{ from = "taiji_swallow_nest", start_ms = 300 }, { from = "taiji_pl
 
 [[forms]]
 id = "taiji_lift_way"
+twist = { kind = "时机", sub = "截击", effect = "托开对方起手的兵器，打断", part = "臂", high = "头" }
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 托开对方起手的兵器，打断
 type = "rising_cut"
 role = "功能"
 clip = "taiji_xianren_tuojia"
@@ -48,6 +54,7 @@ note = "双手把剑横着托过头顶，托开压下来的兵器"
 
 [[forms]]
 id = "taiji_plum_wind"
+twist = { kind = "落点", effect = "环扫：平视扫腿（腿伤），抬头扫腰", part = "腿", high = "躯干" }
 type = "sweep"
 role = "群体"
 clip = "taiji_fengsao_meihua"
@@ -58,6 +65,7 @@ note = "转身一周，剑横扫身周，收成横架"
 
 [[forms]]
 id = "taiji_ivory_tablet"
+twist = { kind = "接续", effect = "目标在硬直中：平送必落头（眩晕）", part = "躯干", high = "头", needs = "硬直" }
 type = "thrust"
 role = "常规"
 clip = "taiji_shoupeng_yahu"
@@ -67,6 +75,8 @@ note = "双手捧剑立在面前，向前直送"
 
 [[forms]]
 id = "taiji_return_origin"
+twist = { kind = "站位", sub = "逼退", effect = "收势一推约 1.5 格", part = "躯干" }
+shove = { kind = "SHOVE_PUSH", distance = 1.5 }  # 收势一推约 1.5 格
 type = "sweep"
 role = "功能"
 clip = "taiji_baojian_guiyuan"

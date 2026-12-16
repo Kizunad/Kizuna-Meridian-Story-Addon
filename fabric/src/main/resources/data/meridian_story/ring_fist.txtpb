@@ -224,6 +224,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "ring_hook_finish"
+      timing { kind: INTERCEPT stagger_millis: 600 }
     }
   }
   presentation {

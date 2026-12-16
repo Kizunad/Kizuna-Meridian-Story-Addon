@@ -38,6 +38,7 @@ note = "伏身上步，刀贴地平扫过去，砍身前三人的腿"
 
 [[forms]]
 id = "saber_wheel"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 周斩撞上对方收招则加重
 type = "sweep"
 role = "终式"
 clip = "dao_chantou"

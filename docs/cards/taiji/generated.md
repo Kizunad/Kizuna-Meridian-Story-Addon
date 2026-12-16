@@ -47,6 +47,43 @@
 | taiji_chuansuo | 1.27 | 0.4–0.7 |
 | taiji_guiyuan | 1.08 | 0.4–0.7 |
 
+## 伤害之外（总表 forms-twist；「落点」已进目录 placement，其余三类等结算字段）
+
+打法：以柔接刚：截、带、转为主，打出硬直再进
+
+| 式 | 类别 | 效果（事实稿，待 Gemini） | 落点 | 要目标先有 | 改动作 |
+|---|---|---|---|---|---|
+| taiji_opening | 站位·逼退 | 基准 0.8 格 | 躯干 |  | 否 |
+| taiji_close_sword | 站位·拉近 | 上步约 1 格 | 臂 |  | 否 |
+| taiji_point_way | 时机·截击 | 对方起手窗口内点中就打断 | 躯干 仰→头 |  | 否 |
+| taiji_hornet | 落点 | 直刺：平视刺胸腹（乱呼吸），抬头刺喉（眩晕） | 躯干 仰→头 |  | 否 |
+| taiji_dragonfly | 落点 | 下点：平视点膝，低头点脚（腿伤） | 腿 |  | 否 |
+| taiji_carp_leap | 接续 | 目标在硬直中：跳起刺，必落头（眩晕） | 头 | 硬直 | 否 |
+| taiji_swallow_left | 落点 | 低抄：腿（腿伤），抬头抄腰 | 腿 仰→躯干 |  | 否 |
+| taiji_swallow_right | 站位·换位 | 回抄时转到对方另一侧 | 腿 |  | 否 |
+| taiji_small_star | 时机·加重 | 对方收招窗口内点中则加重 | 臂 |  | 否 |
+| taiji_great_star | 落点 | 高位：主落头（眩晕），低头落臂 | 头｜低→臂 |  | 否 |
+| taiji_whirlwind | 站位·逼退 | 左右两侧各推开约 0.5 格 | 躯干 |  | 否 |
+| taiji_bees_to_wood | 接续 | 目标已臂伤（架不住）：送剑必落躯干且不被格挡 | 躯干 | 臂伤（架不住） | 否 |
+| taiji_phoenix | 落点 | 横削：主落臂（臂伤），抬头落头 | 臂 仰→头 |  | 否 |
+| taiji_dragon_tail | 站位·逼退 | 身后的人推开约 1.2 格 | 躯干 |  | 否 |
+| taiji_lotus_wind | 时机·截击 | 卷开对方起手的兵器，打断 | 臂 |  | 否 |
+| taiji_goose_draw | 站位·拉开 | 抽剑后撤约 1 格 | 臂 |  | 否 |
+| taiji_dragon_claw | 时机·加重 | 对方收招窗口内探中则加重 | 躯干 仰→头 |  | 否 |
+| taiji_crane_wings | 接续 | 目标在眩晕中：两侧两剑都中 | 躯干 | 眩晕 | 否 |
+| taiji_fence_step | 站位·逼退 | 拦扫开约 1.5 格 | 躯干｜低→腿 |  | 否 |
+| taiji_goose_shot | 落点 | 斜上刺：主落头（眩晕），低头落胸 | 头｜低→躯干 |  | 否 |
+| taiji_ape_fruit | 时机·截击 | 平刺在对方起手窗口内命中就打断 | 躯干 |  | 否 |
+| taiji_shuttle | 站位·换位 | 穿到对方身后 | 躯干 |  | 否 |
+| taiji_tiger_tail | 接续 | 目标已臂伤：搅住兵器，对方硬直 | 臂 | 臂伤 | 否 |
+| taiji_cat_pounce | 落点 | 低扑：主落腿（腿伤） | 腿 仰→躯干 |  | 否 |
+| taiji_swallow_nest | 时机·加重 | 对方收招窗口内刺中则加重 | 躯干 |  | 否 |
+| taiji_coil_pillar | 站位·绊倒 | 贴地绞，站不稳的人倒地 | 腿 |  | 否 |
+| taiji_lift_way | 时机·截击 | 托开对方起手的兵器，打断 | 臂 仰→头 |  | 否 |
+| taiji_plum_wind | 落点 | 环扫：平视扫腿（腿伤），抬头扫腰 | 腿 仰→躯干 |  | 否 |
+| taiji_ivory_tablet | 接续 | 目标在硬直中：平送必落头（眩晕） | 躯干 仰→头 | 硬直 | 否 |
+| taiji_return_origin | 站位·逼退 | 收势一推约 1.5 格 | 躯干 |  | 否 |
+
 ## 来源
 
 - taiji_qishi：路边伤者临终相托（入门卷池）；学过此卷的卫道士死后掉落

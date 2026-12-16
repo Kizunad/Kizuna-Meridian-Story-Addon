@@ -22,6 +22,7 @@ note = "两臂展开，朝对手扑近两步，刀从身侧平平抹过去"
 
 [[forms]]
 id = "drift_flank"
+shove = { kind = "SHOVE_SWAP" }  # 摆到对方那一边（站位结算只有对调）
 type = "return_cut"
 role = "功能"
 clip = "dao_cebai"
@@ -34,6 +35,7 @@ follow_up = [{ from = "drift_glide", start_ms = 150 }]
 
 [[forms]]
 id = "drift_withdraw"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内割中则加重；割完后撤是原有的撤步
 type = "return_cut"
 role = "功能"
 clip = "dao_tuodao"

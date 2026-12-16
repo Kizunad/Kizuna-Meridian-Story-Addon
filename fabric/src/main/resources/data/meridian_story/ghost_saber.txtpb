@@ -226,6 +226,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "ghost_rib_hook"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:ghost_rib_hook_main_hand"
       off_hand_damage_type_id: "meridian_story:ghost_rib_hook_off_hand"
       caster_cost {

@@ -300,6 +300,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "seal_back_tap"
+      shove { kind: SHOVE_SWAP }
       target_statuses {
         status_id: "meridian_technique:acupoint_seal"
         spares_mortals: true
@@ -372,6 +373,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "seal_leap_tap"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       target_statuses {
         status_id: "meridian_technique:acupoint_seal"
         spares_mortals: true

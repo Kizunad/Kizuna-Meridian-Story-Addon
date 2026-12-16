@@ -24,6 +24,7 @@ note = "后手掌先轻轻贴到对方胸前，停半拍，蹬地送胯，掌根
 
 [[forms]]
 id = "through_belly_twin"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内按中加重
 type = "inch_power"
 role = "常规"
 clip = "quanjiao_tuizhang_shuangan"
@@ -37,6 +38,7 @@ note = "两掌从胸前并排往下翻，膝一沉，一齐往前下按到对方
 
 [[forms]]
 id = "through_side_slap"
+shove = { kind = "SHOVE_SWAP" }  # 让步到对方那一边再拍（站位结算只有对调）
 type = "diagonal_cut"
 role = "常规"
 clip = "quanjiao_pizhang_pailei_off"

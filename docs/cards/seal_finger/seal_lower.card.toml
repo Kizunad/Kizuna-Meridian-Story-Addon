@@ -12,6 +12,7 @@ sources = [
 
 [[forms]]
 id = "seal_back_tap"
+shove = { kind = "SHOVE_SWAP" }  # 旋到对方身后点背：和对方对调位置
 type = "thrust"
 role = "功能"
 clip = "quanjiao_dian_jiebei"
@@ -25,6 +26,7 @@ note = "以左脚为轴往后一转，二指借着转劲点到身后来人的背
 
 [[forms]]
 id = "seal_leap_tap"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 跃下点中起手的人，打断
 type = "thrust"
 role = "功能"
 clip = "quanjiao_dian_yuesuo"

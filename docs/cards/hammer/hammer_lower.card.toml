@@ -14,6 +14,7 @@ sources = [
 
 [[forms]]
 id = "hammer_ram"
+shove = { kind = "SHOVE_PUSH", distance = 1.5 }  # 逼退基准 1.5 格
 type = "ram"
 role = "常规"
 clip = "chui_hengzhuang"
@@ -39,6 +40,7 @@ follow_up = [{ from = "hammer_ram", start_ms = 300 }]
 
 [[forms]]
 id = "hammer_finale"
+shove = { kind = "SHOVE_TRIP", down_millis = 1500 }  # 震地一圈，站不稳的人倒地
 type = "finale"
 role = "终式"
 clip = "chui_xuanzhen"

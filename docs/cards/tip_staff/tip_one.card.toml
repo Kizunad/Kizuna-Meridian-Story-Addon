@@ -22,6 +22,7 @@ note = "单手握棍往前探，人侧身，棍梢往前下方一点就收，像
 
 [[forms]]
 id = "tip_shoulder_poke"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 挑点在对方起手窗口内命中就打断
 type = "rising_cut"
 role = "功能"
 clip = "gun_liao_dianjian"

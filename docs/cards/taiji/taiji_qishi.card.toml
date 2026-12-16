@@ -12,6 +12,8 @@ sources = [
 
 [[forms]]
 id = "taiji_opening"
+twist = { kind = "站位", sub = "逼退", effect = "基准 0.8 格", part = "躯干" }
+shove = { kind = "SHOVE_PUSH", distance = 0.8 }  # 逼退基准 0.8 格
 type = "sweep"
 role = "功能"
 clip = "taiji_qishi"
@@ -26,6 +28,8 @@ ai = { "combat.surrounded_weight" = 6.0, "combat.self_approached_weight" = 3.0 }
 
 [[forms]]
 id = "taiji_close_sword"
+shove = { kind = "SHOVE_PULL", distance = 1 }  # 上步合剑拉近约 1 格（起势卷是凡人卷，不许上步位移，改由站位结算拉近）
+twist = { kind = "站位", sub = "拉近", effect = "上步约 1 格", part = "臂" }
 type = "thrust"
 role = "入门"
 clip = "taiji_shangbu_hejian"
@@ -36,6 +40,8 @@ deviation = [{ quantity = "冷却", sigma = -2.5, reason = "入门短刺，空�
 
 [[forms]]
 id = "taiji_point_way"
+twist = { kind = "时机", sub = "截击", effect = "对方起手窗口内点中就打断", part = "躯干", high = "头" }
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 对方起手窗口内点中就打断
 type = "thrust"
 role = "入门"
 clip = "taiji_xianren_zhilu"
@@ -47,6 +53,7 @@ deviation = [{ quantity = "距离", sigma = 2.5, reason = "够得最远的入门
 
 [[forms]]
 id = "taiji_hornet"
+twist = { kind = "落点", effect = "直刺：平视刺胸腹（乱呼吸），抬头刺喉（眩晕）", part = "躯干", high = "头" }
 type = "thrust"
 role = "常规"
 clip = "taiji_huangfeng_rudong"
@@ -58,6 +65,7 @@ follow_up = [{ from = "taiji_point_way", start_ms = 250 }]
 
 [[forms]]
 id = "taiji_dragonfly"
+twist = { kind = "落点", effect = "下点：平视点膝，低头点脚（腿伤）", part = "腿" }
 type = "quiver_thrust"
 role = "功能"
 clip = "taiji_qingting_dianshui"
@@ -67,6 +75,7 @@ ai = { "combat.target_casting_weight" = 6.0 }
 
 [[forms]]
 id = "taiji_carp_leap"
+twist = { kind = "接续", effect = "目标在硬直中：跳起刺，必落头（眩晕）", part = "头", needs = "硬直" }
 type = "thrust"
 role = "常规"
 clip = "taiji_yutiao_longmen"

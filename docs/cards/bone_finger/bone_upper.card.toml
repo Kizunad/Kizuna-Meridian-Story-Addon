@@ -23,6 +23,7 @@ note = "往旁滑半步，前手二指先低点对方手腕，不收臂，沿手
 
 [[forms]]
 id = "bone_navel_press"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内点中加重（倍率、硬直占位）
 type = "thrust"
 role = "常规"
 clip = "quanjiao_dian_ningqi"
@@ -35,6 +36,7 @@ note = "两膝往下一坐，后手二指斜着往下点到对方肚脐下，到
 
 [[forms]]
 id = "bone_spine_drive"
+shove = { kind = "SHOVE_SWAP" }  # 闪到身后点脊：和对方对调位置
 type = "thrust"
 role = "功能"
 clip = "quanjiao_dian_shanbei"

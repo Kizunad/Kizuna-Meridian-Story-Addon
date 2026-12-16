@@ -23,6 +23,7 @@ note = "站直侧身，另一手叉在腰侧，单臂把一根食指直直戳到
 
 [[forms]]
 id = "frost_flick"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 对方起手窗口内弹中就打断
 type = "thrust"
 role = "常规"
 clip = "quanjiao_dian_tanzhi_off"

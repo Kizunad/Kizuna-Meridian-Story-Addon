@@ -23,6 +23,7 @@ note = "后手爪举到头侧，自上往下斜抓过对方的脸，抓完带回
 
 [[forms]]
 id = "venom_gut_dig"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内掏中加重
 type = "hook"
 role = "常规"
 clip = "quanjiao_zhua_yangshou_off"

@@ -230,6 +230,7 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 0
       dedup_group: "ferry_shield_lift"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:ferry_shield_lift_main_hand"
       off_hand_damage_type_id: "meridian_story:ferry_shield_lift_off_hand"
     }
@@ -523,7 +524,7 @@ definitions {
       multiplier { value: 1.45 unit: RATIO }
       maximum_targets: 3
       cast_target_limit: 3
-      knockback { value: 0.4 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -532,6 +533,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "ferry_low_sweep"
+      shove { kind: SHOVE_TRIP down_millis: 1500 }
       main_hand_damage_type_id: "meridian_story:ferry_low_sweep_main_hand"
       off_hand_damage_type_id: "meridian_story:ferry_low_sweep_off_hand"
     }
@@ -632,6 +634,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "ferry_mast_finale"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:ferry_mast_finale_main_hand"
       off_hand_damage_type_id: "meridian_story:ferry_mast_finale_off_hand"
     }

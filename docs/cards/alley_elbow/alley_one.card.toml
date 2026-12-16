@@ -40,6 +40,7 @@ note = "沉胯把拳落到腰，蹬地起身，拳由下往上勾到对方下巴
 
 [[forms]]
 id = "alley_lead_jab"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 对方起手窗口内打中就打断（硬直占位 0.6 秒）
 type = "opener"
 role = "常规"
 clip = "quanjiao_zhiquan_off"

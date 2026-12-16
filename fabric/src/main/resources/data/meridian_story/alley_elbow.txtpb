@@ -218,6 +218,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "alley_lead_jab"
+      timing { kind: INTERCEPT stagger_millis: 600 }
     }
   }
   presentation {

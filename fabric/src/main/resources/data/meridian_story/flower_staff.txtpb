@@ -144,6 +144,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "flower_figure_eight"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:flower_figure_eight_main_hand"
       off_hand_damage_type_id: "meridian_story:flower_figure_eight_off_hand"
     }
@@ -230,7 +231,7 @@ definitions {
       multiplier { value: 2.90 unit: RATIO }
       maximum_targets: 1
       cast_target_limit: 1
-      knockback { value: 1.2 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: true
@@ -239,6 +240,7 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 0
       dedup_group: "flower_pole_push"
+      shove { kind: SHOVE_PUSH distance { value: 1.2 unit: METER } }
       main_hand_damage_type_id: "meridian_story:flower_pole_push_main_hand"
       off_hand_damage_type_id: "meridian_story:flower_pole_push_off_hand"
     }
@@ -436,6 +438,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "flower_overhead_wheel"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:flower_overhead_wheel_main_hand"
       off_hand_damage_type_id: "meridian_story:flower_overhead_wheel_off_hand"
     }
@@ -622,7 +625,7 @@ definitions {
       multiplier { value: 2.40 unit: RATIO }
       maximum_targets: 4
       cast_target_limit: 4
-      knockback { value: 1 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -631,6 +634,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "flower_ferry_finale"
+      shove { kind: SHOVE_PUSH distance { value: 1 unit: METER } }
       main_hand_damage_type_id: "meridian_story:flower_ferry_finale_main_hand"
       off_hand_damage_type_id: "meridian_story:flower_ferry_finale_off_hand"
     }

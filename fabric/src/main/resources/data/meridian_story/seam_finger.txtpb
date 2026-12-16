@@ -135,6 +135,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "seam_plate_rip"
+      shove { kind: SHOVE_PULL distance { value: 1 unit: METER } }
       penetration {
         organ_share { value: 0 unit: RATIO }
         armor_multiplier { value: 0.3 unit: RATIO }
@@ -204,6 +205,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "seam_armpit_drive"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       penetration {
         organ_share { value: 0.2 unit: RATIO }
         armor_multiplier { value: 0.2 unit: RATIO }

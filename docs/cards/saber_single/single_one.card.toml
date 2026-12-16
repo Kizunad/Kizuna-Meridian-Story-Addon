@@ -34,6 +34,7 @@ follow_up = [{ from = "single_rise", start_ms = 200 }]
 
 [[forms]]
 id = "single_behind"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 反撩在对方起手窗口内命中就打断
 type = "return_cut"
 role = "功能"
 clip = "dao_beiliao"

@@ -23,6 +23,7 @@ note = "后手举过头往前一搭，扣到对方肩头，膝跟着一沉，整
 
 [[forms]]
 id = "hawk_wrist_twist"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 对方起手窗口内拧住腕就打断
 type = "hook"
 role = "常规"
 clip = "quanjiao_zhua_ningwan_off"
@@ -35,6 +36,7 @@ note = "前手平着探出去抓住手腕，胯往外一拧，后脚撤半步，
 
 [[forms]]
 id = "hawk_collar_drag"
+shove = { kind = "SHOVE_TRIP", down_millis = 1500 }  # 往下扯，站不稳的人倒地
 type = "hook"
 role = "功能"
 clip = "quanjiao_zhua_jiuling"

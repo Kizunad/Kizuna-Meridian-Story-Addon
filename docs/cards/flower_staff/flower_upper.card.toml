@@ -11,6 +11,7 @@ sources = [
 
 [[forms]]
 id = "flower_figure_eight"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 盘花任一下在对方起手窗口内命中就打断
 type = "sweep"
 role = "群体"
 clip = "gun_wuhua_suibu"
@@ -24,6 +25,7 @@ note = "两手握中段，棍在身前竖着绕两个八字，两头轮流从上
 
 [[forms]]
 id = "flower_pole_push"
+shove = { kind = "SHOVE_PUSH", distance = 1.2 }  # 顶开约 1.2 格
 type = "ram"
 role = "功能"
 clip = "gun_cheng_chenggao"

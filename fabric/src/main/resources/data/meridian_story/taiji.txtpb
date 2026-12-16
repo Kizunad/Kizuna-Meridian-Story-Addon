@@ -173,7 +173,7 @@ definitions {
       multiplier { value: 1.45 unit: RATIO }
       maximum_targets: 3
       cast_target_limit: 3
-      knockback { value: 0.8 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -182,6 +182,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_opening"
+      shove { kind: SHOVE_PUSH distance { value: 0.8 unit: METER } }
       main_hand_damage_type_id: "meridian_story:taiji_opening_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_opening_off_hand"
     }
@@ -261,6 +262,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_close_sword"
+      shove { kind: SHOVE_PULL distance { value: 1 unit: METER } }
       main_hand_damage_type_id: "meridian_story:taiji_close_sword_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_close_sword_off_hand"
     }
@@ -340,6 +342,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_point_way"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:taiji_point_way_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_point_way_off_hand"
     }
@@ -429,6 +432,7 @@ definitions {
       dedup_group: "taiji_hornet"
       main_hand_damage_type_id: "meridian_story:taiji_hornet_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_hornet_off_hand"
+      placement { main: "torso" high: "head" }
     }
   }
   presentation {
@@ -508,6 +512,7 @@ definitions {
       dedup_group: "taiji_dragonfly"
       main_hand_damage_type_id: "meridian_story:taiji_dragonfly_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_dragonfly_off_hand"
+      placement { main: "legs" }
     }
   }
   presentation {
@@ -693,6 +698,7 @@ definitions {
       dedup_group: "taiji_swallow_left"
       main_hand_damage_type_id: "meridian_story:taiji_swallow_left_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_swallow_left_off_hand"
+      placement { main: "legs" high: "torso" }
     }
   }
   presentation {
@@ -788,6 +794,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_swallow_right"
+      shove { kind: SHOVE_SWAP }
       main_hand_damage_type_id: "meridian_story:taiji_swallow_right_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_swallow_right_off_hand"
     }
@@ -872,6 +879,7 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 0
       dedup_group: "taiji_small_star"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:taiji_small_star_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_small_star_off_hand"
     }
@@ -958,6 +966,7 @@ definitions {
       dedup_group: "taiji_great_star"
       main_hand_damage_type_id: "meridian_story:taiji_great_star_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_great_star_off_hand"
+      placement { main: "head" low: "arms" }
     }
   }
   presentation {
@@ -1036,7 +1045,7 @@ definitions {
       multiplier { value: 1.45 unit: RATIO }
       maximum_targets: 4
       cast_target_limit: 4
-      knockback { value: 0.5 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -1045,6 +1054,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_whirlwind"
+      shove { kind: SHOVE_PUSH distance { value: 0.5 unit: METER } }
       main_hand_damage_type_id: "meridian_story:taiji_whirlwind_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_whirlwind_off_hand"
     }
@@ -1215,6 +1225,7 @@ definitions {
       dedup_group: "taiji_phoenix"
       main_hand_damage_type_id: "meridian_story:taiji_phoenix_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_phoenix_off_hand"
+      placement { main: "arms" high: "head" }
     }
   }
   presentation {
@@ -1288,7 +1299,7 @@ definitions {
       multiplier { value: 1.80 unit: RATIO }
       maximum_targets: 1
       cast_target_limit: 1
-      knockback { value: 1.2 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -1297,6 +1308,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_dragon_tail"
+      shove { kind: SHOVE_PUSH distance { value: 1.2 unit: METER } }
       main_hand_damage_type_id: "meridian_story:taiji_dragon_tail_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_dragon_tail_off_hand"
     }
@@ -1389,6 +1401,7 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 0
       dedup_group: "taiji_lotus_wind"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:taiji_lotus_wind_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_lotus_wind_off_hand"
     }
@@ -1564,6 +1577,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_dragon_claw"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:taiji_dragon_claw_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_dragon_claw_off_hand"
     }
@@ -1739,7 +1753,7 @@ definitions {
       multiplier { value: 1.80 unit: RATIO }
       maximum_targets: 1
       cast_target_limit: 1
-      knockback { value: 1.5 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -1748,6 +1762,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_fence_step"
+      shove { kind: SHOVE_PUSH distance { value: 1.5 unit: METER } }
       main_hand_damage_type_id: "meridian_story:taiji_fence_step_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_fence_step_off_hand"
     }
@@ -1846,6 +1861,7 @@ definitions {
       dedup_group: "taiji_goose_shot"
       main_hand_damage_type_id: "meridian_story:taiji_goose_shot_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_goose_shot_off_hand"
+      placement { main: "head" low: "torso" }
     }
   }
   presentation {
@@ -1932,6 +1948,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_ape_fruit"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:taiji_ape_fruit_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_ape_fruit_off_hand"
     }
@@ -2028,6 +2045,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_shuttle"
+      shove { kind: SHOVE_SWAP }
       main_hand_damage_type_id: "meridian_story:taiji_shuttle_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_shuttle_off_hand"
     }
@@ -2214,6 +2232,7 @@ definitions {
       dedup_group: "taiji_cat_pounce"
       main_hand_damage_type_id: "meridian_story:taiji_cat_pounce_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_cat_pounce_off_hand"
+      placement { main: "legs" high: "torso" }
     }
   }
   presentation {
@@ -2300,6 +2319,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_swallow_nest"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:taiji_swallow_nest_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_swallow_nest_off_hand"
     }
@@ -2398,7 +2418,7 @@ definitions {
       multiplier { value: 2.00 unit: RATIO }
       maximum_targets: 4
       cast_target_limit: 4
-      knockback { value: 1 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -2407,6 +2427,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_coil_pillar"
+      shove { kind: SHOVE_TRIP down_millis: 1500 }
       main_hand_damage_type_id: "meridian_story:taiji_coil_pillar_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_coil_pillar_off_hand"
     }
@@ -2495,6 +2516,7 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 0
       dedup_group: "taiji_lift_way"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:taiji_lift_way_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_lift_way_off_hand"
     }
@@ -2590,6 +2612,7 @@ definitions {
       dedup_group: "taiji_plum_wind"
       main_hand_damage_type_id: "meridian_story:taiji_plum_wind_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_plum_wind_off_hand"
+      placement { main: "legs" high: "torso" }
     }
   }
   presentation {
@@ -2760,7 +2783,7 @@ definitions {
       multiplier { value: 1.45 unit: RATIO }
       maximum_targets: 3
       cast_target_limit: 3
-      knockback { value: 1.5 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -2769,6 +2792,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "taiji_return_origin"
+      shove { kind: SHOVE_PUSH distance { value: 1.5 unit: METER } }
       main_hand_damage_type_id: "meridian_story:taiji_return_origin_main_hand"
       off_hand_damage_type_id: "meridian_story:taiji_return_origin_off_hand"
     }

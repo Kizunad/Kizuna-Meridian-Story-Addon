@@ -35,6 +35,7 @@ deviation = [{ quantity = "冷却", sigma = 2, reason = "冲颌是一串里的�
 
 [[forms]]
 id = "ring_hook_finish"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 从侧面打断对方起手
 type = "sweep"
 role = "群体"
 clip = "quanjiao_baiquan_hengbai"

@@ -121,6 +121,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "line_long_reach"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:line_long_reach_main_hand"
       off_hand_damage_type_id: "meridian_story:line_long_reach_off_hand"
     }
@@ -294,6 +295,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "line_withdraw_stab"
+      shove { kind: SHOVE_RETREAT distance { value: 1 unit: METER } }
       main_hand_damage_type_id: "meridian_story:line_withdraw_stab_main_hand"
       off_hand_damage_type_id: "meridian_story:line_withdraw_stab_off_hand"
     }

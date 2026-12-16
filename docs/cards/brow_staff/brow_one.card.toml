@@ -21,6 +21,7 @@ note = "身子拧向右后，两手一上一下握着把棍斜竖起来，棍梢
 
 [[forms]]
 id = "brow_low_sweep"
+shove = { kind = "SHOVE_PUSH", distance = 0.5 }  # 扫开约 0.5 格
 type = "sweep"
 role = "群体"
 clip = "gun_sao_zhuankua"
@@ -32,6 +33,7 @@ note = "棍放平到腰高，胯先转、棍跟着从右往左平扫过身前，
 
 [[forms]]
 id = "brow_butt_jab"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 截击身后：背后来人起手窗口内戳中就打断
 type = "thrust"
 role = "常规"
 clip = "gun_chuo_chouba"

@@ -13,6 +13,7 @@ sources = [
 
 [[forms]]
 id = "taiji_swallow_left"
+twist = { kind = "落点", effect = "低抄：腿（腿伤），抬头抄腰", part = "腿", high = "躯干" }
 type = "sweep"
 role = "群体"
 clip = "taiji_yanzi_chaoshui"
@@ -25,6 +26,8 @@ lunge = { distance = 1.0 }
 
 [[forms]]
 id = "taiji_swallow_right"
+twist = { kind = "站位", sub = "换位", effect = "回抄时转到对方另一侧", part = "腿" }
+shove = { kind = "SHOVE_SWAP" }  # 回抄时转到对方另一侧：对调位置
 type = "sweep"
 role = "群体"
 clip = "taiji_yanzi_chaoshui_you"
@@ -36,6 +39,8 @@ follow_up = [{ from = "taiji_swallow_left", start_ms = 250 }]
 
 [[forms]]
 id = "taiji_small_star"
+twist = { kind = "时机", sub = "加重", effect = "对方收招窗口内点中则加重", part = "臂" }
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内点中则加重
 type = "rising_cut"
 role = "功能"
 clip = "taiji_xiao_kuixing"
@@ -45,6 +50,7 @@ note = "把剑提到头侧立住，顺势上挑，挑开对方的盾"
 
 [[forms]]
 id = "taiji_great_star"
+twist = { kind = "落点", effect = "高位：主落头（眩晕），低头落臂", part = "头", low = "臂" }
 type = "diagonal_cut"
 role = "常规"
 clip = "taiji_da_kuixing"
@@ -54,6 +60,8 @@ deviation = [{ quantity = "M", sigma = 1.5, reason = "整卷最重的一剑", pa
 
 [[forms]]
 id = "taiji_whirlwind"
+twist = { kind = "站位", sub = "逼退", effect = "左右两侧各推开约 0.5 格", part = "躯干" }
+shove = { kind = "SHOVE_PUSH", distance = 0.5 }  # 左右两侧各推开约 0.5 格
 type = "sweep"
 role = "群体"
 clip = "taiji_zuoyou_xuanfeng"
@@ -65,6 +73,7 @@ note = "两臂张开，剑在身侧低位随转腰扫一周"
 
 [[forms]]
 id = "taiji_bees_to_wood"
+twist = { kind = "接续", effect = "目标已臂伤（架不住）：送剑必落躯干且不被格挡", part = "躯干", needs = "臂伤（架不住）" }
 type = "return_cut"
 role = "常规"
 clip = "taiji_songfeng_rulin"

@@ -11,6 +11,7 @@ sources = [
 
 [[forms]]
 id = "gate_bar_push"
+shove = { kind = "SHOVE_PUSH", distance = 1.4 }  # 两人推开约 1.4 格
 type = "ram"
 role = "群体"
 clip = "gun_tui_dengbu"
@@ -23,6 +24,7 @@ note = "两手分开握棍，棍横在胸前，两臂一齐往前推出，后脚
 
 [[forms]]
 id = "gate_vertical_block"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 拨开身侧起手的人，打断那一式
 type = "return_cut"
 role = "功能"
 clip = "gun_bo_lizhu"
@@ -34,6 +36,7 @@ note = "棍竖起立在身侧，人往侧边一闪，棍跟着往外一拨，把
 
 [[forms]]
 id = "gate_ground_stamp"
+shove = { kind = "SHOVE_TRIP", down_millis = 1500 }  # 杵地一圈，站不稳的人倒地
 type = "heavy_cleave"
 role = "群体"
 clip = "gun_chu_chenxi"

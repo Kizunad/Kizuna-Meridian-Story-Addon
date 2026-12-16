@@ -12,6 +12,7 @@ sources = [
 
 [[forms]]
 id = "line_long_reach"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 冲上来的人在起手窗口内被刺中就打断那一式
 type = "thrust"
 role = "群体"
 clip = "changbing_chuo_huagan"
@@ -36,6 +37,7 @@ twist = { kind = "落点", effect = "平刺穿人：出手时的俯仰定高低�
 
 [[forms]]
 id = "line_withdraw_stab"
+shove = { kind = "SHOVE_RETREAT", distance = 1 }  # 点中后自己撤开约 1 格
 type = "thrust"
 role = "功能"
 clip = "changbing_chuo_huidian"

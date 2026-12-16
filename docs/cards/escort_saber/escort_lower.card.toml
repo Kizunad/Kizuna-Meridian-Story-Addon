@@ -38,6 +38,7 @@ note = "刀背搁在右肩，左肩在前，矮身往前扑出，肩和刀面一
 
 [[forms]]
 id = "escort_gate_close"
+shove = { kind = "SHOVE_PUSH", distance = 1 }  # 一圈都推开约 1 格
 type = "sweep"
 role = "终式"
 clip = "dao_dinghuan"

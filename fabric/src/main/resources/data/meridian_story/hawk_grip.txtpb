@@ -134,6 +134,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "hawk_wrist_twist"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       target_statuses {
         status_id: "meridian_technique:slow"
       }
@@ -189,11 +190,12 @@ definitions {
       cast_target_limit: 1
       arm: BOTH_ARMS
       damage_type_id: "meridian_story:hawk_collar_drag"
-      knockback_kind: DOWN
-      knockback { value: 0.5 unit: RATIO }
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "hawk_collar_drag"
+      shove { kind: SHOVE_TRIP down_millis: 1500 }
       target_statuses {
         status_id: "meridian_technique:slow"
       }

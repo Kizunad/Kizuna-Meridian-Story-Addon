@@ -20,6 +20,7 @@ note = "矮身几乎蹲下，刀从右脚外侧贴着地反手撩起，刀尖撩
 
 [[forms]]
 id = "ghost_rib_hook"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内抹肋则加重
 type = "diagonal_cut"
 role = "常规"
 clip = "dao_pumo_fanmo"

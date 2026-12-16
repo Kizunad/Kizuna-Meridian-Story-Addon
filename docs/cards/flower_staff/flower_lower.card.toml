@@ -11,6 +11,7 @@ sources = [
 
 [[forms]]
 id = "flower_overhead_wheel"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 下砸撞上对方收招则加重
 type = "sweep"
 role = "群体"
 clip = "gun_wuhua_xuanding"
@@ -34,6 +35,7 @@ note = "棍头压低到脚前左右拨两下，像拨水，第三下猛地挑起
 
 [[forms]]
 id = "flower_ferry_finale"
+shove = { kind = "SHOVE_PUSH", distance = 1 }  # 一圈推开约 1 格
 type = "finale"
 role = "终式"
 clip = "gun_xuan_dutou"

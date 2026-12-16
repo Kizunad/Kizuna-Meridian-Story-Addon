@@ -36,6 +36,7 @@ follow_up = [{ from = "kaishan_chop", start_ms = 200 }]
 
 [[forms]]
 id = "kaishan_knee"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招前倾时提膝撞躯干，加重
 type = "ram"
 role = "功能"
 clip = "quanjiao_xizhuang"
@@ -55,6 +56,7 @@ note = "沉身坐低，后腿（右腿）贴地横扫半圈，扫对方脚踝小
 
 [[forms]]
 id = "kaishan_swing"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 兜扫两人，谁在起手窗口内就打断谁
 type = "sweep"
 role = "群体"
 clip = "quanjiao_baiquan"

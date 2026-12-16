@@ -155,6 +155,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "venom_gut_dig"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       target_statuses {
         status_id: "meridian_technique:poison"
       }

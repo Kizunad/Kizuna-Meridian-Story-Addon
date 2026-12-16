@@ -125,7 +125,7 @@ definitions {
       multiplier { value: 2.15 unit: RATIO }
       maximum_targets: 2
       cast_target_limit: 2
-      knockback { value: 1.4 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -134,6 +134,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "gate_bar_push"
+      shove { kind: SHOVE_PUSH distance { value: 1.4 unit: METER } }
       main_hand_damage_type_id: "meridian_story:gate_bar_push_main_hand"
       off_hand_damage_type_id: "meridian_story:gate_bar_push_off_hand"
     }
@@ -220,6 +221,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "gate_vertical_block"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:gate_vertical_block_main_hand"
       off_hand_damage_type_id: "meridian_story:gate_vertical_block_off_hand"
     }
@@ -297,7 +299,7 @@ definitions {
       multiplier { value: 2.10 unit: RATIO }
       maximum_targets: 3
       cast_target_limit: 3
-      knockback { value: 0.8 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -306,6 +308,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "gate_ground_stamp"
+      shove { kind: SHOVE_TRIP down_millis: 1500 }
       main_hand_damage_type_id: "meridian_story:gate_ground_stamp_main_hand"
       off_hand_damage_type_id: "meridian_story:gate_ground_stamp_off_hand"
     }

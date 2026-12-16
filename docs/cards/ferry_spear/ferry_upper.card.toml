@@ -22,6 +22,7 @@ twist = { kind = "落点", effect = "低戳：平视主落膝（腿伤），抬�
 
 [[forms]]
 id = "ferry_shield_lift"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 对方起手窗口内挑中就打断那一式
 type = "rising_cut"
 role = "功能"
 clip = "changbing_tiao_shudun"

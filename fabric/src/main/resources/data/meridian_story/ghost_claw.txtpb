@@ -76,6 +76,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "ghost_half_rake"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       caster_cost {
         statuses { status_id: "meridian_technique:internal_injury" route: INJURY_ROUTE_MERIDIAN }
         message_key: "book.meridian_story.ghost_claw.backlash"
@@ -212,6 +213,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "ghost_poison_nail"
+      shove { kind: SHOVE_RETREAT distance { value: 1 unit: METER } }
       target_statuses {
         status_id: "meridian_technique:slow_poison"
       }

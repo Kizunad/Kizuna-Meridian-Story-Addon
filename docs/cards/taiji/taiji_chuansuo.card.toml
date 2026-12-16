@@ -15,6 +15,8 @@ sources = [
 
 [[forms]]
 id = "taiji_fence_step"
+twist = { kind = "站位", sub = "逼退", effect = "拦扫开约 1.5 格", part = "躯干", low = "腿" }
+shove = { kind = "SHOVE_PUSH", distance = 1.5 }  # 拦扫开约 1.5 格
 type = "return_cut"
 role = "功能"
 clip = "taiji_zuoyou_kualan"
@@ -24,6 +26,7 @@ note = "剑在身前左右各拦一下，再向前平送，把人拦出去"
 
 [[forms]]
 id = "taiji_goose_shot"
+twist = { kind = "落点", effect = "斜上刺：主落头（眩晕），低头落胸", part = "头", low = "躯干" }
 type = "thrust"
 role = "常规"
 clip = "taiji_sheyan"
@@ -33,6 +36,8 @@ follow_up = [{ from = "taiji_shuttle", start_ms = 200 }]
 
 [[forms]]
 id = "taiji_ape_fruit"
+twist = { kind = "时机", sub = "截击", effect = "平刺在对方起手窗口内命中就打断", part = "躯干" }
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 平刺在对方起手窗口内命中就打断
 type = "thrust"
 role = "常规"
 clip = "taiji_baiyuan_xianguo"
@@ -44,6 +49,8 @@ note = "双手捧剑向前平刺，剑身水平送到最远"
 
 [[forms]]
 id = "taiji_shuttle"
+twist = { kind = "站位", sub = "换位", effect = "穿到对方身后", part = "躯干" }
+shove = { kind = "SHOVE_SWAP" }  # 穿到对方身后：对调位置
 type = "diagonal_cut"
 role = "功能"
 clip = "taiji_yunv_chuansuo"
@@ -53,6 +60,7 @@ lunge = { distance = 2.5 }
 
 [[forms]]
 id = "taiji_tiger_tail"
+twist = { kind = "接续", effect = "目标已臂伤：搅住兵器，对方硬直", part = "臂", needs = "臂伤" }
 type = "return_cut"
 role = "功能"
 clip = "taiji_baihu_jiaowei"
@@ -62,6 +70,7 @@ note = "沉身，剑搅一圈带回腰前，绞开对方的盾"
 
 [[forms]]
 id = "taiji_cat_pounce"
+twist = { kind = "落点", effect = "低扑：主落腿（腿伤）", part = "腿", high = "躯干" }
 type = "thrust"
 role = "常规"
 clip = "taiji_lingmao_bushu"

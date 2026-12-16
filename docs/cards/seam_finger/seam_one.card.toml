@@ -23,6 +23,7 @@ note = "后手两指并拢，走直线点到对方领口的甲缝，点到就收
 
 [[forms]]
 id = "seam_plate_rip"
+shove = { kind = "SHOVE_PULL", distance = 1 }  # 扣住甲片边沿扯近约 1 格
 type = "hook"
 role = "功能"
 clip = "quanjiao_zhua_off"
@@ -34,6 +35,7 @@ note = "前手成爪抓到胸前高，扣住对方甲片的边沿，带着胯往
 
 [[forms]]
 id = "seam_armpit_drive"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招抬臂时钻腋下，加重
 type = "thrust"
 role = "功能"
 clip = "quanjiao_dian_zuanye"

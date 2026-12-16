@@ -22,6 +22,7 @@ note = "刀自肩头斜劈而下，单打一人"
 
 [[forms]]
 id = "saber_lift"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 上挑挑开起手，打断
 type = "rising_cut"
 role = "入门"
 clip = "dao_houliao"
@@ -31,6 +32,7 @@ follow_up = [{ from = "saber_cleave", start_ms = 150 }]
 
 [[forms]]
 id = "saber_turn"
+shove = { kind = "SHOVE_SWAP" }  # 回身劈，转到对方那一边（站位结算只有对调）
 type = "return_cut"
 role = "功能"
 clip = "dao_yexia"

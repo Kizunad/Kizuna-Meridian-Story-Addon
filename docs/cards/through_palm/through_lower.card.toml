@@ -12,6 +12,7 @@ sources = [
 
 [[forms]]
 id = "through_back_palm"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 背后来人起手窗口内按中就打断
 type = "inch_power"
 role = "功能"
 clip = "quanjiao_tuizhang_fanan"

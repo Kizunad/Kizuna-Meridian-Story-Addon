@@ -138,6 +138,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "hammer_knock"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:hammer_knock_main_hand"
       off_hand_damage_type_id: "meridian_story:hammer_knock_off_hand"
     }
@@ -428,7 +429,7 @@ definitions {
       multiplier { value: 2.90 unit: RATIO }
       maximum_targets: 1
       cast_target_limit: 1
-      knockback { value: 1.5 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: true
@@ -437,6 +438,7 @@ definitions {
       shield_cooldown_millis: 2000
       shield_break_millis: 5000
       dedup_group: "hammer_ram"
+      shove { kind: SHOVE_PUSH distance { value: 1.5 unit: METER } }
       main_hand_damage_type_id: "meridian_story:hammer_ram_main_hand"
       off_hand_damage_type_id: "meridian_story:hammer_ram_off_hand"
       shield_interaction: BREAK_BEFORE_HIT
@@ -653,7 +655,7 @@ definitions {
       multiplier { value: 2.40 unit: RATIO }
       maximum_targets: 4
       cast_target_limit: 4
-      knockback { value: 1.2 unit: RATIO }
+      knockback { value: 0 unit: RATIO }
       can_two_hand: false
       two_hand_multiplier { value: 1 unit: RATIO }
       break_shield: false
@@ -662,6 +664,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "hammer_finale"
+      shove { kind: SHOVE_TRIP down_millis: 1500 }
       main_hand_damage_type_id: "meridian_story:hammer_finale_main_hand"
       off_hand_damage_type_id: "meridian_story:hammer_finale_off_hand"
     }

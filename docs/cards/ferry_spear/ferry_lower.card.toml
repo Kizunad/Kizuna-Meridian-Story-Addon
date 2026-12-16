@@ -26,6 +26,7 @@ twist = { kind = "站位", sub = "拉开", effect = "撤步约 1.5 格再回刺�
 
 [[forms]]
 id = "ferry_low_sweep"
+shove = { kind = "SHOVE_TRIP", down_millis = 1500 }  # 扫踝：站不稳的人倒地（倒地基准 1.5 秒，同开山掌扫腿）
 type = "sweep"
 role = "群体"
 clip = "changbing_sao_tiedi"
@@ -38,6 +39,7 @@ twist = { kind = "站位", sub = "绊倒", effect = "扫踝：站不稳的人倒
 
 [[forms]]
 id = "ferry_mast_finale"
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 过顶抡劈撞上对方收招则加重
 type = "sweep"
 role = "终式"
 clip = "changbing_lun"

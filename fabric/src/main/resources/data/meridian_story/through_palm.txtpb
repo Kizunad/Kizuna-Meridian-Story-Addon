@@ -170,6 +170,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "through_belly_twin"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       target_statuses {
         status_id: "meridian_technique:internal_injury"
         route: INJURY_ROUTE_ABDOMEN
@@ -238,11 +239,12 @@ definitions {
       cast_target_limit: 1
       arm: FRONT_ARM
       damage_type_id: "meridian_story:through_side_slap"
-      knockback_kind: SIDEWAYS
-      knockback { value: 0.4 unit: RATIO }
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "through_side_slap"
+      shove { kind: SHOVE_SWAP }
     }
   }
   presentation {
@@ -317,6 +319,7 @@ definitions {
       knockback_when_blocked: true
       last_strike: true
       dedup_group: "through_back_palm"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       target_statuses {
         status_id: "meridian_technique:internal_injury"
         route: INJURY_ROUTE_ABDOMEN

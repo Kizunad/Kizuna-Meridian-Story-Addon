@@ -250,6 +250,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "drift_flank"
+      shove { kind: SHOVE_SWAP }
       main_hand_damage_type_id: "meridian_story:drift_flank_main_hand"
       off_hand_damage_type_id: "meridian_story:drift_flank_off_hand"
     }
@@ -362,6 +363,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "drift_withdraw"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:drift_withdraw_main_hand"
       off_hand_damage_type_id: "meridian_story:drift_withdraw_off_hand"
     }
@@ -574,6 +576,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "drift_part"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:drift_part_main_hand"
       off_hand_damage_type_id: "meridian_story:drift_part_off_hand"
     }

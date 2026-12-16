@@ -12,6 +12,7 @@ sources = [
 
 [[forms]]
 id = "escort_flat_slap"
+shove = { kind = "SHOVE_PUSH", distance = 0.8 }  # 刀背拍，基准 0.8 格
 type = "diagonal_cut"
 role = "常规"
 clip = "dao_pumo_beipai"
@@ -34,6 +35,7 @@ note = "刀举到右耳侧，用刀面半斜着往左下砸到腰高停住，膝
 
 [[forms]]
 id = "escort_ring_sweep"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 环扫三人，谁在起手窗口内就打断谁
 type = "sweep"
 role = "群体"
 clip = "dao_tiedi_huansao"

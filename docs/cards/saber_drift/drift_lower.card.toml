@@ -23,6 +23,7 @@ note = "弓身扑过去，刀从下往前上撩"
 
 [[forms]]
 id = "drift_part"
+timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 两侧各打断一人的起手
 type = "sweep"
 role = "群体"
 clip = "dao_fenliao"
