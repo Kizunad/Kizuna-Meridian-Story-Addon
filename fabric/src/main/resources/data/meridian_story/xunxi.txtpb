@@ -119,6 +119,12 @@ definitions {
     id: "hand_meridian" module: MERIDIAN tags: "human:hand_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     qi {
       slot_id: "hand_meridian" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
@@ -195,6 +201,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "held_thrust"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:held_thrust_main_hand"
       off_hand_damage_type_id: "meridian_story:held_thrust_off_hand"
       pinned_drift { value: 0.6 unit: METER }
@@ -203,7 +210,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:held_thrust"
     display_name: "顿剑直刺"
-    description: "盯住一人和他站的地方，剑顿片刻再直刺。人若挪开，这一剑便刺空。"
+    description: "盯住一人和他站的地方，剑顿片刻再直刺。人若挪开，这一剑便刺空。顿住的那一刻若对方开始起手，真刺落下就把招打断。"
   }
 }
 

@@ -24,6 +24,28 @@ definitions {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
   }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     qi {
       slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
@@ -71,6 +93,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "cloud_cleaver"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:cloud_cleaver_main_hand"
       off_hand_damage_type_id: "meridian_story:cloud_cleaver_off_hand"
     }
@@ -85,7 +108,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:cloud_cleaver"
     display_name: "裁云斜劈"
-    description: "展臂自高处斜劈一人。方才架开来剑，这一劈便少绕半圈。"
+    description: "展臂自高处斜劈一人。方才架开来剑，这一劈便少绕半圈。对方一招使尽未收时劈下，劲道更沉。"
     feel {
       hit_pause_ticks: 3
       shake_strength: 1.3
@@ -108,6 +131,28 @@ definitions {
   slots {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     qi {
@@ -147,6 +192,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "shadow_return"
+      shove { kind: SHOVE_SWAP }
       main_hand_damage_type_id: "meridian_story:shadow_return_main_hand"
       off_hand_damage_type_id: "meridian_story:shadow_return_off_hand"
     }
@@ -154,7 +200,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:shadow_return"
     display_name: "旋影回剑"
-    description: "拧身把剑扫向背后那人，随即回正。脸始终朝着前方。"
+    description: "拧身把剑扫向背后那人，随即回正。脸始终朝着前方。回剑时脚下一转，与背后那人对调了位置。"
   }
 }
 
@@ -209,6 +255,10 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "twin_pearls_first"
+      exploit {
+        any { state: EXPLOIT_STAGGERED }
+        dose_multiplier { value: 1.5 unit: RATIO }
+      }
       main_hand_damage_type_id: "meridian_story:twin_pearls_main_hand"
       off_hand_damage_type_id: "meridian_story:twin_pearls_off_hand"
     }
@@ -239,6 +289,10 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "twin_pearls_second"
+      exploit {
+        any { state: EXPLOIT_STAGGERED }
+        dose_multiplier { value: 1.5 unit: RATIO }
+      }
       main_hand_damage_type_id: "meridian_story:twin_pearls_main_hand"
       off_hand_damage_type_id: "meridian_story:twin_pearls_off_hand"
     }
@@ -246,6 +300,6 @@ definitions {
   presentation {
     icon_id: "meridian_story:twin_pearls"
     display_name: "连珠两剑"
-    description: "朝身前一人接连出两剑。对方退开，后一剑就落空。"
+    description: "朝身前一人接连出两剑。对方退开，后一剑就落空。对方僵住不动时，两剑都打得更深。"
   }
 }

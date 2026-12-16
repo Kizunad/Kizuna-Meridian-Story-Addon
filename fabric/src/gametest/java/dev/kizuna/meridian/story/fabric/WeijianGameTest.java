@@ -41,6 +41,10 @@ public final class WeijianGameTest {
     private static final double REACH = 1.6;
     private static final double IRON = 6.0;
     private static final double WORK_WATTS = 20;
+    /** 跃波进刺起手蹬步：两腿六块肌肉各 60 瓦、0.25 秒。 */
+    private static final int LUNGE_LEG_MUSCLES = 6;
+    private static final double LUNGE_LEG_WATTS = 60;
+    private static final double LUNGE_LEG_SECONDS = 0.25;
     /** 守式挡下正面一点剂量的三成，每点 3000 焦；同一刻里还夹着不到一刻的持守费，留 50 焦的余量。 */
     private static final double GUARD_CONTACT_JOULES = 900;
     private static final double GUARD_CONTACT_SLACK = 50;
@@ -136,8 +140,9 @@ public final class WeijianGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void upperLungeLandsOnTickTwelveForArmWorkOnly(GameTestHelper test) {
-        mortalStrike(test, WAVE_LUNGE, 0.167);
+    public void upperLungeLandsOnTickTwelveForArmAndLegWork(GameTestHelper test) {
+        // 跃波进刺起手先蹬一大步：持剑臂三块肌肉照旧，另记两腿六块肌肉蹬地的那一笔。
+        mortalStrike(test, WAVE_LUNGE, 0.167, LUNGE_LEG_MUSCLES);
     }
 
     @GameTest(maxTicks = TIMEOUT)
@@ -523,6 +528,11 @@ public final class WeijianGameTest {
 
     private static void mortalStrike(GameTestHelper test, Form form, double seconds) {
         // 凡人身体：只记一笔持剑臂三块肌肉的做功，不动真元。
+        mortalStrike(test, form, seconds, 0);
+    }
+
+    private static void mortalStrike(GameTestHelper test, Form form, double seconds, int legMuscles) {
+        // 凡人身体：一笔做功里持剑臂三块肌肉按式的时长出力；带蹬步的式另有 legMuscles 块腿肌肉按蹬步出力；不动真元。
         var actor = mortal(test, InteractionHand.MAIN_HAND);
         var player = actor.player();
         var target = enemy(test, player, 0, REACH);
@@ -532,10 +542,15 @@ public final class WeijianGameTest {
         test.assertTrue(receipts.size() - previous == 1, "一次施放应只有一笔做功 " + (receipts.size() - previous));
         var paid = receipts.getLast().getExecuteActivity();
         String arm = player.getMainArm().getSerializedName();
-        test.assertTrue(paid.getEffortsCount() == ARM_MUSCLES
-                && paid.getEffortsList().stream().allMatch(effort -> effort.getTissueId().startsWith(arm)), "扣费肌肉错误");
-        test.assertTrue(paid.getEffortsList().stream().allMatch(effort -> effort.getWatts() == WORK_WATTS
-                && Math.abs(effort.getSeconds() - seconds) < EPSILON), "做功剂量错误 " + paid.getEffortsList());
+        var armWork = paid.getEffortsList().stream().filter(effort -> effort.getWatts() == WORK_WATTS).toList();
+        var legWork = paid.getEffortsList().stream().filter(effort -> effort.getWatts() == LUNGE_LEG_WATTS).toList();
+        test.assertTrue(paid.getEffortsCount() == ARM_MUSCLES + legMuscles && armWork.size() == ARM_MUSCLES
+                && armWork.stream().allMatch(effort -> effort.getTissueId().startsWith(arm)),
+                "扣费肌肉错误 " + paid.getEffortsList());
+        test.assertTrue(armWork.stream().allMatch(effort -> Math.abs(effort.getSeconds() - seconds) < EPSILON)
+                && legWork.size() == legMuscles
+                && legWork.stream().allMatch(effort -> Math.abs(effort.getSeconds() - LUNGE_LEG_SECONDS) < EPSILON),
+                "做功剂量错误 " + paid.getEffortsList());
         test.assertTrue(paid.getAccountsCount() == 0, "上卷动用了真元");
         YunxiMortal.requireMortal(player);
         land(test, actor, form, target, "_main_hand");

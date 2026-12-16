@@ -90,6 +90,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -132,6 +138,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "reed_thrust"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:reed_thrust_main_hand"
       off_hand_damage_type_id: "meridian_story:reed_thrust_off_hand"
     }
@@ -139,7 +146,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:reed_thrust"
     display_name: "穿苇直刺"
-    description: "剑从耳侧端平，直直刺向身前一人的头颈。"
+    description: "剑从耳侧端平，直直刺向身前一人的头颈。对方还在蓄势时被刺中，那一招就使不出来了。"
   }
 }
 
@@ -164,6 +171,17 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -171,6 +189,8 @@ definitions {
       power { value: 20 unit: WATT }
       duration { value: 0.167 unit: SECOND }
     }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 60 unit: WATT } duration { value: 0.25 unit: SECOND } }
   }
   phases { warmup_millis: 600 active_millis: 0 recovery_millis: 300 interruptible_by_damage: true }
   cooldown_millis: 3000
@@ -178,6 +198,7 @@ definitions {
     at_millis: 0
     presentation { id: "meridian_story:taiji_yutiao_longmen" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
+  effects { at_millis: 300 impulse { direction: TOWARD_TARGET speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
   effects {
     at_millis: 600
     weapon_strike {
@@ -204,7 +225,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:wave_lunge"
     display_name: "跃波进刺"
-    description: "向前平刺，到位后剑尖一挑。"
+    description: "向前平刺，到位后剑尖一挑。起手时脚下先蹬出一大步，人随剑一起扑近。"
   }
 }
 
@@ -262,6 +283,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "duckweed_point"
+      placement { main: "legs" }
       main_hand_damage_type_id: "meridian_story:duckweed_point_main_hand"
       off_hand_damage_type_id: "meridian_story:duckweed_point_off_hand"
     }
@@ -269,7 +291,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:duckweed_point"
     display_name: "点水破萍"
-    description: "伸直手臂，剑尖平平点出。力道不大，出手干脆，后招接得更快。"
+    description: "伸直手臂，剑尖平平点出。力道不大，出手干脆，后招接得更快。剑尖落在膝胫一带，伤的是对方的脚步。"
   }
 }
 
@@ -293,6 +315,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -327,6 +355,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "reed_probe"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:reed_probe_main_hand"
       off_hand_damage_type_id: "meridian_story:reed_probe_off_hand"
     }
@@ -334,7 +363,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:reed_probe"
     display_name: "探苇问路"
-    description: "剑自下向前探出，另一只手护在腕边。探完这一剑，后招接得更快。"
+    description: "剑自下向前探出，另一只手护在腕边。探完这一剑，后招接得更快。对方一招刚使老、还没收回时探进去，这一剑格外吃重。"
   }
 }
 
@@ -358,6 +387,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -418,6 +453,11 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "root_stab"
+      placement { main: "legs" }
+      exploit {
+        any { state: EXPLOIT_LEG_HURT }
+        shove { kind: SHOVE_TRIP down_millis: 1500 }
+      }
       main_hand_damage_type_id: "meridian_story:root_stab_main_hand"
       off_hand_damage_type_id: "meridian_story:root_stab_off_hand"
     }
@@ -425,7 +465,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:root_stab"
     display_name: "俯身刺根"
-    description: "身子前倾，剑朝前下方刺去。"
+    description: "身子前倾，剑朝前下方刺去。专刺腿根；对方腿上本就带伤时，这一刺能把人挑翻在地。"
   }
 }
 
@@ -509,6 +549,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "level_offer"
+      placement { main: "torso" high: "head" }
       main_hand_damage_type_id: "meridian_story:level_offer_main_hand"
       off_hand_damage_type_id: "meridian_story:level_offer_off_hand"
     }
@@ -516,7 +557,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:level_offer"
     display_name: "捧剑平送"
-    description: "双手捧剑，平平送到最远处。这一卷里最重的一剑。"
+    description: "双手捧剑，平平送到最远处。这一卷里最重的一剑。平视送出落在胸腹，抬眼送出则直取头面。"
   }
 }
 
@@ -597,6 +638,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "reed_cleave"
+      placement { main: "arms" high: "head" }
       main_hand_damage_type_id: "meridian_story:reed_cleave_main_hand"
       off_hand_damage_type_id: "meridian_story:reed_cleave_off_hand"
     }
@@ -604,7 +646,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:reed_cleave"
     display_name: "分苇斜劈"
-    description: "两臂大开，剑朝持剑一侧斜劈下去。整部剑谱里最重的一剑。"
+    description: "两臂大开，剑朝持剑一侧斜劈下去。整部剑谱里最重的一剑。平着劈，伤在对方的胳膊；仰头劈，则落在头颈。"
   }
 }
 
@@ -620,6 +662,28 @@ definitions {
   slots {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     qi {
@@ -660,6 +724,10 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "leaf_lift"
+      exploit {
+        any { state: EXPLOIT_ARM_HURT }
+        stagger_millis: 600
+      }
       main_hand_damage_type_id: "meridian_story:leaf_lift_main_hand"
       off_hand_damage_type_id: "meridian_story:leaf_lift_off_hand"
     }
@@ -667,7 +735,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:leaf_lift"
     display_name: "卷叶上撩"
-    description: "弓身前探，剑从低处向前上方撩起。撩完这一剑，后招接得更快。"
+    description: "弓身前探，剑从低处向前上方撩起。撩完这一剑，后招接得更快。对方手臂已伤时撩中，会叫他一时僵住、举不起兵刃。"
   }
 }
 
@@ -715,6 +783,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "water_skim"
+      placement { main: "legs" high: "torso" }
       main_hand_damage_type_id: "meridian_story:water_skim_main_hand"
       off_hand_damage_type_id: "meridian_story:water_skim_off_hand"
     }
@@ -722,7 +791,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:water_skim"
     display_name: "贴水横抄"
-    description: "俯下身，剑贴着地面横抄过去，身前至多三人。"
+    description: "俯下身，剑贴着地面横抄过去，身前至多三人。贴地抄的是脚踝小腿，抬头抄出便扫到腰腹。"
   }
 }
 
@@ -738,6 +807,28 @@ definitions {
   slots {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     qi {
@@ -770,6 +861,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "wind_sweep"
+      shove { kind: SHOVE_PUSH distance { value: 1 unit: METER } }
       main_hand_damage_type_id: "meridian_story:wind_sweep_main_hand"
       off_hand_damage_type_id: "meridian_story:wind_sweep_off_hand"
     }
@@ -777,7 +869,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:wind_sweep"
     display_name: "回风扫苇"
-    description: "两臂张开，剑随腰转扫过身前半圈，至多三人。"
+    description: "两臂张开，剑随腰转扫过身前半圈，至多三人。扫中的人被剑势逼得向后让开。"
   }
 }
 
@@ -793,6 +885,28 @@ definitions {
   slots {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     qi {
@@ -825,6 +939,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "tail_cut"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:tail_cut_main_hand"
       off_hand_damage_type_id: "meridian_story:tail_cut_off_hand"
     }
@@ -832,7 +947,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:tail_cut"
     display_name: "摆尾截后"
-    description: "剑横着摆向身后，不必回头。"
+    description: "剑横着摆向身后，不必回头。背后有人正要动手时摆中，那一下便发不出来。"
   }
 }
 
@@ -848,6 +963,28 @@ definitions {
   slots {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     qi {
@@ -880,6 +1017,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "shuttle_wipe"
+      shove { kind: SHOVE_SWAP }
       main_hand_damage_type_id: "meridian_story:shuttle_wipe_main_hand"
       off_hand_damage_type_id: "meridian_story:shuttle_wipe_off_hand"
     }
@@ -887,7 +1025,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:shuttle_wipe"
     display_name: "穿梭平抹"
-    description: "两臂展开，剑朝身侧平平抹出去。抹完这一剑，后招接得更快。"
+    description: "两臂展开，剑朝身侧平平抹出去。抹完这一剑，后招接得更快。抹中之后身子顺势一穿，与对方换了站位。"
   }
 }
 
@@ -911,6 +1049,12 @@ definitions {
       right_module_ids: "right_triceps_brachii"
       right_module_ids: "right_brachioradialis"
     }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     work {
@@ -948,6 +1092,9 @@ definitions {
         break_millis: 1750
         restart_ratio: 0.2
       }
+      reaction {
+        shove { kind: SHOVE_PUSH distance { value: 1 unit: METER } }
+      }
     }
   }
   ai_hints {
@@ -961,7 +1108,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:boat_guard"
     display_name: "横舟架浪"
-    description: "把剑横架在头前，接住正面来的一击。架住了，后招接得更快。"
+    description: "把剑横架在头前，接住正面来的一击。架住了，后招接得更快。架住之后横剑一推，把来人顶开。"
   }
 }
 
@@ -977,6 +1124,28 @@ definitions {
   slots {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     qi {
@@ -1009,6 +1178,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "wave_draw"
+      shove { kind: SHOVE_PULL distance { value: 1 unit: METER } }
       main_hand_damage_type_id: "meridian_story:wave_draw_main_hand"
       off_hand_damage_type_id: "meridian_story:wave_draw_off_hand"
     }
@@ -1016,7 +1186,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:wave_draw"
     display_name: "搅浪带剑"
-    description: "沉身，剑搅一圈带回腰前。整部剑谱里最快的一式，带完后招接得更快。"
+    description: "沉身，剑搅一圈带回腰前。整部剑谱里最快的一式，带完后招接得更快。剑搅住对方，带回时连人一并拽到身前。"
   }
 }
 
@@ -1032,6 +1202,28 @@ definitions {
   slots {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     qi {
@@ -1064,6 +1256,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "pole_point"
+      timing { kind: PUNISH punish_multiplier { value: 1.5 unit: RATIO } stagger_millis: 400 }
       main_hand_damage_type_id: "meridian_story:pole_point_main_hand"
       off_hand_damage_type_id: "meridian_story:pole_point_off_hand"
     }
@@ -1071,7 +1264,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:pole_point"
     display_name: "抽篙回指"
-    description: "剑先抽回，再朝前平平一指。"
+    description: "剑先抽回，再朝前平平一指。对方招式落空、正收手时指出，这一指来得更重。"
   }
 }
 
@@ -1119,6 +1312,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "turn_point"
+      placement { main: "torso" high: "head" }
       main_hand_damage_type_id: "meridian_story:turn_point_main_hand"
       off_hand_damage_type_id: "meridian_story:turn_point_off_hand"
     }
@@ -1126,7 +1320,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:turn_point"
     display_name: "回身点渡"
-    description: "拧身把剑从肩上指向背后那人，脸仍朝着前方。"
+    description: "拧身把剑从肩上指向背后那人，脸仍朝着前方。点中的多是背后那人的腰背，抬头点出则落在后脑颈侧。"
   }
 }
 
@@ -1142,6 +1336,28 @@ definitions {
   slots {
     id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
     minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
   }
   cost {
     qi {
@@ -1194,6 +1410,10 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "post_coil"
+      exploit {
+        any { state: EXPLOIT_STAGGERED }
+        shove { kind: SHOVE_SWAP }
+      }
       main_hand_damage_type_id: "meridian_story:post_coil_main_hand"
       off_hand_damage_type_id: "meridian_story:post_coil_off_hand"
     }
@@ -1201,6 +1421,6 @@ definitions {
   presentation {
     icon_id: "meridian_story:post_coil"
     display_name: "绕桩收剑"
-    description: "剑绕身一圈，身周至多两人。接在扫剑之后，出手更快。"
+    description: "剑绕身一圈，身周至多两人。接在扫剑之后，出手更快。对方正僵着时绕过去，两人便换了个位置。"
   }
 }

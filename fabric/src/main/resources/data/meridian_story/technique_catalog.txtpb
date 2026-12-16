@@ -64,6 +64,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -104,6 +110,7 @@ definitions {
       shield_cooldown_millis: 0
       shield_break_millis: 0
       dedup_group: "wind_thrust"
+      timing { kind: INTERCEPT stagger_millis: 600 }
       main_hand_damage_type_id: "meridian_story:wind_thrust_main_hand"
       off_hand_damage_type_id: "meridian_story:wind_thrust_off_hand"
     }
@@ -118,7 +125,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:wind_thrust"
     display_name: "追风直刺"
-    description: "剑尖平平向前送去。对方往旁一让，这一刺就落了空。"
+    description: "剑尖平平向前送去。对方往旁一让，这一刺就落了空。出得快，专抢对方抬手的那一瞬，把招式掐断。"
     feel {
       hit_pause_ticks: 2
       shake_strength: 1
@@ -237,6 +244,12 @@ definitions {
       right_module_ids: "right_brachioradialis"
     }
   }
+  body_scaling {
+    slot_ids: "sword_arm"
+    ability: BURST
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.3 unit: RATIO }
+  }
   cost {
     work {
       slot_id: "sword_arm"
@@ -284,6 +297,10 @@ definitions {
         break_millis: 1750
         restart_ratio: 0.2
       }
+      reaction {
+        parry_window_millis: 150
+        stagger_millis: 600
+      }
     }
   }
   ai_hints {
@@ -297,7 +314,7 @@ definitions {
   presentation {
     icon_id: "meridian_story:flash_parry"
     display_name: "瞬息格剑"
-    description: "横剑护住额前。架开来剑，收剑便能顺势斜劈。"
+    description: "横剑护住额前。架开来剑，收剑便能顺势斜劈。剑刚横起就架住来剑的话，来人会被震得一顿。"
     feel {
       hit_pause_ticks: 2
       shake_strength: 0.8
