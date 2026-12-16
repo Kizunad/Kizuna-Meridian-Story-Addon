@@ -316,7 +316,8 @@ final class RivalVisit {
                 rival.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
             }
         }
-        // 他的剑是戏服，不是战利品：打死、手断都不掉给玩家（同鬼市摊主、行商担子）。
+        // 打死不掉剑（掉落率 0）。手断了剑照样掉下来、玩家能缴他的械：治伤附属对兵器不看掉落率（用户 12-16 定「掉一次」）；
+        // 掉了不补靠上面的发剑记号，记号跟着实体存档走，重进也不补。
         rival.setDropChance(EquipmentSlot.MAINHAND, 0);
         return true;
     }

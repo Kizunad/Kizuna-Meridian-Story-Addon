@@ -7,6 +7,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 
 /** 断手刷物品（12-14）的测试工具：一点一点打持械那只手，直到治伤附属认定它拿不住东西为止。 */
 final class HandBreaks {
@@ -34,6 +35,19 @@ final class HandBreaks {
         test.assertTrue(VanillaDamageFabric.damageDirect(hit).isPresent(),
                 "打不上 " + mob.getType() + " 的 " + mainHandPart(mob));
         return broken(mob);
+    }
+
+    /** 脚边这一种物品的件数（按堆里的个数算）。 */
+    static long dropped(Mob mob, Item item) {
+        return mob.level().getEntitiesOfClass(ItemEntity.class, mob.getBoundingBox().inflate(AROUND)).stream()
+                .filter(entity -> entity.getItem().is(item))
+                .mapToLong(entity -> entity.getItem().getCount())
+                .sum();
+    }
+
+    /** 测完把脚边的掉落物清掉，免得留给同一片场地的下一条测试。 */
+    static void clearDrops(Mob mob) {
+        mob.level().getEntitiesOfClass(ItemEntity.class, mob.getBoundingBox().inflate(AROUND)).forEach(ItemEntity::discard);
     }
 
     static long dropped(Mob mob) {
