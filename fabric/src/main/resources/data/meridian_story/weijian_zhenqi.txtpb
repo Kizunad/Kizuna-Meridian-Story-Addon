@@ -1,0 +1,272 @@
+# 真炁功法·剑类第一套（opus-combo 0.1.2 A 联调稿）。苇间剑谱五式连成一套，约 3.9 秒。
+# 数值（时长、费用、倍率、冷却）都是占位，档位待用户定；名字是暂名。
+# 表现：整套一条剪辑 weijian_zhenqi_chain（PA），剪辑里五剑的命中时刻和下面各段出剑时刻对齐。
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+volumes {
+  id: "meridian_story:weijian_zhenqi"
+  book_id: "meridian_story:weijian"
+  display_name: "苇间剑谱·真炁篇"
+  techniques { id: "meridian_story:weijian_zhenqi_chain" version: 1 }
+  prerequisite_volume_ids: "meridian_story:weijian_upper"
+  prerequisite_volume_ids: "meridian_story:weijian_middle"
+}
+
+definitions {
+  id: "meridian_story:weijian_zhenqi_chain"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  # 学：须到真炁境、开好两手一足；前置卷另由卷上的 prerequisite_volume_ids 管。
+  learn_requires_open_meridians: true
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  cost {
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.8 unit: QI } distribution: EVEN
+    }
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 20 unit: WATT }
+      duration { value: 0.167 unit: SECOND }
+    }
+  }
+  phases { warmup_millis: 600 active_millis: 2700 recovery_millis: 600 interruptible_by_damage: true }
+  cooldown_millis: 12000
+  # 第 2 段：reed_cleave
+  segments {
+    start_millis: 900
+    strike_millis: 1350
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.3 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+  }
+  # 第 3 段：leaf_lift
+  segments {
+    start_millis: 1650
+    strike_millis: 1950
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.9 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+  }
+  # 第 4 段：wind_sweep
+  segments {
+    start_millis: 2250
+    strike_millis: 2650
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.6 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+  }
+  # 第 5 段：tail_cut。另走一股金行真炁：身上有金行的炁才附金，没有就照常出这一剑、不带金行。
+  segments {
+    start_millis: 2950
+    strike_millis: 3300
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.8 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+    infusion_qi {
+      slot_id: "hand_meridians" attribute: "meridian:metal" phase: GAS matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.4 unit: QI } distribution: EVEN
+    }
+  }
+  # 整套一条连贯剪辑，从起手放到收势；副手施放时宿主自动换 _off 版。
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:weijian_zhenqi_chain" duration: ONCE start_millis: 0 }
+  }
+  # 黏剑：穿苇一刺的同时盯住身前最近的一人和他站的地方（只钉不打）；此后各剑朝向冻结在这一刻。
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.9 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 0.95 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_pin"
+      main_hand_damage_type_id: "meridian_story:reed_thrust_main_hand"
+      off_hand_damage_type_id: "meridian_story:reed_thrust_off_hand"
+      pin_target: true
+    }
+  }
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.9 unit: METER }
+      angle { value: 24 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 0.95 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_1"
+      main_hand_damage_type_id: "meridian_story:reed_thrust_main_hand"
+      off_hand_damage_type_id: "meridian_story:reed_thrust_off_hand"
+    }
+  }
+  effects {
+    at_millis: 1350
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.45 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_2"
+      main_hand_damage_type_id: "meridian_story:reed_cleave_main_hand"
+      off_hand_damage_type_id: "meridian_story:reed_cleave_off_hand"
+      # 黏剑：只追钉住的那一人；他离钉住处挪开超过 0.6 米（占位）或出了扇区，这一剑落空。
+      pinned_drift { value: 0.6 unit: METER }
+    }
+  }
+  effects {
+    at_millis: 1950
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 40 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.00 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_3"
+      main_hand_damage_type_id: "meridian_story:leaf_lift_main_hand"
+      off_hand_damage_type_id: "meridian_story:leaf_lift_off_hand"
+      pinned_drift { value: 0.6 unit: METER }
+    }
+  }
+  effects {
+    at_millis: 2650
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 180 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 0.90 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_4"
+      main_hand_damage_type_id: "meridian_story:wind_sweep_main_hand"
+      off_hand_damage_type_id: "meridian_story:wind_sweep_off_hand"
+    }
+  }
+  # 末段带金行真炁：第 5 段付上金行真炁时，这一剑多一截金行附伤。曲线只盖住这一剑。
+  effects {
+    at_millis: 2950
+    elemental_infusion {
+      attribute: "meridian:metal"
+      damage_type_id: "meridian_story:zhenqi_metal"
+      ratio { value: 0.25 unit: RATIO }
+      curve { offset_millis: 0 value: 0 }
+      curve { offset_millis: 100 value: 1 }
+      curve { offset_millis: 500 value: 1 }
+      curve { offset_millis: 600 value: 0 }
+    }
+  }
+  effects {
+    at_millis: 3300
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.2 unit: METER }
+      angle { value: 140 unit: DEGREE }
+      facing_offset { value: 180 unit: DEGREE }
+      multiplier { value: 0.90 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_5"
+      main_hand_damage_type_id: "meridian_story:tail_cut_main_hand"
+      off_hand_damage_type_id: "meridian_story:tail_cut_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:weijian_zhenqi_chain"
+    display_name: "苇间五剑"
+    description: "穿苇一刺起手，接着分苇斜劈、卷叶上撩、回风扫苇，最后转身摆尾截后，五剑连成一气，中间不收剑。穿苇一刺时盯住身前一人，分苇、卷叶两剑只追着他走，他挪开了这两剑就落空。每换一剑另走一股真炁，真炁接不上就断在那里；换剑起势的空当挨了重手，也会被打断。身上有金行之炁时，最后一剑另走一股，带着金行的锐气。"
+  }
+}

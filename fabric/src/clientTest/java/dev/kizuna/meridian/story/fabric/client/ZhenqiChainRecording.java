@@ -1,0 +1,285 @@
+package dev.kizuna.meridian.story.fabric.client;
+
+import dev.kizuna.meridian.core.Qi.QiAttribute;
+import dev.kizuna.meridian.human.fabric.YunxiPracticeBody;
+import dev.kizuna.meridian.story.fabric.YunxiForms;
+import dev.kizuna.meridian.story.fabric.client.YunxiRecording.Camera;
+import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.playeranimation.client.PlayerAnimationClient;
+import dev.kizuna.playeranimation.client.PlayerPlayback;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.illager.Vindicator;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+
+import static org.apache.commons.lang3.Validate.isTrue;
+
+/**
+ * 真炁两套整条连招实拍（{@code -PstoryScene=zhenqi-chains}）：苇间五剑、重脊四刀各拍主手、副手一遍，
+ * 身前身后各站一个挨打的卫道士。每一刻从持兵器那一侧、斜前方两个机位各重画一帧，存到
+ * {@code ../zhenqi-chain-frames/<段>/<side|front>-0000.png}；frames.tsv 记每帧的世界刻、离起手的刻数、
+ * PA 正在播的剪辑和两个靶子的血。播的不是该播的剪辑（主手版或 _off 版）、或者没起手，记下来最后一起报。
+ */
+public final class ZhenqiChainRecording implements FabricClientGameTest {
+    /** 一段：段名、要读的卷、连招式 ID、该播的剪辑、剪辑刻数、兵器、出招手、身后靶子离多远。 */
+    private record Take(String name, List<String> volumes, String chain, String clip, int ticks, String weapon,
+                        InteractionHand hand, double rear) { }
+
+    private static final String SCENE = "zhenqi-chains";
+    private static final String NAMESPACE = "meridian_story:";
+    private static final Path FRAMES = Path.of("../zhenqi-chain-frames");
+    private static final int WIDTH = 960;
+    private static final int HEIGHT = 720;
+    private static final int GROUND_Y = 65;
+    private static final double START_X = 0.5;
+    private static final double LANE_Z = 0.5;
+    private static final int EAST = -90;
+    private static final int WEST = 90;
+    private static final double REACH = 1.6;
+    private static final int LEAD = 6;
+    private static final int TAIL = 12;
+    private static final int SETTLE = 24;
+    private static final int CAMERA_FOV = 50;
+    private static final float TOUGH_HEALTH = 1000;
+    private static final double EYE_Y = GROUND_Y + 1.18;
+    /** 主手（右手）一侧和斜前方；副手两个机位按过道中线镜像到左边。 */
+    private static final Camera RIGHT_SIDE = new Camera(0.9, EYE_Y, 5.0, 180, 3);
+    private static final Camera RIGHT_FRONT = new Camera(3.9, GROUND_Y + 1.7, 3.1, 127, 10);
+    private static final Camera LEFT_SIDE = new Camera(0.9, EYE_Y, -4.0, 0, 3);
+    private static final Camera LEFT_FRONT = new Camera(3.9, GROUND_Y + 1.7, -2.1, 53, 10);
+    private static final List<String> WEIJIAN = List.of("weijian_upper", "weijian_middle", "weijian_zhenqi");
+    private static final List<String> SABER = List.of("saber_upper", "saber_lower", "saber_zhenqi");
+    private static final String SWORD = "minecraft:iron_sword";
+    private static final String STEEL_SABER = "meridian_story:broad_tipped_steel_saber";
+    private static final List<Take> TAKES = List.of(
+            new Take("weijian_zhenqi_chain", WEIJIAN, "weijian_zhenqi_chain", "weijian_zhenqi_chain", 78, SWORD,
+                    InteractionHand.MAIN_HAND, REACH),
+            new Take("weijian_zhenqi_chain_off", WEIJIAN, "weijian_zhenqi_chain", "weijian_zhenqi_chain_off", 78,
+                    SWORD, InteractionHand.OFF_HAND, REACH),
+            new Take("saber_zhenqi_chain", SABER, "saber_zhenqi_chain", "saber_zhenqi_chain", 69, STEEL_SABER,
+                    InteractionHand.MAIN_HAND, 1.0),
+            new Take("saber_zhenqi_chain_off", SABER, "saber_zhenqi_chain", "saber_zhenqi_chain_off", 69,
+                    STEEL_SABER, InteractionHand.OFF_HAND, 1.0));
+    private static volatile Camera camera;
+    private final List<String> problems = new ArrayList<>();
+    private Vindicator front;
+    private Vindicator rear;
+
+    public static Camera view() {
+        // 录像期间的固定机位；不录时为空，镜头照常跟人。
+        return camera;
+    }
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        // 只在点名这一场景时录；四段依次拍完再统一报问题。
+        if (!SCENE.equals(System.getProperty("meridian.story.scene"))) {
+            return;
+        }
+        try (var world = context.worldBuilder().create()) {
+            prepare(context, world);
+            for (Take take : TAKES) {
+                shoot(context, world, take);
+            }
+            Files.writeString(FRAMES.resolve("problems.txt"), String.join("\n", problems) + "\n");
+            isTrue(problems.isEmpty(), "有几段没拍好：\n%s", String.join("\n", problems));
+            Files.writeString(Path.of("../clienttest-results.txt"), "success=true\n");
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        } finally {
+            camera = null;
+        }
+    }
+
+    private static void prepare(ClientGameTestContext context, TestSingleplayerContext world) throws IOException {
+        // 平地场子、正午；练家子到真炁境，学齐两部的上下卷和真炁篇，两手经脉的真元调成金行。
+        Files.createDirectories(FRAMES);
+        world.getConnection().waitForChunksRender();
+        var host = world.getServer();
+        host.runCommand("fill -16 64 -16 16 80 16 air");
+        host.runCommand("fill -16 64 -16 16 64 16 grass_block");
+        host.runCommand("fill -10 64 -2 14 64 3 smooth_stone");
+        host.runCommand("time set noon");
+        host.runCommand("weather clear");
+        host.runCommand("gamerule advance_time false");
+        host.runCommand("gamerule spawn_monsters false");
+        host.runOnServer(server -> {
+            var player = player(server);
+            player.setGameMode(GameType.SURVIVAL);
+            player.getInventory().clearContent();
+            YunxiPracticeBody.practitioner(player);
+            var volumes = new LinkedHashSet<String>(WEIJIAN);
+            volumes.addAll(SABER);
+            volumes.forEach(volume -> TechniqueFabric.service().learn(player.getUUID(), NAMESPACE + volume));
+        });
+        context.runOnClient(client -> {
+            client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            client.options.fov().set(CAMERA_FOV);
+            if (!client.gui.hud.isHidden()) {
+                client.gui.hud.toggle();
+            }
+        });
+    }
+
+    private void place(ClientGameTestContext context, TestServerContext host, Take take) {
+        // 站回原位，清疲劳和冷却、补满血和真元（金行），兵器放到这一段的出招手；身前身后各立一个靶子。
+        host.runCommand("tp @a " + START_X + " " + GROUND_Y + " " + LANE_Z + " " + EAST + " 0");
+        context.getInput().lookAt(EAST, 0);
+        host.runCommand("meridian debug fatigue clear @a all");
+        host.runCommand("meridian technique cooldown clear @a");
+        host.runOnServer(server -> {
+            var player = player(server);
+            player.setHealth(player.getMaxHealth());
+            player.getFoodData().setFoodLevel(20);
+            YunxiPracticeBody.fill(player);
+            YunxiPracticeBody.attune(player, YunxiPracticeBody.HANDS, QiAttribute.METAL);
+            var item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(take.weapon())).orElseThrow();
+            var weapon = new ItemStack(item);
+            player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+            player.setItemInHand(take.hand(), weapon);
+            if (front != null) {
+                front.discard();
+                rear.discard();
+            }
+            front = target(player.level(), START_X + REACH, WEST);
+            rear = target(player.level(), START_X - take.rear(), EAST);
+        });
+    }
+
+    private static Vindicator target(ServerLevel level, double x, float yaw) {
+        // 不动不出声、血量放大到砍不死的卫道士，才看得清每一下砍在哪、数得清掉几次血。
+        var mob = EntityTypes.VINDICATOR.create(level, EntitySpawnReason.COMMAND);
+        mob.snapTo(x, GROUND_Y, LANE_Z, yaw, 0);
+        mob.setYBodyRot(yaw);
+        mob.setYHeadRot(yaw);
+        mob.setNoAi(true /* noAi */);
+        mob.setSilent(true /* silent */);
+        mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(TOUGH_HEALTH);
+        mob.setHealth(TOUGH_HEALTH);
+        isTrue(level.addFreshEntity(mob), "没生成挨打的靶子");
+        return mob;
+    }
+
+    private void shoot(ClientGameTestContext context, TestSingleplayerContext world, Take take) throws IOException {
+        // 一段：站好、等落定，开拍后第 LEAD 刻起手，拍完剪辑全长再多几刻，最后核对播的剪辑。
+        var host = world.getServer();
+        place(context, host, take);
+        boolean off = take.hand() == InteractionHand.OFF_HAND;
+        var views = off ? List.of(LEFT_SIDE, LEFT_FRONT) : List.of(RIGHT_SIDE, RIGHT_FRONT);
+        context.waitTicks(SETTLE);
+        var reel = new Reel(context, host, take.name(), views);
+        reel.advance(LEAD);
+        if (!cast(host, take)) {
+            reel.finish();
+            return;
+        }
+        reel.cast = reel.rows.size();
+        reel.advance(take.ticks() + TAIL);
+        reel.finish();
+        if (!reel.seen.contains(take.clip())) {
+            problems.add(take.name() + "：该播 " + take.clip() + "，实际播的是 " + reel.seen);
+        }
+    }
+
+    private boolean cast(TestServerContext host, Take take) {
+        // 服务端真正施放整套连招；没受理就记下原因。
+        String refusal = host.computeOnServer(server -> {
+            TechniqueFabric.service().tick();
+            var outcome = YunxiForms.cast(player(server), NAMESPACE + take.chain());
+            return outcome.hasBinding() ? "" : outcome.toString().replace('\n', ' ');
+        });
+        if (!refusal.isEmpty()) {
+            problems.add(take.name() + " 没起手：" + refusal);
+        }
+        return refusal.isEmpty();
+    }
+
+    static ServerPlayer player(MinecraftServer server) {
+        // 单人世界里唯一的玩家。
+        return server.getPlayerList().getPlayers().getFirst();
+    }
+
+    /** 一段逐刻录像，每刻每个机位一帧，另记两个靶子的血。 */
+    private final class Reel {
+        private static final List<String> NAMES = List.of("side", "front");
+        private final ClientGameTestContext context;
+        private final TestServerContext host;
+        private final Path directory;
+        private final List<Camera> views;
+        private final List<String> rows = new ArrayList<>();
+        private final Set<String> seen = new LinkedHashSet<>();
+        private int cast = -1;
+
+        Reel(ClientGameTestContext context, TestServerContext host, String name, List<Camera> views)
+                throws IOException {
+            // 每段一个目录。
+            this.context = context;
+            this.host = host;
+            this.views = views;
+            directory = Files.createDirectories(FRAMES.resolve(name));
+        }
+
+        void advance(int ticks) {
+            // 走一刻拍一帧：世界刻、离起手几刻、两个靶子的血、正在播的剪辑。
+            for (int tick = 0; tick < ticks; tick++) {
+                context.waitTick();
+                String server = host.computeOnServer(level -> String.format(Locale.ROOT, "%d\t%.1f\t%.1f",
+                        level.overworld().getGameTime(), front.getHealth(), rear.getHealth()));
+                int frame = rows.size();
+                String playing = context.computeOnClient(client -> sample(client, frame));
+                int since = cast < 0 ? -1 : frame - cast;
+                rows.add(frame + "\t" + since + "\t" + server + "\t" + playing);
+            }
+        }
+
+        private String sample(Minecraft client, int frame) {
+            // 两个机位各重画一帧，再读 PA 这一刻在播哪段剪辑、播到第几秒。
+            for (int view = 0; view < views.size(); view++) {
+                camera = views.get(view);
+                ClientFrames.capture(client, directory.resolve(String.format(Locale.ROOT, "%s-%04d.png",
+                        NAMES.get(view), frame)), WIDTH, HEIGHT);
+            }
+            var clips = new ArrayList<String>();
+            var playback = PlayerAnimationClient.PLAYBACK.player(client.player.getUUID());
+            if (playback != null) {
+                for (var clip : playback.active(PlayerPlayback.now(1))) {
+                    seen.add(clip.entry().id());
+                    clips.add(String.format(Locale.ROOT, "%s@%.3f/%.3f", clip.entry().id(), clip.time(),
+                            clip.weight()));
+                }
+            }
+            return String.join(" ", clips);
+        }
+
+        void finish() throws IOException {
+            // 写帧表。
+            Files.writeString(directory.resolve("frames.tsv"),
+                    "frame\tsince_cast\tworld_tick\tfront_health\trear_health\tclip@seconds/weight\n"
+                            + String.join("\n", rows) + "\n");
+        }
+    }
+}

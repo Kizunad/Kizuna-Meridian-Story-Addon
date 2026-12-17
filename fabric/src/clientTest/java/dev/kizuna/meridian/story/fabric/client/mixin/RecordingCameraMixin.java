@@ -4,6 +4,7 @@ import dev.kizuna.meridian.story.fabric.client.BookFormsRecording;
 import dev.kizuna.meridian.story.fabric.client.FightVfxRecording;
 import dev.kizuna.meridian.story.fabric.client.StanceRecording;
 import dev.kizuna.meridian.story.fabric.client.YunxiRecording;
+import dev.kizuna.meridian.story.fabric.client.ZhenqiChainRecording;
 import net.minecraft.client.Camera;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -21,7 +22,8 @@ public abstract class RecordingCameraMixin {
         // 固定侧视机位；镜头实体仍是本地玩家，可以走动和施放。
         var view = YunxiRecording.camera() != null ? YunxiRecording.camera()
                 : BookFormsRecording.view() != null ? BookFormsRecording.view()
-                : StanceRecording.view() != null ? StanceRecording.view() : FightVfxRecording.camera();
+                : StanceRecording.view() != null ? StanceRecording.view()
+                : ZhenqiChainRecording.view() != null ? ZhenqiChainRecording.view() : FightVfxRecording.camera();
         if (view != null) {
             setRotation(view.yaw(), view.pitch());
             setPosition(view.x(), view.y(), view.z());

@@ -1,0 +1,274 @@
+# 真炁功法·刀类第一套（opus-combo 0.1.2 A 联调稿）。重脊刀法四式连成一套，约 3.45 秒。
+# 数值（时长、费用、倍率、冷却、掉率）都是占位，档位待用户定；名字是暂名。
+# 表现：整套一条剪辑 saber_zhenqi_chain（PA），剪辑里四刀的命中时刻和下面各段出刀时刻对齐。
+# 悬刃裂盾一段照原式先破盾再砍人（BREAK_BEFORE_HIT）。
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+volumes {
+  id: "meridian_story:saber_zhenqi"
+  book_id: "meridian_story:saber"
+  display_name: "重脊刀法·真炁篇"
+  techniques { id: "meridian_story:saber_zhenqi_chain" version: 1 }
+  prerequisite_volume_ids: "meridian_story:saber_upper"
+  prerequisite_volume_ids: "meridian_story:saber_lower"
+  # 和裂阵卷同一批来源，掉得更少。
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.02 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.025 }
+}
+
+definitions {
+  id: "meridian_story:saber_zhenqi_chain"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  # 学：须到真炁境、开好两手一足；前置卷另由卷上的 prerequisite_volume_ids 管。
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.4 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0.3 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 4 unit: RATIO } target_shielding_weight { value: 3 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  # 伏步那一步抢出去要两腿发力，同原书伏步刈胫，六块腿肌都要在。
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  # 刀沉，四刀的轻重跟臂力和腿力走，同原书。
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.8 unit: QI } distribution: EVEN
+    }
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 40 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 500 active_millis: 2350 recovery_millis: 600 interruptible_by_damage: true }
+  cooldown_millis: 13000
+  # 第 2 段：saber_split。举刀过顶略停，停顿就是起势，挨打断在这里。
+  segments {
+    start_millis: 800
+    strike_millis: 1350
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.2 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+  }
+  # 第 3 段：saber_skim
+  segments {
+    start_millis: 1650
+    strike_millis: 2000
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.9 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+  }
+  # 第 4 段：saber_wheel。另走一股金行真炁：身上有金行的炁才附金，没有就照常旋斩、不带金行。
+  segments {
+    start_millis: 2300
+    strike_millis: 2850
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.5 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+    infusion_qi {
+      slot_id: "hand_meridians" attribute: "meridian:metal" phase: GAS matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.4 unit: QI } distribution: EVEN
+    }
+  }
+  # 整套一条连贯剪辑，从起手放到收势；副手施放时宿主自动换 _off 版。
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:saber_zhenqi_chain" duration: ONCE start_millis: 0 }
+  }
+  effects {
+    at_millis: 500
+    sound {
+      sound_id: "meridian_story:technique.saber_cleave" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 沉肩斜斩：专砍身前一人，落在肩臂。
+  effects {
+    at_millis: 500
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.20 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_1"
+      main_hand_damage_type_id: "meridian_story:saber_cleave_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_cleave_off_hand"
+      placement { main: "arms" high: "head" }
+    }
+  }
+  effects {
+    at_millis: 1350
+    sound {
+      sound_id: "meridian_story:technique.saber_split" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 悬刃裂盾：整刀劈落身前一人，原式的破盾和挡后盾冷却照写。
+  effects {
+    at_millis: 1350
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.6 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.30 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: true
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 2000
+      shield_break_millis: 5000
+      dedup_group: "chain_2"
+      main_hand_damage_type_id: "meridian_story:saber_split_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_split_off_hand"
+      shield_interaction: BREAK_BEFORE_HIT
+    }
+  }
+  # 伏步刈胫：伏身往前抢一步，刀贴地扫过身前至多三人，伤落在腿上。
+  effects { at_millis: 1800 impulse { direction: FORWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.2 unit: METER } } }
+  effects {
+    at_millis: 2000
+    sound {
+      sound_id: "meridian_story:technique.saber_skim" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 2000
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 150 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 0.95 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_3"
+      main_hand_damage_type_id: "meridian_story:saber_skim_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_skim_off_hand"
+      placement { main: "legs" }
+    }
+  }
+  # 末段带金行真炁：第 4 段付上金行真炁时，这一圈多一截金行附伤。曲线只盖住这一刀。
+  effects {
+    at_millis: 2300
+    elemental_infusion {
+      attribute: "meridian:metal"
+      damage_type_id: "meridian_story:zhenqi_metal"
+      ratio { value: 0.25 unit: RATIO }
+      curve { offset_millis: 0 value: 0 }
+      curve { offset_millis: 100 value: 1 }
+      curve { offset_millis: 700 value: 1 }
+      curve { offset_millis: 800 value: 0 }
+    }
+  }
+  effects {
+    at_millis: 2850
+    sound {
+      sound_id: "meridian_story:technique.saber_wheel" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 抱刀周斩：旋身一整圈，横斩四周至多四人，收刀。
+  effects {
+    at_millis: 2850
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.4 unit: METER }
+      angle { value: 360 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.30 unit: RATIO }
+      maximum_targets: 4
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_4"
+      main_hand_damage_type_id: "meridian_story:saber_wheel_main_hand"
+      off_hand_damage_type_id: "meridian_story:saber_wheel_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:saber_zhenqi_chain"
+    display_name: "重脊四刀"
+    description: "沉肩斜斩起手，接着举刀过顶整刀劈落，再伏身抢步贴地扫腿，最后抱刀旋身一整圈，四刀之间刀不回鞘。扫腿那一刀专砍在腿上。刀刀各吃一份真炁，哪一份续不上，刀势就停在半途；举刀、伏身、抱刀蓄势时被重手打中，这一套也就散了。旋斩时若身上带着金行之炁，会多耗一些，刀光里便掺进金行的锐气。"
+  }
+}
