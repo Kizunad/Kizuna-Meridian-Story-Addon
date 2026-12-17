@@ -42,17 +42,17 @@ final class StoryBodies {
 
     Optional<BodySnapshot> read(ServerPlayer player) {
         // 身体还没建好、宿主暂停、宿主拒绝，都当成「这一刻读不到」，调用方下一 tick 再来。
-        String requestId = UUID.randomUUID().toString();
-        byte[] payload = HealthHostProtobuf.encodeRequest(HealthHostRequest.newBuilder()
-                .setProtocolVersion(MeridianProtocol.VERSION)
-                .setRequestId(requestId)
-                .setSubjectId(player.getStringUUID())
-                .setInspect(true /* inspect */)
-                .build());
+        // 走宿主的进程内查询：同样结清到当前世界时钟、同一份身体，只是不再自己编字节、逐字段校验、再解回来
+        // （12-17 JFR：这一来一回占每次读的八成，剧情每秒每名玩家要读好几次）。
+        String subject = player.getStringUUID();
         for (BodyHealthHost host : healthHosts) {
-            HealthHostResponse response = HealthHostProtobuf.decodeResponse(host.exchange(payload));
-            if (response.getRequestId().equals(requestId) && !response.hasFailure() && response.hasBody()) {
-                return Optional.of(response.getBody());
+            try {
+                Optional<BodySnapshot> body = host.inspect(subject);
+                if (body.isPresent()) {
+                    return body;
+                }
+            } catch (BodyHealthHost.Rejected refused) {
+                // 和原来收到 failure 回复一样：这个宿主这一刻不给，问下一个。
             }
         }
         return Optional.empty();
