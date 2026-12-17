@@ -117,16 +117,142 @@ dependencies {
             .replace('.jar', '-test-fixtures.jar'))
 }
 
+// 拆片（kz test --shards N 用）：-PgametestShard=i/N 只跑第 i 片的测试类，各片合起来正好是全部类，一条不少。
+// 分法见 gametest-shards.tsv 的表头：表里的类按耗时装箱（LPT），表外的新类按类名 CRC32 归片。
+// -PgametestShards=N 配 printGametestShards 任务，只打印各片有哪些类，不跑测试。
+def shardSpec = providers.gradleProperty('gametestShard').getOrElse('')
+def shardTable = file('gametest-shards.tsv')
+def gametestShards = { List<String> classes, int count ->
+    def weights = [:]
+    shardTable.eachLine { line ->
+        if (line.trim() && !line.startsWith('#')) {
+            def cells = line.split('\t')
+            weights[cells[0]] = cells[1] as int
+        }
+    }
+    def shards = (0..<count).collect { [] }
+    def loads = (0..<count).collect { 0 }
+    def simple = { String name -> name.substring(name.lastIndexOf('.') + 1) }
+    classes.findAll { weights.containsKey(simple(it)) }
+            .sort { a, b -> weights[simple(b)] <=> weights[simple(a)] ?: simple(a) <=> simple(b) }
+            .each { name ->
+                int lightest = (0..<count).min { loads[it] }
+                shards[lightest] << name
+                loads[lightest] += weights[simple(name)]
+            }
+    classes.findAll { !weights.containsKey(simple(it)) }.each { name ->
+        def crc = new java.util.zip.CRC32()
+        crc.update(simple(name).getBytes('UTF-8'))
+        shards[(int) (crc.value % count)] << name
+    }
+    return shards.collect { it.sort { simple(it) } }
+}
+def parseShard = { String spec ->
+    def matcher = spec =~ /^(\d+)\/(\d+)$/
+    if (!matcher.matches()) {
+        throw new GradleException('gametestShard 要写成 i/N（例如 2/4）：' + spec)
+    }
+    int index = matcher.group(1) as int
+    int count = matcher.group(2) as int
+    if (count < 1 || index < 1 || index > count) {
+        throw new GradleException('gametestShard 超出范围：' + spec)
+    }
+    return [index, count]
+}
+// 只跑几个类：-PgametestClasses=GraveGameTest,FateGameTest（简单类名，逗号隔开）。原版过滤只认一个通配式，按类挑几个要用这个。
+def classPick = providers.gradleProperty('gametestClasses').getOrElse('')
+if (shardSpec && classPick) {
+    throw new GradleException('gametestShard 和 gametestClasses 只能给一个')
+}
+if (shardSpec && restartPhase) {
+    throw new GradleException('重启测试（storyRestart）不拆片，别和 gametestShard 一起给')
+}
+def gametestEntrypoints = {
+    def document = new groovy.json.JsonSlurper().parse(file('src/gametest/resources/fabric.mod.json'))
+    return document.entrypoints['fabric-gametest'] as List<String>
+}
+
+// 一个测试类有几条 GameTest：数源码里的 @GameTest 注解（不含 @GameTestGenerator 之类）。拆片的总数核对用：
+// 各片实跑的本仓条数加起来要等于入口表各类之和。原版自带的 minecraft:always_pass 每局都跑，不在这里算。
+def gametestCount = { String className ->
+    def source = file("src/gametest/java/${className.replace('.', '/')}.java")
+    return source.isFile() ? (source.text =~ /@GameTest\b/).size() : 0
+}
+
+// 重启测试的两个类只在 -PstoryRestart 时换进入口表，平时不登记。
+def restartClasses = ['dev.kizuna.meridian.story.fabric.StoryRestartGameTest',
+        'dev.kizuna.meridian.story.fabric.MidnightRestartGameTest']
+
+// 漏登记判红：src/gametest/java 里带 @GameTest 的类必须在入口表里（重启测试那两个除外），不然它拆不拆都悄悄不跑。
+// 权重表里有、入口表里没有的类（改名或删了）只提示，不影响分片：表外的类按 CRC32 归片，照样跑。
+def checkGametestRegistration = { List<String> entries ->
+    def root = file('src/gametest/java')
+    def unregistered = fileTree(root).matching { include '**/*.java' }.files.findAll { (it.text =~ /@GameTest\b/).find() }
+            .collect { root.toPath().relativize(it.toPath()).toString().replace(File.separator, '.').replaceAll(/\.java$/, '') }
+            .findAll { !entries.contains(it) && !restartClasses.contains(it) }.sort()
+    if (unregistered) {
+        throw new GradleException('这些类有 @GameTest 但没登记在 src/gametest/resources/fabric.mod.json 的 fabric-gametest 入口里，'
+                + '不会跑：' + unregistered.join(', '))
+    }
+    def simpleNames = entries.collect { it.substring(it.lastIndexOf('.') + 1) } as Set
+    shardTable.eachLine { line ->
+        def name = line.split('\t')[0]
+        if (line.trim() && !line.startsWith('#') && !simpleNames.contains(name)) {
+            logger.warn("gametest-shards.tsv 里的 ${name} 不在入口表里（改名或删了？），这一行没用，删掉或改成新名")
+        }
+    }
+}
+
 tasks.named('processGametestResources') {
     inputs.property 'restartPhase', restartPhase
+    inputs.property 'gametestShard', shardSpec
+    inputs.property 'gametestClasses', classPick
+    inputs.file shardTable
+    inputs.files fileTree('src/gametest/java')
     doLast {
+        def metadata = new File(destinationDir, 'fabric.mod.json')
+        if (!restartPhase) {
+            checkGametestRegistration(new groovy.json.JsonSlurper().parse(metadata).entrypoints['fabric-gametest'] as List<String>)
+        }
         if (restartPhase) {
-            def metadata = new File(destinationDir, 'fabric.mod.json')
             def document = new groovy.json.JsonSlurper().parse(metadata)
-            document.entrypoints['fabric-gametest'] = ['dev.kizuna.meridian.story.fabric.StoryRestartGameTest',
-                    'dev.kizuna.meridian.story.fabric.MidnightRestartGameTest']
+            document.entrypoints['fabric-gametest'] = restartClasses
+            metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(document))
+        } else if (classPick) {
+            def wanted = classPick.split(',')*.trim() as Set
+            def document = new groovy.json.JsonSlurper().parse(metadata)
+            def all = document.entrypoints['fabric-gametest'] as List<String>
+            def picked = all.findAll { wanted.contains(it.substring(it.lastIndexOf('.') + 1)) }
+            def missing = wanted - picked.collect { it.substring(it.lastIndexOf('.') + 1) }
+            if (missing) {
+                throw new GradleException('gametestClasses 里这些类不在入口表里：' + missing.join(', '))
+            }
+            document.entrypoints['fabric-gametest'] = picked
+            metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(document))
+        } else if (shardSpec) {
+            def (index, count) = parseShard(shardSpec)
+            def document = new groovy.json.JsonSlurper().parse(metadata)
+            document.entrypoints['fabric-gametest'] = gametestShards(document.entrypoints['fabric-gametest'] as List<String>, count)[index - 1]
             metadata.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(document))
         }
+    }
+}
+
+tasks.register('printGametestShards') {
+    description = '打印 -PgametestShards=N 时各片有哪些测试类'
+    def count = providers.gradleProperty('gametestShards').getOrElse('4') as int
+    inputs.file shardTable
+    doLast {
+        def all = gametestEntrypoints()
+        def shards = gametestShards(all, count)
+        shards.eachWithIndex { shard, i ->
+            println "片 ${i + 1}/${count}：${shard.size()} 个类，${shard.sum(0) { gametestCount(it) }} 条：" + shard.collect { it.substring(it.lastIndexOf('.') + 1) }.join(' ')
+        }
+        def union = shards.flatten() as Set
+        if (union.size() != all.size() || shards.sum { it.size() } != all.size()) {
+            throw new GradleException("拆片和入口表对不上：入口 ${all.size()} 个，各片合计 ${shards.sum { it.size() }} 个，去重 ${union.size()} 个")
+        }
+        println "合计 ${all.size()} 个类、${all.sum(0) { gametestCount(it) }} 条，与入口表一致（另有原版自带的 minecraft:always_pass 每局 1 条）"
     }
 }
 
@@ -181,6 +307,10 @@ loom {
                 vmArg "-Dfabric-api.gametest.filter=${providers.gradleProperty('gametestFilter').get()}"
             }
             vmArg '-Dfabric-api.gametest.report-file=build/gametest-results.xml'
+            // 查刻耗用：-PgametestJfr=<绝对路径.jfr> 开 JFR（profile 设置），停服时写盘。
+            if (providers.gradleProperty('gametestJfr').isPresent()) {
+                vmArg "-XX:StartFlightRecording=settings=profile,dumponexit=true,filename=${providers.gradleProperty('gametestJfr').get()}"
+            }
         }
     }
 }
@@ -228,6 +358,15 @@ loom {
 afterEvaluate {
     tasks.named('runGametest') {
         doFirst {
+            if (shardSpec) {
+                // kz --shards 认这一行：没有它说明这个仓（或这份源码）不支持拆片，不能把整仓跑 N 遍当成拆片。
+                def (index, count) = parseShard(shardSpec)
+                def all = gametestEntrypoints()
+                def shard = gametestShards(all, count)[index - 1]
+                println "剧情 GameTest 拆片 ${index}/${count}：${shard.size()} 个类，本片 ${shard.sum(0) { gametestCount(it) }} 条" +
+                        "（整仓入口表 ${all.sum(0) { gametestCount(it) }} 条，不含原版自带的）：" +
+                        shard.collect { it.substring(it.lastIndexOf('.') + 1) }.join(' ')
+            }
             // 每局从空目录新建世界；固定本机地址与最小视距，避免占用用户环境。
             // 完整装配里的 owo 在开发环境缺 eula.txt 时会读控制台确认，Gradle 进程没有输入会直接卡住，所以预先写好。
             def runDirectory = file(gametestRunDirectory)
