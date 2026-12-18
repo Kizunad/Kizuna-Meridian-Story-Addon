@@ -112,6 +112,7 @@ public final class StoryFabric implements ModInitializer {
         StoryChat.register(dialogue, forge, roadside, fate, rival);
         StoryChat.fame = new FameVisits(store);
         StoryChat.fame.register();
+        StoryEncounterDesk.register(store);
         registerResources();
         PeddlerGreetings.register();
         // 复活虚弱提示里守墓人、孤星各自的三句，和人体的通用句混着抽（用户 12-04 定）。

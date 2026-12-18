@@ -54,6 +54,7 @@
       "dev.kizuna.meridian.story.fabric.RebornGameTest",
       "dev.kizuna.meridian.story.fabric.PhysiqueGameTest",
       "dev.kizuna.meridian.story.fabric.FameVisitsGameTest",
+      "dev.kizuna.meridian.story.fabric.StoryEncountersGameTest",
       "dev.kizuna.meridian.story.fabric.FamePackGameTest",
       "dev.kizuna.meridian.story.fabric.FameActsGameTest",
       "dev.kizuna.meridian.story.fabric.FameArmsGameTest",

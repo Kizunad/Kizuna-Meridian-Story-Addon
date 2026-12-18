@@ -89,7 +89,8 @@ public final class StoryChat {
                         result = dialogue.choose(player, selection)
                                 .or(() -> roadside.choose(player, selection))
                                 .or(() -> rival.choose(player, selection))
-                                .or(() -> fame.choose(player, selection));
+                                .or(() -> fame.choose(player, selection))
+                                .or(() -> StoryEncounterDesk.choose(player, selection));
                     }
                     return result.orElseGet(() -> repeated(player, selection)
                             .orElseGet(() -> Component.translatable("screen.meridian_story.expired")));

@@ -141,7 +141,7 @@ public final class FameVisits {
 
     /**
      * 别的剧情往这名玩家的待来名单里送一位访客：到了 earliest（本人在线刻）以后，下一次到期时优先抽它。
-     * 同一位只留最早的一条。
+     * 同一位只留最早的一条。别的仓经 {@link dev.kizuna.meridian.story.api.StoryEncounters#invite} 送。
      */
     public boolean enqueue(ServerPlayer player, String visitor, long earliest, String context) {
         if (Visitor.of(visitor).isEmpty()) {
@@ -269,15 +269,8 @@ public final class FameVisits {
     }
 
     private boolean busy(ServerPlayer player, StoryStore.View view) {
-        // 睡觉、开着界面、战斗中、有来犯在排或在场、近处别的玩家正有访客：这一刻都不来人。
-        if (player.isSleeping() || player.containerMenu != player.inventoryMenu || view.crisis().hasPending()) {
-            return true;
-        }
-        if (player.getLastHurtByMob() != null && player.tickCount - player.getLastHurtByMobTimestamp() < HURT_RECENT) {
-            return true;
-        }
-        var near = player.getBoundingBox().inflate(COMBAT_RADIUS);
-        if (!player.level().getEntitiesOfClass(Mob.class, near, mob -> mob.getTarget() == player).isEmpty()) {
+        // 睡觉、开着界面、战斗中、有来犯在排或在场、别的仓正占着他、近处别的玩家正有访客：这一刻都不来人。
+        if (engaged(player) || view.crisis().hasPending() || StoryEncounterDesk.occupied(player)) {
             return true;
         }
         for (Visit other : visits.values()) {
@@ -287,6 +280,18 @@ public final class FameVisits {
             }
         }
         return false;
+    }
+
+    /** 手上正有事：睡觉、开着界面、刚被打过、有生物正盯着他。 */
+    static boolean engaged(ServerPlayer player) {
+        if (player.isSleeping() || player.containerMenu != player.inventoryMenu) {
+            return true;
+        }
+        if (player.getLastHurtByMob() != null && player.tickCount - player.getLastHurtByMobTimestamp() < HURT_RECENT) {
+            return true;
+        }
+        var near = player.getBoundingBox().inflate(COMBAT_RADIUS);
+        return !player.level().getEntitiesOfClass(Mob.class, near, mob -> mob.getTarget() == player).isEmpty();
     }
 
     private static HumanoidVisitors.Guest<? extends Mob> form(Visitor visitor, Reading reading, FameRecord record) {
