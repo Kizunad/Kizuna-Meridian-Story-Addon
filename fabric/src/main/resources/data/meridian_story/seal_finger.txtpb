@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:seal_upper"
+  draw_pool: true
   book_id: "meridian_story:seal_finger"
   display_name: "截脉封穴指·抢步"
   techniques { id: "meridian_story:seal_shoulder_tap" version: 1 }

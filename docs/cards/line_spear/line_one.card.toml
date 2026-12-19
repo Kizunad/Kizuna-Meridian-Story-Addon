@@ -1,6 +1,7 @@
 # 唯一一卷「一线」：凡人能练的三式，都是直戳，区别在身子怎么送。
 schema = 1
 volume = "line_one"
+draw_pool = true
 order = 1
 realm = "凡人"
 tier = "重兵"

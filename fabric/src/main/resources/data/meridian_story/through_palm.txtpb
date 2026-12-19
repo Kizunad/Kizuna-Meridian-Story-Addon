@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:through_upper"
+  draw_pool: true
   book_id: "meridian_story:through_palm"
   display_name: "透腑掌法·试桩"
   techniques { id: "meridian_story:through_chest_press" version: 1 }

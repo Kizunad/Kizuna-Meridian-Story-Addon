@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:ring_one"
+  draw_pool: true
   book_id: "meridian_story:ring_fist"
   display_name: "擂台三手拳·登台"
   techniques { id: "meridian_story:ring_body_jab" version: 1 }

@@ -1,5 +1,6 @@
 schema = 1
 volume = "escort_lower"
+draw_pool = true
 order = 2
 realm = "游炁"
 tier = "快兵"

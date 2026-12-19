@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:seam_one"
+  draw_pool: true
   book_id: "meridian_story:seam_finger"
   display_name: "识缝破甲指·识缝"
   techniques { id: "meridian_story:seam_collar_jab" version: 1 }

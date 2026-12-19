@@ -1,6 +1,7 @@
 # 唯一一卷：凡人能练的五式，前手劈、后手推、横摆开路，加膝撞、扫腿（orch 12-07 补，用户勾定式卡总表）。
 schema = 1
 volume = "kaishan_pozhang"
+draw_pool = true
 order = 1
 realm = "凡人"
 tier = "重兵"

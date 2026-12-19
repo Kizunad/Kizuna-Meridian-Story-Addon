@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:bone_upper"
+  draw_pool: true
   book_id: "meridian_story:bone_finger"
   display_name: "透骨点脉诀·循经"
   techniques { id: "meridian_story:bone_arm_line" version: 1 }

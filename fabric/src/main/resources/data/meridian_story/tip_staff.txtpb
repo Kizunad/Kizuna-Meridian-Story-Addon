@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:tip_one"
+  draw_pool: true
   book_id: "meridian_story:tip_staff"
   display_name: "指梢点穴诀·点穴"
   techniques { id: "meridian_story:tip_knee_poke" version: 1 }

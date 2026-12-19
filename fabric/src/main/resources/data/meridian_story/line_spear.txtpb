@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:line_one"
+  draw_pool: true
   book_id: "meridian_story:line_spear"
   display_name: "守关直枪篇·一线"
   techniques { id: "meridian_story:line_long_reach" version: 1 }

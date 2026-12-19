@@ -1,5 +1,6 @@
 schema = 1
 volume = "gate_lower"
+draw_pool = true
 order = 2
 realm = "游炁"
 tier = "重兵"

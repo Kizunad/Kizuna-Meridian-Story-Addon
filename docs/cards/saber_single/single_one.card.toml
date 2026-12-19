@@ -1,6 +1,7 @@
 # 唯一一卷：凡人能练。挑、劈、背后一刀，都是单打一人的重刀。
 schema = 1
 volume = "single_one"
+draw_pool = true
 order = 1
 realm = "凡人"
 tier = "快兵"

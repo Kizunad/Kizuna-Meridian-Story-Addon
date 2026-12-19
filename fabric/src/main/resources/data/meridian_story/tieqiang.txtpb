@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:tieqiang_zhongping"
+  draw_pool: true
   book_id: "meridian_story:tieqiang"
   display_name: "行伍铁枪·中平"
   techniques { id: "meridian_story:tieqiang_long_thrust" version: 1 }

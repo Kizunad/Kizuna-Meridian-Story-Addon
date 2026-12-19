@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:hawk_upper"
+  draw_pool: true
   book_id: "meridian_story:hawk_grip"
   display_name: "截道铁扣爪·扣锁"
   techniques { id: "meridian_story:hawk_shoulder_clamp" version: 1 }

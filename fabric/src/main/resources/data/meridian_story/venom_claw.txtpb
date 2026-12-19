@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:venom_upper"
+  draw_pool: true
   book_id: "meridian_story:venom_claw"
   display_name: "藏鸩毒爪抄·藏药"
   techniques { id: "meridian_story:venom_face_rake" version: 1 }

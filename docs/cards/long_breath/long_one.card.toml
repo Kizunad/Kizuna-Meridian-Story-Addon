@@ -1,5 +1,6 @@
 schema = 1
 volume = "long_one"
+draw_pool = true
 order = 1
 realm = "游炁"
 tier = "快兵"

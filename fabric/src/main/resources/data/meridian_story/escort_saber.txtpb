@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:escort_upper"
+  draw_pool: true
   book_id: "meridian_story:escort_saber"
   display_name: "护辙刀经·护车"
   techniques { id: "meridian_story:escort_flat_slap" version: 1 }
@@ -48,6 +49,7 @@ volumes {
 
 volumes {
   id: "meridian_story:escort_lower"
+  draw_pool: true
   book_id: "meridian_story:escort_saber"
   display_name: "护辙刀经·断后"
   prerequisite_volume_ids: "meridian_story:escort_upper"

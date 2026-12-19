@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:gate_upper"
+  draw_pool: true
   book_id: "meridian_story:gate_staff"
   display_name: "镇门守院棍·守院"
   techniques { id: "meridian_story:gate_bar_push" version: 1 }
@@ -48,6 +49,7 @@ volumes {
 
 volumes {
   id: "meridian_story:gate_lower"
+  draw_pool: true
   book_id: "meridian_story:gate_staff"
   display_name: "镇门守院棍·落栓"
   techniques { id: "meridian_story:gate_door_slam" version: 1 }

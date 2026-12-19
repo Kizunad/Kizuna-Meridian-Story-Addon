@@ -1,6 +1,7 @@
 # 下卷：游炁，破盾的重劈、贴地平扫、旋身连环刀。
 schema = 1
 volume = "saber_lower"
+draw_pool = true
 order = 2
 realm = "游炁"
 tier = "快兵"

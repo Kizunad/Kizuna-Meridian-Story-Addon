@@ -1,5 +1,6 @@
 schema = 1
 volume = "iron_lung_upper"
+draw_pool = true
 order = 1
 realm = "游炁"
 tier = "快兵"

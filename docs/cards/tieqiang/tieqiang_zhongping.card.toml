@@ -1,6 +1,7 @@
 # 唯一一卷：凡人能练的四式，自成一套：长戳、抡扫、挑臂、回身刺（「挑」orch 12-07 补，用户勾定式卡总表）。
 schema = 1
 volume = "tieqiang_zhongping"
+draw_pool = true
 order = 1
 realm = "凡人"
 tier = "重兵"

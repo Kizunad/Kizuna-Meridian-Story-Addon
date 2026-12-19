@@ -11,6 +11,7 @@ books {
 
 volumes {
   id: "meridian_story:long_one"
+  draw_pool: true
   book_id: "meridian_story:long_breath"
   display_name: "厚土长息诀·缓息"
   techniques { id: "meridian_story:long_legs" version: 1 }

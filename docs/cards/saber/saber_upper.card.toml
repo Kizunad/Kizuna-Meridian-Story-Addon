@@ -1,6 +1,7 @@
 # 上卷：凡人能练的三式，自成一套（交易池单卖）：劈、撩、回身。
 schema = 1
 volume = "saber_upper"
+draw_pool = true
 order = 1
 realm = "凡人"
 tier = "快兵"

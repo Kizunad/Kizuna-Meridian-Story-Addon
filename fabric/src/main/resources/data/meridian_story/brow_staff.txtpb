@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:brow_one"
+  draw_pool: true
   book_id: "meridian_story:brow_staff"
   display_name: "平眉双头棍·换梢"
   techniques { id: "meridian_story:brow_overhead_split" version: 1 }

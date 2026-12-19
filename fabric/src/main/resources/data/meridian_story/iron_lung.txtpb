@@ -11,6 +11,7 @@ books {
 
 volumes {
   id: "meridian_story:iron_lung_upper"
+  draw_pool: true
   book_id: "meridian_story:iron_lung"
   display_name: "沉金吐纳录·养臂"
   techniques { id: "meridian_story:iron_push_mill" version: 1 }

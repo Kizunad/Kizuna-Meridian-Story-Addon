@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:flower_upper"
+  draw_pool: true
   book_id: "meridian_story:flower_staff"
   display_name: "拨水舞花谱·拨水"
   techniques { id: "meridian_story:flower_figure_eight" version: 1 }

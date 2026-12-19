@@ -23,6 +23,7 @@ books {
 
 volumes {
   id: "meridian_story:kaishan_pozhang"
+  draw_pool: true
   book_id: "meridian_story:kaishan"
   display_name: "开山掌·破障"
   techniques { id: "meridian_story:kaishan_chop" version: 1 }

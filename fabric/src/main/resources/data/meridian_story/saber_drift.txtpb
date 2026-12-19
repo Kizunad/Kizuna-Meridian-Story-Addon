@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:drift_upper"
+  draw_pool: true
   book_id: "meridian_story:saber_drift"
   display_name: "游踪刀法·行掠"
   techniques { id: "meridian_story:drift_glide" version: 1 }

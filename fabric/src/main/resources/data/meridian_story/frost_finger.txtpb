@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:frost_one"
+  draw_pool: true
   book_id: "meridian_story:frost_finger"
   display_name: "凛江冻指歌·凝霜"
   techniques { id: "meridian_story:frost_chest_jab" version: 1 }

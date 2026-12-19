@@ -16,6 +16,7 @@ books {
 
 volumes {
   id: "meridian_story:alley_one"
+  draw_pool: true
   book_id: "meridian_story:alley_elbow"
   display_name: "车畔短打拳·短打"
   techniques { id: "meridian_story:alley_elbow_sweep" version: 1 }

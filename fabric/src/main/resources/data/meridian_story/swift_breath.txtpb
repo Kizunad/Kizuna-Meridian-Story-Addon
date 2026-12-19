@@ -11,6 +11,7 @@ books {
 
 volumes {
   id: "meridian_story:swift_one"
+  draw_pool: true
   book_id: "meridian_story:swift_breath"
   display_name: "疾息吐纳·启步"
   techniques { id: "meridian_story:swift_stride" version: 1 }

@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:saber_upper"
+  draw_pool: true
   book_id: "meridian_story:saber"
   display_name: "重脊刀法·试刃"
   techniques { id: "meridian_story:saber_cleave" version: 1 }
@@ -49,6 +50,7 @@ volumes {
 
 volumes {
   id: "meridian_story:saber_lower"
+  draw_pool: true
   book_id: "meridian_story:saber"
   display_name: "重脊刀法·裂阵"
   prerequisite_volume_ids: "meridian_story:saber_upper"

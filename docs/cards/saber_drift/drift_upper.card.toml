@@ -1,6 +1,7 @@
 # 上卷：游炁（带位移，凡人卷不收位移），自成一套（交易池单卖）：扑近一刀、侧身一刀、边退边割。
 schema = 1
 volume = "drift_upper"
+draw_pool = true
 order = 1
 realm = "游炁"
 tier = "快兵"

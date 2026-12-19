@@ -38,6 +38,7 @@ books {
 
 volumes {
   id: "meridian_story:single_one"
+  draw_pool: true
   book_id: "meridian_story:saber_single"
   display_name: "定锋刀法·定手"
   techniques { id: "meridian_story:single_rise" version: 1 }

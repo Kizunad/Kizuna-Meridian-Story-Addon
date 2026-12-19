@@ -1,5 +1,6 @@
 schema = 1
 volume = "alley_one"
+draw_pool = true
 order = 1
 realm = "凡人"
 tier = "快兵"
