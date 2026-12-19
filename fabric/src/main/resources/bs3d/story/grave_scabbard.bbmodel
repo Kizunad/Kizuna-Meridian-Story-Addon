@@ -8,7 +8,7 @@
  "model_identifier": "",
  "resolution": {
   "width": 64,
-  "height": 32
+  "height": 64
  },
  "elements": [
   {
@@ -3582,6 +3582,6022 @@
      "rotation": 0
     }
    }
+  },
+  {
+   "name": "hilt_wood_ricasso",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "975b2731-7606-5d54-8102-75b0f2e4163b",
+   "from": [
+    -0.5,
+    8.05,
+    0.7
+   ],
+   "to": [
+    0.5,
+    8.5,
+    1.2
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_wood_guard",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "468444ee-5cff-5daf-b3f3-f1f2091fa1c8",
+   "from": [
+    -1.1,
+    8.5,
+    0.4
+   ],
+   "to": [
+    1.1,
+    9.2,
+    1.5
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_wood_guard_l",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "9fb0fb0e-0aff-5ec3-be9d-fb45a2e78901",
+   "from": [
+    -2.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    -1.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_wood_guard_r",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "5bcc65d3-fb1d-5789-adb6-c9b006baad31",
+   "from": [
+    1.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    2.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_wood_grip",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "031ee97a-43ae-5a8f-8fa1-36c94a1dbc1f",
+   "from": [
+    -0.42,
+    9.2,
+    0.53
+   ],
+   "to": [
+    0.42,
+    12.0,
+    1.37
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_wood_band",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "0886db3f-b578-5b0e-9249-fd2233839ed9",
+   "from": [
+    -0.5,
+    10.4,
+    0.45
+   ],
+   "to": [
+    0.5,
+    10.8,
+    1.45
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_wood_pommel",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "565238f8-c85d-5fb0-b9ee-861bd9cf24dd",
+   "from": [
+    -0.62,
+    12.0,
+    0.33
+   ],
+   "to": [
+    0.62,
+    12.85,
+    1.57
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      32.5,
+      7.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_wood_pommel_cap",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "de42e4f0-d73f-55ce-9995-aa897532baf3",
+   "from": [
+    -0.35,
+    12.85,
+    0.6
+   ],
+   "to": [
+    0.35,
+    13.1,
+    1.3
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      32.5,
+      15.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_stone_ricasso",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "414ce36d-318b-51d1-8ec3-413159b7a215",
+   "from": [
+    -0.5,
+    8.05,
+    0.7
+   ],
+   "to": [
+    0.5,
+    8.5,
+    1.2
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_stone_guard",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "f179665a-0798-562a-b75c-96e4f2c11f28",
+   "from": [
+    -1.1,
+    8.5,
+    0.4
+   ],
+   "to": [
+    1.1,
+    9.2,
+    1.5
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_stone_guard_l",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "93ca03a6-b6ce-5885-9330-dc8a71926b56",
+   "from": [
+    -2.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    -1.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_stone_guard_r",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "a4491a46-5590-5b7a-937e-900c18fe1ba2",
+   "from": [
+    1.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    2.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_stone_grip",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "70e34bd4-d3f9-5c93-b1f0-e03e6fe480d6",
+   "from": [
+    -0.42,
+    9.2,
+    0.53
+   ],
+   "to": [
+    0.42,
+    12.0,
+    1.37
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_stone_band",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "395f2e91-21bf-5bfd-ab13-b9ef30b96e70",
+   "from": [
+    -0.5,
+    10.4,
+    0.45
+   ],
+   "to": [
+    0.5,
+    10.8,
+    1.45
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_stone_pommel",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "21174630-1f59-58eb-92d5-6512de49e1f4",
+   "from": [
+    -0.62,
+    12.0,
+    0.33
+   ],
+   "to": [
+    0.62,
+    12.85,
+    1.57
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      16.5,
+      32.5,
+      23.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_stone_pommel_cap",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "a8090c24-327d-5d87-beae-424f5ed3c87c",
+   "from": [
+    -0.35,
+    12.85,
+    0.6
+   ],
+   "to": [
+    0.35,
+    13.1,
+    1.3
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      24.5,
+      32.5,
+      31.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_copper_ricasso",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "c770d136-93b8-5283-b130-b52f35280799",
+   "from": [
+    -0.5,
+    8.05,
+    0.7
+   ],
+   "to": [
+    0.5,
+    8.5,
+    1.2
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_copper_guard",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "88ab7d6c-5807-5e70-a9db-716218e239bd",
+   "from": [
+    -1.1,
+    8.5,
+    0.4
+   ],
+   "to": [
+    1.1,
+    9.2,
+    1.5
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_copper_guard_l",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "95e7f572-4fa8-5659-bfa9-5280a6613bdc",
+   "from": [
+    -2.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    -1.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_copper_guard_r",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "702fb7b6-a6e3-5704-8c41-a7defae61f8d",
+   "from": [
+    1.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    2.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_copper_grip",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "35943bc2-dda8-50f4-b9cb-2de27cca3dd3",
+   "from": [
+    -0.42,
+    9.2,
+    0.53
+   ],
+   "to": [
+    0.42,
+    12.0,
+    1.37
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_copper_band",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "cc274100-9e6a-5b04-91d9-cbd9badda6bf",
+   "from": [
+    -0.5,
+    10.4,
+    0.45
+   ],
+   "to": [
+    0.5,
+    10.8,
+    1.45
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_copper_pommel",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "8bd9105b-f9cc-57e2-9664-707f80fdea7b",
+   "from": [
+    -0.62,
+    12.0,
+    0.33
+   ],
+   "to": [
+    0.62,
+    12.85,
+    1.57
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      32.5,
+      32.5,
+      39.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_copper_pommel_cap",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "605ebc99-452a-578d-a5f9-2aa080a5186e",
+   "from": [
+    -0.35,
+    12.85,
+    0.6
+   ],
+   "to": [
+    0.35,
+    13.1,
+    1.3
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      40.5,
+      32.5,
+      47.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_iron_ricasso",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "45d9720a-e14b-5d41-bcfa-a368a9e5676d",
+   "from": [
+    -0.5,
+    8.05,
+    0.7
+   ],
+   "to": [
+    0.5,
+    8.5,
+    1.2
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_iron_guard",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "761ce72f-1d66-542f-b87f-531d6c68cc8e",
+   "from": [
+    -1.1,
+    8.5,
+    0.4
+   ],
+   "to": [
+    1.1,
+    9.2,
+    1.5
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_iron_guard_l",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "d962afbc-6850-5a0a-98b6-2efad0fd9487",
+   "from": [
+    -2.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    -1.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_iron_guard_r",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "d3615e1d-05f0-5c2f-aaad-b5822f264c37",
+   "from": [
+    1.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    2.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_iron_grip",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "7cb26b4f-89ce-588e-9880-2dde93d25ebb",
+   "from": [
+    -0.42,
+    9.2,
+    0.53
+   ],
+   "to": [
+    0.42,
+    12.0,
+    1.37
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_iron_band",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "c991de29-6822-5389-8edc-c151b9901a7c",
+   "from": [
+    -0.5,
+    10.4,
+    0.45
+   ],
+   "to": [
+    0.5,
+    10.8,
+    1.45
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_iron_pommel",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "aae08749-57bd-5605-acf9-4e7cacc7b0d1",
+   "from": [
+    -0.62,
+    12.0,
+    0.33
+   ],
+   "to": [
+    0.62,
+    12.85,
+    1.57
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      48.5,
+      32.5,
+      55.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_iron_pommel_cap",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "5e8ff5f0-d1f0-501a-a235-921fe4d1d96c",
+   "from": [
+    -0.35,
+    12.85,
+    0.6
+   ],
+   "to": [
+    0.35,
+    13.1,
+    1.3
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      56.5,
+      32.5,
+      63.5,
+      39.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_gold_ricasso",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "9f8a2686-ce62-5ef9-a965-ec925065e026",
+   "from": [
+    -0.5,
+    8.05,
+    0.7
+   ],
+   "to": [
+    0.5,
+    8.5,
+    1.2
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_gold_guard",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "6ebef8c4-f44b-5c5d-a2c5-573543edf69d",
+   "from": [
+    -1.1,
+    8.5,
+    0.4
+   ],
+   "to": [
+    1.1,
+    9.2,
+    1.5
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_gold_guard_l",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "838eab1c-32b3-5958-a586-dd84ce53e1fd",
+   "from": [
+    -2.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    -1.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_gold_guard_r",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "7a95b604-787a-5ae3-8e0e-99c66a78a1da",
+   "from": [
+    1.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    2.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_gold_grip",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "ff5aeced-3212-5407-9140-6100dda0bf53",
+   "from": [
+    -0.42,
+    9.2,
+    0.53
+   ],
+   "to": [
+    0.42,
+    12.0,
+    1.37
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_gold_band",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "5fdd2eb7-1c12-57fe-94f4-af89abfd0a10",
+   "from": [
+    -0.5,
+    10.4,
+    0.45
+   ],
+   "to": [
+    0.5,
+    10.8,
+    1.45
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_gold_pommel",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "6ed3fdd5-2a05-56c7-85c7-28ed0323686a",
+   "from": [
+    -0.62,
+    12.0,
+    0.33
+   ],
+   "to": [
+    0.62,
+    12.85,
+    1.57
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      40.5,
+      7.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_gold_pommel_cap",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "5c69555f-76a4-531d-95d8-45dc5aad2352",
+   "from": [
+    -0.35,
+    12.85,
+    0.6
+   ],
+   "to": [
+    0.35,
+    13.1,
+    1.3
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      40.5,
+      15.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_diamond_ricasso",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "58b6eef4-43bb-5b4c-9ac9-298ce94caa96",
+   "from": [
+    -0.5,
+    8.05,
+    0.7
+   ],
+   "to": [
+    0.5,
+    8.5,
+    1.2
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_diamond_guard",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "b73345d4-07f1-5bcd-a2d9-a3d7489824d3",
+   "from": [
+    -1.1,
+    8.5,
+    0.4
+   ],
+   "to": [
+    1.1,
+    9.2,
+    1.5
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_diamond_guard_l",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "45ea6ca4-a010-5495-a2af-d8913d559c44",
+   "from": [
+    -2.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    -1.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_diamond_guard_r",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "bb8af50c-3b61-5323-b495-0cc2bc4a2a2b",
+   "from": [
+    1.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    2.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_diamond_grip",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "19197c9e-bc91-5b54-941c-ac90857640ea",
+   "from": [
+    -0.42,
+    9.2,
+    0.53
+   ],
+   "to": [
+    0.42,
+    12.0,
+    1.37
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_diamond_band",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "aea0a530-8cb7-5275-909b-019ed2623d25",
+   "from": [
+    -0.5,
+    10.4,
+    0.45
+   ],
+   "to": [
+    0.5,
+    10.8,
+    1.45
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_diamond_pommel",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "a2f42454-eb80-5325-9e34-952def10947d",
+   "from": [
+    -0.62,
+    12.0,
+    0.33
+   ],
+   "to": [
+    0.62,
+    12.85,
+    1.57
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      16.5,
+      40.5,
+      23.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_diamond_pommel_cap",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "7d737a94-05dc-5904-93f6-ecb95480695f",
+   "from": [
+    -0.35,
+    12.85,
+    0.6
+   ],
+   "to": [
+    0.35,
+    13.1,
+    1.3
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      24.5,
+      40.5,
+      31.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_netherite_ricasso",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "864cd27b-6c67-5088-a260-d9532ddee66f",
+   "from": [
+    -0.5,
+    8.05,
+    0.7
+   ],
+   "to": [
+    0.5,
+    8.5,
+    1.2
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_netherite_guard",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "7076bde6-f48d-512a-97e3-200414c75138",
+   "from": [
+    -1.1,
+    8.5,
+    0.4
+   ],
+   "to": [
+    1.1,
+    9.2,
+    1.5
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_netherite_guard_l",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "6af6343b-4519-5392-a201-a9e39aeb6666",
+   "from": [
+    -2.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    -1.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_netherite_guard_r",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "0f1c8389-61ef-5478-a70b-263081e4e8e9",
+   "from": [
+    1.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    2.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_netherite_grip",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "698e78e9-490f-5cd5-8ab9-fe24b49ef052",
+   "from": [
+    -0.42,
+    9.2,
+    0.53
+   ],
+   "to": [
+    0.42,
+    12.0,
+    1.37
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_netherite_band",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "3cc2e3e6-0a2d-5b8b-af43-374bbfec112d",
+   "from": [
+    -0.5,
+    10.4,
+    0.45
+   ],
+   "to": [
+    0.5,
+    10.8,
+    1.45
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_netherite_pommel",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "f2064b88-bb08-5af2-ae10-d33417d9743a",
+   "from": [
+    -0.62,
+    12.0,
+    0.33
+   ],
+   "to": [
+    0.62,
+    12.85,
+    1.57
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      32.5,
+      40.5,
+      39.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_netherite_pommel_cap",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "fde4f639-e85f-5229-8134-3a212649a09d",
+   "from": [
+    -0.35,
+    12.85,
+    0.6
+   ],
+   "to": [
+    0.35,
+    13.1,
+    1.3
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      40.5,
+      40.5,
+      47.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_plain_ricasso",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "95001606-a764-5e7d-ab3a-bda0fab349b5",
+   "from": [
+    -0.5,
+    8.05,
+    0.7
+   ],
+   "to": [
+    0.5,
+    8.5,
+    1.2
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_plain_guard",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "3d0fe04b-80bc-5d10-af2a-86bf02665f64",
+   "from": [
+    -1.1,
+    8.5,
+    0.4
+   ],
+   "to": [
+    1.1,
+    9.2,
+    1.5
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_plain_guard_l",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "ed356bbc-aefd-5969-8990-2bf5c6f8d893",
+   "from": [
+    -2.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    -1.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_plain_guard_r",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "72f8b677-b6c3-529d-9ab1-c48457c97345",
+   "from": [
+    1.1,
+    8.85,
+    0.55
+   ],
+   "to": [
+    2.1,
+    9.5,
+    1.35
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_plain_grip",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "9e46f852-cc74-5f4a-a586-eff2b7106fb3",
+   "from": [
+    -0.42,
+    9.2,
+    0.53
+   ],
+   "to": [
+    0.42,
+    12.0,
+    1.37
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      0.5,
+      48.5,
+      7.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_plain_band",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "f5c892f9-654b-5d4f-9132-d1bfc0953f74",
+   "from": [
+    -0.5,
+    10.4,
+    0.45
+   ],
+   "to": [
+    0.5,
+    10.8,
+    1.45
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      8.5,
+      48.5,
+      15.5,
+      55.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_plain_pommel",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "1803bde1-e641-5d78-bbd2-dff078dfcfba",
+   "from": [
+    -0.62,
+    12.0,
+    0.33
+   ],
+   "to": [
+    0.62,
+    12.85,
+    1.57
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      48.5,
+      40.5,
+      55.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
+  },
+  {
+   "name": "hilt_plain_pommel_cap",
+   "box_uv": false,
+   "rescale": false,
+   "locked": false,
+   "render_order": "default",
+   "allow_mirror_modeling": true,
+   "type": "cube",
+   "uuid": "1e25e05d-ba2b-5ef9-bbe1-24149136ccf8",
+   "from": [
+    -0.35,
+    12.85,
+    0.6
+   ],
+   "to": [
+    0.35,
+    13.1,
+    1.3
+   ],
+   "autouv": 0,
+   "color": 0,
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "south": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "east": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "west": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "up": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    },
+    "down": {
+     "uv": [
+      56.5,
+      40.5,
+      63.5,
+      47.5
+     ],
+     "texture": 0,
+     "rotation": 0
+    }
+   }
   }
  ],
  "outliner": [
@@ -3710,6 +9726,246 @@
     "e77ee67c-5a48-4e30-8fbf-a4fedd32e41d",
     "d7d8af06-5074-4098-944e-9526e3f6a781"
    ]
+  },
+  {
+   "name": "hilt_wood",
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uuid": "a211bde4-63ce-5343-806d-48bcf11e3ab2",
+   "export": true,
+   "mirror_uv": false,
+   "isOpen": false,
+   "locked": false,
+   "visibility": true,
+   "autouv": 0,
+   "children": [
+    "975b2731-7606-5d54-8102-75b0f2e4163b",
+    "468444ee-5cff-5daf-b3f3-f1f2091fa1c8",
+    "9fb0fb0e-0aff-5ec3-be9d-fb45a2e78901",
+    "5bcc65d3-fb1d-5789-adb6-c9b006baad31",
+    "031ee97a-43ae-5a8f-8fa1-36c94a1dbc1f",
+    "0886db3f-b578-5b0e-9249-fd2233839ed9",
+    "565238f8-c85d-5fb0-b9ee-861bd9cf24dd",
+    "de42e4f0-d73f-55ce-9995-aa897532baf3"
+   ]
+  },
+  {
+   "name": "hilt_stone",
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uuid": "67530a08-7359-5a7a-a819-82938b1974fc",
+   "export": true,
+   "mirror_uv": false,
+   "isOpen": false,
+   "locked": false,
+   "visibility": true,
+   "autouv": 0,
+   "children": [
+    "414ce36d-318b-51d1-8ec3-413159b7a215",
+    "f179665a-0798-562a-b75c-96e4f2c11f28",
+    "93ca03a6-b6ce-5885-9330-dc8a71926b56",
+    "a4491a46-5590-5b7a-937e-900c18fe1ba2",
+    "70e34bd4-d3f9-5c93-b1f0-e03e6fe480d6",
+    "395f2e91-21bf-5bfd-ab13-b9ef30b96e70",
+    "21174630-1f59-58eb-92d5-6512de49e1f4",
+    "a8090c24-327d-5d87-beae-424f5ed3c87c"
+   ]
+  },
+  {
+   "name": "hilt_copper",
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uuid": "e3a89002-50da-56c0-a736-a80c16f3e03d",
+   "export": true,
+   "mirror_uv": false,
+   "isOpen": false,
+   "locked": false,
+   "visibility": true,
+   "autouv": 0,
+   "children": [
+    "c770d136-93b8-5283-b130-b52f35280799",
+    "88ab7d6c-5807-5e70-a9db-716218e239bd",
+    "95e7f572-4fa8-5659-bfa9-5280a6613bdc",
+    "702fb7b6-a6e3-5704-8c41-a7defae61f8d",
+    "35943bc2-dda8-50f4-b9cb-2de27cca3dd3",
+    "cc274100-9e6a-5b04-91d9-cbd9badda6bf",
+    "8bd9105b-f9cc-57e2-9664-707f80fdea7b",
+    "605ebc99-452a-578d-a5f9-2aa080a5186e"
+   ]
+  },
+  {
+   "name": "hilt_iron",
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uuid": "d5512907-f3a2-5805-aa0d-0db2d185865a",
+   "export": true,
+   "mirror_uv": false,
+   "isOpen": false,
+   "locked": false,
+   "visibility": true,
+   "autouv": 0,
+   "children": [
+    "45d9720a-e14b-5d41-bcfa-a368a9e5676d",
+    "761ce72f-1d66-542f-b87f-531d6c68cc8e",
+    "d962afbc-6850-5a0a-98b6-2efad0fd9487",
+    "d3615e1d-05f0-5c2f-aaad-b5822f264c37",
+    "7cb26b4f-89ce-588e-9880-2dde93d25ebb",
+    "c991de29-6822-5389-8edc-c151b9901a7c",
+    "aae08749-57bd-5605-acf9-4e7cacc7b0d1",
+    "5e8ff5f0-d1f0-501a-a235-921fe4d1d96c"
+   ]
+  },
+  {
+   "name": "hilt_gold",
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uuid": "65850185-2c70-5ce1-922c-f9486d04fafb",
+   "export": true,
+   "mirror_uv": false,
+   "isOpen": false,
+   "locked": false,
+   "visibility": true,
+   "autouv": 0,
+   "children": [
+    "9f8a2686-ce62-5ef9-a965-ec925065e026",
+    "6ebef8c4-f44b-5c5d-a2c5-573543edf69d",
+    "838eab1c-32b3-5958-a586-dd84ce53e1fd",
+    "7a95b604-787a-5ae3-8e0e-99c66a78a1da",
+    "ff5aeced-3212-5407-9140-6100dda0bf53",
+    "5fdd2eb7-1c12-57fe-94f4-af89abfd0a10",
+    "6ed3fdd5-2a05-56c7-85c7-28ed0323686a",
+    "5c69555f-76a4-531d-95d8-45dc5aad2352"
+   ]
+  },
+  {
+   "name": "hilt_diamond",
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uuid": "cfec2a27-feda-52b5-accf-64743450200f",
+   "export": true,
+   "mirror_uv": false,
+   "isOpen": false,
+   "locked": false,
+   "visibility": true,
+   "autouv": 0,
+   "children": [
+    "58b6eef4-43bb-5b4c-9ac9-298ce94caa96",
+    "b73345d4-07f1-5bcd-a2d9-a3d7489824d3",
+    "45ea6ca4-a010-5495-a2af-d8913d559c44",
+    "bb8af50c-3b61-5323-b495-0cc2bc4a2a2b",
+    "19197c9e-bc91-5b54-941c-ac90857640ea",
+    "aea0a530-8cb7-5275-909b-019ed2623d25",
+    "a2f42454-eb80-5325-9e34-952def10947d",
+    "7d737a94-05dc-5904-93f6-ecb95480695f"
+   ]
+  },
+  {
+   "name": "hilt_netherite",
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uuid": "c5fa9917-267b-51f2-82e9-e2c85b082f28",
+   "export": true,
+   "mirror_uv": false,
+   "isOpen": false,
+   "locked": false,
+   "visibility": true,
+   "autouv": 0,
+   "children": [
+    "864cd27b-6c67-5088-a260-d9532ddee66f",
+    "7076bde6-f48d-512a-97e3-200414c75138",
+    "6af6343b-4519-5392-a201-a9e39aeb6666",
+    "0f1c8389-61ef-5478-a70b-263081e4e8e9",
+    "698e78e9-490f-5cd5-8ab9-fe24b49ef052",
+    "3cc2e3e6-0a2d-5b8b-af43-374bbfec112d",
+    "f2064b88-bb08-5af2-ae10-d33417d9743a",
+    "fde4f639-e85f-5229-8134-3a212649a09d"
+   ]
+  },
+  {
+   "name": "hilt_plain",
+   "origin": [
+    0.0,
+    7.5,
+    0.95
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "uuid": "af33be56-395c-5871-a4da-8f38d1d3350e",
+   "export": true,
+   "mirror_uv": false,
+   "isOpen": false,
+   "locked": false,
+   "visibility": true,
+   "autouv": 0,
+   "children": [
+    "95001606-a764-5e7d-ab3a-bda0fab349b5",
+    "3d0fe04b-80bc-5d10-af2a-86bf02665f64",
+    "ed356bbc-aefd-5969-8990-2bf5c6f8d893",
+    "72f8b677-b6c3-529d-9ab1-c48457c97345",
+    "9e46f852-cc74-5f4a-a586-eff2b7106fb3",
+    "f5c892f9-654b-5d4f-9132-d1bfc0953f74",
+    "1803bde1-e641-5d78-bbd2-dff078dfcfba",
+    "1e25e05d-ba2b-5ef9-bbe1-24149136ccf8"
+   ]
   }
  ],
  "textures": [
@@ -3723,7 +9979,7 @@
    "mode": "bitmap",
    "saved": false,
    "uuid": "9ab75282-d9f7-4e4f-8b0a-a5b6089f396e",
-   "source": "data:image/png;base64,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"
+   "source": "data:image/png;base64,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"
   }
  ],
  "animations": []

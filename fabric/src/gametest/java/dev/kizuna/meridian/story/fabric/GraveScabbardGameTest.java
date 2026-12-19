@@ -7,6 +7,7 @@ import dev.kizuna.backpack3d.protocol.StackCodec;
 import dev.kizuna.backpack3d.protocol.Volumes;
 import dev.kizuna.backpack3d.protocol.pb.VolumeProtocol.MoveRequest;
 import dev.kizuna.backpack3d.protocol.pb.VolumeProtocol.Placement;
+import dev.kizuna.backpack3d.protocol.pb.VolumeProtocol.QuickSlotRef;
 import dev.kizuna.backpack3d.server.PlayerAccount;
 import dev.kizuna.backpack3d.server.PlayerStorage;
 import dev.kizuna.backpack3d.server.VolumeServer;
@@ -27,6 +28,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
 
 /**
@@ -38,6 +40,7 @@ public final class GraveScabbardGameTest {
     private static final int TIMEOUT = 2400;
     private static final String LAYER = "acc_back_right";
     private static final int SOURCE_SLOT = 9;
+    private static final int WORN = 7;
     // 几成血（玩家血条是身体 HP 的投影，setHealth 被 Vanilla-Healing 拦下，见 GraveScabbard.testHealthRatio）。
     private static final float LOW = 0.2f;
     private static final float HIGH = 1f;
@@ -92,6 +95,70 @@ public final class GraveScabbardGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
+    public void anySwordGoesInAndComesOutOnce(GameTestHelper test) {
+        var owner = keeper(test);
+        ready(test, owner).thenExecute(() -> {
+            var player = owner.player();
+            // 开局领的旧剑、剑谱先清掉，后面按件数核。
+            player.getInventory().clearContent();
+            wear(player, ItemStack.EMPTY);
+            for (var item : List.of(Items.WOODEN_SWORD, Items.STONE_SWORD, Items.COPPER_SWORD, Items.IRON_SWORD,
+                    Items.GOLDEN_SWORD, Items.DIAMOND_SWORD, Items.NETHERITE_SWORD, GraveItems.SWORD,
+                    GraveItems.BROKEN_SWORD)) {
+                var sword = new ItemStack(item);
+                if (sword.isDamageableItem()) {
+                    sword.setDamageValue(WORN);
+                }
+                player.getInventory().setItem(SOURCE_SLOT, sword.copy());
+                sheathe(player);
+                test.assertTrue(ItemStack.matches(sheathed(player), sword), "鞘里不是放进去的那把：" + sheathed(player));
+                test.assertTrue(player.getInventory().countItem(item) == 0, "放进鞘以后物品栏里还有一把：" + item);
+                unsheathe(player);
+                test.assertTrue(sheathed(player).isEmpty(), "取出以后鞘里还有剑：" + item);
+                test.assertTrue(player.getInventory().countItem(item) == 1,
+                        "取出来不是正好一把：" + item + " " + player.getInventory().countItem(item));
+                player.getInventory().clearContent();
+            }
+            // 不是剑的不收，东西留在原处。
+            for (var item : List.of(Items.IRON_AXE, Items.IRON_SPEAR, Items.BOW, Items.BREAD)) {
+                player.getInventory().setItem(SOURCE_SLOT, new ItemStack(item));
+                try {
+                    sheathe(player);
+                    throw test.assertionException("剑鞘收了不是剑的东西：" + item);
+                } catch (IllegalArgumentException refused) {
+                    test.assertTrue(player.getInventory().getItem(SOURCE_SLOT).is(item), "被拒以后东西不见了：" + item);
+                    test.assertTrue(sheathed(player).isEmpty(), "被拒以后鞘里有东西：" + item);
+                }
+            }
+        }).thenExecute(owner::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void otherSwordsDoNotTriggerAndShowTheirOwnHilt(GameTestHelper test) {
+        var owner = keeper(test);
+        ready(test, owner).thenExecute(() -> {
+            var player = owner.player();
+            // 守墓人本人挂着铁剑、残血、正在交手：不触发、不扣耐久、没有旁白。
+            var sword = new ItemStack(Items.IRON_SWORD);
+            sword.setDamageValue(sword.getMaxDamage() - 2);
+            wear(player, sword);
+            GraveScabbard.testHealthRatio(player, LOW);
+            hit(test, player);
+            hit(test, player);
+            test.assertFalse(player.hasEffect(GraveResolve.EFFECT), "铁剑也触发了旧剑的效果");
+            test.assertTrue(ItemStack.matches(sheathed(player), sword), "铁剑在鞘里变了：" + sheathed(player));
+            test.assertFalse(record(owner).hasScabbardTriggered(), "铁剑记了触发时刻");
+            // 快用坏的铁剑也不画旧剑的裂口；每种材质画自己的剑柄，认不出的画通用剑柄。
+            hilt(test, sword, "hilt_iron");
+            hilt(test, new ItemStack(Items.DIAMOND_SWORD), "hilt_diamond");
+            hilt(test, new ItemStack(GhostRelics.SABER), "hilt_plain");
+            hilt(test, new ItemStack(GraveItems.SWORD), "sword");
+            test.assertTrue(AccessoryAppearance.segments(GraveScabbard.TYPE, List.of(ItemStack.EMPTY))
+                    .equals(List.of("sheath")), "空鞘画了剑柄");
+        }).thenExecute(owner::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
     public void wornOutSwordSnapsInScabbardAfterTheSurge(GameTestHelper test) {
         var owner = keeper(test);
         var serial = new String[1];
@@ -129,6 +196,11 @@ public final class GraveScabbardGameTest {
         }).thenExecute(owner::close).thenSucceed();
     }
 
+    private static void hilt(GameTestHelper test, ItemStack sword, String segment) {
+        var shown = AccessoryAppearance.segments(GraveScabbard.TYPE, List.of(sword));
+        test.assertTrue(shown.equals(List.of("sheath", segment)), sword + " 画的是 " + shown);
+    }
+
     private static StoryPlayer keeper(GameTestHelper test) {
         return StoryPlayer.join(test, StoryPlayer.offered(test, GraveVisits.ORIGIN));
     }
@@ -158,21 +230,46 @@ public final class GraveScabbardGameTest {
                 .findFirst().orElseThrow(() -> new IllegalStateException("身上没有剑鞘")).stack();
     }
 
-    /** 剑收进鞘里，鞘走 BS3D 正式转移斜背到右肩后。 */
-    private static void wear(ServerPlayer player, ItemStack sword) {
-        var scabbard = AccessoryItems.create(GraveScabbard.TYPE);
-        AccessoryItems.setContents(scabbard, List.of(sword), player.registryAccess());
-        player.getInventory().setItem(SOURCE_SLOT, scabbard);
-        var data = ((PlayerStorage) player).bs3d$getInventory();
-        var request = MoveRequest.newBuilder().setOperation(UUID.randomUUID().toString())
-                .setRevision(data.getRevision()).setPlayerSlot(SOURCE_SLOT)
-                .setStackFingerprint(StackCodec.fingerprint(scabbard, player.registryAccess()))
-                .setTarget(Volumes.WORN).setWornTarget(Placement.newBuilder().setWearableLayer(LAYER)).build();
+    private static QuickSlotRef cell(ServerPlayer player) {
+        var slot = WornAccessories.slots(player).stream().filter(s -> s.type().equals(GraveScabbard.TYPE))
+                .findFirst().orElseThrow(() -> new IllegalStateException("身上没有剑鞘"));
+        return QuickSlotRef.newBuilder().setAccessory(slot.accessoryId()).setSlot(slot.index()).build();
+    }
+
+    /** 物品栏里的东西走 BS3D 正式转移放进身上的鞘。 */
+    private static void sheathe(ServerPlayer player) {
+        var stack = player.getInventory().getItem(SOURCE_SLOT);
+        commit(player, request(player).setPlayerSlot(SOURCE_SLOT)
+                .setStackFingerprint(StackCodec.fingerprint(stack, player.registryAccess()))
+                .setTarget(Volumes.QUICK).setQuickTarget(cell(player)).build());
+    }
+
+    private static void unsheathe(ServerPlayer player) {
+        commit(player, request(player).setQuickSource(cell(player)).setTarget(Volumes.PLAYER).setAutoPlace(true)
+                .build());
+    }
+
+    private static MoveRequest.Builder request(ServerPlayer player) {
+        return MoveRequest.newBuilder().setOperation(UUID.randomUUID().toString())
+                .setRevision(((PlayerStorage) player).bs3d$getInventory().getRevision());
+    }
+
+    private static void commit(ServerPlayer player, MoveRequest request) {
         try {
             new TransferService(stack -> VolumeServer.RULES.material(stack).size())
                     .commit(new PlayerAccount(player), request);
         } catch (IOException failure) {
             throw new IllegalStateException("BS3D 保存失败", failure);
         }
+    }
+
+    /** 剑收进鞘里，鞘走 BS3D 正式转移斜背到右肩后。 */
+    private static void wear(ServerPlayer player, ItemStack sword) {
+        var scabbard = AccessoryItems.create(GraveScabbard.TYPE);
+        AccessoryItems.setContents(scabbard, List.of(sword), player.registryAccess());
+        player.getInventory().setItem(SOURCE_SLOT, scabbard);
+        commit(player, request(player).setPlayerSlot(SOURCE_SLOT)
+                .setStackFingerprint(StackCodec.fingerprint(scabbard, player.registryAccess()))
+                .setTarget(Volumes.WORN).setWornTarget(Placement.newBuilder().setWearableLayer(LAYER)).build());
     }
 }

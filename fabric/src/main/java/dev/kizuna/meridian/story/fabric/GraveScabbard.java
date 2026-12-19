@@ -31,10 +31,13 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
- * 剑冢守墓人把本人的旧剑收进剑鞘、佩在左后腰（BS3D 挂件 {@code meridian_story:grave_scabbard}）：
+ * 剑鞘（BS3D 挂件 {@code meridian_story:grave_scabbard}）斜背在背后，什么剑都收（标签 {@code meridian_story:scabbard_blades}）。
+ * 下面这套效果只认剑冢守墓人本人的旧剑，别的剑、别人的旧剑在鞘里都不触发：
  * 战斗中原版生命降到三成以下自动触发一次，十五秒里运动肌爆发提高、疲劳恢复加快，触发那一刻回三成耐力。
  * 两次至少隔一个在线日；每次触发扣剑最大耐久的五分之一。耐久扣到底时停在一点、记「将断」，
  * 效果结束后的下一次挥击或受击时剑在交手中崩断，鞘里换成「断裂的旧剑」（同一剑号）。拔出来拿在手里（挂件栏主手）时不触发。
@@ -53,6 +56,11 @@ public final class GraveScabbard {
     private static final int MAX_MODIFIERS = 32;
     private static final int WATCH_INTERVAL = 5;
     private static final List<String> SHEATH = List.of("sheath");
+    /** 模型里按剑画的剑柄组；不在表里的剑画 hilt_plain。 */
+    private static final Map<Item, String> HILTS = Map.of(
+            Items.WOODEN_SWORD, "hilt_wood", Items.STONE_SWORD, "hilt_stone", Items.COPPER_SWORD, "hilt_copper",
+            Items.IRON_SWORD, "hilt_iron", Items.GOLDEN_SWORD, "hilt_gold", Items.DIAMOND_SWORD, "hilt_diamond",
+            Items.NETHERITE_SWORD, "hilt_netherite");
     private static StoryStore store;
     private static StoryBodies bodies;
     /** 最近一次交手（挨生物打或打生物）的世界 tick。 */
@@ -326,7 +334,7 @@ public final class GraveScabbard {
     }
 
     private static List<String> segments(List<ItemStack> slots) {
-        // 服务端算可见段：空鞘、整剑、带裂口的剑柄、半截断剑。客户端不知道耐久。
+        // 服务端算可见段：空鞘、旧剑、带裂口的旧剑柄、半截断剑、别的剑的剑柄。客户端不知道耐久。
         var stack = slots.isEmpty() ? ItemStack.EMPTY : slots.getFirst();
         if (stack.is(GraveItems.BROKEN_SWORD)) {
             return List.of("sheath", "broken");
@@ -335,6 +343,10 @@ public final class GraveScabbard {
             var rules = GraveScabbardRules.configured();
             String hilt = rules.cracked(stack.getDamageValue(), stack.getMaxDamage()) ? "sword_cracked" : "sword";
             return List.of("sheath", hilt);
+        }
+        if (!stack.isEmpty()) {
+            // 别的剑：原版七种材质各有剑柄，其余用通用剑柄，不画成旧剑。
+            return List.of("sheath", HILTS.getOrDefault(stack.getItem(), "hilt_plain"));
         }
         return SHEATH;
     }

@@ -172,7 +172,7 @@ public final class GraveScabbardRecording implements FabricClientGameTest {
         take.close();
     }
 
-    private static ServerPlayer player(MinecraftServer server) {
+    static ServerPlayer player(MinecraftServer server) {
         return server.getPlayerList().getPlayers().getFirst();
     }
 
@@ -182,7 +182,7 @@ public final class GraveScabbardRecording implements FabricClientGameTest {
                 .orElseThrow(() -> new IllegalStateException("身上没有剑鞘")).getId();
     }
 
-    private static void wear(ServerPlayer player) {
+    static void wear(ServerPlayer player) {
         var scabbard = player.getInventory().getItem(SOURCE_SLOT);
         commit(player, request(player).setPlayerSlot(SOURCE_SLOT)
                 .setStackFingerprint(StackCodec.fingerprint(scabbard, player.registryAccess()))
