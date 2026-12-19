@@ -23,7 +23,7 @@ note = "往旁滑半步，前手二指先低点对方手腕，不收臂，沿手
 
 [[forms]]
 id = "bone_navel_press"
-timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内点中加重（倍率、硬直占位）
+timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内点中加重（1.5 倍、硬直 0.4 秒）
 type = "thrust"
 role = "常规"
 clip = "quanjiao_dian_ningqi"

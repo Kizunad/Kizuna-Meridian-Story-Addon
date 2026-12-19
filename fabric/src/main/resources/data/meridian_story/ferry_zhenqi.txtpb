@@ -1,0 +1,323 @@
+# 真炁功法·枪类第一套（opus-combo 0.1.2 A 联调稿）。渡舷枪诀五式连成一套，约 4.3 秒。
+# 数值（时长、费用、倍率、推距、冷却、掉率）都是占位，档位待用户定；名字是暂名。
+# 玩法：每段把身前那人推回下一段够得着的地方，自己守着枪长的距离；他自己退出去就挥空，不追。
+# 表现：整套一条剪辑 ferry_zhenqi_chain（PA），剪辑里五枪到位的时刻和下面各段出枪时刻对齐。
+# 挑盾一段照原式：盾挡下这一挑就被挑开，进挡后冷却（COOLDOWN_AFTER_BLOCK），不是先破盾再刺。
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+volumes {
+  id: "meridian_story:ferry_zhenqi"
+  book_id: "meridian_story:ferry_spear"
+  display_name: "渡舷枪诀·真炁篇"
+  techniques { id: "meridian_story:ferry_zhenqi_chain" version: 1 }
+  prerequisite_volume_ids: "meridian_story:ferry_upper"
+  prerequisite_volume_ids: "meridian_story:ferry_lower"
+  # 和回舵卷同一批来源，掉率减半。
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.02 }
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.01 }
+}
+
+definitions {
+  id: "meridian_story:ferry_zhenqi_chain"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  # 学：须到真炁境、开好两手一足；前置卷另由卷上的 prerequisite_volume_ids 管。
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 1.2 unit: METER }
+    maximum_distance { value: 3 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0.3 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_shielding_weight { value: 4 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  # 拔身那一蹬、拧胯回刺和碾步绕劈都靠两腿，同原书回舵卷，六块腿肌都要在。
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  # 五枪的轻重和推人的远近跟臂力、腿力走，同原书回舵卷。
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.7 unit: QI } distribution: EVEN
+    }
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 30 unit: WATT }
+      duration { value: 0.2 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 50 unit: WATT } duration { value: 0.25 unit: SECOND } }
+  }
+  phases { warmup_millis: 450 active_millis: 3050 recovery_millis: 800 interruptible_by_damage: true }
+  cooldown_millis: 14000
+  # 第 2 段：ferry_shield_lift。枪尖贴着往上走，不收回，这段起势挨打不断。
+  segments {
+    start_millis: 800
+    strike_millis: 1150
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.0 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: false
+  }
+  # 第 3 段：ferry_throat_thrust。收枪到腰、沉身蓄力，这一蹲就是起势，挨打整套断在这里。
+  segments {
+    start_millis: 1500
+    strike_millis: 1850
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.2 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+  }
+  # 第 4 段：ferry_return_horse。拧胯带着后撤半步，脚下没停，挨打不断。
+  segments {
+    start_millis: 2200
+    strike_millis: 2550
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.9 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: false
+  }
+  # 第 5 段：ferry_mast_finale。转回正面竖起枪杆、再放平随身转一圈是起势，挨打断；身上有金行的炁才附金，没有就照常抡劈。
+  segments {
+    start_millis: 2900
+    strike_millis: 3500
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.5 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+    infusion_qi {
+      slot_id: "hand_meridians" attribute: "meridian:metal" phase: GAS matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.4 unit: QI } distribution: EVEN
+    }
+  }
+  # 整套一条连贯剪辑，从起手放到收势；副手施放时宿主自动换 _off 版。
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:ferry_zhenqi_chain" duration: ONCE start_millis: 0 }
+  }
+  effects {
+    at_millis: 450
+    sound {
+      sound_id: "meridian_story:technique.ferry_knee_point" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 低身点膝：低身直戳身前一人的膝胫，戳中就把他推开半步，留出下一挑的距离。
+  effects {
+    at_millis: 450
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3.5 unit: METER }
+      angle { value: 16 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.15 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_1"
+      main_hand_damage_type_id: "meridian_story:ferry_knee_point_main_hand"
+      off_hand_damage_type_id: "meridian_story:ferry_knee_point_off_hand"
+      placement { main: "legs" }
+      shove { kind: SHOVE_PUSH distance { value: 0.5 unit: METER } }
+    }
+  }
+  effects {
+    at_millis: 1150
+    sound {
+      sound_id: "meridian_story:technique.ferry_shield_lift" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 挑盾起锋：自下往上挑身前一人；举着盾就把盾挑开（进挡后冷却），挑中人再推开半步。
+  effects {
+    at_millis: 1150
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3 unit: METER }
+      angle { value: 40 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.25 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: true
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 2000
+      shield_break_millis: 0
+      dedup_group: "chain_2"
+      main_hand_damage_type_id: "meridian_story:ferry_shield_lift_main_hand"
+      off_hand_damage_type_id: "meridian_story:ferry_shield_lift_off_hand"
+      shield_interaction: COOLDOWN_AFTER_BLOCK
+      placement { main: "torso" }
+      shove { kind: SHOVE_PUSH distance { value: 0.5 unit: METER } }
+    }
+  }
+  effects {
+    at_millis: 1850
+    sound {
+      sound_id: "meridian_story:technique.ferry_throat_thrust" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 拔身锁喉：蹬直后腿平刺喉头，五枪里够得最远的一下；钉住不推。
+  effects {
+    at_millis: 1850
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 4 unit: METER }
+      angle { value: 16 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.30 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_3"
+      main_hand_damage_type_id: "meridian_story:ferry_throat_thrust_main_hand"
+      off_hand_damage_type_id: "meridian_story:ferry_throat_thrust_off_hand"
+      placement { main: "head" }
+    }
+  }
+  # 拧胯回刺：原式后撤 1.5 米缩成 0.4 米，只让开半步，不离开身前那人。
+  effects { at_millis: 2200 impulse { direction: BACKWARD speed { value: 4 unit: METERS_PER_SECOND } maximum_distance { value: 0.4 unit: METER } } }
+  effects {
+    at_millis: 2550
+    sound {
+      sound_id: "meridian_story:technique.ferry_return_horse" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 回刺只戳身后一人，落在躯干。
+  effects {
+    at_millis: 2550
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3.5 unit: METER }
+      angle { value: 20 unit: DEGREE }
+      facing_offset { value: 180 unit: DEGREE }
+      multiplier { value: 1.15 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_4"
+      main_hand_damage_type_id: "meridian_story:ferry_return_horse_main_hand"
+      off_hand_damage_type_id: "meridian_story:ferry_return_horse_off_hand"
+      placement { main: "torso" }
+    }
+  }
+  # 末段带金行真炁：第 5 段付上金行真炁时，这一圈多一截金行附伤。曲线只盖住这一劈。
+  effects {
+    at_millis: 2900
+    elemental_infusion {
+      attribute: "meridian:metal"
+      damage_type_id: "meridian_story:zhenqi_metal"
+      ratio { value: 0.3 unit: RATIO }
+      curve { offset_millis: 0 value: 0 }
+      curve { offset_millis: 300 value: 1 }
+      curve { offset_millis: 800 value: 1 }
+      curve { offset_millis: 900 value: 0 }
+    }
+  }
+  # 转回正面竖杆时碾步往前补回回刺让开的那半步，身前那人才仍在绕劈够得着的地方。
+  effects { at_millis: 3000 impulse { direction: FORWARD speed { value: 4 unit: METERS_PER_SECOND } maximum_distance { value: 0.4 unit: METER } } }
+  effects {
+    at_millis: 3500
+    sound {
+      sound_id: "meridian_story:technique.ferry_mast_finale" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 竖杆绕劈：枪杆竖起后放平，在腰高随身转一整圈（剪辑不过顶），抡劈四周至多四人，收枪。
+  effects {
+    at_millis: 3500
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3.2 unit: METER }
+      angle { value: 330 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.30 unit: RATIO }
+      maximum_targets: 4
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_5"
+      main_hand_damage_type_id: "meridian_story:ferry_mast_finale_main_hand"
+      off_hand_damage_type_id: "meridian_story:ferry_mast_finale_off_hand"
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:ferry_zhenqi_chain"
+    display_name: "渡舷五枪"
+    description: "低身点膝起手，接着自下挑盾、拔身锁喉、拧胯回刺身后，最后竖起枪杆、放平在腰间随身绕劈一圈，五枪之间枪不回收。点膝、挑盾两枪打中会把人推开半步，留在下一枪够得着的地方；他自己退远了就扑空，不追。每一枪另走一股真炁，哪一股接不上，枪势就停在那里；沉身蓄力、竖杆转身时挨了重手，这一套也就散了。身上带着金行之炁时，最后一劈多耗一些，枪风里掺进金行的锐气。"
+  }
+}

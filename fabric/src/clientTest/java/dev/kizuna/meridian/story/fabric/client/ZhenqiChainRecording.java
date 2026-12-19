@@ -38,7 +38,7 @@ import net.minecraft.world.level.GameType;
 import static org.apache.commons.lang3.Validate.isTrue;
 
 /**
- * 真炁两套整条连招实拍（{@code -PstoryScene=zhenqi-chains}）：苇间五剑、重脊四刀各拍主手、副手一遍，
+ * 真炁三套整条连招实拍（{@code -PstoryScene=zhenqi-chains}）：苇间五剑、重脊四刀、渡舷五枪各拍主手、副手一遍，
  * 身前身后各站一个挨打的卫道士。每一刻从持兵器那一侧、斜前方两个机位各重画一帧，存到
  * {@code ../zhenqi-chain-frames/<段>/<side|front>-0000.png}；frames.tsv 记每帧的世界刻、离起手的刻数、
  * PA 正在播的剪辑和两个靶子的血。播的不是该播的剪辑（主手版或 _off 版）、或者没起手，记下来最后一起报。
@@ -72,8 +72,12 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     private static final Camera LEFT_FRONT = new Camera(3.9, GROUND_Y + 1.7, -2.1, 53, 10);
     private static final List<String> WEIJIAN = List.of("weijian_upper", "weijian_middle", "weijian_zhenqi");
     private static final List<String> SABER = List.of("saber_upper", "saber_lower", "saber_zhenqi");
+    private static final List<String> FERRY = List.of("ferry_upper", "ferry_lower", "ferry_zhenqi");
     private static final String SWORD = "minecraft:iron_sword";
     private static final String STEEL_SABER = "meridian_story:broad_tipped_steel_saber";
+    private static final String SPEAR = "minecraft:iron_spear";
+    /** 渡舷五枪剪辑 4.3 秒；第五枪三百三十度横扫够得着身后，靶子和 GameTest 一样站 1.6 米。 */
+    private static final int FERRY_TICKS = 86;
     private static final List<Take> TAKES = List.of(
             new Take("weijian_zhenqi_chain", WEIJIAN, "weijian_zhenqi_chain", "weijian_zhenqi_chain", 78, SWORD,
                     InteractionHand.MAIN_HAND, REACH),
@@ -82,7 +86,11 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             new Take("saber_zhenqi_chain", SABER, "saber_zhenqi_chain", "saber_zhenqi_chain", 69, STEEL_SABER,
                     InteractionHand.MAIN_HAND, 1.0),
             new Take("saber_zhenqi_chain_off", SABER, "saber_zhenqi_chain", "saber_zhenqi_chain_off", 69,
-                    STEEL_SABER, InteractionHand.OFF_HAND, 1.0));
+                    STEEL_SABER, InteractionHand.OFF_HAND, 1.0),
+            new Take("ferry_zhenqi_chain", FERRY, "ferry_zhenqi_chain", "ferry_zhenqi_chain", FERRY_TICKS, SPEAR,
+                    InteractionHand.MAIN_HAND, REACH),
+            new Take("ferry_zhenqi_chain_off", FERRY, "ferry_zhenqi_chain", "ferry_zhenqi_chain_off", FERRY_TICKS,
+                    SPEAR, InteractionHand.OFF_HAND, REACH));
     private static volatile Camera camera;
     private final List<String> problems = new ArrayList<>();
     private Vindicator front;
@@ -95,7 +103,7 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        // 只在点名这一场景时录；四段依次拍完再统一报问题。
+        // 只在点名这一场景时录；六段依次拍完再统一报问题。
         if (!SCENE.equals(System.getProperty("meridian.story.scene"))) {
             return;
         }
@@ -115,7 +123,7 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     }
 
     private static void prepare(ClientGameTestContext context, TestSingleplayerContext world) throws IOException {
-        // 平地场子、正午；练家子到真炁境，学齐两部的上下卷和真炁篇，两手经脉的真元调成金行。
+        // 平地场子、正午；练家子到真炁境，学齐三部的上下卷和真炁篇，两手经脉的真元调成金行。
         Files.createDirectories(FRAMES);
         world.getConnection().waitForChunksRender();
         var host = world.getServer();
@@ -133,6 +141,7 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             YunxiPracticeBody.practitioner(player);
             var volumes = new LinkedHashSet<String>(WEIJIAN);
             volumes.addAll(SABER);
+            volumes.addAll(FERRY);
             volumes.forEach(volume -> TechniqueFabric.service().learn(player.getUUID(), NAMESPACE + volume));
         });
         context.runOnClient(client -> {
