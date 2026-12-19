@@ -235,7 +235,9 @@ public final class FreshGroundTest {
         test.startSequence().thenWaitUntil(() -> {
             scout.step(level).ifPresent(at -> found[0] = at);
             test.assertTrue(found[0] != null, "还没选定");
-        }).thenExecute(() -> {
+        }).thenWaitUntil(() -> test.assertTrue(
+                FreshGround.structuresNow(level, square(village.getCenter())) != null, "村心的结构引用还没备好")
+        ).thenExecute(() -> {
             var grown = square(found[0]).inflatedBy(FreshGround.MARGIN, 0, FreshGround.MARGIN);
             for (var piece : pieces) {
                 test.assertTrue(!grown.intersects(piece.minX(), piece.minZ(), piece.maxX(), piece.maxZ()),
@@ -244,7 +246,7 @@ public final class FreshGroundTest {
             test.assertTrue(before.keySet().stream().anyMatch(candidate -> square(candidate)
                     .inflatedBy(FreshGround.MARGIN, 0, FreshGround.MARGIN).intersects(village.minX(), village.minZ(),
                             village.maxX(), village.maxZ())), "候选一块都没碰到村子，没测到避让");
-            test.assertTrue(FreshGround.structures(level, square(village.getCenter())).isPresent(),
+            test.assertTrue(FreshGround.structuresNow(level, square(village.getCenter())).isPresent(),
                     "村心那块地的结构检查没认出村子");
         }).thenSucceed();
     }
@@ -319,9 +321,18 @@ public final class FreshGroundTest {
         }).thenSucceed();
     }
 
+    /** 开局候选圈（192 格）连占地盖得到的区块半径。 */
+    private static final int RING_CHUNKS = 15;
+
+    /** 四周已生成好、在内存里的区块数。 */
+    private static long fullAround(ServerLevel level, BlockPos center, int radius) {
+        return ChunkPos.rangeClosed(ChunkPos.containing(center), radius)
+                .filter(chunk -> Paving.loaded(level, chunk.x(), chunk.z())).count();
+    }
+
     /**
-     * 新世界选守冢人出身：开局在玩家进来之前给冢定址；玩家出生、站在出生点选出身，冢址不被「走近作废」，
-     * 在原处建成，占的区块都是开局量地时新生成的，出生点边上已有的房子不动。
+     * 新世界选守冢人出身：开局在玩家进来之前挑好候选，当场不生成区块；玩家随即进来（单机就是这样）、站在出生点选出身，
+     * 照样在近处定址，冢址不被「走近作废」，在原处建成，占的区块都是开局认定的新地，出生点边上已有的房子不动。
      */
     @GameTest(maxTicks = TIMEOUT)
     public void graveKeeperOpeningKeepsTheOpeningGrave(GameTestHelper test) {
@@ -331,14 +342,25 @@ public final class FreshGroundTest {
         var house = houses(level, spawn);
         var site = new GraveSite("test_opening");
         var ring = new GraveSite.Ring(spawn.atY(surface(level, spawn)), 64, 192);
-        test.assertTrue(site.open(level, ring), "开局没定下冢址");
-        var opened = site.base().orElseThrow();
+        long before = fullAround(level, spawn, RING_CHUNKS);
+        site.open(level, ring);
+        test.assertTrue(fullAround(level, spawn, RING_CHUNKS) == before, "开服那一下就取了区块");
+        test.assertTrue(site.opening() && site.base().isEmpty(), "开局定址没有分刻做");
+        var opened = new BlockPos[1];
         // 只放一个人站在出生点（不选出身：选了守冢人会去推正式那一座冢）；这里推的是本用例自己的冢。
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var player = owner.player();
         var feet = Vec3.atBottomCenterOf(spawn.atY(surface(level, spawn) + 4));
         player.teleportTo(level, feet.x, feet.y, feet.z, java.util.Set.of(), 0, 0, false);
-        test.startSequence().thenExecuteAfter(SETTLE, () -> {
+        test.startSequence().thenWaitUntil(() -> {
+            // 定址没完时守冢人的逐刻推进不许另起选址。
+            site.advance(level, ring);
+            site.stepOpening(level);
+            test.assertTrue(!site.opening(), "开局定址还没做完");
+        }).thenExecute(() -> {
+            opened[0] = site.base().orElseThrow(() -> new IllegalStateException("开局没定下冢址"));
+            test.assertTrue(opened[0].closerThan(spawn.atY(opened[0].getY()), 260), "开局冢址不在近圈里 " + opened[0]);
+        }).thenExecuteAfter(SETTLE, () -> {
             var fresh = FreshGround.get(level);
             test.assertTrue(!fresh.touched(site.key()), "玩家站在出生点就把冢址记成走近过");
         }).thenWaitUntil(() -> {
@@ -347,10 +369,10 @@ public final class FreshGroundTest {
         }).thenExecute(() -> {
             try (owner) {
                 var fresh = FreshGround.get(level);
-                test.assertTrue(site.base().equals(Optional.of(opened)), "开局的冢址被重选了");
+                test.assertTrue(site.base().equals(Optional.of(opened[0])), "开局的冢址被重选了");
                 test.assertTrue(fresh.voided(site.key()) == 0, "开局的冢址作废过");
-                for (var chunk : FreshGround.chunks(GraveSite.footprint(opened), 0)) {
-                    test.assertTrue(fresh.storyGenerated(chunk), "冢占的区块不是开局量地时新生成的 " + chunk);
+                for (var chunk : FreshGround.chunks(GraveSite.footprint(opened[0]), 0)) {
+                    test.assertTrue(fresh.storyGenerated(chunk), "冢占的区块不是开局认定的新地 " + chunk);
                 }
                 house.forEach(pos -> test.assertTrue(level.getBlockState(pos).is(Blocks.OAK_PLANKS),
                         "出生点边的房子被动了 " + pos.toShortString()));

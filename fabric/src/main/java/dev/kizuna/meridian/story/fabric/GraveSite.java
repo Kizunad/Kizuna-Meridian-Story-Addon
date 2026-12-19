@@ -18,6 +18,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
@@ -60,8 +62,10 @@ final class GraveSite extends SavedData {
     /** 连续作废这么多次以后，选址圈每次再往外推一圈。 */
     private static final int VOID_PUSH = 2;
     private static final int PUSH = 128;
-    /** 开局同步量地最多量这么多块。 */
+    /** 开局最多量这么多块。 */
     private static final int OPENING_SURVEYS = 8;
+    /** 开局一块候选等区块最多等这么多刻，过了换下一块。 */
+    private static final int OPENING_TIMEOUT = 600;
     static final String KEY = "grave";
     // 一轮比较的候选块数。每块连坡脚压在 3×3 个区块上，一轮最多加载 144 个区块。
     private static final int ROUND = 16;
@@ -246,7 +250,7 @@ final class GraveSite extends SavedData {
 
     void advance(ServerLevel level, Ring ring) {
         long tick = level.getGameTime();
-        if (complete || tick < nextTick) {
+        if (complete || opening != null || tick < nextTick) {
             return;
         }
         nextTick = tick + 1;
@@ -316,11 +320,26 @@ final class GraveSite extends SavedData {
         setDirty();
     }
 
+    /** 开局定址的活；只在内存里，定完或放弃就清掉。没定完就关服的，重开后按开局以后的选址走。 */
+    private Opening opening;
+
+    static void register() {
+        ServerLifecycleEvents.SERVER_STARTED.register(GraveSite::opening);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var level = server.overworld();
+            var site = level.getDataStorage().get(TYPE);
+            if (site != null) {
+                site.stepOpening(level);
+            }
+        });
+    }
+
     /**
-     * 新世界开局、玩家进来之前：在出生点外的候选圈里同步量地、定址（这时圈里还都是新地，第 1 条 b 款天然满足）。
-     * 定下就登记成已定址未动土；守冢人出身的人一进来就开工。最多量 {@link #OPENING_SURVEYS} 块，都不宜就留给开局以后往外找。
+     * 新世界开局、玩家进来之前：在出生点外的候选圈里挑好候选（这时圈里还都是新地，第 1 条 b 款天然满足），
+     * 之后每刻推一步，区块由原版在后台备，不在服务端线程上等（12-20：高负载机器上同步量地超过 60 秒，专用服被看门狗判崩）。
+     * 定下就登记成已定址未动土；守冢人出身的人等定完址就开工。都不宜就留给开局以后往外找。
      */
-    static void opening(MinecraftServer server) {
+    private static void opening(MinecraftServer server) {
         var level = server.overworld();
         if (level.getGameTime() != 0 || !server.getPlayerList().getPlayers().isEmpty()) {
             return;
@@ -332,41 +351,102 @@ final class GraveSite extends SavedData {
         site.open(level, Ring.around(level));
     }
 
-    /** 开局定址（见 {@link #opening}）：在 ring 里同步量地，定下就登记成已定址未动土；定下了返回真。 */
-    boolean open(ServerLevel level, Ring ring) {
-        var site = this;
-        var fresh = FreshGround.get(level);
-        var rings = ring.rings(0);
-        var shape = shape(level);
-        Plot best = null;
-        int surveyed = 0;
-        for (int sequence = 0; surveyed < OPENING_SURVEYS && sequence < ROUND * 4; sequence++) {
-            var corner = Ring.corner(rings.at(level.getSeed() ^ SEQUENCE_SALT, sequence));
-            var box = footprint(corner);
-            if (fresh.unfit(level, box).isPresent()) {
-                continue;
+    /** 起开局定址（见 {@link #opening}）：当场只挑候选、登记成剧情要生成的地，不取区块。 */
+    void open(ServerLevel level, Ring ring) {
+        opening = new Opening(level, ring);
+    }
+
+    /** 开局定址推一步；没在定址时什么都不做。 */
+    void stepOpening(ServerLevel level) {
+        if (opening != null && (base.isPresent() || opening.step(level))) {
+            opening = null;
+        }
+    }
+
+    boolean opening() {
+        return opening != null;
+    }
+
+    /** 开局定址：一次只备一块候选的区块，免得和玩家进服抢生成；量过的里取整地改动最少的。 */
+    private final class Opening {
+        private final List<BlockPos> corners = new ArrayList<>();
+        private int cursor;
+        private int waited;
+        private int surveyed;
+        private int steps;
+        private Plot best;
+
+        Opening(ServerLevel level, Ring ring) {
+            // 候选要在玩家进来之前认定是新地：单机里玩家随后就到，视距里的区块很快都生成了。
+            var fresh = FreshGround.get(level);
+            var rings = ring.rings(0);
+            var border = level.getWorldBorder();
+            for (int sequence = 0; corners.size() < OPENING_SURVEYS && sequence < ROUND * 4; sequence++) {
+                var corner = Ring.corner(rings.at(level.getSeed() ^ SEQUENCE_SALT, sequence));
+                var box = footprint(corner);
+                if (corners.contains(corner) || !border.isWithinBounds(box.minX(), box.minZ())
+                        || !border.isWithinBounds(box.maxX(), box.maxZ()) || fresh.unfit(level, box).isPresent()) {
+                    continue;
+                }
+                fresh.surveying(level, box);
+                corners.add(corner);
             }
-            fresh.surveying(level, box);
-            surveyed++;
-            if (FreshGround.structures(level, box).isPresent()) {
-                continue;
+        }
+
+        /** 推一步；定了址或候选都看完了返回真。 */
+        boolean step(ServerLevel level) {
+            steps++;
+            if (!StoryTemplates.ready(TEMPLATE)) {
+                return false;
             }
-            if (shape.survey(level, corner.getX(), corner.getZ(), LIMITS[1]) instanceof Plot plot
-                    && (best == null || plot.earthwork() < best.earthwork())) {
-                best = plot;
-                if (plot.earthwork() == 0) {
-                    break;
+            if (cursor < corners.size()) {
+                var corner = corners.get(cursor);
+                var box = footprint(corner);
+                if (!usable(level, box)) {
+                    next();
+                    return false;
+                }
+                boolean loaded = Paving.ready(level, box);
+                var structure = loaded ? FreshGround.structuresNow(level, box) : null;
+                if (structure == null) {
+                    if (++waited >= OPENING_TIMEOUT) {
+                        next();
+                    }
+                    return false;
+                }
+                next();
+                surveyed++;
+                if (structure.isEmpty()
+                        && shape(level).survey(level, corner.getX(), corner.getZ(), LIMITS[1]) instanceof Plot plot
+                        && (best == null || plot.earthwork() < best.earthwork())) {
+                    best = plot;
+                }
+                if (cursor < corners.size() && (best == null || best.earthwork() > 0)) {
+                    return false;
                 }
             }
-        }
-        if (best != null) {
-            LOGGER.info("剑冢开局定址 {}，整地改动 {} 格，量了 {} 块", best.origin().toShortString(), best.earthwork(),
-                    surveyed);
-            site.claim(level, best.origin());
+            if (best != null && usable(level, footprint(best.origin()))) {
+                LOGGER.info("剑冢开局定址 {}，整地改动 {} 格，量了 {} 块，{} 刻", best.origin().toShortString(),
+                        best.earthwork(), surveyed, steps);
+                claim(level, best.origin());
+            } else {
+                LOGGER.info("剑冢开局量了 {} 块都不宜，{} 刻，留给开局以后往外找", surveyed, steps);
+            }
             return true;
         }
-        LOGGER.info("剑冢开局量了 {} 块都不宜，留给开局以后往外找", surveyed);
-        return false;
+
+        private void next() {
+            cursor++;
+            waited = 0;
+        }
+
+        /**
+         * 候选开服时已认定是新地，这里只看之后有没有人走近、有没有被别的剧情建筑占去：同定址以后的规矩。
+         * 不看 InhabitedTime：玩家站在出生点，128 格内的区块就都有了。
+         */
+        private boolean usable(ServerLevel level, BoundingBox box) {
+            return !FreshGround.near(level, box) && FreshGround.get(level).overlap(box, key).isEmpty();
+        }
     }
 
     Optional<BlockPos> base() {

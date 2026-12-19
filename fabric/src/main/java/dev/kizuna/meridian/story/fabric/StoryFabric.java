@@ -195,7 +195,7 @@ public final class StoryFabric implements ModInitializer {
         });
         ServerLifecycleEvents.SERVER_STARTED.register(this::load);
         // 新世界开局、玩家进来之前给剑冢在出生点外的新地上定址（见 FreshGround）。
-        ServerLifecycleEvents.SERVER_STARTED.register(GraveSite::opening);
+        GraveSite.register();
         FreshGround.register();
         Paving.register();
         PropSites.resumeWith(HerbLedge.CLAIM, HerbLedge.TEMPLATE, (level, origin) -> HerbLedge.get(level).register(origin));

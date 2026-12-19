@@ -353,35 +353,7 @@ final class FreshGround extends SavedData {
 
     /**
      * 量地生成以后查原版结构：外扩边里各区块的结构引用（村庄、Wild-Houses 的柴家村和驿站都在里面），部件外框连留边都不能碰。
-     * 外扩边上的区块只备到结构引用这一步（半成品，不算生成过）。
-     */
-    static Optional<String> structures(ServerLevel level, BoundingBox box) {
-        var margin = box.inflatedBy(MARGIN, 0, MARGIN);
-        var tall = new BoundingBox(margin.minX(), level.getMinY(), margin.minZ(), margin.maxX(), level.getMaxY(),
-                margin.maxZ());
-        var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
-        for (var chunk : chunks(box, MARGIN)) {
-            var access = level.getChunk(chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_REFERENCES);
-            for (var reference : access.getAllReferences().entrySet()) {
-                for (long start : reference.getValue()) {
-                    var holder = level.getChunk(ChunkPos.getX(start), ChunkPos.getZ(start),
-                            ChunkStatus.STRUCTURE_STARTS).getStartForStructure(reference.getKey());
-                    if (holder == null || !holder.isValid()) {
-                        continue;
-                    }
-                    boolean touched = holder.getPieces().stream()
-                            .anyMatch(piece -> piece.getBoundingBox().intersects(tall));
-                    if (touched) {
-                        return Optional.of("压到原版结构：" + registry.getKey(reference.getKey()));
-                    }
-                }
-            }
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * 不卡主线程的 {@link #structures}：外扩边的区块还没备到结构引用（或引用指向的起点区块还没备到结构起点）时，
+     * 外扩边上的区块只备到结构引用这一步（半成品，不算生成过）。不卡主线程：外扩边的区块还没备到结构引用（或引用指向的起点区块还没备到结构起点）时，
      * 先向后台申请、给 null，下一刻再问；都备好了才给结果。铺设、选址的分刻活一律用这个
      * （12-06 实测藏货处选址一步 85 ms CPU，就是同步备外扩边区块）。
      */
@@ -617,16 +589,20 @@ final class FreshGround extends SavedData {
                 continue;
             }
             var box = claim.box();
-            boolean near = level.players().stream().filter(player -> !player.isSpectator()).anyMatch(player -> {
-                var at = player.blockPosition();
-                return at.getX() >= box.minX() - TOUCH && at.getX() <= box.maxX() + TOUCH
-                        && at.getZ() >= box.minZ() - TOUCH && at.getZ() <= box.maxZ() + TOUCH;
-            });
-            if (near) {
+            if (near(level, box)) {
                 entry.setValue(new Claim(box, State.RESERVED, true));
                 setDirty();
             }
         }
+    }
+
+    /** 有非旁观玩家在外框 {@link #TOUCH} 格内。 */
+    static boolean near(ServerLevel level, BoundingBox box) {
+        return level.players().stream().filter(player -> !player.isSpectator()).anyMatch(player -> {
+            var at = player.blockPosition();
+            return at.getX() >= box.minX() - TOUCH && at.getX() <= box.maxX() + TOUCH
+                    && at.getZ() >= box.minZ() - TOUCH && at.getZ() <= box.maxZ() + TOUCH;
+        });
     }
 
     /** 测试用：把夹具占的区块记成剧情量地时生成的（夹具就是「剧情刚量过、还没人去过」的地）。 */
