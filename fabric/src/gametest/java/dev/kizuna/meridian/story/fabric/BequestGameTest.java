@@ -11,13 +11,22 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class BequestGameTest {
+    private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
     /** 起新洞的测试另开一条南边的道，离别的用例远些。 */
     private static final int FRESH_LANE = 4000;
     /** 新洞至少在这么远以外（视距外）。 */
     private static final int FRESH_MIN = 64;
     private static final int TIMEOUT = 600;
+    /**
+     * 等传功回执的用例要的刻数：受功要连着三次写盘（供方留凭据、受方入账、供方销账），供方两次都要把整条实体存档队列
+     * 刷到盘上，机器忙时二十多秒才回来，按刻数等会先用完。等的这一段按真实时间，
+     * 这个数要比 {@link BackgroundWait#MOST_TICKS} 宽。
+     */
+    private static final int RECEIPT_TIMEOUT = 3 * TIMEOUT;
     private static final int SETTLE = 20;
     private static final BlockPos REGION = new BlockPos(14000, 0, 15000);
     private static final int SPACING = 192;
@@ -54,6 +63,21 @@ public final class BequestGameTest {
         }
     }
 
+    /** 等这一案传功收场（受方有了记录）；量一下从开始等到收场用了多久。 */
+    private static Runnable settled(GameTestHelper test, BequestScene[] scene, RoadsideCase[] original, String what) {
+        var began = new long[2];
+        return BackgroundWait.until(test, () -> {
+            if (began[0] == 0) {
+                began[0] = System.nanoTime();
+                began[1] = test.getTick();
+            }
+            test.assertTrue(scene[0].view().progress().getRoadside()
+                    .containsMountainHistory(original[0].getActor()), what);
+            LOGGER.info("传功回执 GameTest：{} 用了 {} ms、{} 刻", what, (System.nanoTime() - began[0]) / 1_000_000,
+                    test.getTick() - began[1]);
+        });
+    }
+
     private static void run(GameTestHelper test, int lane, Consumer<Run> check) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var player = owner.player();
@@ -88,7 +112,7 @@ public final class BequestGameTest {
         });
     }
 
-    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    @GameTest(maxTicks = RECEIPT_TIMEOUT, environment = ENV)
     public void oneTransferReplacementAndLateDelivery(GameTestHelper test) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var player = owner.player();
@@ -108,8 +132,7 @@ public final class BequestGameTest {
                     r.expect(LastRequest.eligible(player, c), "老人或受方缺实资");
                     r.expect(s.choose(c, LastRequest.ACCEPT), "拒绝受功");
                     r.expect(!s.choose(c, LastRequest.ACCEPT), "回执前重复受理");
-                }).thenWaitUntil(() -> test.assertTrue(scene[0].view().progress().getRoadside()
-                        .containsMountainHistory(original[0].getActor()), "等原号传功与交佩"))
+                }).thenWaitUntil(settled(test, scene, original, "等原号传功与交佩"))
                 .thenExecute(() -> {
                     try (owner) {
                         var s = scene[0];
@@ -137,7 +160,7 @@ public final class BequestGameTest {
     }
 
     /** 用户 12-03：老人托付的东西拿去鬼市卖了，这一案按背约收场：交佩走不通，弟子不再等，弟子和同伴找上门。 */
-    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    @GameTest(maxTicks = RECEIPT_TIMEOUT, environment = ENV)
     public void sellingTheBequestAtTheGhostMarketBreaksThePromise(GameTestHelper test) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var player = owner.player();
@@ -151,8 +174,7 @@ public final class BequestGameTest {
                     var c = r.open(GOOD);
                     original[0] = c;
                     r.expect(scene[0].choose(c, LastRequest.ACCEPT), "拒绝受功");
-                }).thenWaitUntil(() -> test.assertTrue(scene[0].view().progress().getRoadside()
-                        .containsMountainHistory(original[0].getActor()), "等传功与交佩"))
+                }).thenWaitUntil(settled(test, scene, original, "等传功与交佩"))
                 .thenExecute(() -> {
                     long clock = test.getLevel().getOverworldClockTime();
                     try (owner) {
@@ -416,7 +438,7 @@ public final class BequestGameTest {
     }
 
     /** 没跟老人说话先把框里的玉佩摘下：先拿着，老人开口时认下，照常受功交佩；框留空不补。 */
-    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    @GameTest(maxTicks = RECEIPT_TIMEOUT, environment = ENV)
     public void jadeTakenBeforeTalkingIsStillTheCaseJade(GameTestHelper test) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var player = owner.player();
@@ -437,8 +459,7 @@ public final class BequestGameTest {
                     player.getInventory().add(taken);
                     r.expect(LastRequest.eligible(player, c), "先摘下玉佩就不让受功了");
                     r.expect(s.choose(c, LastRequest.ACCEPT), "先摘下玉佩不能应下");
-                }).thenWaitUntil(() -> test.assertTrue(scene[0].view().progress().getRoadside()
-                        .containsMountainHistory(original[0].getActor()), "等传功收场"))
+                }).thenWaitUntil(settled(test, scene, original, "等传功收场"))
                 .thenExecute(() -> {
                     try (owner) {
                         var r = new Run(test, scene[0]);

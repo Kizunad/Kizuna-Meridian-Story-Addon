@@ -24,8 +24,11 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 final class LastRequest {
+    private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
     static final String KIND = "bequest";
     static final String KEY = MountainEncounters.PREFIX + KIND + ".";
     static final int ACCEPT = 0;
@@ -54,6 +57,7 @@ final class LastRequest {
     private static final int GATE_BUDGET = 4096;
     private final MountainEncounters events;
     private final Set<UUID> receiving = new HashSet<>();
+    private final Set<UUID> failed = new HashSet<>();
     final BequestPromise promise;
 
     LastRequest(MountainEncounters events, StoryStore store) {
@@ -243,6 +247,10 @@ final class LastRequest {
         var server = player.level().getServer();
         HumanInheritance.accept(player, id, donor).whenCompleteAsync((receipt, error) -> {
             receiving.remove(id);
+            if (error != null && failed.add(id)) {
+                // 案子还停在「受功中」，下次轮到它会再受理一遍，同一案只报头一次；悄悄返回的话分不清是写盘慢还是出错。
+                LOGGER.error("传功 {} 没收到回执，等下次再受理", id, error);
+            }
             if (error != null || server.getPlayerList().getPlayer(player.getUUID()) != player
                     || events.current(player).filter(c::equals).isEmpty()) {
                 return;

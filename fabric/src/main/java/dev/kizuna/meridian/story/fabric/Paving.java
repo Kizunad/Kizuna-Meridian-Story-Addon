@@ -329,7 +329,7 @@ final class Paving {
         return level.setBlock(pos, state, flags);
     }
 
-    private static long cpu() {
+    static long cpu() {
         return THREADS.isCurrentThreadCpuTimeSupported() ? THREADS.getCurrentThreadCpuTime() : System.nanoTime();
     }
 

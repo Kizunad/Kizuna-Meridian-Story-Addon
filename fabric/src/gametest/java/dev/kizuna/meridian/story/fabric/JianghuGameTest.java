@@ -42,6 +42,12 @@ public final class JianghuGameTest {
     private static final long P95_ALLOWED = 12_000_000L;
     /** 超过 10 ms 的刻最多连着这么多刻：偶尔一刻慢可以，连着慢就是一份活切得太大。 */
     private static final int SLOW_RUN_ALLOWED = 2;
+    /**
+     * 挪据点只有两三刻真在干活，九五分位就是最慢的那一刻，机器忙时主线程被抢走几毫秒就过线（12-18 起红过五次，
+     * 当刻墙钟 13–31 ms，租期里的 CPU 只有 2.5–5 ms）。这里改量主线程自己的 CPU，每一刻都不许过半刻；
+     * 从前整圈地形压在主线程上那种一刻 1.7 秒照样拦得住。
+     */
+    private static final long CPU_ALLOWED = 25_000_000L;
     /** 屋顶半宽：比路标找地的范围小一圈，屋外那一圈是草地。 */
     private static final int ROOF = 3;
     private static final int ROOF_RISE = 3;
@@ -398,18 +404,22 @@ public final class JianghuGameTest {
         var fresh = FreshGround.get(level);
         expect(test, fresh.claim(before.claim()).isPresent(), "定址没登记");
         var spent = new ArrayList<Long>();
+        var worked = new ArrayList<Long>();
         test.startSequence()
                 .thenWaitUntil(BackgroundWait.until(test, () -> {
                     // 挪地方要等后台算一圈地形、读盘看新地，按真实时间等（空转的测试服一秒能走上千刻）。
                     long began = System.nanoTime();
+                    long beganCpu = Paving.cpu();
                     layout.advance(level);
+                    worked.add(Paving.cpu() - beganCpu);
                     spent.add(System.nanoTime() - began);
                     expect(test, layout.pieces().get(inn) != before && !before.abandoned, "还没挪：" + layout.progress());
                 }))
                 .thenExecute(() -> {
                     var after = layout.pieces().get(inn);
                     level.setChunkForced(ChunkPos.getX(tile), ChunkPos.getZ(tile), false);
-                    LOGGER.info("江湖布局 GameTest 挪据点：{} 刻，每刻 {}", spent.size(), spread(spent));
+                    LOGGER.info("江湖布局 GameTest 挪据点：{} 刻，每刻 {}；主线程 CPU {}", spent.size(), spread(spent),
+                            spread(worked));
                     // 只躲开有人去过的区块：原处其余区块还是新地，挪四十来格、和原处占地有交叠是正常的。
                     expect(test, !after.abandoned && !after.box().equals(before.box())
                             && !JianghuLayout.tiles(after.reach(), 0).contains(tile), "挪完还压着有人去过的区块 " + after.reach());
@@ -419,7 +429,8 @@ public final class JianghuGameTest {
                     int floor = after.plan.origin().getY() + after.ground();
                     expect(test, moved.getY() == floor && layout.anchor("hui_zhan").equals(Optional.of(moved)),
                             "坐标表还是原处的高度 " + moved + "，新处地面在 " + floor);
-                    expect(test, percentile(spent, 0.95) <= P95_ALLOWED, "挪据点每刻 " + spread(spent));
+                    expect(test, percentile(worked, 1) <= CPU_ALLOWED, "挪据点每刻主线程 CPU " + spread(worked));
+                    expect(test, slowRun(spent) <= SLOW_RUN_ALLOWED, "挪据点每刻 " + spread(spent));
                 })
                 .thenSucceed();
     }
