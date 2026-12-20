@@ -4,6 +4,7 @@ import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.labels;
 import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.replied;
 
 import dev.kizuna.meridian.notables.fabric.Notables;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaClimb;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
@@ -58,6 +59,27 @@ public final class WuxiaHallGameTest {
     /** 连击：比原版受击无敌的 10 刻稍长，又在一串的时限内。 */
     private static final int QUICK = 12;
     private static final long OLD_DAY = 3;
+
+    /** 逐人（任务书 V012-G 三）：坐镇的人没人看见时才在岗位上，挨打照人物反应。自成一批，岗位全服一处。 */
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:hall_cast")
+    public void castHallMasterFightsBackWhenStruck(GameTestHelper test) {
+        CastCheck.watch();
+        var v = new Visit(test);
+        // 到钟前时面朝西，岗位正在眼前：照规矩有人看着他就不现身，先背过身去。
+        arrive(v, 9).thenExecute(() -> v.scene.turnFrom(center(v)))
+                .thenWaitUntil(() -> v.expect(master(v).filter(HumanoidVisitors::ready).isPresent(), "等关泊声在岗位上"))
+                .thenExecute(() -> {
+                    var mob = guan(v);
+                    CastCheck.spawnedUnseen(test, mob, "关泊声");
+                    v.scene.move(mob.blockPosition().east());
+                    v.person.player().lookAt(Anchor.EYES, mob.getEyePosition());
+                    CastCheck.hit(test, v.person.player(), mob, StoryReactions.WARDEN, "关泊声", () -> {
+
+                        v.person.close();
+                        test.succeed();
+                    });
+                });
+    }
 
     private static GameTestSequence arrive(Visit v, int lane) {
         return v.arrive(LANE + lane).thenExecute(() -> WuxiaHall.assign(v.person.player().level(), center(v)));

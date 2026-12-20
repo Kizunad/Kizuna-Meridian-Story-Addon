@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.kizuna.meridian.humanoid.fabric.BirthOutfits;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.server.SeatRules;
@@ -324,6 +325,9 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         });
         VanillaDamageFabric.registerDamageObserver(this::observe);
         LethalHitVeto.register(this);
+        // 比试里的这一下归比试判，不另起挨打反应。
+        HumanoidReactions.STRUCK.register((mob, attacker, source) -> involving(mob)
+                .filter(match -> match.outcome == null).isPresent());
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             matches.clear();
@@ -345,6 +349,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
 
     /** 开一场：此刻人已在场地里、复核都过了。 */
     abstract M begin(ServerPlayer player, Mob actor, BlockPos post);
+
+    /** 比试以外挨打怎么办：默认坐镇的会武的人还手、低血退走、隔日回岗；不寻路的剑客由子类改成就地还手。 */
+    String reaction() {
+        return StoryReactions.WARDEN;
+    }
 
     /** 请他到场：默认生人来客；持剑的玩家体型来客由子类另请。 */
     Optional<? extends Mob> summon(ServerLevel level, BlockPos post, UUID identity, Component name) {
@@ -452,7 +461,12 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             StoryNotables.embody(present.get(), ground.master.key);
             // 旧档里早就坐着、没走过 summon 的，也照人物配的那一件穿上；穿过一次就记下，打坏了不补。
             BirthOutfits.dressAs(present.get(), StorySkins.outfit(ground.master.key));
-            if (!engaged(present.get().getUUID())) {
+            if (HumanoidReactions.profileOf(present.get()).isEmpty()) {
+                // 旧档里早就坐着的人也补上挨打的反应。
+                StoryReactions.assign(present.get(), reaction(), ground.tag, post.get());
+            }
+            // 挨了打正在还手、退走、往回走的，先由他去，不送回岗位。
+            if (!engaged(present.get().getUUID()) && !HumanoidReactions.busy(present.get())) {
                 if (!post.get().closerToCenterThan(present.get().position(), STRAY)) {
                     hold(present.get(), post.get());
                 }
@@ -465,11 +479,17 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
                 || fallen.contains(ground.identity(center.get()))) {
             return;
         }
+        // 坐镇的人本来就在岗位上：岗位此刻有人看得见就先不现身，等没人看着再在（不当面冒出来，用户 12-15）；
+        // 一直被盯着就一直不现身（orch 12-16 20:14）。
+        if (!HumanoidVisitors.clearToAppear(level, post.get(), ground.identity(center.get()))) {
+            return;
+        }
         var name = WuxiaRoad.text("name." + ground.master.key);
         summon(level, post.get(), ground.identity(center.get()), name).ifPresent(mob -> {
             mob.addTag(ground.tag);
             StorySkins.dress(mob, ground.master.key);
             StoryNotables.embody(mob, ground.master.key);
+            StoryReactions.assign(mob, reaction(), ground.tag, post.get());
             hold(mob, post.get());
         });
     }

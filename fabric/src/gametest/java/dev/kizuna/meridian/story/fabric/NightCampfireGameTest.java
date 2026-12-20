@@ -300,12 +300,15 @@ public final class NightCampfireGameTest {
 
     @GameTest(maxTicks = 100 * SECOND)
     public void strikingTheFriendStartsTheCountOver(GameTestHelper test) {
+        // 也是火边来客的逐人用例（任务书 V012-G 三）：进世界时没人看得见，挨一下就溜走。
+        CastCheck.watch();
         var friend = new Friend(test, WARY, AWAY + 128);
         var player = friend.owner.player();
         test.startSequence()
                 .thenExecute(() -> friend.call(new NightCampfire.Seen(GIFT_FROM - 2, 0)))
                 .thenWaitUntil(() -> test.assertTrue(friend.seated(GIFT_FROM - 1), "等他坐下"))
                 .thenExecute(() -> {
+                    CastCheck.spawnedUnseen(test, friend.mob(), "火边来客");
                     friend.mob().hurtServer(player.level(), player.damageSources().playerAttack(player), 1);
                     test.assertTrue(friend.seen().struck() == GIFT_FROM - 1, "动了手没记下：" + friend.seen());
                 })

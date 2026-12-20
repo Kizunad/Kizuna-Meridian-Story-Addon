@@ -4,6 +4,8 @@ import dev.kizuna.meridian.currency.CurrencyMod;
 import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.currency.Price;
 import dev.kizuna.meridian.currency.TradeRejected;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.inventory.MobInventories;
 import dev.kizuna.meridian.inventory.MobInventory;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Roadside;
@@ -81,14 +83,22 @@ final class ManualSeller {
         StorySkins.dress(guest.get(), "book_hawker");
         var seller = guest.get();
         VillageEncounters.markStall(seller, site);
-        StoryPoses.tend(seller, MarketStall.counter(player.level(), site));
+        // 卖卷的不会武：挨打先求饶，再打就丢下摊子跑。
+        StoryReactions.assign(seller, StoryReactions.PLEADER, KIND + ":" + c.getNumber());
         var book = book(player, c);
         if (MobInventories.open(seller).insert(book) != 1 || !events.open(player, road, c)) {
-            seller.discard();
+            HumanoidVisitors.depart(player.level(), seller.getUUID());
             MarketStall.remove(player.level(), site);
             return false;
         }
-        offer(player, c);
+        // 走到摊后再守摊、吆喝。
+        StoryEntrances.whenReady(seller, mob -> {
+            StoryPoses.tend(mob, MarketStall.counter(player.level(), site));
+            if (player.isAlive() && !player.isRemoved()) {
+                events.current(player).filter(open -> open.getActor().equals(mob.getStringUUID()))
+                        .ifPresent(open -> offer(player, open));
+            }
+        });
         return true;
     }
 
@@ -232,14 +242,19 @@ final class ManualSeller {
                 .setHeld(held)
                 .setPurseDropped(dropped)
                 .build();
+        boolean closed;
         if (c.getRoll() >= PURSE) {
-            events.end(player, finished, "seller_marked", "", ASSOCIATES);
+            closed = events.end(player, finished, "seller_marked", "", ASSOCIATES);
         } else {
             String key = "";
             if (dropped) {
                 key = KEY + "wreck.good";
             }
-            events.end(player, finished, "seller_fled", key, "");
+            closed = events.end(player, finished, "seller_fled", key, "");
+        }
+        if (closed && !HumanoidReactions.busy(actor)) {
+            // 挨了打、摊子也砸了：扭头就跑，不是收摊走人（用户 12-15）。
+            HumanoidVisitors.flee(actor, player.getUUID());
         }
     }
 

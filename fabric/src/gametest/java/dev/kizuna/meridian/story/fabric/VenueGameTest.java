@@ -24,6 +24,8 @@ public final class VenueGameTest {
     /*
      * 车道：每个用例在 VENUES 往东 lane × SPACING 处开场，一条车道只给一个用例，同车道两场会互相占地、开不了场。
      * 新用例拿下一个没登记的号，并在这里补一行。
+     *  南移 1024：cartCastWalksInWhenTheRoadIsWatched；再往东一条 ringCastWalksInWhenTheRoadIsWatched
+     *  30–43 逐人挨打（CAST_LANE 起）
      *  0 twoWarrantsArriveAndSettleSeparately          11 fixedBoutPaysHouseAfterWhiteSashYields
      *  1 originalCrateReturnedWithoutBanditShare       12 exposedLotsReturnRealDepositBeforeThanks
      *  2 banditVictoryTransfersOnlyCartGoods           13 leavingPlatformForfeitsThreeBoutPrize
@@ -217,6 +219,290 @@ public final class VenueGameTest {
     }
 
     /** 和 run 一样开场、查完；再下线、隔一会儿重登，用重登后的本人再查一遍。 */
+    // ---- 逐人：登场没人看见、挨打照人物反应（任务书 V012-G 三）；同类的几位（镖师二到四、喽啰二到六）同一份配置，各测一位 ----
+
+    private static final int CAST_LANE = 30;
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castEscortPatronBegsThenFleesWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 0, EscortCart.KIND, "patron", StoryReactions.PLEADER, "镖主");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castEscortGuardFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 1, EscortCart.KIND, "guard", StoryReactions.FIGHTER, "镖师");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castBanditChiefFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 2, EscortCart.KIND, "chief", StoryReactions.FIGHTER, "匪首");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castBanditFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 3, EscortCart.KIND, "bandit", StoryReactions.FIGHTER, "喽啰");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castRingPatronBegsThenFleesWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 4, VillageRing.KIND, "patron", StoryReactions.PLEADER, "村擂东家");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castRingHouseBegsThenFleesWhenStruck(GameTestHelper test) {
+        // 签桌上的假签先拿走：不拿走的话这一下会当场抖出假签、散场（下一条）。
+        cast(test, CAST_LANE + 5, VillageRing.KIND, "house", "村擂庄家", (s, mob, done) -> {
+            if (s.player.level().getBlockEntity(RoadVenue.table(s.player.level(), s.center))
+                    instanceof net.minecraft.world.Container box) {
+                box.clearContent();
+            }
+            CastCheck.hit(test, s.player, mob, StoryReactions.PLEADER, "村擂庄家", done);
+        });
+    }
+
+    /** 假签还在桌上时打庄家：签抖出来、场子散了，庄家逃走，不站着也不踱步。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void castRingHouseRunsWhenTheLotsAreExposed(GameTestHelper test) {
+        cast(test, CAST_LANE + 13, VillageRing.KIND, "house", "村擂庄家", (s, mob, done) -> {
+            WalkInGround.keep(s.player.level(), s.center);
+            CastCheck.hitAndLeaves(test, s.player, mob, "村擂庄家", 3, done);
+        });
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castRingBettorBegsThenFleesWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 6, VillageRing.KIND, "bettor", StoryReactions.PLEADER, "押注人");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castWhiteSashFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 7, VillageRing.KIND, "white", StoryReactions.FIGHTER, "白衣");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castRingRivalFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 8, VillageRing.KIND, "second", StoryReactions.FIGHTER, "擂台对手");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castRingThirdFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 9, VillageRing.KIND, "third", StoryReactions.FIGHTER, "第三人");
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castRingMasterFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 10, VillageRing.KIND, "master", StoryReactions.FIGHTER, "教头");
+    }
+
+    /** 保住镖以后，下一回同号山路上来照应的那位镖师（EscortCart 人情）。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void castFavorGuardFightsBackWhenStruck(GameTestHelper test) {
+        castLater(test, CAST_LANE + 11, VenueScene.GOOD, "照应镖师", StoryReactions.FIGHTER, s -> {
+            var c = s.current();
+            s.strike(c, "bandit");
+            s.retreat(c, "chief", "bandit");
+            var next = s.prepareGround(s.center.north(SPACING));
+            var feet = next.relative(s.player.getDirection().getOpposite(), RoadVenue.APPROACH);
+            var level = s.player.level();
+            level.setBlockAndUpdate(feet.below(), Blocks.DIRT_PATH.defaultBlockState());
+            s.move(feet);
+            var server = level.getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
+            var now = CrisisEncounters.current(s.player).orElseThrow().getOnlineTicks();
+            StoryRaidFixture.roadClock(s.player, now + RoadShow.REST);
+            test.assertTrue(s.enterRoad() && s.current().getStage().equals("escort"), "下次同号山路未见镖师");
+            return s.current();
+        }, "guard");
+    }
+
+    /** 镖被劫、人去追赃时，在岔口等着认货的失主。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void castCartOwnerBegsThenFleesWhenStruck(GameTestHelper test) {
+        castLater(test, CAST_LANE + 12, VenueScene.BAD, "失主", StoryReactions.PLEADER, s -> {
+            var c = s.current();
+            s.strike(c, "chief");
+            s.strike(c, "guard");
+            s.retreat(c, "chief", "bandit");
+            test.assertTrue(s.current().getStage().equals(EscortCart.CLAIM), "原主未到场");
+            return s.current();
+        }, "owner");
+    }
+
+    /** 用例里抛出的非断言异常（没开场、找不到人）只算本条没过，不把整个测试服带崩。 */
+    private static void safely(GameTestHelper test, Runnable work) {
+        try {
+            work.run();
+        } catch (net.minecraft.gametest.framework.GameTestException failed) {
+            throw failed;
+        } catch (RuntimeException error) {
+            test.fail(error.toString());
+        }
+    }
+
+    /** 看着大路时镖车一行人不当面冒出来：十几个人从远处看不见的地方走来，各到各位，镖主到了才开口。 */
+    @GameTest(maxTicks = 4 * TIMEOUT)
+    public void cartCastWalksInWhenTheRoadIsWatched(GameTestHelper test) {
+        walksIn(test, EscortCart.KIND, 0);
+    }
+
+    /** 看着村口时擂台一伙人也一样：从远处走来，台上的自己登台。 */
+    @GameTest(maxTicks = 4 * TIMEOUT)
+    public void ringCastWalksInWhenTheRoadIsWatched(GameTestHelper test) {
+        walksIn(test, VillageRing.KIND, 1);
+    }
+
+    private static void walksIn(GameTestHelper test, String kind, int lane) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var scene = new VenueScene[1];
+        var early = new String[1];
+        PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
+                test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待身体"))
+                .thenExecute(() -> {
+                    owner.player().setGameMode(GameType.SURVIVAL);
+                    // 单开一条远离别的车道的带：四周要撑起一圈能走的地面。
+                    scene[0] = new VenueScene(owner.player(), VENUES.south(WALK_IN_BAND).east(lane * WALK_IN_SPACING),
+                            VenueScene.GOOD);
+                    scene[0].approachable();
+                }).thenIdle(2 * LoneStarRoad.SECOND)
+                .thenWaitUntil(() -> {
+                    var s = scene[0];
+                    if (!s.road().hasCurrent() && test.getTick() % LoneStarRoad.SECOND == 0) {
+                        // 望着场地正中：车和人都在眼前。
+                        s.player.setYRot(180);
+                        s.player.setYHeadRot(180);
+                        s.player.setXRot(0);
+                        s.openInSight(kind, s.center);
+                    }
+                    test.assertTrue(s.road().hasCurrent(), "看着大路，" + kind + " 一直没开场");
+                })
+                .thenExecute(() -> safely(test, () -> {
+                    var s = scene[0];
+                    var c = s.current();
+                    for (var role : c.getCastMap().keySet()) {
+                        CastCheck.spawnedUnseen(test, s.role(c, role), role);
+                    }
+                    test.assertTrue(c.getCastMap().keySet().stream().anyMatch(role ->
+                            !dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(s.role(c, role))),
+                            "站位就在眼前，却没有一个人是走来的");
+                }))
+                .thenWaitUntil(() -> {
+                    var s = scene[0];
+                    var c = s.current();
+                    s.tick();
+                    if (RoadShow.gathering(s.player, c) && early[0] == null) {
+                        // 记下头一件抢先发生的事：人没到齐就开了口、动了手、伤了人。
+                        early[0] = tooEarly(owner, s, c);
+                    }
+                    for (var role : c.getCastMap().keySet()) {
+                        test.assertTrue(RoadShow.actor(s.player, c, role).filter(mob ->
+                                mob.entityTags().contains(RoadShow.STOOD)).isPresent(),
+                                "等" + role + "走到站位；没到齐时：" + early[0]);
+                    }
+                    test.assertTrue(!owner.offers().isEmpty(), "全场到齐了发赏人没开口");
+                })
+                .thenExecute(() -> test.assertTrue(early[0] == null, "人没到齐：" + early[0]))
+                .thenWaitUntil(() -> {
+                    // 到齐以后镖车两拨人照旧自己开打；擂台等玩家上台。
+                    var s = scene[0];
+                    s.tick();
+                    test.assertTrue(!kind.equals(EscortCart.KIND) || RoadShow.actor(s.player, s.current(), "guard")
+                            .filter(mob -> mob.getTarget() != null).isPresent(), "到齐以后两拨人没开打");
+                })
+                .thenExecute(owner::close).thenSucceed();
+    }
+
+    private static String tooEarly(StoryPlayer owner, VenueScene s, RoadsideCase c) {
+        if (!owner.offers().isEmpty()) {
+            return "已经报了选项";
+        }
+        for (var role : c.getCastMap().keySet()) {
+            var actor = RoadShow.actor(s.player, c, role);
+            if (actor.isEmpty()) {
+                return role + " 没了";
+            }
+            if (actor.get().getTarget() != null || actor.get().getLastHurtByMob() != null) {
+                return role + " 已经动了手：打 " + actor.get().getTarget() + "，被 " + actor.get().getLastHurtByMob() + " 打";
+            }
+        }
+        return null;
+    }
+
+    private static final int WALK_IN_BAND = 1024;
+    private static final int WALK_IN_SPACING = 256;
+
+    private static void castLater(GameTestHelper test, int lane, int roll, String who, String profile,
+                                  java.util.function.Function<VenueScene, RoadsideCase> stage, String role) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var prepared = new VenueScene[1];
+        var staged = new RoadsideCase[1];
+        PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
+                test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待身体"))
+                .thenExecute(() -> {
+                    var p = owner.player();
+                    p.setGameMode(GameType.SURVIVAL);
+                    prepared[0] = new VenueScene(p, VENUES.east(lane * SPACING), roll);
+                }).thenIdle(LoneStarRoad.SECOND)
+                .thenExecute(() -> safely(test, () -> {
+                    prepared[0].open(EscortCart.KIND);
+                    staged[0] = stage.apply(prepared[0]);
+                }))
+                .thenWaitUntil(() -> {
+                    test.assertTrue(staged[0] != null, who + "那一段没排出来");
+                    prepared[0].tick();
+                    test.assertTrue(RoadShow.actor(owner.player(), staged[0], role).filter(
+                            dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors::ready).isPresent(), "等" + who + "到位");
+                })
+                .thenExecute(() -> {
+                    var mob = prepared[0].role(staged[0], role);
+                    CastCheck.spawnedUnseen(test, mob, who);
+                    CastCheck.hit(test, owner.player(), mob, profile, who, () -> {
+                        owner.close();
+                        test.succeed();
+                    });
+                });
+    }
+
+    /** 人到位以后怎么打他；打完查完调 {@code done} 收尾。 */
+    private interface Strike {
+        void at(VenueScene scene, net.minecraft.world.entity.Mob mob, Runnable done);
+    }
+
+    private static void cast(GameTestHelper test, int lane, String kind, String role, String profile, String who) {
+        cast(test, lane, kind, role, who, (s, mob, done) -> CastCheck.hit(test, s.player, mob, profile, who, done));
+    }
+
+    private static void cast(GameTestHelper test, int lane, String kind, String role, String who,
+                             Strike strike) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var prepared = new VenueScene[1];
+        var opened = new RoadsideCase[1];
+        PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
+                test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待身体"))
+                .thenExecute(() -> {
+                    var p = owner.player();
+                    p.setGameMode(GameType.SURVIVAL);
+                    prepared[0] = new VenueScene(p, VENUES.east(lane * SPACING), VenueScene.GOOD);
+                }).thenIdle(LoneStarRoad.SECOND)
+                .thenExecute(() -> safely(test, () -> opened[0] = prepared[0].open(kind)))
+                .thenWaitUntil(() -> {
+                    test.assertTrue(opened[0] != null, who + "那一场没开");
+                    prepared[0].tick();
+                    test.assertTrue(RoadShow.actor(owner.player(), opened[0], role).filter(
+                            dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors::ready).isPresent(), "等" + who + "到位");
+                })
+                .thenExecute(() -> {
+                    var mob = prepared[0].role(opened[0], role);
+                    CastCheck.spawnedUnseen(test, mob, who);
+                    strike.at(prepared[0], mob, () -> {
+                        owner.close();
+                        test.succeed();
+                    });
+                });
+    }
+
     private static void relogged(GameTestHelper test, int lane, int roll, String kind, Consumer<Run> check,
                                  Consumer<Run> recheck) {
         var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
@@ -226,21 +512,21 @@ public final class VenueGameTest {
         PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
                 test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待身体"))
                 .thenExecute(() -> owner.player().setGameMode(GameType.SURVIVAL))
-                .thenIdle(LoneStarRoad.SECOND).thenExecute(() -> {
+                .thenIdle(LoneStarRoad.SECOND).thenExecute(() -> safely(test, () -> {
                     var scene = new VenueScene(owner.player(), VENUES.east(lane * SPACING), roll);
                     first[0] = new Run(test, scene, scene.open(kind), owner);
                     check.accept(first[0]);
                     owner.close();
-                }).thenExecuteAfter(SETTLE, () -> back[0] = StoryPlayer.join(test, id))
+                })).thenExecuteAfter(SETTLE, () -> back[0] = StoryPlayer.join(test, id))
                 .thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(back[0].player()).isPresent(),
                         "等重登"))
-                .thenExecute(() -> {
+                .thenExecute(() -> safely(test, () -> {
                     try (var again = back[0]) {
                         again.player().setGameMode(GameType.SURVIVAL);
                         var scene = VenueScene.resumed(again.player(), first[0].scene.center);
                         recheck.accept(new Run(test, scene, first[0].c, again));
                     }
-                }).thenSucceed();
+                })).thenSucceed();
     }
 
     private static boolean extra(Run r, String source) {

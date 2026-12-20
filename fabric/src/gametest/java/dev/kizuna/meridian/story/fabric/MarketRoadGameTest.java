@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.origin.fabric.Origins;
 import dev.kizuna.meridian.origin.server.OriginDraw;
 import dev.kizuna.meridian.inventory.MobInventories;
@@ -358,6 +359,90 @@ public final class MarketRoadGameTest {
                 }).thenExecute(() -> returned[0].close()).thenSucceed();
     }
 
+    // ---- 逐人：登场没人看见、挨打照人物反应（任务书 V012-G 三） ----
+
+    private static final int CAST_INDEX = 20;
+
+    @GameTest(maxTicks = LIMIT)
+    public void castSellerRunsWhenHisStallIsWrecked(GameTestHelper test) {
+        // 本人打他就是砸摊：场次当场收掉，他丢下摊子跑，不站着也不踱步。
+        cast(test, ManualSeller.KIND, CAST_INDEX, false, "卖卷摊贩", (f, mob, done) -> {
+            test.assertTrue(HumanoidReactions.profileOf(mob).equals(HumanoidReactions.profile(StoryReactions.PLEADER)),
+                    "卖卷摊贩没挂求饶再逃的反应");
+            WalkInGround.keep(f.owner.player().level(), mob.blockPosition());
+            CastCheck.hitAndLeaves(test, f.owner.player(), mob, "卖卷摊贩", SELLER_RAN, done);
+        });
+    }
+
+    /** 逃命两秒里少说跑出几格：照常走开的步子到不了。 */
+    private static final double SELLER_RAN = 3;
+
+    @GameTest(maxTicks = LIMIT)
+    public void castFranticCultivatorFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, FranticCultivator.KIND, CAST_INDEX + 1, false, StoryReactions.FIGHTER, "走火入魔者");
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void castFranticDiscipleBegsThenFleesWhenStruck(GameTestHelper test) {
+        cast(test, FranticCultivator.KIND, CAST_INDEX + 2, true, StoryReactions.PLEADER, "走火入魔者的同门");
+    }
+
+    /** 看着前方时摊主不当面冒出来：从远处走到摊后，到了才吆喝。 */
+    @GameTest(maxTicks = 4 * LIMIT)
+    public void sellerWalksInWhenTheRoadAheadIsWatched(GameTestHelper test) {
+        CastCheck.watch();
+        var f = new Fixture(test, ManualSeller.KIND, FAKE, CAST_INDEX + 3);
+        f.scene.watchAhead();
+        f.begin().thenWaitUntil(() -> {
+            f.scene.walk();
+            test.assertTrue(f.current().getKind().equals(ManualSeller.KIND), "看着前方一直没开场 "
+                    + f.scene.location());
+        }).thenExecute(() -> {
+            test.assertTrue(!dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(f.actor()),
+                    "摊位就在眼前，摊主却没有走来");
+            CastCheck.spawnedUnseen(test, f.actor(), "卖卷摊贩");
+            test.assertTrue(f.owner.offers().isEmpty(), "摊主还没到摊后就吆喝了");
+        }).thenWaitUntil(() -> test.assertTrue(VillageEncounters.actor(f.owner.player(), f.current().getActor())
+                .filter(dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors::ready).isPresent()
+                && !f.owner.offers().isEmpty(), "等摊主走到摊后吆喝"))
+                .thenExecute(() -> {
+                    test.assertTrue(f.actor().blockPosition().equals(BlockPos.of(f.current().getSite())),
+                            "摊主没站到摊后：" + f.actor().blockPosition());
+                    f.owner.close();
+                }).thenSucceed();
+    }
+
+    @FunctionalInterface
+    private interface Blow {
+        void land(Fixture fixture, Mob mob, Runnable done);
+    }
+
+    private static void cast(GameTestHelper test, String kind, int index, boolean disciple, String profile,
+                             String who) {
+        cast(test, kind, index, disciple, who, (f, mob, done) ->
+                CastCheck.hit(test, f.owner.player(), mob, profile, who, done));
+    }
+
+    private static void cast(GameTestHelper test, String kind, int index, boolean disciple, String who, Blow blow) {
+        CastCheck.watch();
+        var f = new Fixture(test, kind, FAKE, index);
+        java.util.function.Supplier<Mob> mob = () -> {
+            var player = f.owner.player();
+            return disciple ? player.level().getEntity(UUID.fromString(f.current().getDisciple())) instanceof Mob m
+                    ? m : null : f.actor();
+        };
+        f.open().thenWaitUntil(() -> test.assertTrue(mob.get() != null
+                        && dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(mob.get()), "等" + who + "到位"))
+                .thenExecute(() -> {
+                    var target = mob.get();
+                    CastCheck.spawnedUnseen(test, target, who);
+                    blow.land(f, target, () -> {
+                        f.owner.close();
+                        test.succeed();
+                    });
+                });
+    }
+
     private static UUID playerId(GameTestHelper test, int index) {
         var candidates = Origins.all().values().stream()
                 .map(o -> new OriginDraw.Candidate(o.id().toString(), o.weight(), o.group())).toList();
@@ -390,10 +475,14 @@ public final class MarketRoadGameTest {
             anchor = test.absolutePos(BlockPos.ZERO).north(SPACING * (index + 1));
         }
 
-        GameTestSequence open() {
+        GameTestSequence begin() {
             return PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
                     test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等来犯宿主"))
-                    .thenExecute(() -> scene.prepare(anchor, roll)).thenWaitUntil(() -> {
+                    .thenExecute(() -> scene.prepare(anchor, roll));
+        }
+
+        GameTestSequence open() {
+            return begin().thenWaitUntil(() -> {
                         scene.walk();
                         var c = current();
                         String stage = c.getStage();

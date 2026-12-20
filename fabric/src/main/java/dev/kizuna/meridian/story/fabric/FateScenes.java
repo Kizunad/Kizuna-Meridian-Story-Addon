@@ -262,9 +262,9 @@ final class FateScenes {
             }
             guest = seer.arrive(player, Component.translatable(PREFIX + "seer"));
         } else {
-            guest = FateSites.feet(level, player.blockPosition().relative(player.getDirection(), RANGE))
-                    .flatMap(spot -> HumanoidVisitors.arrive(level, spot, UUID.randomUUID(),
-                            Component.translatable(PREFIX + "escort")));
+            // 少年镖师从玩家看不见的地方走过来（不在眼前冒出来，用户 12-15）。
+            guest = HumanoidVisitors.approach(player, UUID.randomUUID(), Component.translatable(PREFIX + "escort"),
+                    new HumanoidVisitors.Guest<>(net.minecraft.world.entity.EntityTypes.VILLAGER, null));
         }
         if (guest.isEmpty()) {
             return;
@@ -283,10 +283,12 @@ final class FateScenes {
         if (!reading) {
             actor.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(BuiltInRegistries.ITEM.getValue(ESCORT_BANNER)));
         }
+        // 镖师会武，挨打还手；算命人眼盲、不会武，先求饶，再打就摸索着逃（清点表 25 行推荐）。
+        StoryReactions.assign(actor, reading ? StoryReactions.PLEADER : StoryReactions.FIGHTER, FateRoad.LINE);
         if (!update(player, view, data -> data
                 .setActor(actor.getStringUUID())
                 .setGate(gate.get().asLong()))) {
-            actor.discard();
+            HumanoidVisitors.depart(level, actor.getUUID());
         }
     }
 
@@ -313,7 +315,7 @@ final class FateScenes {
         if (owner.blockPosition().closerThan(gate, RANGE) && escort.blockPosition().closerThan(gate, RANGE)
                 && !CrisisSlot.occupied(view.crisis())) {
             if (advance(owner, view, "gate", FateJourney.Builder::clearActor)) {
-                escort.discard();
+                HumanoidVisitors.depart(owner.level(), escort.getUUID());
                 String line = "quiet";
                 if (fate.getBlood()) {
                     line = "blood";
@@ -364,7 +366,10 @@ final class FateScenes {
             return;
         }
         var spot = FateSites.feet(player.level(), site);
-        if (spot.isEmpty()) {
+        // 庙里的剑客本来就在：庙前此刻有人看得见就先不现身，等玩家转开（不当面冒出来，用户 12-15）；
+        // 一直被盯着就一直不现身（orch 12-16 20:14）。
+        if (spot.isEmpty() || !HumanoidVisitors.clearToAppear(player.level(), spot.get(),
+                "fate:" + player.getUUID() + ":" + state.getRevision())) {
             return;
         }
         var guest = HumanoidVisitors.swordsman(player.level(), spot.get(), Component.translatable(PREFIX + "master"));
@@ -608,7 +613,8 @@ final class FateScenes {
             // 他还在跟前：付过钱听完的人，才有他伸手摸到衣领这一下。
             quest.afterReading(player, mob);
         }
-        mob.discard();
+        // 收摊走人，不当面消失（用户 12-15）。
+        HumanoidVisitors.depart(player.level(), mob.getUUID());
         return action + ".after";
     }
 
@@ -621,7 +627,7 @@ final class FateScenes {
         if (!advance(player, view, "dismiss", FateJourney.Builder::clearActor)) {
             return "";
         }
-        mob.discard();
+        HumanoidVisitors.depart(player.level(), mob.getUUID());
         return "dismiss.after";
     }
 

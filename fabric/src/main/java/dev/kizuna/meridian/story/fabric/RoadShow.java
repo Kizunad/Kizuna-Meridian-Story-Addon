@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Roadside;
@@ -54,12 +55,17 @@ abstract class RoadShow {
             UUID visit = UUID.randomUUID();
             var name = Component.translatable(key(title(role.name())));
             var form = new HumanoidVisitors.Guest<>(role.type(), role.tier());
-            var actor = HumanoidVisitors.arrive(level, spot(level, center, role), visit, name, form);
+            // 不在玩家眼前冒出来：站位没人看得见就当场在，看得见就从远处走来，到了再摆朝向（arrivals）。
+            var actor = HumanoidVisitors.enter(player, visit, name, form, spot(level, center, role));
             if (actor.isEmpty()) {
                 dismiss(player, scene.build());
                 return false;
             }
-            stand(level, center, role, actor.get());
+            StoryReactions.assign(actor.get(), reaction(role.name()), side(kind + ":" + scene.getNumber(), role.name()));
+            if (HumanoidVisitors.ready(actor.get())) {
+                stand(level, center, role, actor.get());
+                actor.get().addTag(STOOD);
+            }
             // 绑给来客的角色由来客演；没绑的照人物志穿，无名的从群演池（含登记进池的来客）挑。
             if (!StoryCast.cast(actor.get(), kind, role.name())) {
                 skin(role.name()).ifPresentOrElse(skin -> StorySkins.dress(actor.get(), skin),
@@ -83,8 +89,53 @@ abstract class RoadShow {
             return false;
         }
         opened(player, c);
-        offer(player, c);
+        if (HumanoidVisitors.ready(patron) && !gathering(player, c)) {
+            patron.addTag(OFFERED);
+            offer(player, c);
+        }
         return true;
+    }
+
+    /** 同场还有人在走来的路上：这时不报选项、不开打（不然没到的人被拉进战圈，或被挪到台上当面冒出来）。 */
+    static boolean gathering(ServerPlayer player, RoadsideCase c) {
+        return c.getCastMap().keySet().stream().anyMatch(role ->
+                actor(player, c, role).filter(HumanoidApproaches::onTheWay).isPresent());
+    }
+
+    /** 到了站位、已摆好朝向的人带这个标签。 */
+    static final String STOOD = "meridian_story.show_stood";
+    /** 全场到齐、发赏人已报过开场选项。 */
+    static final String OFFERED = "meridian_story.show_offered";
+
+    /** 这个角色挨打怎么办（{@link StoryReactions} 的键）；默认会武还手。 */
+    String reaction(String role) {
+        return StoryReactions.FIGHTER;
+    }
+
+    /** 挨打时和谁算一伙（同一记号的来帮忙）；默认同场都算一伙。 */
+    String side(String scene, String role) {
+        return scene;
+    }
+
+    /** 每刻先看走来的人到了没有：到了摆朝向；全场到齐由发赏人报开场选项。 */
+    void arrivals(ServerPlayer player, RoadsideCase c) {
+        var level = player.level();
+        var center = site(c);
+        for (var role : cast()) {
+            actor(player, c, role.name()).filter(mob -> HumanoidVisitors.ready(mob) && !mob.entityTags().contains(STOOD)
+                    && !dev.kizuna.meridian.humanoid.fabric.HumanoidReactions.busy(mob)).ifPresent(mob -> {
+                        stand(level, center, role, mob);
+                        mob.addTag(STOOD);
+                    });
+        }
+        if (gathering(player, c)) {
+            return;
+        }
+        actor(player, c, "patron").filter(mob -> HumanoidVisitors.ready(mob)
+                && !mob.entityTags().contains(OFFERED)).ifPresent(mob -> {
+                    mob.addTag(OFFERED);
+                    offer(player, c);
+                });
     }
 
     void opened(ServerPlayer player, RoadsideCase c) { }

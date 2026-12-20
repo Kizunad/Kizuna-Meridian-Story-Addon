@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.server.StoryLine.Place;
 import java.util.HashMap;
@@ -48,6 +49,12 @@ final class RoadFootman {
             }
             reloaded.clear();
         });
+        // 吓跑回来的脚夫重新坐下烤火。
+        HumanoidReactions.CHANGED.register((mob, phase, attacker) -> {
+            if (phase == HumanoidReactions.Phase.FLEEING && mob.entityTags().contains(GUEST)) {
+                mob.removeTag(SEATED);
+            }
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             guests.clear();
             reloaded.clear();
@@ -71,9 +78,13 @@ final class RoadFootman {
     static void leave(ServerPlayer player) {
         var guest = guests.remove(player.getUUID());
         if (guest != null && !guest.isRemoved()) {
-            guest.discard();
+            // 有人看得见时走远再消失，不当面不见（用户 12-15）。
+            HumanoidVisitors.depart(player.level(), guest.getUUID());
         }
     }
+
+    /** 到了火边、已坐下烤火的脚夫带这个标签。 */
+    private static final String SEATED = "meridian_story.footman_seated";
 
     static void tick(ServerPlayer player, StoryStore.View view) {
         // 若上次换道后断线，按章节和原场号继续撤队。
@@ -94,6 +105,11 @@ final class RoadFootman {
             fallen.put(player.getUUID(), chapter);
         }
         var guest = visitor(player);
+        if (guest != null && HumanoidVisitors.withdrawing(guest)) {
+            // 走不到、或吓跑以后正在走远的：让他自己走掉，下一程另请。
+            guests.remove(player.getUUID());
+            guest = null;
+        }
         BlockPos target = target(player, view, chapter);
         if (target == null || !state.getEnding().isEmpty() || !chapter.equals(fallen.get(player.getUUID()))) {
             fallen.remove(player.getUUID());
@@ -104,8 +120,15 @@ final class RoadFootman {
             }
             return;
         }
+        if (guest != null && (!HumanoidVisitors.ready(guest) || HumanoidReactions.busy(guest))) {
+            // 还在走来的路上，或挨了打正在跑、在躲、在往回走：由他去。
+            return;
+        }
         if (guest != null && guest.blockPosition().closerThan(target, CAMP_RADIUS)
                 || fallen.containsKey(player.getUUID())) {
+            if (guest != null) {
+                sit(player.level(), guest, target, player);
+            }
             return;
         }
         if (guest != null) {
@@ -120,21 +143,38 @@ final class RoadFootman {
                 pos -> level.isLoaded(pos) && level.getBlockState(pos.below()).isSolid()
                         && !level.getBlockState(pos.below()).is(BlockTags.CAMPFIRES)
                         && level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir());
-        feet.flatMap(pos -> HumanoidVisitors.arrive(level, pos, UUID.randomUUID(),
-                Component.translatable("story.meridian_story.road.footman"))).ifPresent(actor -> {
+        // 从玩家看不见的地方走到营火边（落脚处没人看得见就当场在）。
+        feet.flatMap(pos -> HumanoidVisitors.enter(player, UUID.randomUUID(),
+                Component.translatable("story.meridian_story.road.footman"), pos)).ifPresent(actor -> {
             actor.addTag(GUEST);
             StorySkins.dress(actor, "road_footman");
-            if (level.getBlockState(target).is(BlockTags.CAMPFIRES)) {
-                // 借宿的脚夫坐在营火边烤火，让开烟柱，气泡不被挡；追兵到时那一程在路上引路，站着。
-                StoryPoses.seat(level, actor, target, StoryPoses.clearSeat(level, actor, target, player.position()),
-                        StoryPoses.CAMPFIRE);
+            // 不会武的脚夫挨打就跑，躲一阵（两分钟）再回火边。
+            StoryReactions.assign(actor, StoryReactions.SHY, LoneStarRoad.LINE, feet.get());
+            if (HumanoidVisitors.ready(actor)) {
+                sit(level, actor, target, player);
             }
             guests.put(player.getUUID(), actor);
             if (pursuit(view)) {
-                var line = Component.translatable("story.meridian_story.road.guide");
-                HumanoidSpeech.SPOKE.invoker().spoke(actor, player, line);
+                // 走到跟前再开口引路，不隔着老远说话。
+                StoryEntrances.whenReady(actor, mob -> {
+                    if (player.isAlive() && !player.isRemoved()) {
+                        HumanoidSpeech.SPOKE.invoker().spoke(mob, player,
+                                Component.translatable("story.meridian_story.road.guide"));
+                    }
+                });
             }
         });
+    }
+
+    /** 借宿的脚夫到了营火边就坐下烤火，让开烟柱，气泡不被挡；追兵到时那一程在路上引路，站着。 */
+    private static void sit(net.minecraft.server.level.ServerLevel level, Villager actor, BlockPos target,
+                            ServerPlayer player) {
+        if (actor.entityTags().contains(SEATED) || !level.getBlockState(target).is(BlockTags.CAMPFIRES)) {
+            return;
+        }
+        actor.addTag(SEATED);
+        StoryPoses.seat(level, actor, target, StoryPoses.clearSeat(level, actor, target, player.position()),
+                StoryPoses.CAMPFIRE);
     }
 
     private static BlockPos target(ServerPlayer player, StoryStore.View view, String chapter) {

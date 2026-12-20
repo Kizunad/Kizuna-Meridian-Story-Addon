@@ -57,6 +57,27 @@ public final class WuxiaRiverGameTest {
      */
     private static final double SIDESTEP = 2.5;
 
+    /** 逐人（任务书 V012-G 三）：坐镇的人没人看见时才在岗位上，挨打照人物反应。自成一批，岗位全服一处。 */
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:river_cast")
+    public void castRiverSwordsmanFightsBackWhenStruck(GameTestHelper test) {
+        CastCheck.watch();
+        var v = new Visit(test);
+        // 到钟前时面朝西，岗位正在眼前：照规矩有人看着他就不现身，先背过身去。
+        arrive(v, 9).thenExecute(() -> v.scene.turnFrom(center(v)))
+                .thenWaitUntil(() -> v.expect(master(v).filter(HumanoidVisitors::ready).isPresent(), "等费听潮在岗位上"))
+                .thenExecute(() -> {
+                    var mob = fei(v);
+                    CastCheck.spawnedUnseen(test, mob, "费听潮");
+                    v.scene.move(mob.blockPosition().east());
+                    v.person.player().lookAt(Anchor.EYES, mob.getEyePosition());
+                    CastCheck.hit(test, v.person.player(), mob, StoryReactions.DUELIST, "费听潮", () -> {
+                        dismiss(v);
+                        v.person.close();
+                        test.succeed();
+                    });
+                });
+    }
+
     private static GameTestSequence arrive(Visit v, int lane) {
         // 钟西南那一片落在测试场景之外的区块里，假玩家不带实体更新的票：测试里把练武场连同四周一圈区块强制载入，
         // 他退步、上前都不出载入的区块；测完不卸。

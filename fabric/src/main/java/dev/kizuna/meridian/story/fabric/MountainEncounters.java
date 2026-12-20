@@ -436,6 +436,7 @@ final class MountainEncounters {
                 || player.blockPosition().distSqr(BlockPos.of(c.getSite())) > (long) away * away) {
             leave(player, c);
         } else if (show != null) {
+            show.arrivals(player, c);
             show.tick(player, c);
         } else if (c.getKind().equals(FathersDebt.KIND)) {
             debt.tick(player, c);

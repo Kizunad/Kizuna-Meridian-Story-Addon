@@ -186,6 +186,8 @@ public final class WuxiaHallClient implements ClientModInitializer {
                         throw new IllegalStateException("胜过关泊声以后钟边没有传闻");
                     }
                     server.submit(() -> {
+                        // 这段拍的是钟边的戏，不是走来：先背对钟叫齐三人（没人看得见就当场站到位），再敲钟开场。
+                        scene.gatherOutOfSight();
                         scene.ringBell();
                         scene.move(bell.west(VIEW_BACK));
                     }).join();

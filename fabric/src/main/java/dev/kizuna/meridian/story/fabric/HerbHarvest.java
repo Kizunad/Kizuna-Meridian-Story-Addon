@@ -96,32 +96,38 @@ final class HerbHarvest {
                 .setGuardian(UUID.randomUUID().toString())
                 .setBuyer(UUID.randomUUID().toString())
                 .build();
+        // 三方都从看不见的地方走到崖上各自的位置，到了再摆朝向（不在眼前冒出来，用户 12-15）。
+        String side = KIND + ":" + c.getNumber();
         var partner = guest(player, site.partner(), c.getActor(), "partner", EntityTypes.VINDICATOR);
         partner.ifPresent(actor -> {
             StorySkins.dress(actor, "herb_gatherer");
-            face(actor, HerbLedge.PARTNER_YAW);
+            StoryReactions.assign(actor, StoryReactions.FIGHTER, side);
+            StoryEntrances.whenReady(actor, mob -> face(mob, HerbLedge.PARTNER_YAW));
         });
         var merchant = new HumanoidVisitors.Guest<>(EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI);
-        var buyer = HumanoidVisitors.arrive(player.level(), site.buyer(), UUID.fromString(c.getBuyer()),
-                Component.translatable(KEY + "buyer"), merchant);
+        var buyer = HumanoidVisitors.enter(player, UUID.fromString(c.getBuyer()),
+                Component.translatable(KEY + "buyer"), merchant, site.buyer());
         buyer.ifPresent(actor -> {
             MountainEncounters.mark(player, actor);
             StorySkins.dress(actor, "herb_buyer");
-            face(actor, HerbLedge.BUYER_YAW);
+            StoryReactions.assign(actor, StoryReactions.PLEADER, side);
+            StoryEntrances.whenReady(actor, mob -> face(mob, HerbLedge.BUYER_YAW));
         });
         var wolf = guest(player, site.wolf(), c.getGuardian(), "wolf", EntityTypes.WOLF);
-        wolf.ifPresent(actor -> face(actor, HerbLedge.WOLF_YAW));
+        wolf.ifPresent(actor -> StoryEntrances.whenReady(actor, mob -> face(mob, HerbLedge.WOLF_YAW)));
         var level = player.level();
         boolean planted = partner.isPresent() && buyer.isPresent() && wolf.isPresent()
                 && HerbLedge.get(level).plant(level, site.flower(), c.getActor());
         if (!planted || !events.open(player, road, c)) {
-            partner.ifPresent(Mob::discard);
-            buyer.ifPresent(Mob::discard);
-            wolf.ifPresent(Mob::discard);
+            partner.ifPresent(mob -> HumanoidVisitors.depart(level, mob.getUUID()));
+            buyer.ifPresent(mob -> HumanoidVisitors.depart(level, mob.getUUID()));
+            wolf.ifPresent(mob -> HumanoidVisitors.depart(level, mob.getUUID()));
             HerbLedge.get(level).retire(level, site.flower(), c.getActor());
             return false;
         }
-        offer(player, c);
+        // 采药人到了崖上再开口。
+        StoryEntrances.whenReady(partner.get(), mob -> events.current(player)
+                .filter(open -> open.getActor().equals(mob.getStringUUID())).ifPresent(open -> offer(player, open)));
         return true;
     }
 
@@ -134,8 +140,8 @@ final class HerbHarvest {
 
     private static <T extends Mob> Optional<T> guest(ServerPlayer player, BlockPos pos, String id,
                                                       String role, EntityType<T> type) {
-        var mob = HumanoidVisitors.arrive(player.level(), pos, UUID.fromString(id),
-                Component.translatable(KEY + role), type);
+        var mob = HumanoidVisitors.enter(player, UUID.fromString(id), Component.translatable(KEY + role),
+                new HumanoidVisitors.Guest<>(type, null), pos);
         mob.ifPresent(actor -> MountainEncounters.mark(player, actor));
         return mob;
     }

@@ -89,7 +89,37 @@ final class BequestScene {
 
     boolean meet() {
         clock();
+        turnAway();
         return events.bequest.approach(player, view());
+    }
+
+    /** 站到榻边东一格、背朝石榻面向洞口：老人本来就在洞里，榻边看得见时不开场（用户 12-15）。 */
+    void turnAway() {
+        move(site.bedside().east());
+        player.setYRot(-90);
+        player.setYHeadRot(-90);
+        player.setXRot(0);
+    }
+
+    /** 走路那样挪到 feet，脸朝 target（眼睛对着那一处）。 */
+    void walkToward(Vec3 feet, Vec3 target) {
+        player.teleportTo(feet.x, feet.y, feet.z);
+        player.level().getChunkSource().move(player);
+        player.setOnGround(true /* onGround */);
+        var delta = target.add(0, 1, 0).subtract(player.getEyePosition());
+        float yaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90);
+        float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, Math.sqrt(delta.x * delta.x + delta.z * delta.z)));
+        player.setYRot(yaw);
+        player.setYHeadRot(yaw);
+        player.setXRot(pitch);
+    }
+
+    /** 站到榻边东一格、面朝石榻。 */
+    void faceBed() {
+        move(site.bedside().east());
+        player.setYRot(90);
+        player.setYHeadRot(90);
+        player.setXRot(0);
     }
 
     void move(BlockPos pos) {

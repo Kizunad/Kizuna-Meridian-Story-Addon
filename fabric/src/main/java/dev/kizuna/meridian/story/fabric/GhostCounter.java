@@ -1,5 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.currency.CurrencyMod;
 import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.currency.TradeRejected;
@@ -150,6 +152,11 @@ final class GhostCounter {
         }
         for (var stall : site.stalls()) {
             var front = site.front(stall);
+            var keeper = site.actor(player.level(), stall);
+            // 摊主还在走向摊位、或挨了打在反应：先不打招呼，也不记已打过，到了站好再说。
+            if (keeper == null || !HumanoidVisitors.ready(keeper) || HumanoidReactions.busy(keeper)) {
+                continue;
+            }
             if (player.position().closerThan(net.minecraft.world.phys.Vec3.atBottomCenterOf(front), GREET)
                     && greeted.computeIfAbsent(player.getUUID(), ignored -> new HashSet<>())
                             .add(visitKey + "/" + stall.name())) {
@@ -162,7 +169,7 @@ final class GhostCounter {
     /** 走近一座摊：一句旁白加摊主一个动作。 */
     void greet(ServerPlayer player, String visitKey, MarketVisit visit, Site site, Stall stall) {
         var actor = site.actor(player.level(), stall);
-        if (actor == null) {
+        if (actor == null || !HumanoidVisitors.ready(actor)) {
             return;
         }
         greeted.computeIfAbsent(player.getUUID(), ignored -> new HashSet<>()).add(visitKey + "/" + stall.name());

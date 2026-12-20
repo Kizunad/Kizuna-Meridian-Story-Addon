@@ -1,5 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.inventory.MobInventories;
@@ -128,14 +130,15 @@ final class EscortCart extends RoadShow {
         if (!venue.place(level, center, KIND, c.getActor(), player.blockPosition())) {
             return false;
         }
-        var guest = HumanoidVisitors.arrive(level, at(level, center, RoadVenue.BANK), visit,
-                Component.translatable(key("guard")));
+        var guest = HumanoidVisitors.enter(player, visit, Component.translatable(key("guard")),
+                at(level, center, RoadVenue.BANK));
         if (guest.isEmpty() || !events.open(player, drawn, c, favor)) {
             HumanoidVisitors.depart(level, visit);
             venue.release(level, center, KIND, c.getActor());
             return false;
         }
         MountainEncounters.mark(player, guest.get());
+        StoryReactions.assign(guest.get(), StoryReactions.FIGHTER, KIND + ":" + c.getNumber());
         StorySkins.dress(guest.get(), "escort_guard");
         MountainEncounters.narrate(player, c, "favor");
         return true;
@@ -224,7 +227,35 @@ final class EscortCart extends RoadShow {
     }
 
     @Override
+    String reaction(String role) {
+        // 镖主不会武，先求饶再跑；护卫、匪都是会武的。
+        return role.equals("patron") ? StoryReactions.PLEADER : StoryReactions.FIGHTER;
+    }
+
+    /** 车上、车下两拨人谁打谁由本场每刻派（{@link #engage}），挨打的各算各的：不然打了镖师，劫匪也跟着来打你。 */
+    @Override
+    String side(String scene, String role) {
+        return scene + ":" + role;
+    }
+
+    /** 玩家亲手打过、这会儿正冲着玩家来（还手、求饶、逃）的人带这个标签。 */
+    private static final String PROVOKED = "meridian_story.cart_provoked";
+
+    /** 挨了玩家打、反应还没完的人先跟玩家了结，不派他去打对面；反应完了摘掉标签，照旧听派。 */
+    private static boolean provoked(Mob mob) {
+        if (!mob.entityTags().contains(PROVOKED)) {
+            return false;
+        }
+        if (HumanoidReactions.busy(mob)) {
+            return true;
+        }
+        mob.removeTag(PROVOKED);
+        return false;
+    }
+
+    @Override
     void strike(ServerPlayer player, RoadsideCase c, Mob mob) {
+        mob.addTag(PROVOKED);
         if (!c.getStage().equals(OPEN)) {
             return;
         }
@@ -268,6 +299,14 @@ final class EscortCart extends RoadShow {
             leave(player, c);
             return;
         }
+        if (c.getStage().equals(OPEN) && gathering(player, c)) {
+            // 人没到齐不开打；开打前那几秒从到齐算起，路上隔一阵把起点往后推。
+            long now = player.level().getGameTime();
+            if (now - c.getArrivedAt() >= START_DELAY / 2) {
+                events.update(player, c, c.toBuilder().setArrivedAt(now).build());
+            }
+            return;
+        }
         var guards = standing(player, c, DEFENDERS);
         var bandits = standing(player, c, RAIDERS);
         if (!guards.isEmpty() && !bandits.isEmpty()) {
@@ -285,14 +324,19 @@ final class EscortCart extends RoadShow {
         settle(player, c, winner);
     }
 
+    /** 玩家提前动了手时可能还有人在路上：他们走到了再加入，也不派人追出去打路上的。 */
     private static void engage(List<Mob> team, List<Mob> rivals, ServerPlayer enemyPlayer) {
         for (var mob : team) {
-            var nearest = rivals.stream().min(Comparator.comparingDouble(rival -> mob.distanceTo(rival)))
-                    .orElseThrow();
-            if (enemyPlayer != null && mob.distanceTo(enemyPlayer) < mob.distanceTo(nearest)) {
+            if (HumanoidApproaches.onTheWay(mob) || provoked(mob)) {
+                continue;
+            }
+            var nearest = rivals.stream().filter(rival -> !HumanoidApproaches.onTheWay(rival))
+                    .min(Comparator.comparingDouble(rival -> mob.distanceTo(rival)));
+            if (enemyPlayer != null && (nearest.isEmpty()
+                    || mob.distanceTo(enemyPlayer) < mob.distanceTo(nearest.get()))) {
                 HumanoidVisitors.engage(mob, enemyPlayer);
             } else {
-                HumanoidVisitors.engage(mob, nearest);
+                nearest.ifPresent(rival -> HumanoidVisitors.engage(mob, rival));
             }
         }
     }
@@ -303,7 +347,8 @@ final class EscortCart extends RoadShow {
 
     private static List<Mob> standing(ServerPlayer player, RoadsideCase c, List<String> roles) {
         return roles.stream().flatMap(role -> actor(player, c, role).stream())
-                .filter(mob -> mob.getHealth() > ROUT && mob.blockPosition().distSqr(site(c)) < RETREAT * RETREAT)
+                .filter(mob -> mob.getHealth() > ROUT && (HumanoidApproaches.onTheWay(mob)
+                        || mob.blockPosition().distSqr(site(c)) < RETREAT * RETREAT))
                 .toList();
     }
 
@@ -361,9 +406,10 @@ final class EscortCart extends RoadShow {
             return;
         }
         UUID visit = UUID.randomUUID();
-        var owner = HumanoidVisitors.arrive(player.level(), at(player.level(), site(won), RoadVenue.FORK), visit,
-                Component.translatable(key("owner")));
+        var owner = HumanoidVisitors.enter(player, visit, Component.translatable(key("owner")),
+                at(player.level(), site(won), RoadVenue.FORK));
         if (owner.isPresent()) {
+            StoryReactions.assign(owner.get(), StoryReactions.PLEADER, KIND + ":" + won.getNumber());
             MountainEncounters.mark(player, owner.get());
             StorySkins.dress(owner.get(), "cart_owner");
             var bill = new ItemStack(Items.PAPER);
@@ -379,7 +425,11 @@ final class EscortCart extends RoadShow {
                     MountainEncounters.actor(player, id).ifPresent(HumanoidVisitors::restrain);
                 }
                 MountainEncounters.narrate(player, claim, "claimed");
-                offer(player, claim);
+                // 货主从看不见处走来：走到了再报选项（路上右键只提示还在走，StoryEntrances）。
+                StoryEntrances.whenReady(owner.get(), mob -> events.current(player)
+                        .filter(open -> open.getStage().equals(CLAIM)
+                                && open.getCastMap().getOrDefault("owner", "").equals(visit.toString()))
+                        .ifPresent(open -> offer(player, open)));
             } else {
                 HumanoidVisitors.depart(player.level(), visit);
             }

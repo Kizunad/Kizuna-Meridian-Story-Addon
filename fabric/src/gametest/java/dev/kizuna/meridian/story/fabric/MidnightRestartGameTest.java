@@ -106,7 +106,7 @@ public final class MidnightRestartGameTest {
         var site = markets.site(BlockPos.of(visit.getAltar()));
         test.assertTrue(site.phase() == TempleMarkets.Phase.CLOSED, "重开后原摊未撤");
         test.setTime(visit.getDawn() + MidnightMarket.MIDNIGHT);
-        var reopened = markets.open(player, site);
+        var reopened = MidnightScene.open(player, site);
         test.assertTrue(reopened != null, "原摊主未能次夜再来");
         var buyer = reopened.actor(player.level(), Stall.BUYER);
         int before = Integer.parseInt(saved.get(2));

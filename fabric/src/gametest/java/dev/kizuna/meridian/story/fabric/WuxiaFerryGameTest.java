@@ -121,12 +121,59 @@ public final class WuxiaFerryGameTest {
 
     private static void go(Visit v, BlockPos local) {
         v.scene.move(v.scene.ferry().at(local));
+        // 她的落脚处（甲板/石阶第一级）在身后：照正式规矩没人看得见就当场站好，用例不必等她从远处走来；
+        // 走来那条路由钟边的敲钟专测管。之后要动手的步骤各自 lookAt。
+        StoryChat.wuxia.visits.errand(v.id).ifPresent(errand -> {
+            var feet = net.minecraft.world.phys.Vec3.atCenterOf(v.scene.ferry().at(
+                    errand == WuxiaFerryVisits.Errand.NAILS ? QingjiangFerry.DECK : QingjiangFerry.STEPS.getFirst()));
+            var me = v.person.player().getEyePosition();
+            v.person.player().lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    me.add(me.subtract(feet)));
+        });
     }
 
     /** 约下她以后：她从钟边走开，回话里带着清江渡的方向。 */
     private static void booked(Visit v, String reply) {
-        v.expect(replied(v.person, reply), "约下以后没交代去哪 " + reply);
-        v.expect(witness(v).isEmpty(), "约下以后她还站在钟边");
+        v.expect(replied(v.person, reply), "约下以后没交代去哪 " + reply + "，收到的回话 " + replies(v)
+                + "，上回收场 " + StoryChat.wuxia.visits.ending(v.id));
+        v.expect(witness(v).isEmpty(), "约下以后她还站在钟边（" + reply + "）：" + state(v));
+    }
+
+    /** 本人最近收到的几条带键的回话，断言失败时看实际回了什么。 */
+    private static List<String> replies(Visit v) {
+        var keys = v.person.chat().stream().map(message -> message.getContents())
+                .filter(TranslatableContents.class::isInstance).map(text -> ((TranslatableContents) text).getKey())
+                .toList();
+        return keys.subList(Math.max(0, keys.size() - 6), keys.size());
+    }
+
+    /** 她此刻的底细：在哪、标签、在不在撤、走来走到哪一步、在不在挨打反应里，查约下后为什么没走开。 */
+    private static String state(Visit v) {
+        var level = v.person.player().level();
+        var identity = v.scene.village.identity(Contact.WITNESS);
+        if (!(level.getEntity(identity) instanceof Mob mob)) {
+            return whereabouts(v);
+        }
+        return whereabouts(v) + "，撤 " + dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.withdrawing(mob)
+                + "，忙 " + dev.kizuna.meridian.humanoid.fabric.HumanoidReactions.busy(mob)
+                + "，走来 " + dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches.phase(identity)
+                + "，看得见 " + dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.seen(level, mob.blockPosition())
+                + "，实体在跑 " + level.isPositionEntityTicking(mob.blockPosition())
+                + "，约 " + StoryChat.wuxia.visits.errand(v.id) + "，标签 " + mob.entityTags();
+    }
+
+    /** 回钟边卡在哪：她的底细、岗位在哪有没有人看、钟边在不在跑、上回怎么收场、是不是还挂在等回岗的单子上。 */
+    private static String homeState(Visit v) {
+        var level = v.person.player().level();
+        var player = v.person.player();
+        var post = v.scene.village.post(level, Contact.WITNESS);
+        return state(v) + "；岗位 " + post.map(BlockPos::toShortString) + " 有人看 "
+                + post.map(feet -> dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.seen(level, feet))
+                + "，钟边实体在跑 " + level.isPositionEntityTicking(v.scene.village.bell())
+                + "，钟在 " + v.scene.village.present(level)
+                + "，等回岗 " + StoryChat.wuxia.visits.homing(v.scene.village.identity(Contact.WITNESS))
+                + "，上回收场 " + StoryChat.wuxia.visits.ending(v.id)
+                + "，本人 " + player.blockPosition().toShortString() + " 朝 " + Math.round(player.getYRot());
     }
 
     /** 约第四席：只约下，人到石阶上才开场。 */
@@ -197,10 +244,34 @@ public final class WuxiaFerryGameTest {
     private static GameTestSequence home(Visit v, GameTestSequence sequence) {
         return sequence.thenWaitUntil(() -> v.expect(!StoryChat.wuxia.visits.away(
                         v.scene.village.identity(Contact.WITNESS)), "她还在清江渡"))
-                .thenExecute(() -> v.scene.move(v.scene.village.bell().west()))
+                .thenExecute(() -> {
+                    // 回钟边背朝西站：她和岗位都不在眼前，照正式规矩当场回到岗位；当面走回去由人形的回岗专测管。
+                    v.scene.move(v.scene.village.bell().west());
+                    v.person.player().lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                            net.minecraft.world.phys.Vec3.atCenterOf(v.scene.village.bell().west(8)));
+                })
                 .thenWaitUntil(() -> v.expect(witness(v).filter(mob -> v.scene.village.post(
                         v.person.player().level(), Contact.WITNESS).orElseThrow()
-                        .closerToCenterThan(mob.position(), 2)).isPresent(), "她没回到钟边"));
+                        .closerToCenterThan(mob.position(), 2)).isPresent(), "她没回到钟边：" + homeState(v)));
+    }
+
+    /** 逐人（任务书 V012-G 三）：清江渡上陪你认船钉的船娘，在渡口挨打照样还手，不是站着。 */
+    @GameTest(maxTicks = LIMIT)
+    public void castBoatwomanAtTheFerryFightsBackWhenStruck(GameTestHelper test) {
+        CastCheck.watch();
+        var v = new Visit(test);
+        nails(v, arrive(v, 15).thenExecute(() -> {
+            v.meet(Path.SWORD);
+            ask(v);
+        })).thenExecute(() -> {
+            var mob = v.scene.actor(Contact.WITNESS);
+            v.person.player().lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    mob.getEyePosition());
+            CastCheck.hit(test, v.person.player(), mob, StoryReactions.WARDEN, "清江渡船娘", () -> {
+                v.person.close();
+                test.succeed();
+            });
+        });
     }
 
     private static Optional<String> lastFerryMatch(Visit v) {

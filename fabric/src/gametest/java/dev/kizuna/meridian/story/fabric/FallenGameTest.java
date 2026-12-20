@@ -252,6 +252,22 @@ public final class FallenGameTest {
     }
 
     /** 一名普通出身玩家走上一段必然开场的路肩；场次号按要的好坏签从固定种子里挑。 */
+    // ---- 逐人：登场没人看见、挨打照人物反应（任务书 V012-G 三） ----
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castFallenCultivatorOnlyBegsWhenStruck(GameTestHelper test) {
+        CastCheck.watch();
+        var road = new Road(test, 20, true);
+        road.open().thenExecute(() -> {
+            var actor = road.actor();
+            CastCheck.spawnedUnseen(test, actor, "路边伤者");
+            CastCheck.hit(test, road.player(), actor, StoryReactions.HELPLESS, "路边伤者", () -> {
+                road.owner.close();
+                test.succeed();
+            });
+        });
+    }
+
     static final class Road {
         private final GameTestHelper test;
         private final boolean good;
@@ -372,8 +388,9 @@ public final class FallenGameTest {
             // 在地表上方垫高铺一段原版草地路肩，避开水流；前方与脚程都留出净空。
             var level = player().level();
             var feet = player().blockPosition().above(RAISE);
+            // 伤者落在身后看不见的路边（身后四格、前后各三格），身后也要铺够。
             for (int x = -PAVE; x <= 2 * PAVE; x++) {
-                for (int z = -PAVE; z <= 2 * PAVE; z++) {
+                for (int z = -2 * PAVE; z <= 2 * PAVE; z++) {
                     var floor = feet.offset(x, -1, z);
                     level.setBlockAndUpdate(floor, Blocks.GRASS_BLOCK.defaultBlockState());
                     for (int up = 1; up <= PAVE; up++) {

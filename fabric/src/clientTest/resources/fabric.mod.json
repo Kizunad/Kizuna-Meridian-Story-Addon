@@ -32,7 +32,8 @@
       "dev.kizuna.meridian.story.fabric.TownWhispersRecording",
       "dev.kizuna.meridian.story.fabric.SeerActionsRecording",
       "dev.kizuna.meridian.story.fabric.SeerSeatRecording",
-      "dev.kizuna.meridian.story.fabric.FameVisitorsRecording"
+      "dev.kizuna.meridian.story.fabric.FameVisitorsRecording",
+      "dev.kizuna.meridian.story.fabric.NpcReactRecording"
     ],
     "client": [
       "dev.kizuna.meridian.ui.client.CodexGalleryClientTest",

@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
@@ -19,6 +20,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * 船娘去清江渡：同去认船钉，或在石阶上应约第四席。约下以后她先从钟边走开；本人走到清江渡附近，她才在那边现身——
@@ -39,6 +41,11 @@ final class WuxiaFerryVisits {
     /** 走到木桶这么近才算到了跟前。 */
     static final double REACH = 4.5;
     private static final int SECOND = 20;
+    /**
+     * 收场时离钟边岗位这么近（格）才沿回岗那一套走回去；再远（清江渡多半在别处的江边）走不回来，
+     * 也不能一路走着占着实体：照离场走开，钟边载入、岗位没人看着时回到岗位。
+     */
+    static final double WALK_HOME = 48;
 
     private static final class Visit {
         private final UUID player;
@@ -90,6 +97,11 @@ final class WuxiaFerryVisits {
 
     Optional<Errand> errand(UUID player) {
         return Optional.ofNullable(visits.get(player)).filter(visit -> !visit.lingering).map(visit -> visit.errand);
+    }
+
+    /** 她离了清江渡、正等钟边岗位没人看着时回去（测试查卡在哪用）。 */
+    boolean homing(UUID witness) {
+        return homes.containsKey(witness);
     }
 
     /** 她这会儿在清江渡、或正往那边去：钟边不补她，别人也约不到她。 */
@@ -186,7 +198,12 @@ final class WuxiaFerryVisits {
                 || player.position().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(feet)) > ARRIVE) {
             return;
         }
-        var witness = visit.village.appear(level, Contact.WITNESS, feet);
+        // 挨了打正在还手、退走、往回走的，先由她去，不拉回石阶。
+        if (visit.village.actor(level, Contact.WITNESS).filter(HumanoidReactions::busy).isPresent()) {
+            return;
+        }
+        // 她从远处走来（视线外生成），走到石阶/甲板才开场；不在本人眼前凭空出现（用户 12-15）。
+        var witness = visit.village.call(player, Contact.WITNESS, feet);
         if (witness.isEmpty()) {
             return;
         }
@@ -220,12 +237,18 @@ final class WuxiaFerryVisits {
         var mob = level.getEntity(visit.witness) instanceof Mob found && found.isAlive() ? found : null;
         var post = level.isPositionEntityTicking(visit.village.bell()) ? visit.village.post(level, Contact.WITNESS)
                 : Optional.<net.minecraft.core.BlockPos>empty();
-        if (mob != null && post.isPresent()) {
+        if (mob != null && post.isPresent()
+                && mob.position().distanceTo(Vec3.atBottomCenterOf(post.get())) <= WALK_HOME) {
+            // 自己走回钟边，不当面瞬移（orch 12-16）：沿用挨打回岗那一套，两头没人看见才当场回去，走不到就地交还。
             HumanoidVisitors.restrain(mob);
             mob.setPose(Pose.STANDING);
-            WuxiaBout.place(mob, post.get());
+            if (HumanoidReactions.profileOf(mob).isEmpty()) {
+                StoryReactions.assign(mob, StoryReactions.WARDEN, WuxiaVillage.side(visit.village), post.get());
+            }
+            HumanoidReactions.walkHome(mob, post.get());
             return;
         }
+        // 清江渡离钟边远（远过走回去的上限）：有人看着就背身走远、没人看见才走掉，钟边岗位没人看着时她再回到岗位。
         HumanoidVisitors.depart(level, visit.witness);
         homes.put(visit.witness, visit.village);
     }
@@ -240,8 +263,10 @@ final class WuxiaFerryVisits {
                 homes.remove(entry.getKey());
                 continue;
             }
-            var back = village.post(level, Contact.WITNESS).flatMap(feet -> village.appear(level, Contact.WITNESS,
-                    feet));
+            // 她「本来就该在」岗位上：岗位有人看着就等，没人看着那一刻才回到岗位，不当着人凭空出现（orch 12-16 20:14）。
+            var back = village.post(level, Contact.WITNESS)
+                    .filter(feet -> HumanoidVisitors.clearToAppear(level, feet, entry.getKey()))
+                    .flatMap(feet -> village.appear(level, Contact.WITNESS, feet));
             back.ifPresent(mob -> {
                 HumanoidVisitors.restrain(mob);
                 mob.setPose(Pose.STANDING);

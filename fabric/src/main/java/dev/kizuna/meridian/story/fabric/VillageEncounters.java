@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.protocol.pb.CrisisMessages.RaidWatch;
@@ -166,7 +167,9 @@ final class VillageEncounters {
     static <T extends Mob> Optional<T> arrive(ServerPlayer player, BlockPos pos, String id, String key,
                                                EntityType<T> type) {
         var name = Component.translatable(key);
-        var actor = HumanoidVisitors.arrive(player.level(), pos, UUID.fromString(id), name, type);
+        // 不在玩家眼前冒出来：站位有人看得见就从远处走来，到了再摆（StoryEntrances）。
+        var actor = HumanoidVisitors.enter(player, UUID.fromString(id), name, new HumanoidVisitors.Guest<>(type, null),
+                pos);
         actor.ifPresent(mob -> mob.addTag(OWNER + player.getStringUUID()));
         return actor;
     }
@@ -232,7 +235,8 @@ final class VillageEncounters {
             }
         } else if (actor.isEmpty() || left) {
             end(player, c, "gone", "story.meridian_story.fallen.gone", "");
-        } else {
+        } else if (HumanoidVisitors.ready(actor.get()) && !HumanoidReactions.busy(actor.get())) {
+            // 还在走来的路上、或挨了打正在反应的，先由他去。
             frantic.tick(player, c, actor.get());
         }
     }
@@ -360,11 +364,11 @@ final class VillageEncounters {
 
     private static void release(ServerPlayer player, Mob mob) {
         mob.removeTag(OWNER + player.getStringUUID());
-        mob.setNoAi(false /* noAi */);
         mob.setTarget(null);
         mob.setPose(net.minecraft.world.entity.Pose.STANDING);
-        if (mob instanceof net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader trader) {
-            trader.setDespawnDelay(ManualSeller.DEPART);
+        // 收场后走远、没人看见才消失，不当面不见（用户 12-15）；挨了打正在求饶、逃的，反应收场时自己走掉。
+        if (!HumanoidReactions.busy(mob)) {
+            HumanoidVisitors.withdraw(mob, player.getUUID());
         }
     }
 

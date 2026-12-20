@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Roadside;
@@ -38,7 +39,12 @@ final class MountainScene {
     private static final int RISE = 2;
     private static final int FIRST_STEP = 4;
     private static final int LAST_STEP = 6;
-    private static final int SCENE_CHUNK_RADIUS = 1;
+    /**
+     * 小路场景压住的区块半径。寻仇少年照正式规矩从 32–64 格外看不见处生成再走来，那一圈要在实体运行的区块里；
+     * 只压一圈（±16–32 格）时 HumanoidApproaches 一个落脚点都找不到，少年不来、debt 开不了场。
+     */
+    private static final int SCENE_CHUNK_RADIUS =
+            (int) Math.ceil(HumanoidApproaches.Plan.DEFAULT.farthest() / 16) + 1;
     /** 药崖连坡脚 53×46，崖脚在南沿：往北要压住三四个区块。 */
     private static final int LEDGE_CHUNK_RADIUS = 4;
     private static final int GOOD_LIMIT = 50;
@@ -50,6 +56,8 @@ final class MountainScene {
     final BlockPos feet;
     /** CLIFF 场景立的那座药崖；TRAIL 为 null。 */
     final HerbLedge.Site ledge;
+    private final BlockPos held;
+    private final int heldRadius;
 
     MountainScene(ServerPlayer player, BlockPos column, Terrain terrain, Lot lot) {
         this.player = player;
@@ -61,13 +69,14 @@ final class MountainScene {
             start = start.south(TILE);
         }
         level.getChunkAt(start);
+        held = start;
+        heldRadius = terrain == Terrain.CLIFF ? LEDGE_CHUNK_RADIUS : SCENE_CHUNK_RADIUS;
+        forceSceneChunks(level, held, heldRadius);
         if (terrain == Terrain.CLIFF) {
             // 药崖按真放法（量地、整地、落模板）立在人面前，崖脚正落在这一签的格上。
-            forceSceneChunks(level, start, LEDGE_CHUNK_RADIUS);
             ledge = HerbLedge.Site.of(level, raiseLedge(level, start));
             feet = ledge.foot();
         } else {
-            forceSceneChunks(level, start, SCENE_CHUNK_RADIUS);
             ledge = null;
             feet = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, start).above(BASE);
             prepare(terrain);
@@ -154,6 +163,18 @@ final class MountainScene {
         }
     }
 
+    /** 压住的区块是否都在跑实体。 */
+    boolean running() {
+        for (int offsetX = -heldRadius; offsetX <= heldRadius; offsetX++) {
+            for (int offsetZ = -heldRadius; offsetZ <= heldRadius; offsetZ++) {
+                if (!player.level().isPositionEntityTicking(held.offset(offsetX * 16, 0, offsetZ * 16))) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private void prepare(Terrain terrain) {
         var level = player.level();
         for (int x = -WIDTH; x <= WIDTH; x++) {
@@ -177,6 +198,8 @@ final class MountainScene {
                 level.setBlockAndUpdate(floor.above(rise), surface.defaultBlockState());
             }
         }
+        // 少年从外面走来：平台四边接坡、底下垫实，不然他只能走到悬空的台底下。
+        WalkInGround.ramp(level, feet.below(), -WIDTH, WIDTH, -WIDTH, LENGTH, BASE);
     }
 
     void move(BlockPos pos) {

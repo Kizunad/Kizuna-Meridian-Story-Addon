@@ -27,6 +27,8 @@ final class VenueScene {
     VenueScene(ServerPlayer player, BlockPos column, int desiredRoll) {
         this(player, ground(player, column), desiredRoll, column);
         move(center.south(RoadVenue.APPROACH));
+        // 抬头望天：后来的人（照应的镖师、认货的失主）站位和自己同高，不在视野里，当场就位。
+        player.setXRot(OutOfView.SKY);
     }
 
     /** 场地已经在世界里（比如论剑观武台的石台）：不垫地、不挪人，只备好本人的签号。 */
@@ -101,15 +103,27 @@ final class VenueScene {
 
     /** 在指定的场地坐标开场；论剑观武台的场地坐标是台心。 */
     RoadsideCase open(String kind, BlockPos site) {
-        var view = store.read(player).orElseThrow();
+        boolean opened = OutOfView.lifted(player.level(), net.minecraft.world.phys.Vec3.atCenterOf(site),
+                () -> openInSight(kind, site));
+        if (!opened) {
+            throw new IllegalStateException("实景未开场 " + kind + " " + site);
+        }
+        return current();
+    }
+
+    /** 照正式规矩、按本人此刻的视线开场：看得见的站位，人从远处走来；有人找不到地方走来就整场不开。 */
+    boolean openInSight(String kind, BlockPos site) {
         RoadShow show = events.cart;
         if (kind.equals(VillageRing.KIND)) {
             show = events.ring;
         }
-        if (!show.open(player, view.progress().getRoadside(), site)) {
-            throw new IllegalStateException("实景未开场 " + kind + " " + site);
-        }
-        return current();
+        return show.open(player, store.read(player).orElseThrow().progress().getRoadside(), site);
+    }
+
+    /** 给走来的人备路：平台四边接坡，四周地面撑起来。 */
+    void approachable() {
+        WalkInGround.ramp(player.level(), center.below(), -WIDTH, WIDTH, -WIDTH, WIDTH, LIFT);
+        WalkInGround.keep(player.level(), center);
     }
 
     StoryStore.View view() {

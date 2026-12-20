@@ -36,10 +36,16 @@ final class MarketRoadScene {
     private BlockPos bell;
     private boolean claimed;
     private int steps;
+    private boolean inSight;
 
     MarketRoadScene(ServerPlayer player, String kind) {
         this.player = player;
         this.kind = kind;
+    }
+
+    /** 开场时看着前方（默认抬头望天）：站位在眼前，人得从远处走来；四周的地面也撑起来。 */
+    void watchAhead() {
+        inSight = true;
     }
 
     void prepare(BlockPos anchor, int roll) {
@@ -54,12 +60,14 @@ final class MarketRoadScene {
         var level = player.level();
         start = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, middle).above(HEIGHT);
         clearSite();
+        WalkInGround.ramp(level, start.below(), -RADIUS, RADIUS, -RADIUS, RADIUS, HEIGHT);
         if (kind.equals(FranticCultivator.KIND)) {
             village();
         }
         var feet = Vec3.atBottomCenterOf(start);
         player.teleportTo(feet.x, feet.y, feet.z);
         player.setYRot(0);
+        player.setXRot(inSight ? 0 : OutOfView.SKY);
         var server = level.getServer();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set noon");
         var bodies = new StoryBodies();
@@ -72,6 +80,9 @@ final class MarketRoadScene {
         var next = progress.getRoadside().toBuilder().setCases(number - 1).build();
         if (!bodies.write(player, body, progress.toBuilder().setRoadside(next).build())) {
             throw new IllegalStateException("写入场次失败");
+        }
+        if (inSight) {
+            WalkInGround.keep(level, start);
         }
         StoryRaidFixture.roadClock(player, road.record().getOnlineTicks() + LoneStarRoad.REST);
     }

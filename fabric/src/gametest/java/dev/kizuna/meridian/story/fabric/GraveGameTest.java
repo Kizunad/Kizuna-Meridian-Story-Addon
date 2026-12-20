@@ -1,5 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.origin.fabric.OriginNetworking;
@@ -61,7 +63,7 @@ public final class GraveGameTest {
                     selectLot(owner, site, "friend");
                     StoryRaidFixture.passDay(player);
                 }).thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
-                .thenWaitUntil(() -> test.assertTrue(actor(owner) != null, "旧识未到场 " + where(owner)))
+                .thenWaitUntil(() -> test.assertTrue(arrived(owner), "旧识未走到 " + where(owner)))
                 .thenExecute(() -> {
                     guest[0] = actor(owner).getId();
                     answer(test, owner, 0);
@@ -281,7 +283,7 @@ public final class GraveGameTest {
                 selectLot(owner, site, "friend");
                 StoryRaidFixture.passDay(player);
             }).thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
-                    .thenWaitUntil(() -> test.assertTrue(actor(owner) != null, "旧识未到场 " + where(owner)))
+                    .thenWaitUntil(() -> test.assertTrue(arrived(owner), "旧识未走到 " + where(owner)))
                     .thenExecute(() -> test.assertTrue("friend_zhou".equals(actor(owner).getAttached(StorySkins.SKIN)),
                             "周前辈没穿专属皮肤 " + actor(owner).getAttached(StorySkins.SKIN)))
                     .thenExecute(() -> answer(test, owner, index))
@@ -292,16 +294,25 @@ public final class GraveGameTest {
 
     @GameTest(maxTicks = TIMEOUT)
     public void oldFriendShrugsOffBlowsAndSpeaksOnce(GameTestHelper test) {
-        // 用户 12-02：周前辈能被打死。冢边挨玩家打、挨别的伤都不掉血；退半步抱臂，一趟只开口一次。
+        // 用户 12-02：冢边挨玩家打、挨别的伤都不掉血；一趟只开口一次。
+        // 用户 12-15：不再站着挨打，放下背手转身还手，过后走回冢边。也是周前辈的逐人用例（任务书 V012-G 三）。
+        CastCheck.watch();
         var owner = keeper(test);
         var player = owner.player();
-        var site = GraveSite.get(player.level());
         var health = new float[1];
+        var struck = new boolean[1];
+        // 诊断：等待期间目标有没有落到过玩家身上、玩家有没有掉过血。
+        var aimed = new int[2];
         friendArrives(test, owner, selected(test, owner).thenWaitUntil(() ->
                 test.assertTrue(record(owner).getDelivered() == GraveItems.GIFTS.size(), "等待开局")))
                 .thenExecute(() -> {
+                    // StoryPlayer.join 给的是创造模式；原版 canAttack 对创造玩家为假，目标会被清掉，周前辈永远还不了手。
+                    player.setGameMode(GameType.SURVIVAL);
                     var guest = (Mob) actor(owner);
                     var level = (ServerLevel) guest.level();
+                    CastCheck.spawnedUnseen(test, guest, "周前辈");
+                    test.assertTrue(HumanoidReactions.profileOf(guest).equals(HumanoidReactions.profile(StoryReactions.ELDER)),
+                            "周前辈挂的反应不是前辈那一份：" + HumanoidReactions.profileOf(guest));
                     health[0] = guest.getHealth();
                     for (int blow = 0; blow < 3; blow++) {
                         guest.invulnerableTime = 0;
@@ -311,23 +322,37 @@ public final class GraveGameTest {
                     guest.hurtServer(level, level.damageSources().lava(), (float) LETHAL_HP);
                     test.assertTrue(guest.isAlive() && guest.getHealth() == health[0], "周前辈挨打掉了血 "
                             + guest.getHealth() + " / " + health[0]);
-                    test.assertTrue(guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.ARMS_CROSSED)
-                            && !guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.HANDS_BEHIND),
-                            "挨打后没改成抱臂 " + guest.entityTags());
+                    test.assertTrue(!guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.HANDS_BEHIND),
+                            "挨打后还背着手站着 " + guest.entityTags());
                     test.assertTrue(spoke(owner, guest, "struck") == 1, "连打三下开口次数不是一次："
                             + spoke(owner, guest, "struck"));
                 })
-                .thenExecuteAfter(SETTLE, () -> {
+                .thenWaitUntil(() -> {
+                    // 还手 = 真的朝打他的人挥了手、打着了，不只是记下目标。
                     var guest = (Mob) actor(owner);
                     test.assertTrue(guest != null && guest.isAlive() && guest.getHealth() == health[0],
                             "周前辈挨打后不在场或掉血");
-                    test.assertTrue(guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.ARMS_CROSSED)
-                            && !guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.HANDS_BEHIND),
-                            "过一会又背回手去 " + guest.entityTags());
-                    test.assertTrue(guest.position().distanceTo(Vec3.atBottomCenterOf(site.guest())) > 0.4,
-                            "挨打没退半步 " + guest.position() + " 原位 " + site.guest().toShortString());
-                    owner.close();
-                }).thenSucceed();
+                    if (guest.getTarget() == player) {
+                        aimed[0]++;
+                    }
+                    if (player.hurtTime > 0) {
+                        aimed[1]++;
+                    }
+                    if (guest.getTarget() == player && guest.swinging || player.getLastHurtByMob() == guest) {
+                        struck[0] = true;
+                    }
+                    test.assertTrue(!HumanoidReactions.busy(guest) || !guest.entityTags().contains(
+                            StoryPoses.PREFIX + StoryPoses.HANDS_BEHIND), "还手时又背回手去 " + guest.entityTags());
+                    test.assertTrue(struck[0], "挨打后没还手：目标 " + guest.getTarget() + " 无 AI " + guest.isNoAi()
+                            + " 反应中 " + HumanoidReactions.busy(guest) + " 离玩家 " + guest.distanceTo(player)
+                            + " 玩家上回挨的 " + player.getLastHurtByMob() + " 难度 " + guest.level().getDifficulty()
+                            + " 玩家模式 " + player.gameMode.getGameModeForPlayer() + " 玩家无敌 " + player.isInvulnerable()
+                            + "/" + player.getAbilities().invulnerable + " canAttack " + guest.canAttack(player)
+                            + " 在路上 " + dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches.onTheWay(guest)
+                            + " 近身 " + guest.isWithinMeleeAttackRange(player) + " 视线 " + guest.hasLineOfSight(player)
+                            + " 玩家血 " + player.getHealth() + " 瞄着玩家的刻数 " + aimed[0] + " 玩家受击刻数 " + aimed[1]
+                            + " 标签 " + guest.entityTags());
+                }).thenExecute(owner::close).thenSucceed();
     }
 
     @GameTest(maxTicks = TIMEOUT)
@@ -408,7 +433,7 @@ public final class GraveGameTest {
             selectLot(owner, site, "friend");
             StoryRaidFixture.passDay(player);
         }).thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
-                .thenWaitUntil(() -> test.assertTrue(actor(owner) != null, "旧识未到场 " + where(owner)));
+                .thenWaitUntil(() -> test.assertTrue(arrived(owner), "旧识未走到 " + where(owner)));
     }
 
     private static long spoke(StoryPlayer owner, LivingEntity guest, String key) {
@@ -421,6 +446,7 @@ public final class GraveGameTest {
         var guest = actor(owner);
         move(owner, guest.blockPosition().east(1));
         StoryGameTest.use(owner, guest);
+        test.assertTrue(!owner.offers().isEmpty(), "旧识没给出选项");
         owner.choose(owner.offers().getLast(), index);
         var key = List.of("thanks", "hurt").get(index);
         var expected = Component.translatable("story.meridian_story.friend." + key);
@@ -429,6 +455,10 @@ public final class GraveGameTest {
                 "气泡说话者不是本场旧识");
         String ending = List.of("welcomed", "turned_away").get(index);
         test.assertTrue(owner.state(GraveVisits.LINE).getEnding().equals(ending), "本次祭拜结局错误");
+    }
+
+    private static boolean arrived(StoryPlayer owner) {
+        return actor(owner) instanceof Mob friend && HumanoidVisitors.ready(friend);
     }
 
     private static LivingEntity actor(StoryPlayer owner) {
@@ -533,7 +563,45 @@ public final class GraveGameTest {
     }
 
     private static StoryPlayer keeper(GameTestHelper test) {
-        return StoryPlayer.join(test, StoryPlayer.offered(test, ORIGIN));
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, ORIGIN));
+        releaseOnFailure(test, owner);
+        return owner;
+    }
+
+    /**
+     * 冢是全服唯一一席：一条用例红了或超时还占着席，同批别的用例的周前辈就永远排不上，一红变五红（orch 12-17 13:40）。
+     * 失败时替它放席。GameTestHelper 不公开 GameTestInfo，只能反射取。
+     */
+    private static void releaseOnFailure(GameTestHelper test, StoryPlayer owner) {
+        net.minecraft.gametest.framework.GameTestInfo info;
+        try {
+            var field = GameTestHelper.class.getDeclaredField("testInfo");
+            field.setAccessible(true);
+            info = (net.minecraft.gametest.framework.GameTestInfo) field.get(test);
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException("取不到 GameTestInfo，失败时放不了冢边的席", failure);
+        }
+        info.addListener(new net.minecraft.gametest.framework.GameTestListener() {
+            @Override
+            public void testStructureLoaded(net.minecraft.gametest.framework.GameTestInfo ignored) { }
+
+            @Override
+            public void testPassed(net.minecraft.gametest.framework.GameTestInfo ignored,
+                                   net.minecraft.gametest.framework.GameTestRunner runner) { }
+
+            @Override
+            public void testFailed(net.minecraft.gametest.framework.GameTestInfo ignored,
+                                   net.minecraft.gametest.framework.GameTestRunner runner) {
+                var player = owner.player();
+                var level = (ServerLevel) player.level();
+                GraveSite.get(level).release(level, player.getUUID());
+            }
+
+            @Override
+            public void testAddedForRerun(net.minecraft.gametest.framework.GameTestInfo old,
+                                          net.minecraft.gametest.framework.GameTestInfo next,
+                                          net.minecraft.gametest.framework.GameTestRunner runner) { }
+        });
     }
 
     private static GameTestSequence selected(GameTestHelper test, StoryPlayer... players) {
@@ -545,7 +613,10 @@ public final class GraveGameTest {
         }
         // 开局遗物可以先领，来访、磨剑和守候另等祖冢建好。
         return sequence.thenWaitUntil(() -> test.assertTrue(GraveSite.get(players[0].player().level())
-                .anchor().isPresent(), "等待祖冢登记完成"));
+                .anchor().isPresent(), "等待祖冢登记完成"))
+                // 周前辈从远处没人看见的地方走来：冢四周的地面得在跑（假玩家不带区块票）。
+                .thenExecute(() -> WalkInGround.keep(players[0].player().level(),
+                        GraveSite.get(players[0].player().level()).guest()));
     }
 
     private static String where(StoryPlayer owner) {
@@ -554,7 +625,27 @@ public final class GraveGameTest {
         return "玩家 " + player.blockPosition().toShortString() + " 碑 " + site.anchor().map(BlockPos::toShortString)
                 + " 在圈内 " + site.anchor().filter(stone -> GraveVisits.inside(player.level().dimension(),
                 player.blockPosition(), stone)).isPresent() + " 签数 " + record(owner).getVisits() + " 签 "
-                + record(owner).getLot() + " " + site;
+                + record(owner).getLot() + " " + site + " " + guestState(owner, site);
+    }
+
+    /** 这名玩家的旧识此刻在哪、走到哪一步、站位有没有人看着，近处还有哪些玩家朝哪边。 */
+    private static String guestState(StoryPlayer owner, GraveSite site) {
+        var player = owner.player();
+        var level = player.level();
+        var id = GraveVisits.visitor(player, record(owner));
+        var spot = site.guest();
+        var entity = level.getEntity(id);
+        var watchers = level.players().stream()
+                .filter(someone -> someone.position().distanceTo(Vec3.atCenterOf(spot)) < 64)
+                .map(someone -> someone.getScoreboardName() + "@" + someone.blockPosition().toShortString() + "/"
+                        + Math.round(someone.getYRot()))
+                .toList();
+        return "本人 " + player.getUUID().toString().substring(0, 8) + "，旧识 " + id.toString().substring(0, 8)
+                + (entity == null ? " 不在" : " 在 " + entity.blockPosition().toShortString() + " 离站位 "
+                + Math.round(entity.position().distanceTo(Vec3.atBottomCenterOf(spot))))
+                + "，走来 " + dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches.phase(id)
+                + "，站位有人看 " + HumanoidVisitors.seen(level, spot)
+                + "，站位实体在跑 " + level.isPositionEntityTicking(spot) + "，近处玩家 " + watchers;
     }
 
     private static OriginQuest quest(StoryPlayer owner) {
@@ -567,6 +658,16 @@ public final class GraveGameTest {
 
     private static void move(StoryPlayer owner, BlockPos pos) {
         RivalVisitTest.move(owner, pos);
+        // 空坪一格之外正侧着站也算看得见那一格。陈恪不寻路，有人看着空坪就一直占着席位不现身
+        // （orch 12-16 20:14），同批几名守墓人都侧对空坪时他永远不来，别人的旧识也就排不上席位：
+        // 背对空坪站。周前辈照样从没人看见的地方来。
+        var player = owner.player();
+        var spot = Vec3.atBottomCenterOf(GraveSite.get(player.level()).guest());
+        var away = player.position().subtract(spot).multiply(1, 0, 1);
+        if (away.lengthSqr() > 1.0E-6) {
+            player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    player.getEyePosition().add(away.normalize()));
+        }
     }
 
     private static void travel(ServerPlayer player, ServerLevel level, BlockPos pos) {

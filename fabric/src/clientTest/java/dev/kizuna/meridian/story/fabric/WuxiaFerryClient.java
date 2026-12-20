@@ -271,6 +271,8 @@ public final class WuxiaFerryClient implements ClientModInitializer {
 
     /** 点钟叫齐三人，问剑资质 55、证钱已退，潜行找船娘说话再退开几步，她和头顶的话都入画。 */
     private void opening() {
+        // 这段拍的是钟边的戏，不是走来：先背对钟叫齐三人（没人看得见就当场站到位），再敲钟开场。
+        scene.gatherOutOfSight();
         scene.ringBell();
         var player = scene.player;
         StoryChat.wuxia.records.change(player, (journey, day) -> WuxiaRules.start(journey, Path.SWORD,

@@ -86,7 +86,7 @@ public final class FateGameTest {
                             "算命人没说认出针脚那一句");
                 })
                 .thenWaitUntil(() -> GoalChecks.unveiled(test, run.owner, OriginGoals.LONE_STAR, "rumor"));
-        sequence.thenExecute(run.owner::close).thenSucceed();
+        sequence.thenExecute(run::close).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -99,7 +99,7 @@ public final class FateGameTest {
         sequence.thenExecute(() -> run.talk(1)).thenWaitUntil(() -> run.at("escort"))
                 .thenExecute(() -> test.assertTrue(!run.scene.progress().getQuest().getRevealed(), "没听完也透露了"))
                 .thenExecute(() -> GoalChecks.hidden(test, run.owner, OriginGoals.LONE_STAR))
-                .thenExecute(run.owner::close).thenSucceed();
+                .thenExecute(run::close).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -113,7 +113,7 @@ public final class FateGameTest {
             test.assertTrue(!run.scene.progress().containsLines(FateRoad.LINE), "平常出身启动了批命");
             test.assertTrue(run.scene.progress().getRoad().getDraws() == 0, "普通人走进了孤星抽签");
         }).thenWaitUntil(() -> test.assertTrue(run.road.delivered("waybill"), "普通人没领到自己的驿记"))
-                .thenExecute(run.owner::close).thenSucceed();
+                .thenExecute(run::close).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -139,7 +139,7 @@ public final class FateGameTest {
         }).thenExecuteAfter(SECOND * 2, () -> run.owner.player().setPos(home[0]))
                 .thenWaitUntil(() -> test.assertTrue(run.scene.actor() != null
                         && !run.scene.actor().getUUID().equals(first[0]), "走远再回来，算命人没另来一位"))
-                .thenExecute(run.owner::close).thenSucceed();
+                .thenExecute(run::close).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -182,14 +182,14 @@ public final class FateGameTest {
             String escort = run.scene.actor().getAttached(StorySkins.SKIN);
             test.assertTrue("young_escort".equals(escort) && !"escort_guard".equals(escort),
                     "年轻镖师穿的是 " + escort);
-            run.owner.close();
+            run.close();
         }).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
     public void blindSeerWalksInLightsHisOwnFireAndTakesItAway(GameTestHelper test) {
         // 走查 4D（12-04）：玩家不用生篝火。算命人从看不见的地方走来，在玩家前方蹲下生火、坐下摆卦；收摊时火跟着收走。
-        var run = new Case(test, 6, PhysiqueScene.LONE);
+        var run = new Case(test, 9, PhysiqueScene.LONE);
         var hearth = new BlockPos[1];
         var seer = new Mob[1];
         run.start().thenWaitUntil(() -> {
@@ -233,7 +233,7 @@ public final class FateGameTest {
                 }).thenExecuteAfter(1, () -> {
                     test.assertTrue(!run.owner.player().level().getBlockState(hearth[0]).is(BlockTags.CAMPFIRES),
                             "算命人收摊后火还留着");
-                    run.owner.close();
+                    run.close();
                 }).thenSucceed();
     }
 
@@ -269,13 +269,13 @@ public final class FateGameTest {
             test.assertTrue(!fate.getDeceased().isEmpty()
                     && fate.getGrievingUntil() > run.road.record().getOnlineTicks()
                     && run.scene.player().hasEffect(GraveMood.EFFECT), "真死未登记长期低落");
-        }).thenExecute(run.owner::close).thenSucceed();
+        }).thenExecute(run::close).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
     public void readingFeeGoesThroughTheCurrencyServiceWithChange(GameTestHelper test) {
         // 走查 D16：身上只有一块碎银（一百文）也能付八文卦金，找回九十二文；原来只认实物铜钱，会说付不起。
-        var run = new Case(test, 7, PhysiqueScene.LONE);
+        var run = new Case(test, 10, PhysiqueScene.LONE);
         var sequence = run.start();
         run.approach(sequence, "reading", "reading");
         sequence.thenExecute(() -> {
@@ -288,7 +288,7 @@ public final class FateGameTest {
             test.assertTrue(inventory.countItem(silver) == 0 && value == SILVER_FRAGMENT - PRICE,
                     "碎银付卦金没找对零：铜钱 " + inventory.countItem(cash) + "，碎银 " + inventory.countItem(silver));
             test.assertTrue(!run.owner.heard(FateScenes.PREFIX + "poor"), "身上有碎银还说付不起");
-        }).thenExecute(run.owner::close).thenSucceed();
+        }).thenExecute(run::close).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -315,7 +315,7 @@ public final class FateGameTest {
             test.assertTrue(chapter.equals("paid_hand"), "等候 paid_hand，实际 " + chapter);
             test.assertTrue(state.getOutcomesOrThrow("reading").equals("strike") && state.containsClaims("cord"),
                     "动手应答或活着到村口丢失");
-        }).thenExecute(run.owner::close).thenSucceed();
+        }).thenExecute(run::close).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT)
@@ -386,6 +386,41 @@ public final class FateGameTest {
         return output.buildResult().read("Owner", UUIDUtil.CODEC).orElse(null);
     }
 
+    // ---- 逐人：登场没人看见、挨打照人物反应（任务书 V012-G 三）；古庙剑客在 temple 那一段里核 ----
+
+    @GameTest(maxTicks = LIMIT)
+    public void castBlindSeerBegsThenFleesWhenStruck(GameTestHelper test) {
+        var run = new Case(test, 11, PhysiqueScene.LONE);
+        var sequence = run.start();
+        run.meet(sequence, "reading");
+        sequence.thenExecute(() -> {
+            var seer = run.scene.actor();
+            CastCheck.spawnedUnseen(test, seer, "盲眼算命人");
+            run.owner.player().setPos(seer.position());
+            CastCheck.hit(test, run.owner.player(), seer, StoryReactions.PLEADER, "盲眼算命人", () -> {
+                run.close();
+                test.succeed();
+            });
+        });
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void castYoungEscortFightsBackWhenStruck(GameTestHelper test) {
+        var run = new Case(test, 12, PhysiqueScene.LONE);
+        var sequence = run.start();
+        run.meet(sequence, "reading");
+        sequence.thenExecute(() -> run.scene.strike(run.scene.actor()));
+        run.joinEscort(sequence);
+        sequence.thenExecute(() -> {
+            var escort = run.scene.actor();
+            CastCheck.spawnedUnseen(test, escort, "少年镖师");
+            CastCheck.hit(test, run.owner.player(), escort, StoryReactions.FIGHTER, "少年镖师", () -> {
+                run.close();
+                test.succeed();
+            });
+        });
+    }
+
     private static final class Case {
         final GameTestHelper test;
         final String origin;
@@ -397,6 +432,7 @@ public final class FateGameTest {
         CompoundTag saved;
         double normalSpeed;
         int baseline;
+        WalkInGround ground;
         BitSet initialFate;
         BitSet initialFootman;
 
@@ -410,11 +446,23 @@ public final class FateGameTest {
         }
 
         GameTestSequence start() {
+            CastCheck.watch();
             return PhysiqueGameTest.choose(test, owner, origin)
                     .thenWaitUntil(() -> test.assertTrue(
                             CrisisEncounters.current(owner.player()).isPresent(), "等待生人记录"))
-                    .thenExecute(() -> gate = scene.prepare(trail))
+                    .thenExecute(() -> {
+                        gate = scene.prepare(trail);
+                        // 少年镖师从 32–64 格外没人看见处走来：那一圈地面得在跑（假玩家不带区块票），收场放掉。
+                        ground = WalkInGround.hold(owner.player().level(), owner.player().blockPosition());
+                    })
                     .thenWaitUntil(() -> test.assertTrue(scene.registered(gate), "村口尚未认领"));
+        }
+
+        void close() {
+            if (ground != null) {
+                ground.close();
+            }
+            owner.close();
         }
 
         void at(String wanted) {
@@ -623,6 +671,8 @@ public final class FateGameTest {
                     });
             meet(sequence, "temple");
             sequence.thenExecute(() -> {
+                // 逐人（任务书 V012-G 三）：古庙剑客进世界时没人看得见；挨打即开庙战（下一行）。
+                CastCheck.spawnedUnseen(test, scene.actor(), "古庙剑客");
                 scene.strike(scene.actor());
                 test.assertTrue(FateRoad.MASTER.equals(road.record().getPending().getParty()), "出手未开庙战");
                 at("temple");
@@ -654,7 +704,7 @@ public final class FateGameTest {
                         test.assertTrue(templeScrolls() == 1, "拾书、读书以后又落了卷");
                         normalSpeed = owner.player().getAttributeValue(Attributes.ATTACK_SPEED);
                         new PhysiqueScene(owner.player()).injureTo(LOW);
-                    }).thenWaitUntil(() -> checkBody(expected)).thenExecute(owner::close).thenSucceed();
+                    }).thenWaitUntil(() -> checkBody(expected)).thenExecute(this::close).thenSucceed();
         }
 
         int templeScrolls() {

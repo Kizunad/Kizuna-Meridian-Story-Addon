@@ -189,6 +189,13 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
     }
 
     @Override
+    String reaction(String role) {
+        // 东家、庄家、押注的不会武，先求饶再跑；上台的、教头都会武。
+        return role.equals("patron") || role.equals(HOUSE) || role.equals("bettor")
+                ? StoryReactions.PLEADER : StoryReactions.FIGHTER;
+    }
+
+    @Override
     void strike(ServerPlayer player, RoadsideCase c, Mob mob) {
         if (c.getStage().equals(OPEN) && !onStage(player, c) && c.getCastOrThrow(HOUSE).equals(mob.getStringUUID())
                 && player.level().getBlockEntity(RoadVenue.table(player.level(), site(c))) instanceof Container box
@@ -199,6 +206,10 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
                 box.setChanged();
                 mob.spawnAtLocation(player.level(), lots);
                 expose(player, exposed);
+                if (HumanoidVisitors.withdrawing(mob)) {
+                    // 假签当场抖出来、场子散了：挨了打的庄家是逃走的，不是慢慢踱走。
+                    HumanoidVisitors.flee(mob, player.getUUID());
+                }
             }
         }
     }

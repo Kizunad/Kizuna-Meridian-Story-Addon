@@ -121,6 +121,43 @@ final class WuxiaScene {
         player.setShiftKeyDown(false /* sneaking */);
     }
 
+    /**
+     * 叫齐钟边三人而不等他们走来：本人站在钟西、背朝西（三处岗位都在身后），照正式规矩没人看得见的岗位当场站到位。
+     * 从视线外走来的那条路由 WuxiaGameTest 的敲钟专测管；这里只给要从「人已到齐」开始的用例备场。
+     */
+    WuxiaVillage.Gathering gatherOutOfSight() {
+        move(village.bell().west());
+        turnAway();
+        return village.gather(player, StoryChat.wuxia.visits::away);
+    }
+
+    /** 站在钟西、背朝西：三处岗位都在身后。 */
+    void turnAway() {
+        player.lookAt(Anchor.EYES, Vec3.atCenterOf(village.bell().west(AWAY)));
+    }
+
+    /** 背对这一处站着：坐镇的人只在岗位没人看得见时现身，等他到场的用例先转过身去。 */
+    void turnFrom(BlockPos spot) {
+        var eye = player.getEyePosition();
+        var away = eye.subtract(Vec3.atCenterOf(spot)).multiply(1, 0, 1);
+        player.lookAt(Anchor.EYES, eye.add(away));
+    }
+
+    /** 没站齐时看是不是被盯着：各岗位有没有人看见，船娘是不是在等回岗。 */
+    String watch() {
+        var level = player.level();
+        var parts = new java.util.ArrayList<String>();
+        for (Contact contact : Contact.values()) {
+            parts.add(contact.key + " 岗位有人看 " + village.post(level, contact).map(feet ->
+                    dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.seen(level, feet)));
+        }
+        return String.join("，", parts) + "，船娘等回岗 "
+                + StoryChat.wuxia.visits.homing(village.identity(Contact.WITNESS));
+    }
+
+    /** 背对钟时看向的那一点离钟几格。 */
+    private static final int AWAY = 8;
+
     /** 钟边三人都已载入；重登后区块和实体要过几刻才回来。 */
     /** 钟边三个岗位的实体分区都能用了：方块先载入、实体分区后载入，测试刻跑得快时要等这一步，否则补来的人查不到。 */
     boolean loaded() {

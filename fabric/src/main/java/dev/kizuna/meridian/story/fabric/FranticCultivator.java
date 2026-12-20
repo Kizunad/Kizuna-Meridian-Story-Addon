@@ -120,12 +120,16 @@ final class FranticCultivator {
         actor.ifPresent(mob -> StorySkins.dress(mob, "frantic_cultivator"));
         disciple.ifPresent(mob -> StorySkins.dress(mob, "frantic_disciple"));
         if (disciple.isEmpty() || !events.open(player, road, c)) {
-            actor.get().discard();
-            disciple.ifPresent(Mob::discard);
+            HumanoidVisitors.depart(player.level(), actor.get().getUUID());
+            disciple.ifPresent(mob -> HumanoidVisitors.depart(player.level(), mob.getUUID()));
             return false;
         }
-        // 走火入魔者的同门抱着臂在一旁等。
-        StoryPoses.pose(disciple.get(), StoryPoses.ARMS_CROSSED);
+        // 走火入魔的人乱打还手；同门不会武，先求饶再跑。
+        String side = KIND + ":" + c.getNumber();
+        StoryReactions.assign(actor.get(), StoryReactions.FIGHTER, side);
+        StoryReactions.assign(disciple.get(), StoryReactions.PLEADER, side);
+        // 走火入魔者的同门到了以后抱着臂在一旁等。
+        StoryEntrances.whenReady(disciple.get(), mob -> StoryPoses.pose(mob, StoryPoses.ARMS_CROSSED));
         // orch 12-04 暂定：他入场时怀里就带着一卷。拦下赔礼时取出来的、喂药后同门代给的、打死后掉的，都是这一份。
         StoryScrolls.pick(StoryScrolls.pool(StoryScrolls.FRANTIC_DISCIPLE),
                 StoryScrolls.seed(c.getActor(), StoryScrolls.FRANTIC_DISCIPLE))

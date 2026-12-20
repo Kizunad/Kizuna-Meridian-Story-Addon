@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.fabric.MeridianCommands;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.origin.fabric.Origins;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.server.OriginGoals;
@@ -58,6 +59,8 @@ final class WuxiaRoad {
     // 选完出身卡、等身体和剧情进度读得到再问取向的人。
     /** 等着问取向的人和开场那一句旁白的键：选出身时是 ask.path.origin，守墓人首次祭扫后离冢时是 ask.path.grave。 */
     private final Map<UUID, String> pendingPath = new HashMap<>();
+    /** 敲了钟、叫来的人还在路上的玩家 → 那口钟；人到齐了替他接着开场，他走开或下线就作罢。 */
+    private final Map<UUID, BlockPos> calling = new HashMap<>();
     private static final int SECOND = 20;
     final WuxiaRecord records;
     final WuxiaBout bouts;
@@ -110,8 +113,16 @@ final class WuxiaRoad {
             return InteractionResult.PASS;
         });
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (server.getTickCount() % SECOND != 0 || pendingPath.isEmpty()) {
+            if (server.getTickCount() % SECOND != 0) {
                 return;
+            }
+            for (var call : List.copyOf(calling.entrySet())) {
+                var player = server.getPlayerList().getPlayer(call.getKey());
+                if (player == null || !near(player, call.getValue())) {
+                    calling.remove(call.getKey());
+                } else {
+                    bell(player, call.getValue());
+                }
             }
             for (UUID id : List.copyOf(pendingPath.keySet())) {
                 var player = server.getPlayerList().getPlayer(id);
@@ -142,11 +153,15 @@ final class WuxiaRoad {
             }
             return InteractionResult.SUCCESS;
         });
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> offers.clear());
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            offers.clear();
+            calling.clear();
+        });
     }
 
     void leave(ServerPlayer player) {
         pendingPath.remove(player.getUUID());
+        calling.remove(player.getUUID());
         offers.remove(player.getUUID());
         bouts.leave(player);
         ferryBouts.leave(player);
@@ -176,9 +191,18 @@ final class WuxiaRoad {
             narrate(player, "not_ready");
             return true;
         }
-        if (!village.assemble(level, visits::away)) {
-            narrate(player, "no_room");
-            return true;
+        switch (village.gather(player, visits::away)) {
+            case NO_ROOM -> {
+                calling.remove(player.getUUID());
+                narrate(player, "no_room");
+                return true;
+            }
+            case COMING -> {
+                // 钟声过后有人应声从远处走来：走到钟边才开场，这一刻不出字；每秒再看一次（见 register）。
+                calling.put(player.getUUID(), village.bell());
+                return true;
+            }
+            case READY -> calling.remove(player.getUUID());
         }
         regroup(village, level);
         // 白苇馆的院子、山洞外的石坪、河湾练武场：有江湖布局取布局里的那一处，老世界退到这口钟边（西、东南、西南）；
@@ -202,9 +226,12 @@ final class WuxiaRoad {
 
     /** 钟边的人离岗太远又不在任何场次里，送回岗位。 */
     private void regroup(WuxiaVillage village, net.minecraft.server.level.ServerLevel level) {
+        // 只在两头都没人看见时挪：当着人瞬移就是用户点名的毛病；看得见的由挨打反应的回岗自己走回去。
         for (Contact contact : Contact.values()) {
-            village.actor(level, contact).filter(actor -> !busy(actor)).ifPresent(actor ->
-                    village.post(level, contact).filter(feet -> !feet.closerToCenterThan(actor.position(), STRAY))
+            village.actor(level, contact).filter(actor -> !busy(actor)
+                            && !HumanoidVisitors.seen(level, actor.blockPosition())).ifPresent(actor ->
+                    village.post(level, contact).filter(feet -> !feet.closerToCenterThan(actor.position(), STRAY)
+                                    && !HumanoidVisitors.seen(level, feet))
                             .ifPresent(feet -> WuxiaBout.place(actor, feet)));
         }
     }

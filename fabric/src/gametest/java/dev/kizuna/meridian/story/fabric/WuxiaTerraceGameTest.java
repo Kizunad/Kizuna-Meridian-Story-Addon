@@ -4,6 +4,7 @@ import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.labels;
 import static dev.kizuna.meridian.story.fabric.WuxiaGameTest.replied;
 
 import dev.kizuna.meridian.human.fabric.HumanGuardStamina;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaClimb;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
@@ -49,6 +50,25 @@ public final class WuxiaTerraceGameTest {
     private static final String TERRACE_RESTING = "meridian_story_test:terrace_resting";
     /** 车道接在白苇馆那些用例后面。 */
     private static final int LANE = 40;
+
+    /** 逐人（任务书 V012-G 三）：坐镇的人没人看见时才在岗位上，挨打照人物反应。自成一批，岗位全服一处。 */
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:terrace_cast")
+    public void castTerraceMasterFightsBackWhenStruck(GameTestHelper test) {
+        CastCheck.watch();
+        var v = new Visit(test);
+        arrive(v, 9).thenWaitUntil(() -> v.expect(master(v).filter(HumanoidVisitors::ready).isPresent(), "等姜照砚在岗位上"))
+                .thenExecute(() -> {
+                    var mob = jiang(v);
+                    CastCheck.spawnedUnseen(test, mob, "姜照砚");
+                    v.scene.move(mob.blockPosition().east());
+                    v.person.player().lookAt(Anchor.EYES, mob.getEyePosition());
+                    CastCheck.hit(test, v.person.player(), mob, StoryReactions.WARDEN, "姜照砚", () -> {
+                        release(v);
+                        v.person.close();
+                        test.succeed();
+                    });
+                });
+    }
 
     private static GameTestSequence arrive(Visit v, int lane) {
         // 钟东南那一格落在测试场景之外的区块里，假玩家不带实体更新的票：测试里把这一块强制载入（正式游戏里本人走近自会载入）。

@@ -159,11 +159,18 @@ final class MidnightScene {
 
     void invite() {
         var markets = TempleMarkets.get(player.level());
-        site = markets.open(player, markets.site(altar));
+        site = open(player, markets.site(altar));
         if (site == null) {
             throw new IllegalStateException("庙前未能开市 " + altar + "：" + TempleMarkets.refusal);
         }
         StoryChat.market.invite(player, store.read(player).orElseThrow(), site);
+    }
+
+    /** 夹具开市：附近玩家先抬到看不见的高处，开完放回原地。 */
+    static Site open(ServerPlayer opener, Site closed) {
+        var level = opener.level();
+        return OutOfView.lifted(level, Vec3.atCenterOf(closed.altar()),
+                () -> TempleMarkets.get(level).open(opener, closed));
     }
 
     void approach(Stall stall) {
@@ -202,7 +209,14 @@ final class MidnightScene {
         return GhostGoods.listed(site, stall, site.actor(player.level(), stall));
     }
 
-    private static boolean accepted(Component reply) {
+    /** 同 act，但把回话原样交出来，没过时好看是哪一关挡的。 */
+    java.util.Optional<Component> answer(Stall stall, int action) {
+        var choice = new StoryChat.Selection(MidnightMarket.key(player, site),
+                StoryChat.market.counter.step(player.getUUID()), GhostCounter.option(stall, action));
+        return StoryChat.market.choose(player, choice);
+    }
+
+    static boolean accepted(Component reply) {
         if (!(reply.getContents() instanceof TranslatableContents text)) {
             return true;
         }

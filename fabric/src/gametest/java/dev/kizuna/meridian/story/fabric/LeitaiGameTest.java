@@ -464,6 +464,9 @@ public final class LeitaiGameTest {
             while (!RoadsideRules.opens(FallenCultivator.seed(s.player), tile)) {
                 tile++;
             }
+            // 各人本来就在场：转过身去，七处站位都不在眼前再开场。
+            OutOfView.turnAway(s.player, java.util.stream.Stream.of("patron", "third", "house", "bettor", "master",
+                    "white", "second").map(role -> stage.ringSpot(role).orElseThrow()).toList());
             arena.expect(s.enterRoad(tile), "走进论剑观武台没有抽到擂台");
             var c = s.current();
             arena.expect(c.getKind().equals(VillageRing.KIND) && c.getSite() == stage.center().asLong(),

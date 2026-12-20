@@ -73,6 +73,8 @@ public final class StoryFabric implements ModInitializer {
         GrittedCounter.initialize();
         YunxiCombo.register();
         RivalSwordsman.register();
+        StoryReactions.register();
+        StoryEntrances.register();
         StorySkins.register();
         RivalDuel.register();
         StoryNotables.register();

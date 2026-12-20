@@ -5,6 +5,7 @@ import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.currency.Price;
 import dev.kizuna.meridian.currency.TradeRejected;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.humanoid.protocol.pb.CrisisMessages.SlainAdult;
@@ -87,7 +88,8 @@ final class FathersDebt {
                 .setQuotedUnits(SILVER_UNITS)
                 .build();
         var youthForm = new HumanoidVisitors.Guest<>(EntityTypes.VINDICATOR, HumanoidTier.WANDERING_QI);
-        var actor = HumanoidVisitors.arrive(player.level(), site, UUID.fromString(c.getActor()),
+        // 寻仇的少年从玩家看不见的地方走过来拦路，不在眼前冒出来（用户 12-15）。
+        var actor = HumanoidVisitors.approach(player, UUID.fromString(c.getActor()),
                 Component.translatable(KEY + "name"), youthForm);
         if (actor.isEmpty()) {
             return false;
@@ -98,10 +100,15 @@ final class FathersDebt {
         MountainEncounters.mark(player, youth);
         youth.setItemSlot(EquipmentSlot.MAINHAND, StolenGoods.foe(new ItemStack(Items.IRON_SWORD), "fathers_debt"));
         if (!events.open(player, road, c)) {
-            youth.discard();
+            HumanoidVisitors.depart(player.level(), youth.getUUID());
             return false;
         }
-        offer(player, c);
+        // 走到跟前才开口。
+        StoryEntrances.whenReady(youth, mob -> {
+            HumanoidApproaches.release(mob.getUUID());
+            events.current(player).filter(open -> open.getActor().equals(mob.getStringUUID()))
+                    .ifPresent(open -> offer(player, open));
+        });
         return true;
     }
 

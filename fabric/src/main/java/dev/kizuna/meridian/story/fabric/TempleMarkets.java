@@ -5,6 +5,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.currency.ParcelEscrow;
 import dev.kizuna.meridian.currency.TradeRejected;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import java.nio.charset.StandardCharsets;
@@ -250,6 +251,9 @@ final class TempleMarkets extends SavedData {
     /** 上一次 {@link #open} 不开市的原因，只给测试和日志看。 */
     static String refusal = "";
     private static String arrival = "";
+    /** 摊主已为这一夜摆好货的标记（后接 visit），补请时不重摆。 */
+    private static final String STOCKED = "meridian_story.midnight_stocked.";
+    private static final String COMING_LATER = "coming later";
 
     private TempleMarkets(List<Site> saved) {
         saved.forEach(this::index);
@@ -414,8 +418,13 @@ final class TempleMarkets extends SavedData {
         }
         save(site);
         for (var stall : site.stalls()) {
-            if (!arrive(level, site, stall)) {
+            if (!arrive(player, site, stall)) {
                 refusal = "arrive " + stall + ": " + arrival;
+                if (arrival.equals(COMING_LATER)) {
+                    // 这位摊主一时找不到看不见的地方走来：市照开，这一摊先空着（摊前不接待），
+                    // 玩家在近处时每秒补请一次（{@link #fill}）；摊位一没人看着就当场站好，一直被盯着就一直空着（orch 12-16 20:14）。
+                    continue;
+                }
                 close(level, site, Optional.empty());
                 return null;
             }
@@ -424,25 +433,57 @@ final class TempleMarkets extends SavedData {
         return site;
     }
 
-    private static boolean arrive(ServerLevel level, Site site, Stall stall) {
+    /** 补请的间隔（刻）。 */
+    private static final int FILL_EVERY = 20;
+
+    /**
+     * 开着的市里还空着的摊（摊主找不到地方走来、走来的路上走不到撤了）：玩家在近处时补请一位，走来、到摊后再接待。
+     * 已在场、已在路上的照认，不重摆货。由 {@link MidnightMarket} 对开着的市逐玩家每刻调。
+     */
+    static void fill(ServerPlayer player, Site site) {
+        var level = player.level();
+        if (level.getGameTime() % FILL_EVERY != 0) {
+            return;
+        }
+        for (var stall : site.stalls()) {
+            if (site.actor(level, stall) == null && level.isPositionEntityTicking(site.stall(stall))) {
+                arrive(player, site, stall);
+            }
+        }
+    }
+
+    private static boolean arrive(ServerPlayer player, Site site, Stall stall) {
+        var level = player.level();
         var form = new HumanoidVisitors.Guest<>(EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI);
-        var guest = HumanoidVisitors.arrive(level, site.stall(stall), site.merchant(stall),
-                Component.translatable(MidnightMarket.KEY + stall.role), form);
+        // 摊主从看不见的暗处走到摊后，不在眼前冒出来（用户 12-15）；摊位没人看得见就当场在。
+        var guest = HumanoidVisitors.enter(player, site.merchant(stall),
+                Component.translatable(MidnightMarket.KEY + stall.role), form, site.stall(stall));
         if (guest.isEmpty()) {
-            arrival = "no visitor";
+            arrival = COMING_LATER;
             return false;
         }
         var actor = guest.get();
+        if (actor.entityTags().contains(STOCKED + site.visit())) {
+            // 上一回开市重试时已经请到、摆好货了。
+            return true;
+        }
         actor.addTag(TAG);
-        actor.setYRot(site.facing(stall));
-        actor.setYHeadRot(site.facing(stall));
-        StoryPoses.keeper(actor, stall);
+        // 三位卖货的不会武，先求饶再跑；收货的看场子，会还手。
+        StoryReactions.assign(actor, stall.sells() ? StoryReactions.PLEADER : StoryReactions.FIGHTER,
+                TAG + site.visit());
+        StoryEntrances.whenReady(actor, mob -> {
+            mob.setYRot(site.facing(stall));
+            mob.setYHeadRot(site.facing(stall));
+            mob.setYBodyRot(site.facing(stall));
+            StoryPoses.keeper(mob, stall);
+        });
         try {
             CurrencyService.get(level.getServer()).parcels().arrive(actor, site.visit());
             if (stall.sells() && !GhostGoods.stock(level, actor, site, stall)) {
                 arrival = "nothing stocked";
                 return false;
             }
+            actor.addTag(STOCKED + site.visit());
             return true;
         } catch (TradeRejected rejected) {
             arrival = "parcel rejected " + rejected.getMessage();
@@ -482,7 +523,15 @@ final class TempleMarkets extends SavedData {
                 } catch (TradeRejected rejected) {
                     return;
                 }
-                HumanoidVisitors.depart(level, actor.getUUID());
+                if (striker.isPresent()) {
+                    // 有人动手散的市：摊主们各自逃开，不当面消失（用户 12-15）。
+                    // 逃开的人不再是这一摊的摊主：摘掉鬼市的标，市散了就不能再找他看货、算账。
+                    actor.removeTag(TAG);
+                    HumanoidReactions.forget(actor);
+                    HumanoidVisitors.flee(actor, striker.get());
+                } else {
+                    HumanoidVisitors.depart(level, actor.getUUID());
+                }
             }
             if (site.layout().legacy() && stall != Stall.BOOKS) {
                 MarketStall.Legacy.remove(level, site.stall(stall), MarketStall.Legacy.Light.WHITE);

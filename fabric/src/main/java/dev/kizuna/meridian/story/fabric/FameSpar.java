@@ -75,6 +75,9 @@ final class FameSpar implements LethalHitVeto {
     void register() {
         VanillaDamageFabric.registerDamageObserver(this::observe);
         LethalHitVeto.register(this);
+        // 切磋里的这一下归切磋判，不另起挨打反应。
+        dev.kizuna.meridian.humanoid.fabric.HumanoidReactions.STRUCK.register((mob, attacker, source) ->
+                involving(mob).filter(bout -> bout.pair(mob, attacker)).isPresent());
     }
 
     boolean active(UUID player) {

@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric.client.mixin;
 
+import dev.kizuna.meridian.story.fabric.NpcReactRecording;
 import dev.kizuna.meridian.story.fabric.client.BookFormsRecording;
 import dev.kizuna.meridian.story.fabric.client.FightVfxRecording;
 import dev.kizuna.meridian.story.fabric.client.StanceRecording;
@@ -27,6 +28,11 @@ public abstract class RecordingCameraMixin {
         if (view != null) {
             setRotation(view.yaw(), view.pitch());
             setPosition(view.x(), view.y(), view.z());
+        }
+        var pair = NpcReactRecording.view();
+        if (pair != null) {
+            setRotation(pair.yaw(), pair.pitch());
+            setPosition(pair.x(), pair.y(), pair.z());
         }
     }
 }

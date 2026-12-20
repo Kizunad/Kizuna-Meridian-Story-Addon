@@ -10,6 +10,7 @@ import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.HitTier;
 import com.google.protobuf.InvalidProtocolBufferException;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.EndActiveRequest;
+import dev.kizuna.meridian.technique.server.TechniqueService.StaggerKind;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -130,6 +131,9 @@ public final class YunxiComboTest {
                 .thenExecuteAfter(chainAt - LIFT_HIT - betweenAt(plan), () -> {
                     TechniqueFabric.service().tick();
                     test.assertTrue(guarding(defender), "连珠起手前守方已不在架上");
+                    // 直刺打哪个部位是随机的：刺中格挡护不到的腿脚会真伤出僵直，拖到首拍就按僵住多收一半；
+                    // 这里只比连击的命中费，先撤掉。
+                    TechniqueFabric.service().releaseStagger(defender.getUUID(), StaggerKind.HIT);
                     YunxiLowerTest.accepted(test, attacker, TWIN);
                 })
                 .thenExecuteAfter(FIRST_BEAT - 1, () -> fees.beforeFirst = settled(defender))

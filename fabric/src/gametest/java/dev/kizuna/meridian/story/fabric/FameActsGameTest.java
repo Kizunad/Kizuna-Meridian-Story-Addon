@@ -59,6 +59,10 @@ public final class FameActsGameTest {
             long now = test.getLevel().getGameTime();
             if (arrived.get() < 0) {
                 arrived.set(started(peddler, FameActs.gestureClip(Visitor.ADMIRER, "arrive")));
+                test.assertTrue(started(peddler, FameActs.CARRY) >= 0, "卸担还没起播，扶担的手先垂下了");
+            }
+            if (arrived.get() >= 0 && now > arrived.get() + FameActs.CARRY_OVERLAP + SEEN_LATE && !left.get()) {
+                test.assertTrue(started(peddler, FameActs.CARRY) < 0, "卸担了还挂着扶担走");
             }
             if (downAt.get() < 0 && FamePack.isDown(peddler)) {
                 downAt.set(now);
@@ -98,6 +102,8 @@ public final class FameActsGameTest {
         FameActs.cast(hunter, Visitor.BOUNTY_HUNTER);
         test.assertTrue(hunter.entityTags().contains(FameActs.CALM), "卫道士没打平和待机");
         test.assertTrue(hunter.getMainHandItem().is(TownSabers.STEEL_SABER), "赏金客手里没刀");
+        test.assertTrue(hunter.entityTags().contains("meridian_humanoid.react.raise=" + FameActs.HUNTER_RAISE)
+                && MobClipIndex.ticks(FameActs.HUNTER_RAISE).isPresent(), "赏金客转敌对没有提刀起架");
         FameActs.arrive(hunter, Visitor.BOUNTY_HUNTER);
         var before = new AtomicReference<Vec3>();
         var gone = new AtomicBoolean();

@@ -363,7 +363,7 @@ final class NightCampfire {
         return Optional.of(mob);
     }
 
-    /** 火光外的暗处：离火 9–14 格一圈里能落脚的，挑最暗的，一样暗挑背着玩家那面的。 */
+    /** 火光外的暗处：离火 9–14 格一圈里能落脚、此刻没人看得见的，挑最暗的，一样暗挑背着玩家那面的。 */
     private static Optional<BlockPos> darkSpot(ServerLevel level, BlockPos fire, ServerPlayer player) {
         Optional<BlockPos> best = Optional.empty();
         double bestScore = Double.MAX_VALUE;
@@ -377,6 +377,10 @@ final class NightCampfire {
                     var pos = new BlockPos(x, fire.getY() + dy, z);
                     if (!level.isLoaded(pos) || !FateSites.standable(level, pos)) {
                         continue;
+                    }
+                    if (HumanoidVisitors.seen(level, pos)) {
+                        // 这一列找到地面了但有人看得见：不在眼前冒出来（用户 12-15），换一列。
+                        break;
                     }
                     double facing = Math.cos(angle) * away.x + Math.sin(angle) * away.z;
                     double score = level.getMaxLocalRawBrightness(pos) * 4 - facing - radius * 0.01;
@@ -413,7 +417,8 @@ final class NightCampfire {
         visit.since++;
         if (visit.phase == Phase.LEAVING) {
             if (visit.since >= WALK_LIMIT || mob.position().closerThan(Vec3.atBottomCenterOf(visit.exit), ARRIVED)) {
-                mob.discard();
+                // 有人看得见就接着走远、没人看见才消失，不当面不见（用户 12-15）。
+                HumanoidVisitors.depart(level, mob.getUUID());
                 visits.remove(player.getUUID(), visit);
             } else {
                 walk(mob, Vec3.atBottomCenterOf(visit.exit), visit.talked < 0 ? FLEE_SPEED : WALK_SPEED);
@@ -425,7 +430,7 @@ final class NightCampfire {
             if (player.blockPosition().closerThan(visit.fire, AWAY)) {
                 StoryChat.narrate(player, visit.occasion.key(visit.group(), "gone"));
             }
-            mob.discard();
+            HumanoidVisitors.depart(level, mob.getUUID());
             visits.remove(player.getUUID(), visit);
             return;
         }

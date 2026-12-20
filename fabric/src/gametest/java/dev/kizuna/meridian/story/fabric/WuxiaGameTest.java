@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.notables.fabric.Notables;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaMatch;
@@ -79,9 +80,21 @@ public final class WuxiaGameTest {
             StoryNotables.overlookRest(id);
         }
 
+        /** 到钟前、钟边三人已叫齐站好：要从「人已到齐」开始的用例走这里。 */
         GameTestSequence arrive(int lane) {
+            return bare(lane)
+                    .thenWaitUntil(() -> expect(scene.gatherOutOfSight() == WuxiaVillage.Gathering.READY,
+                            "等待钟边三人站到岗位：" + scene.roll()));
+        }
+
+        /** 到钟前，钟边还没人：敲钟叫人的专测从这里起。 */
+        GameTestSequence bare(int lane) {
             return PhysiqueGameTest.choose(test, person, PhysiqueScene.ORDINARY)
-                    .thenExecute(() -> scene = new WuxiaScene(person.player(), REGION.east(lane * LANE)))
+                    .thenExecute(() -> {
+                        scene = new WuxiaScene(person.player(), REGION.east(lane * LANE));
+                        // 钟边三人从暗处走来、约下以后走开，都要钟四周的地面在跑实体；车道固定，撑起来就不放。
+                        WalkInGround.keep(person.player().level(), scene.village.bell());
+                    })
                     .thenWaitUntil(() -> expect(scene.ready(), "等待村钟登记和剧情进度"))
                     .thenWaitUntil(BackgroundWait.until(test, () -> expect(scene.loaded(),
                             "等待钟边的实体分区载入：" + scene.posts())));
@@ -105,9 +118,13 @@ public final class WuxiaGameTest {
         GameTestSequence rejoin(GameTestSequence sequence) {
             return sequence.thenExecuteAfter(RELOG, () -> person = StoryPlayer.join(test, id))
                     .thenWaitUntil(() -> expect(StoryChat.wuxia.records.read(person.player()).isPresent(), "等待重登"))
-                    .thenExecute(() -> scene = scene.with(person.player()))
+                    .thenExecute(() -> {
+                        scene = scene.with(person.player());
+                        // 存档里的朝向可能正对着岗位：有人盯着，离岗的人照规矩不现身。背朝钟等他们回来。
+                        scene.turnAway();
+                    })
                     .thenWaitUntil(BackgroundWait.until(test, () -> expect(scene.assembled(),
-                            "等待钟边三人重新载入：" + scene.roll())));
+                            "等待钟边三人重新载入：" + scene.roll() + "；" + scene.watch())));
         }
 
         /** 潜行点钟，选取向，再选资质 50。 */
@@ -304,6 +321,300 @@ public final class WuxiaGameTest {
         }).thenSucceed();
     }
 
+    /** 敲钟叫人的专测：走来要几百刻，到 GATHER_HOLD 的上限再留余量。 */
+    private static final int CALL_LIMIT = (int) WuxiaVillage.GATHER_HOLD + 600;
+    private static final int CALL_LANE = 80;
+    /** 钟四周铺平多大一片（格）：走来的人在岗位 24–48 格外的身后半圈生成。 */
+    private static final int FIELD = 52;
+    /** 平地上方清空几格：四下的树和坡不挡路、不挡视线。 */
+    private static final int CLEAR = 8;
+    /** 生成点离敲钟的人至少这么远才算「从远处走来」：TO_SPOT 最近 24 格，减去钟到岗位、人到钟的几格。 */
+    private static final double FAR = 16;
+    /** 站到岗位上算到位的误差（格）。 */
+    private static final double ON_POST = 1.5;
+
+    /** 钟边铺一大片平地、四周区块强制载入：假玩家不带实体更新的票，正式游戏里本人走近自会载入。 */
+    private static void field(WuxiaScene scene) {
+        var level = scene.player.level();
+        var bell = scene.village.bell();
+        int chunks = (FIELD >> 4) + 1;
+        for (int dx = -chunks; dx <= chunks; dx++) {
+            for (int dz = -chunks; dz <= chunks; dz++) {
+                level.setChunkForced((bell.getX() >> 4) + dx, (bell.getZ() >> 4) + dz, true /* forced */);
+            }
+        }
+        var grass = net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState();
+        var air = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+        for (var pos : BlockPos.betweenClosed(bell.offset(-FIELD, -1, -FIELD), bell.offset(FIELD, -1, FIELD))) {
+            if (pos.equals(bell.below())) {
+                continue;
+            }
+            level.setBlock(pos, grass, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+            for (int y = 1; y <= CLEAR; y++) {
+                if (!pos.above(y).equals(bell)) {
+                    level.setBlock(pos.above(y), air, net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+    }
+
+    /** 本人站到钟西、正对着钟（三处岗位都在眼前）。 */
+    private static void faceBell(WuxiaScene scene, BlockPos feet) {
+        scene.move(feet);
+        scene.player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                Vec3.atCenterOf(scene.village.bell()));
+    }
+
+    /** 三人此刻：在不在场、走来走到哪一步、在不在撤。 */
+    private static String walks(WuxiaScene scene) {
+        var level = scene.player.level();
+        var out = new java.util.ArrayList<String>();
+        for (Contact contact : Contact.values()) {
+            var id = scene.village.identity(contact);
+            out.add(contact.key + "=" + (level.getEntity(id) != null) + "/" + scene.village.actor(level, contact)
+                    .isPresent() + "/" + dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches.phase(id)
+                    .map(Enum::name).orElse("-"));
+        }
+        return out.toString();
+    }
+
+    /** 每刻记下刚出现的当事人在哪、那一刻有没有哪名玩家看得见。 */
+    private static void note(WuxiaScene scene, java.util.Map<Contact, String> starts) {
+        var level = scene.player.level();
+        for (Contact contact : Contact.values()) {
+            if (starts.containsKey(contact)) {
+                continue;
+            }
+            scene.village.actor(level, contact).ifPresent(actor -> {
+                double far = actor.position().distanceTo(scene.player.position());
+                boolean seen = dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.seen(level, actor.blockPosition());
+                starts.put(contact, (seen ? "看得见" : "看不见") + (far >= FAR ? " 远 " : " 近 ")
+                        + Math.round(far) + " 格 " + actor.blockPosition().toShortString());
+            });
+        }
+    }
+
+    // ---- 逐人：钟边三人登场没人看见、挨打还手（任务书 V012-G 三） ----
+
+    @GameTest(maxTicks = CALL_LIMIT)
+    public void castBellFighterFightsBackWhenStruck(GameTestHelper test) {
+        castContact(test, CALL_LANE + 5, Contact.FIGHTER, "贺灯草");
+    }
+
+    @GameTest(maxTicks = CALL_LIMIT)
+    public void castBellWitnessFightsBackWhenStruck(GameTestHelper test) {
+        castContact(test, CALL_LANE + 6, Contact.WITNESS, "叶停桨");
+    }
+
+    @GameTest(maxTicks = CALL_LIMIT)
+    public void castFerryClerkFightsBackWhenStruck(GameTestHelper test) {
+        castContact(test, CALL_LANE + 7, Contact.CLERK, "渡口账房");
+    }
+
+    private static void castContact(GameTestHelper test, int lane, Contact contact, String who) {
+        CastCheck.watch();
+        var v = new Visit(test);
+        v.arrive(lane).thenExecute(() -> {
+            var mob = v.scene.actor(contact);
+            CastCheck.spawnedUnseen(test, mob, who);
+            CastCheck.hit(test, v.person.player(), mob, StoryReactions.WARDEN, who, () -> {
+                v.person.close();
+                test.succeed();
+            });
+        });
+    }
+
+    private static boolean posted(WuxiaScene scene) {
+        var level = scene.player.level();
+        for (Contact contact : Contact.values()) {
+            var actor = scene.village.actor(level, contact);
+            var post = scene.village.post(level, contact);
+            if (actor.isEmpty() || post.isEmpty()
+                    || actor.get().position().distanceTo(Vec3.atBottomCenterOf(post.get())) > ON_POST
+                    || dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches.onTheWay(actor.get())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @GameTest(maxTicks = CALL_LIMIT)
+    public void bellCallsItsContactsInFromOutOfSight(GameTestHelper test) {
+        // 用户 12-15「不能直接刷新到玩家面前，需要从远处刷新然后走过来」：正对钟敲钟，三人从看不见的远处生成、
+        // 走到岗位；走到以前钟不开场（不出字），到齐了才列取向；上限刻数内到齐。
+        var v = new Visit(test);
+        var starts = new java.util.EnumMap<Contact, String>(Contact.class);
+        var rung = new long[1];
+        // 敲钟前已有的选项（出身后那道「走哪条路」）：开场看的是敲钟后多出来的。
+        long[] base = new long[1];
+        v.bare(CALL_LANE).thenExecute(() -> field(v.scene)).thenIdle(SETTLE).thenExecute(() -> {
+            faceBell(v.scene, v.scene.village.bell().west());
+            base[0] = opened(v.person);
+            v.scene.ringBell();
+            rung[0] = test.getLevel().getGameTime();
+            note(v.scene, starts);
+            v.expect(!replied(v.person, "no_room"), "敲钟回了没地方：" + v.scene.roll());
+            v.expect(opened(v.person) == base[0], "人还没走到，钟就开了场：敲钟前 " + base[0] + " 条选项，敲后 "
+                    + v.person.offers(WuxiaRoad.ACTION).stream().map(WuxiaGameTest::labels).toList());
+        }).thenWaitUntil(() -> {
+            note(v.scene, starts);
+            v.expect(posted(v.scene) && opened(v.person) > base[0],
+                    "等三人走到岗位、钟开场：起点 " + starts + "，" + v.scene.roll());
+        }).thenExecute(() -> {
+            long took = test.getLevel().getGameTime() - rung[0];
+            v.expect(starts.size() == Contact.values().length, "没记到三人的起点 " + starts);
+            starts.forEach((contact, start) -> v.expect(start.startsWith("看不见 远"),
+                    contact.key + " 不是从看不见的远处来的：" + start));
+            v.expect(took < WuxiaVillage.GATHER_HOLD, "走了 " + took + " 刻，到了上限才站上去，不是走到的");
+            v.expect(labels(v.latest()).equals(List.of(P + "path.sword", P + "path.kin", P + "path.debt", P + "later")),
+                    "到齐后钟没列出三种取向 " + labels(v.latest()));
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = CALL_LIMIT)
+    public void twoPlayersAtOneBellBothSeeTheContactsWalkIn(GameTestHelper test) {
+        // 两人站在钟前、都看着钟：三人的起点两人都看不见；两人先后敲钟，人到齐后各自开场。
+        var v = new Visit(test);
+        var other = new StoryPlayer[1];
+        var them = new Visit[1];
+        var starts = new java.util.EnumMap<Contact, String>(Contact.class);
+        // 敲钟前各自已有的选项（出身后那道「走哪条路」）：开场看的是敲钟后多出来的，不是有没有。
+        long[] base = new long[2];
+        v.bare(CALL_LANE + 1).thenExecute(() -> {
+            field(v.scene);
+            other[0] = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+            other[0].chooseOrigin(PhysiqueScene.ORDINARY);
+        }).thenWaitUntil(() -> v.expect(StoryChat.wuxia.records.read(other[0].player()).isPresent(), "等待第二人"))
+                .thenIdle(SETTLE).thenExecute(() -> {
+                    them[0] = new Visit(test, other[0], v.scene.with(other[0].player()));
+                    var bell = v.scene.village.bell();
+                    faceBell(them[0].scene, bell.west(2).north(2));
+                    faceBell(v.scene, bell.west());
+                    // 前提：三人的岗位此刻有人看得见（不然照规矩当场站好，不必走来）。
+                    var level = test.getLevel();
+                    for (Contact contact : Contact.values()) {
+                        var post = v.scene.village.post(level, contact).orElseThrow();
+                        v.expect(HumanoidVisitors.seen(level, post), "前提不成立：两人都看不见 " + contact.key
+                                + " 的岗位 " + post.toShortString() + "，本人 " + v.person.player().blockPosition()
+                                .toShortString() + " 朝 " + v.person.player().getYRot() + "，已在场 "
+                                + v.scene.village.actor(level, contact).map(m -> m.blockPosition().toShortString()));
+                    }
+                    base[0] = opened(v.person);
+                    base[1] = opened(them[0].person);
+                    var before = base[0] + "/" + base[1];
+                    v.scene.ringBell();
+                    note(v.scene, starts);
+                    var afterMine = opened(v.person) + "/"
+                            + opened(them[0].person) + " " + walks(v.scene);
+                    them[0].scene.ringBell();
+                    faceBell(them[0].scene, bell.west(2).north(2));
+                    note(v.scene, starts);
+                    v.expect(opened(v.person) == base[0]
+                            && opened(them[0].person) == base[1], "人还没走到，钟就开了场：起点 " + starts
+                            + "，" + v.scene.roll() + "；选项数（本人/另一人）敲钟前 " + before + "，本人敲后 " + afterMine
+                            + "，另一人敲后 " + opened(v.person) + "/"
+                            + opened(them[0].person) + " " + walks(v.scene) + "；本人选项 "
+                            + v.person.offers(WuxiaRoad.ACTION).stream().map(WuxiaGameTest::labels).toList()
+                            + "；另一人选项 " + them[0].person.offers(WuxiaRoad.ACTION).stream()
+                            .map(WuxiaGameTest::labels).toList());
+                }).thenWaitUntil(() -> {
+                    note(v.scene, starts);
+                    v.expect(posted(v.scene) && opened(v.person) > base[0]
+                                    && opened(them[0].person) > base[1],
+                            "等三人走到岗位、两边都开场：起点 " + starts + "，" + v.scene.roll());
+                }).thenExecute(() -> {
+                    v.expect(starts.size() == Contact.values().length, "没记到三人的起点 " + starts);
+                    starts.forEach((contact, start) -> v.expect(start.startsWith("看不见"),
+                            contact.key + " 的起点有人看得见：" + start));
+                    v.person.close();
+                    other[0].close();
+                }).thenSucceed();
+    }
+
+    /**
+     * 收到过的钟边选项条数（聊天记录只增不减）。出身后那道「走哪条路」和钟开场列的取向都是 path.* 选项，
+     * 分不出来，所以开没开场只看敲钟后比敲钟前多没多。
+     */
+    private static long opened(StoryPlayer person) {
+        return person.offers(WuxiaRoad.ACTION).size();
+    }
+
+    @GameTest(maxTicks = CALL_LIMIT)
+    public void contactOffHerSpotWalksThereWhileWatched(GameTestHelper test) {
+        // 叫在场的当事人到另一处（清江渡叫船娘这类）：离那处远、本人看着她和那处时，她一步步走过去，不当面挪；
+        // 走到了才交给剧情（call 才给人）。
+        var v = new Visit(test);
+        var feet = new BlockPos[1];
+        double[] nearest = {Double.MAX_VALUE};
+        var problems = new java.util.ArrayList<String>();
+        v.arrive(CALL_LANE + 3).thenExecute(() -> field(v.scene)).thenIdle(SETTLE).thenExecute(() -> {
+            var level = test.getLevel();
+            var player = v.person.player();
+            var post = v.scene.village.post(level, Contact.WITNESS).orElseThrow();
+            feet[0] = post.south(OFF_SPOT);
+            v.scene.move(feet[0].south(WATCH_BACK));
+            player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    Vec3.atCenterOf(post.south(OFF_SPOT / 2)));
+            var mob = v.scene.village.actor(level, Contact.WITNESS).orElseThrow();
+            v.expect(HumanoidVisitors.seen(level, mob.blockPosition()) && HumanoidVisitors.seen(level, feet[0]),
+                    "前提不成立：本人看不见她或那一处");
+            v.expect(v.scene.village.call(player, Contact.WITNESS, feet[0]).isEmpty(), "看着时一叫她就到了那一处");
+            nearest[0] = mob.position().distanceTo(Vec3.atBottomCenterOf(feet[0]));
+        }).thenWaitUntil(() -> {
+            var level = test.getLevel();
+            var mob = v.scene.village.actor(level, Contact.WITNESS).orElseThrow();
+            double now = mob.position().distanceTo(Vec3.atBottomCenterOf(feet[0]));
+            if (nearest[0] - now >= 2) {
+                problems.add("一刻里挪近了 " + String.format("%.1f", nearest[0] - now) + " 格");
+            }
+            nearest[0] = Math.min(nearest[0], now);
+            v.expect(!problems.isEmpty() || v.scene.village.call(v.person.player(), Contact.WITNESS, feet[0]).isPresent(),
+                    "等她走到那一处：离 " + String.format("%.1f", now) + " 格");
+        }).thenExecute(() -> {
+            v.expect(problems.isEmpty(), "当面瞬移了：" + problems);
+            var mob = v.scene.village.actor(test.getLevel(), Contact.WITNESS).orElseThrow();
+            v.expect(mob.position().distanceTo(Vec3.atBottomCenterOf(feet[0])) <= ON_POST + 1,
+                    "交给剧情时她没在那一处：" + mob.position() + " 那一处 " + feet[0].toShortString());
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    private static final int OFF_SPOT = 10;
+    private static final int WATCH_BACK = 6;
+
+    @GameTest(maxTicks = CALL_LIMIT + WATCHED_EXTRA)
+    public void bellWaitsWhileWatchedAndOpensOnceThePlayerLooksAway(GameTestHelper test) {
+        // 钟边就是那块悬空的小台子、四周区块没有实体更新：走不来也找不到落脚点。一直盯着钟就一直不出现，
+        // 过了上限也不当面冒出来（orch 12-16 20:14）；背过身那一刻人站到位、钟开场。
+        var v = new Visit(test);
+        var turned = new long[1];
+        var starts = new java.util.EnumMap<Contact, String>(Contact.class);
+        v.bare(CALL_LANE + 2).thenExecute(() -> {
+            faceBell(v.scene, v.scene.village.bell().west());
+            v.scene.ringBell();
+        }).thenExecuteFor((int) WuxiaVillage.GATHER_HOLD + (int) HumanoidVisitors.ENTER_HOLD,
+                () -> note(v.scene, starts)).thenExecute(() -> {
+            // 岗位不在视野里的（身侧、身后）没人看见时当场站好是对的；只查有没有人在看得见的地方冒出来。
+            starts.forEach((contact, start) -> v.expect(!start.startsWith("看得见"),
+                    "一直盯着钟，" + contact + " 还是当面冒出来了：" + start));
+            // 背过身去：脸朝钟的反方向。
+            var me = v.person.player().getEyePosition();
+            var bell = Vec3.atCenterOf(v.scene.village.bell());
+            v.person.player().lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                    me.add(me.subtract(bell)));
+            turned[0] = test.getLevel().getGameTime();
+        }).thenWaitUntil(() -> v.expect(v.scene.assembled() && !v.person.offers(WuxiaRoad.ACTION).isEmpty(),
+                "背过身后等钟开场：" + v.scene.roll())).thenExecute(() -> {
+                    long took = test.getLevel().getGameTime() - turned[0];
+                    v.expect(took <= TURNED_WITHIN, "背过身 " + took + " 刻才开场");
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    private static final int WATCHED_EXTRA = 1200;
+    private static final int TURNED_WITHIN = 200;
+
     @GameTest(maxTicks = LIMIT)
     public void twoPlayersAtOneBellKeepTheirOwnBooks(GameTestHelper test) {
         // 同一口钟、同一组当事人：寻亲的人退款，讨债的人扣钱，各记各的；前一人在擂上时后一人只能旁观。
@@ -334,6 +645,8 @@ public final class WuxiaGameTest {
                 })
                 .thenWaitUntil(() -> v.expect(!StoryChat.wuxia.bouts.active(v.id), "离线没有收场"))
                 .thenExecute(() -> {
+                    // 前一步若已判负，同一刻里这一步仍会被执行：先断言，别空指针把整个测试服打崩。
+                    v.expect(second[0] != null, "第二人没走到见当事人那一步");
                     var journey = StoryChat.wuxia.records.read(second[0].player).orElseThrow();
                     v.expect(journey.getMatchesCount() == 0, "前一人的擂约记到了后一人身上");
                     other[0].close();
@@ -592,7 +905,8 @@ public final class WuxiaGameTest {
 
             var witness = v.scene.actor(Contact.WITNESS);
             witness.removeAttached(StorySkins.SKIN);
-            v.expect(v.scene.village.assemble(level, id -> false), "钟边三人没有重新站齐");
+            v.expect(v.scene.village.gather(v.person.player(), id -> false) == WuxiaVillage.Gathering.READY,
+                    "钟边三人没有重新站齐");
             v.expect(Contact.WITNESS.key.equals(witness.getAttached(StorySkins.SKIN)), "旧档里的当事人没补上皮肤");
             v.expect(!bystander.hasAttached(StorySkins.SKIN), "补皮肤时连普通村民也穿上了");
 

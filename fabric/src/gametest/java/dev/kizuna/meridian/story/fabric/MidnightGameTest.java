@@ -37,6 +37,8 @@ public final class MidnightGameTest {
     private static final int TIMEOUT = 600;
     private static final int AWAY = 16;
     private static final int SECOND = 20;
+    /** 徒步那段在每秒的第几刻挪步：避开正式剧情刻采样的第 0 刻，挪步和采样不落在同一刻。 */
+    private static final int WALK_PHASE = 7;
     private static final int NIGHTS = 40;
     private static final String VISITOR_ID_PREFIX = "meridian_undead:night_visit/";
 
@@ -533,7 +535,7 @@ public final class MidnightGameTest {
                     if (found.isEmpty()) {
                         markets.close(p.level(), s.site, Optional.empty());
                         s.clock(s.site.dawn() + MidnightMarket.MIDNIGHT);
-                        s.site = markets.open(p, markets.site(s.altar));
+                        s.site = MidnightScene.open(p, markets.site(s.altar));
                         r.expect(s.site != null, "次夜没开市");
                         StoryChat.market.invite(p, s.store.read(p).orElseThrow(), s.site);
                     }
@@ -614,7 +616,7 @@ public final class MidnightGameTest {
                 }
                 s.clock(site.dawn() + MidnightMarket.MIDNIGHT);
                 StoryChat.market.tick(witness, s.store.read(witness).orElseThrow());
-                var next = markets.open(witness, closed);
+                var next = MidnightScene.open(witness, closed);
                 r.expect(next != null, "次夜没有重开");
                 StoryChat.market.invite(witness, s.store.read(witness).orElseThrow(), next);
                 StoryChat.market.invite(p, s.store.read(p).orElseThrow(), next);
@@ -626,6 +628,289 @@ public final class MidnightGameTest {
         });
     }
 
+    // ---------- 逐人：登场没人看见、挨打散市（任务书 V012-G 三；用户 10:45：打一位整市散、四位都跑开、不消失） ----------
+
+    /** 逐人四条自成一批：同批只有这四条，都拨到同一夜子时，不收别人的市；跑完不拨回钟。 */
+    private static final String CAST_ENV = "meridian_story_test:midnight_cast";
+    private static final int CAST_LANE = 40;
+    /** 散市后几刻内每位摊主都要离动手的人远出这么多。 */
+    private static final double SCATTERED = 2;
+    /**
+     * 散市后各人走开的时限：撤退每 20 刻定一次路。头一条路走不通（药摊柜台挡在背向香案那面，起跳够不上）时，
+     * 下一步才认出没挪窝、换横着绕出棚的路，所以留两步定路，再走够一秒多。
+     */
+    private static final int SCATTER_TICKS = CastCheck.REACT_TICKS + 60;
+
+    @GameTest(maxTicks = TIMEOUT, environment = CAST_ENV)
+    public void castWaresKeeperStruckScattersTheMarket(GameTestHelper test) {
+        cast(test, Stall.WARES, CAST_LANE);
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = CAST_ENV)
+    public void castBuyerStruckScattersTheMarket(GameTestHelper test) {
+        cast(test, Stall.BUYER, CAST_LANE + 1);
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = CAST_ENV)
+    public void castBooksellerStruckScattersTheMarket(GameTestHelper test) {
+        cast(test, Stall.BOOKS, CAST_LANE + 2);
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = CAST_ENV)
+    public void castHerbwifeStruckScattersTheMarket(GameTestHelper test) {
+        cast(test, Stall.MEDICINE, CAST_LANE + 3);
+    }
+
+    private static void cast(GameTestHelper test, Stall struck, int lane) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var scene = new MidnightScene[1];
+        var keepers = new java.util.LinkedHashMap<Stall, net.minecraft.world.entity.Mob>();
+        var before = new java.util.HashMap<Stall, Double>();
+        var spots = new java.util.HashMap<Stall, net.minecraft.world.phys.Vec3>();
+        PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
+                test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待身体"))
+                .thenExecute(() -> {
+                    var s = scene[0] = new MidnightScene(owner.player(), REGION.east(lane * SPACING));
+                    // 和摊主走来那条一样：测试玩家的票带不动整座市的实体刻，没在刻的摊主落不了地、也寻不了路。
+                    forceKeepers(owner.player().level(), s.altar, true);
+                    s.midnight(MarketOutcome.ANY);
+                    s.invite();
+                })
+                .thenWaitUntil(() -> {
+                    var s = scene[0];
+                    var level = owner.player().level();
+                    for (var stall : s.site.stalls()) {
+                        var keeper = s.site.actor(level, stall);
+                        test.assertTrue(keeper != null && dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(keeper),
+                                "等摊主到摊后：" + stall);
+                    }
+                })
+                .thenExecute(() -> {
+                    var s = scene[0];
+                    var p = owner.player();
+                    var level = p.level();
+                    for (var stall : s.site.stalls()) {
+                        var keeper = s.site.actor(level, stall);
+                        keepers.put(stall, keeper);
+                        CastCheck.spawnedUnseen(test, keeper, "鬼市摊主 " + stall);
+                    }
+                    s.approach(struck);
+                    for (var entry : keepers.entrySet()) {
+                        before.put(entry.getKey(), (double) entry.getValue().distanceTo(p));
+                        spots.put(entry.getKey(), entry.getValue().position());
+                    }
+                    CastCheck.strike(p, keepers.get(struck));
+                    // 走出视线够久的摊主按撤走的规矩消失，那算走了；只有还在人眼前时没了才算「当面消失」。
+                    // 判「看得见」照撤走那边的口径：48 格内、有视线。每刻记下还在时最后一次是否被看着。
+                    var seenWhenGone = new java.util.HashMap<Stall, Boolean>();
+                    var lastSeen = new java.util.HashMap<Stall, Boolean>();
+                    // 还在时最后一刻站在哪、离人多远：没了的要是走出原位、离人够远之后才没的（orch 12-18）。
+                    var lastAt = new java.util.HashMap<Stall, net.minecraft.world.phys.Vec3>();
+                    var lastGap = new java.util.HashMap<Stall, Double>();
+                    test.onEachTick(() -> {
+                        for (var entry : keepers.entrySet()) {
+                            var keeper = entry.getValue();
+                            if (keeper.isRemoved()) {
+                                seenWhenGone.putIfAbsent(entry.getKey(), lastSeen.getOrDefault(entry.getKey(), true));
+                            } else {
+                                lastAt.put(entry.getKey(), keeper.position());
+                                lastGap.put(entry.getKey(), keeper.level().players().stream().filter(pl -> !pl.isSpectator())
+                                        .mapToDouble(pl -> pl.distanceTo(keeper)).min().orElse(Double.MAX_VALUE));
+                                lastSeen.put(entry.getKey(), keeper.level().players().stream().anyMatch(pl -> !pl.isSpectator()
+                                        && pl.distanceTo(keeper) <= 48 && pl.hasLineOfSight(keeper)));
+                            }
+                        }
+                    });
+                    test.runAfterDelay(SCATTER_TICKS, () -> {
+                        // 四位一起报，便于看是谁没走开、是不是还在棚里贴墙。
+                        var stuck = new java.util.ArrayList<String>();
+                        for (var entry : keepers.entrySet()) {
+                            var keeper = entry.getValue();
+                            if (keeper.isRemoved() && keeper.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.DISCARDED) {
+                                test.assertFalse(seenWhenGone.getOrDefault(entry.getKey(), lastSeen.getOrDefault(entry.getKey(), true)),
+                                        "散市时摊主当着人的面没了：" + entry.getKey());
+                                double walked = lastAt.getOrDefault(entry.getKey(), spots.get(entry.getKey()))
+                                        .distanceTo(spots.get(entry.getKey()));
+                                double gap = lastGap.getOrDefault(entry.getKey(), 0.0);
+                                // 开始撤的地方和摊位差不了一两步（求饶、转身），留一格余量。
+                                test.assertTrue(gap > dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.GONE_GAP - 1
+                                        && walked >= dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.GONE_WALK - 1,
+                                        String.format("散市时摊主没走远就没了：%s 离摊位 %.1f 格、离人 %.1f 格",
+                                                entry.getKey(), walked, gap));
+                                continue;
+                            }
+                            test.assertTrue(keeper.isAlive() && !keeper.isRemoved(), "散市时摊主当场没了：" + entry.getKey()
+                                    + " " + keeper.getRemovalReason());
+                            double now = keeper.distanceTo(p);
+                            double moved = keeper.position().distanceTo(spots.get(entry.getKey()));
+                            // 摊棚口朝着动手的人时，逃路先横着绕出棚再走远：几十刻里离人的直线距离未必涨，
+                            // 但人已经离了原位在走——离开原位或离人更远，算跑开；两样都没有才是站着。
+                            if (now < before.get(entry.getKey()) + SCATTERED && moved < SCATTERED) {
+                                var at = keeper.level();
+                                stuck.add(entry.getKey() + String.format(
+                                        " %.1f -> %.1f 离原位 %.1f noAi=%s 撤=%s 寻路=%s 着地=%s 卡墙=%s 实体在动=%s 无重力=%s 骑乘=%s",
+                                        before.get(entry.getKey()), now, moved, keeper.isNoAi(),
+                                        dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.withdrawing(keeper),
+                                        keeper.getNavigation().isInProgress(), keeper.onGround(), keeper.isInWall(),
+                                        ((net.minecraft.server.level.ServerLevel) at).isPositionEntityTicking(keeper.blockPosition()),
+                                        keeper.isNoGravity(), keeper.isPassenger()));
+                            }
+                        }
+                        forceKeepers(p.level(), scene[0].altar, false);
+                        test.assertTrue(stuck.isEmpty(), "打了 " + struck + " 后没跑开：" + stuck);
+                        owner.close();
+                        test.succeed();
+                    });
+                });
+    }
+
+    // ---------- 摊主走来（orch 12-16：「生成后立刻取人」那一类） ----------
+
+    private static final int KEEPERS_LANE = 30;
+    private static final int KEEPERS_TIMEOUT = 2400;
+    private static final int KEEPERS_LOAD = 4;
+
+    /**
+     * 摊位都在眼前时开市：摊主从看不见处走来。开市这一步不抛、不收市；一时请不齐就下一秒再请，已请到的不重摆货；
+     * 摊主还在路上时潜行右键他只提示还在走、不接进鬼市；走到摊后照常能看货。
+     */
+    // 自成一批（环境不同的 GameTest 分批先后跑）：摊主走来要几分钟，同批别的鬼市测试会拨共用的世界钟，
+    // 钟一出本市开市时辰，TempleMarkets.tick 当场收市（12-17 一遍里收成 CLOSED，看货被拒）。
+    @GameTest(maxTicks = KEEPERS_TIMEOUT, environment = "meridian_story_test:midnight_keepers")
+    public void marketKeepersWalkInBeforeTheyServe(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        MidnightScene[] scene = {null};
+        TempleMarkets.Site[] opened = {null};
+        var stock = new java.util.EnumMap<Stall, Integer>(Stall.class);
+        var problems = new java.util.ArrayList<String>();
+        boolean[] walked = {false};
+        long[] before = {0};
+        PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
+                test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待身体"))
+                .thenExecute(() -> {
+                    before[0] = test.getLevel().getOverworldClockTime();
+                    var p = owner.player();
+                    scene[0] = new MidnightScene(p, REGION.east(KEEPERS_LANE * SPACING));
+                    scene[0].midnight(MarketOutcome.ANY);
+                    forceKeepers(p.level(), scene[0].altar, true);
+                    p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                            net.minecraft.world.phys.Vec3.atCenterOf(scene[0].altar));
+                }).thenWaitUntil(() -> {
+                    var p = owner.player();
+                    var level = p.level();
+                    var markets = TempleMarkets.get(level);
+                    var site = markets.site(scene[0].altar);
+                    if (opened[0] == null) {
+                        try {
+                            opened[0] = markets.open(p, site);
+                        } catch (RuntimeException failure) {
+                            problems.add("开市抛了：" + failure);
+                            opened[0] = site;
+                        }
+                        if (opened[0] == null && markets.site(scene[0].altar).phase() != TempleMarkets.Phase.CLOSED) {
+                            problems.add("请不齐摊主时把市收了：" + markets.site(scene[0].altar).phase());
+                        }
+                    }
+                    boolean all = opened[0] != null;
+                    if (all) {
+                        // 正式流程里玩家走近时每秒补请一回（MidnightMarket.approach）；这里替它补。
+                        TempleMarkets.fill(p, site);
+                    }
+                    var whereabouts = new StringBuilder();
+                    for (var stall : site.stalls()) {
+                        var found = level.getEntity(site.merchant(stall));
+                        whereabouts.append(' ').append(stall).append('=').append(found == null ? "无"
+                                : found.blockPosition() + (found instanceof net.minecraft.world.entity.Mob m
+                                        && dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.withdrawing(m) ? "撤" : "")
+                                + dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches.phase(site.merchant(stall)));
+                    }
+                    for (var stall : site.stalls()) {
+                        if (!(level.getEntity(site.merchant(stall)) instanceof net.minecraft.world.entity.Mob keeper)) {
+                            all = false;
+                            continue;
+                        }
+                        int goods = dev.kizuna.meridian.inventory.MobInventories.open(keeper).snapshot().stream()
+                                .mapToInt(ItemStack::getCount).sum();
+                        if (keeper.entityTags().contains(TempleMarkets.TAG)
+                                && stock.putIfAbsent(stall, goods) != null && stock.get(stall) != goods) {
+                            problems.add(stall + " 重请时货变了：" + stock.get(stall) + " → " + goods);
+                            stock.put(stall, goods);
+                        }
+                        if (!dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(keeper)) {
+                            walked[0] = true;
+                            all = false;
+                            p.setShiftKeyDown(true);
+                            var result = net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker()
+                                    .interact(p, level, InteractionHand.MAIN_HAND, keeper, null);
+                            p.setShiftKeyDown(false);
+                            if (result != net.minecraft.world.InteractionResult.SUCCESS) {
+                                problems.add(stall + " 在路上右键没被接住：" + result);
+                            }
+                            if (scene[0].store.read(p).orElseThrow().progress().getMarketVisitsCount() > 0) {
+                                problems.add(stall + " 还在路上就把人接进了鬼市");
+                            }
+                        }
+                    }
+                    test.assertTrue(all || !problems.isEmpty(), "等摊主都走到摊后：" + whereabouts + "；"
+                            + TempleMarkets.refusal);
+                }).thenExecute(() -> {
+                    var p = owner.player();
+                    forceKeepers(p.level(), scene[0].altar, false);
+                    if (!problems.isEmpty() || !walked[0]) {
+                        test.setTime(before[0]);
+                    }
+                    test.assertTrue(problems.isEmpty(), String.join("；", problems));
+                    test.assertTrue(walked[0], "摊位都在眼前，摊主却没有一位是走来的");
+                }).thenExecute(() -> {
+                    var p = owner.player();
+                    var s = scene[0];
+                    s.site = opened[0];
+                    // 摊主走来要好几分钟，这期间别的鬼市测试会把共用的世界钟拨走（12-17 一遍里拨到 42000，
+                    // invite 因不在开市时辰直接返回，record() 抛 IllegalArgumentException）。同一刻拨回本市那一夜再请。
+                    // 正式路径：过了开市时辰（钟被拨走、天亮了）去潜行右键已到摊后的摊主，没有夜访记录也不能崩服，
+                    // 不接进鬼市（orch 12-17 13:40）。
+                    s.clock(s.site.dawn());
+                    if (p.level().getEntity(s.site.merchant(Stall.BUYER)) instanceof net.minecraft.world.entity.Mob buyer) {
+                        p.setShiftKeyDown(true);
+                        var late = net.fabricmc.fabric.api.event.player.UseEntityCallback.EVENT.invoker()
+                                .interact(p, p.level(), InteractionHand.MAIN_HAND, buyer, null);
+                        p.setShiftKeyDown(false);
+                        test.assertTrue(late == net.minecraft.world.InteractionResult.SUCCESS, "天亮后右键摊主没被接住：" + late);
+                        test.assertTrue(!s.store.read(p).orElseThrow().progress()
+                                .containsMarketVisits(MidnightMarket.key(p, s.site)), "天亮后右键摊主还是接进了鬼市");
+                    } else {
+                        test.fail("收货人不在场，测不了天亮后右键");
+                    }
+                    s.clock(s.site.dawn() - MidnightMarket.DAY + MidnightMarket.MIDNIGHT);
+                    StoryChat.market.invite(p, s.store.read(p).orElseThrow(), s.site);
+                    test.assertTrue(s.store.read(p).orElseThrow().progress()
+                            .containsMarketVisits(MidnightMarket.key(p, s.site)), "摊主走到以后请不进鬼市");
+                    s.greet(Stall.BUYER);
+                    var reply = s.answer(Stall.BUYER, GhostCounter.LOOK);
+                    if (reply.filter(MidnightScene::accepted).isEmpty()) {
+                        var keeper = s.site.actor(p.level(), Stall.BUYER);
+                        test.fail("摊主走到以后不能看货：回话 " + reply.map(net.minecraft.network.chat.Component::getString).orElse("无")
+                                + "，钟 " + p.level().getOverworldClockTime() + " 本市天亮 " + s.site.dawn()
+                                + "，市 " + TempleMarkets.get(p.level()).site(s.altar).phase()
+                                + "，模式 " + p.gameMode.getGameModeForPlayer()
+                                + (keeper == null ? "，收货人不在"
+                                        : "，收货人 ready " + dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(keeper)
+                                        + " busy " + dev.kizuna.meridian.humanoid.fabric.HumanoidReactions.busy(keeper)
+                                        + " 相距 " + String.format("%.1f", Math.sqrt(p.distanceToSqr(keeper)))));
+                    }
+                    test.setTime(before[0]);
+                }).thenSucceed();
+    }
+
+    private static void forceKeepers(net.minecraft.server.level.ServerLevel level, BlockPos altar, boolean forced) {
+        for (int dx = -KEEPERS_LOAD; dx <= KEEPERS_LOAD; dx++) {
+            for (int dz = -KEEPERS_LOAD; dz <= KEEPERS_LOAD; dz++) {
+                level.setChunkForced((altar.getX() >> 4) + dx, (altar.getZ() >> 4) + dz, forced);
+            }
+        }
+    }
+
     // ---------- 脏货 ----------
 
     /** 找一夜：旧物摊上有一件脏货，买下会招来亡灵。先只开摊看货，不开案（开案会记逛完歇息）。 */
@@ -633,7 +918,7 @@ public final class MidnightGameTest {
         var markets = TempleMarkets.get(p.level());
         for (int night = 0; night < NIGHTS; night++) {
             var old = markets.site(s.altar);
-            var site = markets.open(p, old);
+            var site = MidnightScene.open(p, old);
             if (site == null) {
                 throw new IllegalStateException("第 " + night + " 夜没开市：" + old.phase() + " dawn " + old.dawn()
                         + " clock " + p.level().getOverworldClockTime() + "：" + TempleMarkets.refusal);
@@ -712,7 +997,7 @@ public final class MidnightGameTest {
         }).thenSucceed();
     }
 
-    @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:midnight_walk")
+    @GameTest(maxTicks = KEEPERS_TIMEOUT, environment = "meridian_story_test:midnight_walk")
     public void walkingIntoLegacyCourtyardUsesOriginalTemple(GameTestHelper test) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var p = owner.player();
@@ -729,25 +1014,52 @@ public final class MidnightGameTest {
                     s.tick();
                     var site = TempleMarkets.get(level).site(s.altar);
                     test.assertTrue(site != null && site.phase() == TempleMarkets.Phase.CLOSED, "旧香案未登记或原地开场");
-                }).thenIdle(SECOND).thenExecute(() -> {
-                    try (owner) {
-                        var s = prepared[0];
-                        // 世界钟是各测试共用的，空等这一秒里别的夜市测试可能改过钟；这里重新拨回本夜子时。
-                        s.midnight(MarketOutcome.SILVER);
-                        s.move(p.blockPosition().east(1));
+                }).thenWaitUntil(() -> {
+                    // 徒步走进前庭：每秒挪一格、记一格的步数，交给正式的每秒剧情刻去认「在走路」、发本夜邀请。
+                    // 不自己调 s.tick() 采样：行路要两次采样正好隔一秒，正式剧情刻按全服 tick 数每 20 刻也采一次、
+                    // 会把用例自己那次覆盖掉，过不过就看用例起步那一刻落在全服节拍的哪一相（12-16 三棵树各挂一次的根因）。
+                    // 本夜也由用例自己定：每刻拨回同一个子时，等待中别的系统挪了钟也不影响。
+                    var s = prepared[0];
+                    s.midnight(MarketOutcome.SILVER);
+                    long now = p.level().getGameTime();
+                    if (now % SECOND == WALK_PHASE) {
+                        var yard = s.site.yard();
+                        s.move(p.blockPosition().getX() > yard.getX() ? p.blockPosition().west() : p.blockPosition().east());
                         p.awardStat(Stats.WALK_ONE_CM, LoneStarRoad.CM);
-                        s.tick();
+                    }
+                    var site = TempleMarkets.get(p.level()).site(s.altar);
+                    boolean open = site != null && site.phase() == TempleMarkets.Phase.OPEN;
+                    if (open) {
+                        s.site = site; // 本夜的键随开市那一夜走，拿旧的 CLOSED 站点去查会查空
+                    }
+                    var visits = s.store.read(p).orElseThrow().progress().getMarketVisitsMap();
+                    var key = open ? MidnightMarket.key(p, site) : null;
+                    test.assertTrue(open && visits.containsKey(key) && !visits.get(key).getClosed(),
+                            "未选出身徒步进入前庭未获本夜邀请：" + (site == null ? "无" : site.phase()) + "，"
+                                    + TempleMarkets.refusal + "，在 " + p.blockPosition().toShortString());
+                }).thenExecute(() -> {
+                    try {
+                        var s = prepared[0];
                         s.site = TempleMarkets.get(p.level()).site(s.altar);
-                        test.assertTrue(s.site.phase() == TempleMarkets.Phase.OPEN && !s.record().getClosed(),
-                                "未选出身徒步进入前庭未获本夜邀请");
-                        for (var stall : s.site.stalls()) {
-                            test.assertTrue(s.site.actor(p.level(), stall) != null, "旧庙少了摊主：" + stall);
-                        }
                         test.assertTrue(p.level().getBlockState(s.site.layout().origin()).is(Blocks.GOLD_BLOCK),
                                 "重放荒庙覆盖了原址改建");
-                    } finally {
+                    } catch (AssertionError | RuntimeException failure) {
                         test.setTime(before);
+                        owner.close();
+                        throw failure;
                     }
+                }).thenWaitUntil(() -> {
+                    // 摊位在眼前的摊主从暗处走来，一时请不到的每秒补请（正式流程由 MidnightMarket.approach 补）。
+                    var s = prepared[0];
+                    s.site = TempleMarkets.get(p.level()).site(s.altar);
+                    TempleMarkets.fill(p, s.site);
+                    for (var stall : s.site.stalls()) {
+                        test.assertTrue(s.site.actor(p.level(), stall) != null, "旧庙少了摊主：" + stall + "；"
+                                + TempleMarkets.refusal);
+                    }
+                }).thenExecute(() -> {
+                    test.setTime(before);
+                    owner.close();
                 }).thenSucceed();
     }
 

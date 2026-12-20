@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.fabric.MeridianCommands;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.CrisisRules;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
@@ -140,11 +141,23 @@ final class RivalVisit {
         }
         // 调试请来的那一次等到空坪空出来才算数。
         summoned.remove(owner);
+        // 陈恪不寻路走不来：冢边此刻有人看得见就先占着空坪等，玩家转开视线他才在那儿（不当面冒出来，用户 12-15）；
+        // 一直被盯着就一直不现身（orch 12-16 20:14）。
+        if (level.getEntity(guest) == null && !HumanoidVisitors.clearToAppear(level, site.guest(), guest)) {
+            return true;
+        }
         var arrived = arrive(level, site.guest(), guest);
         if (arrived.isEmpty()) {
             return true;
         }
         var rival = arrived.orElseThrow();
+        if (HumanoidReactions.profileOf(rival).isEmpty()) {
+            // 比试以外挨打：就地还手（他本来打不死）。
+            StoryReactions.assign(rival, StoryReactions.DUELIST, GraveVisits.LINE);
+        }
+        if (HumanoidReactions.busy(rival)) {
+            return true;
+        }
         boolean opening = greeted.add(owner);
         if (opening && introducing(view, player)) {
             begin(player, rival, site);

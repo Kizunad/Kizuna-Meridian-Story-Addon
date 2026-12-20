@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.currency.TradeRejected;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadInn;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
@@ -29,6 +30,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -84,6 +86,8 @@ final class BlackInn {
     /** 开场要同时放下的三处人位：柜后的掌柜、柴房里被绑的旅人、邻座的客人。 */
     private static final List<BlockPos> POSTS = List.of(RoadInns.KEEPER, RoadInns.CAPTIVE, RoadInns.WITNESS);
     private final MountainEncounters events;
+    /** 掌柜还在走进店的路上、还没递酒的玩家：人到了柜台再报选项。只在内存里，断线后搭话照样报。 */
+    private final java.util.Set<UUID> awaiting = new java.util.HashSet<>();
 
     BlackInn(MountainEncounters events) {
         this.events = events;
@@ -193,15 +197,26 @@ final class BlackInn {
             dismiss(level, c);
             return false;
         }
-        HumanoidVisitors.restrain(traveler.get());
+        if (HumanoidVisitors.ready(traveler.get())) {
+            HumanoidVisitors.restrain(traveler.get());
+        }
         RoadInns.get(level).assign(site, c.getActor());
-        offer(player, c);
+        // 店里三人：掌柜看店会动手，柴房旅人被绑着只求饶，角落的客人先求饶再跑（用户定类前按推荐）。
+        String side = KIND + ":" + c.getNumber();
+        StoryReactions.assign(keeper.get(), StoryReactions.FIGHTER, side, site.at(RoadInns.KEEPER));
+        StoryReactions.assign(traveler.get(), StoryReactions.HELPLESS, side);
+        StoryReactions.assign(guest.get(), StoryReactions.PLEADER, side);
+        if (HumanoidVisitors.ready(keeper.get())) {
+            offer(player, c);
+        } else {
+            awaiting.add(player.getUUID());
+        }
         return true;
     }
 
     private static Optional<Mob> arrive(ServerPlayer player, String id, BlockPos feet, String name, BlockPos face) {
-        var actor = HumanoidVisitors.arrive(player.level(), feet, UUID.fromString(id), text(name),
-                EntityTypes.VILLAGER);
+        // 店里本来有人：站位没人看得见就当场在，看得见（玩家已在前厅）就从门外走进来。
+        var actor = HumanoidVisitors.enter(player, UUID.fromString(id), text(name), feet);
         actor.ifPresent(mob -> {
             cast(player, mob);
             // 店家、柴房里的旅人、角落里的客人人物志里各有条目，各有专属皮肤。
@@ -538,6 +553,16 @@ final class BlackInn {
                 if (!inFrontRoom(player, c) || !player.isAlive()) {
                     events.end(player, c, "left", "", 0);
                 } else if (c.getStage().equals(MountainEncounters.OPEN)) {
+                    // 柴房旅人是走进柴房的：到了再绑着坐下。
+                    MountainEncounters.actor(player, c.getCastOrDefault(TRAVELER, ""))
+                            .filter(mob -> HumanoidVisitors.ready(mob) && mob.getPose() != Pose.SITTING
+                                    && !HumanoidReactions.busy(mob))
+                            .ifPresent(HumanoidVisitors::restrain);
+                    if (awaiting.contains(player.getUUID()) && MountainEncounters.actor(player, c.getActor())
+                            .filter(HumanoidVisitors::ready).isPresent()) {
+                        awaiting.remove(player.getUUID());
+                        offer(player, c);
+                    }
                     reserveThanks(player, c);
                 } else if (c.getStage().equals(SLUMPED)) {
                     night(player, c);

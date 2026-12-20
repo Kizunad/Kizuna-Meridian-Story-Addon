@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.fabric.BequestGoods.Gift;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
 import java.util.UUID;
@@ -8,6 +9,7 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.level.block.Blocks;
@@ -45,6 +47,10 @@ public final class BequestGameTest {
     private static final int EARLY_LANE = 11;
     private static final int LEGACY_LANE = 12;
     private static final int MARKET_LANE = 13;
+    private static final int WATCHED_LANE = 14;
+    private static final int HOLD_LANE = 15;
+    /** 走进洞的步速（格/刻），比走路略快。 */
+    private static final double WALK_SPEED = 0.25;
     private static final int GOOD = 10;
     private static final String ENV = "meridian_story_test:bequest";
 
@@ -110,6 +116,91 @@ public final class BequestGameTest {
 
             r.expect(!s.meet(), "无村口仍开场");
         });
+    }
+
+    /**
+     * 老人本来就在洞里（orch 12-16）：从村口一路正对着石榻走进洞，每一步都照真实走路那样问一次开不开场；
+     * 走到榻前时老人已经坐在榻上，开场发生在人走到跟前以前，走到跟前才开口。
+     */
+    @GameTest(maxTicks = TIMEOUT * 2, environment = ENV)
+    public void elderIsAlreadyOnTheBedWhenYouWalkIn(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var player = owner.player();
+        var scene = new BequestScene[1];
+        var openedAt = new double[] {-1};
+        var step = new int[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
+                .thenExecute(() -> scene[0] = new BequestScene(player, REGION.east(WATCHED_LANE * SPACING)))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].gate(), "等村口登记"))
+                .thenExecute(() -> test.assertTrue(scene[0].place(), "山洞没放好"))
+                .thenWaitUntil(() -> {
+                    var s = scene[0];
+                    var from = Vec3.atBottomCenterOf(s.bell.west(2));
+                    var to = Vec3.atBottomCenterOf(s.site.bedside().east());
+                    double t = Math.min(1, step[0]++ * WALK_SPEED / from.distanceTo(to));
+                    s.walkToward(from.lerp(to, t), Vec3.atBottomCenterOf(s.site.bedside()));
+                    s.clock();
+                    if (openedAt[0] < 0) {
+                        s.events.bequest.approach(player, s.view());
+                        if (s.current().hasBequest()) {
+                            openedAt[0] = player.position().distanceTo(Vec3.atBottomCenterOf(s.site.elder()));
+                        }
+                    }
+                    test.assertTrue(t >= 1, "还在路上");
+                })
+                .thenExecute(() -> {
+                    try (owner) {
+                        var s = scene[0];
+                        test.assertTrue(openedAt[0] > MountainEncounters.REACH,
+                                "走到榻前老人还不在，或者到了跟前才冒出来：开场时离老人 " + openedAt[0]);
+                        var c = s.current();
+                        var elder = LastRequest.elder(player, c).orElseThrow(() -> new AssertionError("老人不在"));
+                        test.assertTrue(elder.position().distanceTo(Vec3.atBottomCenterOf(s.site.elder())) < 1.5,
+                                "老人没坐在榻上：" + elder.position());
+                        s.events.bequest.tick(player, c);
+                        test.assertTrue(elder.entityTags().contains(LastRequest.GREETED), "走到跟前老人没开口");
+                    }
+                }).thenSucceed();
+    }
+
+    /** 盯着榻边看这么久（刻）：比原先的推迟上限（100）和找地方走来的上限（600）都长。 */
+    private static final int STARE = 700;
+
+    /** 读档、传送进洞正看着榻边的：一直看着就一直不放人，转开视线那一刻才放（orch 12-16 20:14）。 */
+    @GameTest(maxTicks = TIMEOUT * 2, environment = ENV)
+    public void watchedBedsideWaitsUntilThePlayerLooksAway(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var player = owner.player();
+        var scene = new BequestScene[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
+                .thenExecute(() -> scene[0] = new BequestScene(player, REGION.east(HOLD_LANE * SPACING)))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].gate(), "等村口登记"))
+                .thenExecute(() -> {
+                    var s = scene[0];
+                    test.assertTrue(s.place(), "山洞没放好");
+                    s.faceBed();
+                    s.clock();
+                    test.assertTrue(!s.events.bequest.approach(player, s.view()), "正看着榻边就当面放了人");
+                    test.assertTrue(player.level().getEntitiesOfClass(net.minecraft.world.entity.npc.villager.Villager.class,
+                            new net.minecraft.world.phys.AABB(s.site.bedside()).inflate(8)).isEmpty(), "榻边当面冒出了人");
+                })
+                .thenExecuteFor(STARE, () -> {
+                    var s = scene[0];
+                    s.faceBed();
+                    s.clock();
+                    test.assertTrue(!s.events.bequest.approach(player, s.view()), "一直看着榻边，看久了还是当面放了人");
+                })
+                .thenExecute(() -> {
+                    try (owner) {
+                        var s = scene[0];
+                        s.clock();
+                        // 背过身去：脸朝榻边的反方向。
+                        var me = player.getEyePosition();
+                        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                                me.add(me.subtract(net.minecraft.world.phys.Vec3.atCenterOf(s.site.bedside()))));
+                        test.assertTrue(s.events.bequest.approach(player, s.view()), "转开视线了还不放人");
+                    }
+                }).thenSucceed();
     }
 
     @GameTest(maxTicks = RECEIPT_TIMEOUT, environment = ENV)
@@ -211,10 +302,94 @@ public final class BequestGameTest {
                         r.expect(due.getReturnParty().equals(LastRequest.ACCUSER)
                                 && due.getReturnAt() <= s.view().facts().ticks()
                                 && s.events.revisit(player, s.view()), "到时候弟子和同伴没轮到上门");
+                    } catch (IllegalStateException failure) {
+                        // 夹具开不了市之类：记成本条失败，别崩掉整个测试服。
+                        test.fail(failure.toString());
                     } finally {
                         test.setTime(clock);
                     }
                 }).thenSucceed();
+    }
+
+    // ---- 逐人：登场没人看见、挨打照人物反应（任务书 V012-G 三） ----
+
+    private static final int CAST_ELDER_LANE = 20;
+    private static final int CAST_DISCIPLE_LANE = 21;
+
+    @GameTest(maxTicks = TIMEOUT * 2, environment = ENV)
+    public void castElderOnlyBegsWhenStruck(GameTestHelper test) {
+        cast(test, CAST_ELDER_LANE, false);
+    }
+
+    @GameTest(maxTicks = TIMEOUT * 2, environment = ENV)
+    public void castDiscipleFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_DISCIPLE_LANE, true);
+    }
+
+    private static final int CAST_LEAVES_LANE = 22;
+
+    /** 来碰面的本人动手：行李被搜走或老人回手，戏当场收，老人起身离开，不留在榻上挨打。 */
+    @GameTest(maxTicks = TIMEOUT * 2, environment = ENV)
+    public void castElderLeavesWhenHisGuestStrikesHim(GameTestHelper test) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        cast(test, owner, CAST_LEAVES_LANE, false, (s, mob) -> {
+            WalkInGround.keep(s.player.level(), s.site.bedside());
+            CastCheck.hitAndLeaves(test, s.player, mob, "洞中老人", 0.5, () -> {
+                owner.close();
+                test.succeed();
+            });
+        });
+    }
+
+    private static void cast(GameTestHelper test, int lane, boolean disciple) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        cast(test, owner, lane, disciple, (s, mob) -> {
+            if (disciple) {
+                CastCheck.hit(test, s.player, mob, StoryReactions.FIGHTER, "洞中老人的弟子", () -> {
+                    owner.close();
+                    test.succeed();
+                });
+                return;
+            }
+            // 本人动手戏就收了（另有专测）：求饶这一段由路过的旁人来打。
+            var passer = StoryPlayer.join(test, UUID.randomUUID());
+            passer.player().setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            var beside = s.player.position();
+            passer.player().teleportTo(beside.x, beside.y, beside.z);
+            CastCheck.hit(test, passer.player(), mob, StoryReactions.HELPLESS, "洞中老人", () -> {
+                passer.close();
+                owner.close();
+                test.succeed();
+            });
+        });
+    }
+
+    private static void cast(GameTestHelper test, StoryPlayer owner, int lane, boolean disciple,
+                             java.util.function.BiConsumer<BequestScene, net.minecraft.world.entity.Mob> then) {
+        var player = owner.player();
+        var scene = new BequestScene[1];
+        var opened = new RoadsideCase[1];
+        String name = disciple ? "洞中老人的弟子" : "洞中老人";
+        java.util.function.Supplier<java.util.Optional<net.minecraft.world.entity.Mob>> who = () ->
+                MountainEncounters.actor(player, disciple ? opened[0].getDisciple() : opened[0].getActor());
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
+                .thenExecute(() -> scene[0] = new BequestScene(player, REGION.east(lane * SPACING)))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].gate(), "等村口登记"))
+                .thenExecute(() -> {
+                    var s = scene[0];
+                    test.assertTrue(s.place(), "山洞没放好");
+                    test.assertTrue(s.meet(), "有村口与石榻却没有开场");
+                    opened[0] = s.current();
+                })
+                .thenWaitUntil(() -> test.assertTrue(who.get().filter(HumanoidVisitors::ready).isPresent(),
+                        "等" + name + "到场"))
+                .thenExecute(() -> {
+                    var mob = who.get().orElseThrow();
+                    CastCheck.spawnedUnseen(test, mob, name);
+                    then.accept(scene[0], mob);
+                });
     }
 
     private static void checkDelivery(Run r, RoadsideCase paid) {
@@ -346,7 +521,7 @@ public final class BequestGameTest {
                     try (owner) {
                         var s = scene[0];
                         s.clock();
-                        s.move(s.site.bedside().east());
+                        s.turnAway();
                         player.awardStat(net.minecraft.stats.Stats.WALK_ONE_CM, LoneStarRoad.CM);
                         tracker.tick(player, s.view());
                         test.assertTrue(s.current().hasBequest(), "未选出身徒步入洞未见老人");

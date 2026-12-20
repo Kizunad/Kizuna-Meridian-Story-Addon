@@ -103,6 +103,9 @@ final class WuxiaFerryBout implements LethalHitVeto {
     }
 
     void register() {
+        // 比试里的这一下归比试判，不另起挨打反应（不还手、不逃、不回岗）。
+        dev.kizuna.meridian.humanoid.fabric.HumanoidReactions.STRUCK.register((mob, attacker, source) ->
+                involving(mob).filter(match -> match.outcome == null).isPresent());
         ServerLivingEntityEvents.ALLOW_DAMAGE.register(this::allow);
         VanillaDamageFabric.registerDamageObserver(this::observe);
         LethalHitVeto.register(this);

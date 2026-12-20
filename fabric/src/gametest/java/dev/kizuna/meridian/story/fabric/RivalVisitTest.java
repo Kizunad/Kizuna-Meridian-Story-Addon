@@ -95,6 +95,28 @@ public final class RivalVisitTest {
                 .thenSucceed();
     }
 
+    /** 逐人（任务书 V012-G 三）：陈恪进世界时没人看得见；比试外挨打就地还手。冢址全世界一处，单独一批。 */
+    @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:rival_cast")
+    public void castSwordsmanFightsBackWhenStruckOutsideABout(GameTestHelper test) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, GraveVisits.ORIGIN));
+        var player = owner.player();
+        returned(test, owner)
+                .thenWaitUntil(() -> test.assertTrue(rival(owner) instanceof RivalSwordsman swordsman
+                        && dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(swordsman),
+                        "陈恪未到场 " + diagnose(owner)))
+                .thenExecute(() -> {
+                    // StoryPlayer.join 给的是创造模式；原版 canAttack 对创造玩家为假。
+                    player.setGameMode(GameType.SURVIVAL);
+                    var swordsman = (RivalSwordsman) rival(owner);
+                    CastCheck.spawnedUnseen(test, swordsman, "陈恪");
+                    CastCheck.hit(test, player, swordsman, StoryReactions.DUELIST, "陈恪", () -> {
+                        owner.close();
+                        test.succeed();
+                    });
+                });
+    }
+
     /** 冢址全世界只有一处，与上一条同批跑会互相占空坪，单独一批。 */
     @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:rival_summon")
     public void summonedSwordsmanRefusesUnlearnedKeeper(GameTestHelper test) {
@@ -268,6 +290,10 @@ public final class RivalVisitTest {
         level.setChunkForced(chunk.x(), chunk.z(), true /* forced */);
         level.getChunkAt(guest);
         move(owner, guest.east(NEAR));
+        // 陈恪「本来就在」空坪上，有人看着那一格就不现身（不当面冒出来，orch 12-16 20:14）：走回冢前背对空坪。
+        var player = owner.player();
+        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                player.getEyePosition().add(1, 0, 0));
     }
 
     static String diagnose(StoryPlayer owner) {

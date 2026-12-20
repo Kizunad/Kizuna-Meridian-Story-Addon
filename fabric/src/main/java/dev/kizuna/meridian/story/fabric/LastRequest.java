@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.human.fabric.HumanInheritance;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidDonations;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.story.fabric.BequestGoods.Gift;
@@ -21,6 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
@@ -83,7 +85,10 @@ final class LastRequest {
             if (user instanceof ServerPlayer player && player.isShiftKeyDown()
                     && MountainEncounters.near(player, mob)) {
                 events.current(player).filter(c -> c.getActor().equals(mob.getStringUUID()))
-                        .ifPresent(c -> offer(player, c));
+                        .ifPresent(c -> {
+                            mob.addTag(GREETED);
+                            offer(player, c);
+                        });
                 promise.atDisciple(player, mob);
             }
             return InteractionResult.SUCCESS;
@@ -95,8 +100,14 @@ final class LastRequest {
             if (user instanceof ServerPlayer player && MountainEncounters.near(player, mob)) {
                 attack(player, mob);
             }
+            // 近身这一下拦下了（不走伤害），伤害回调里的 provoke 收不到：这里照样算挨了打，老人求饶、弟子还手。
+            if (user instanceof ServerPlayer player && !player.isSpectator()) {
+                HumanoidReactions.provoke(mob, player);
+            }
             return InteractionResult.SUCCESS;
         });
+        // 照旧伤不着（能不能打伤打死待用户定，INVENTORY.md 问题 2），但不再站着挨打（用户 12-15）：
+        // 老人只求饶，弟子护师还手。
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
             if (!entity.entityTags().contains(TAG)) {
                 return true;
@@ -105,9 +116,22 @@ final class LastRequest {
                     && source.getDirectEntity() instanceof Projectile arrow && arrow.getOwner() == player) {
                 attack(player, mob);
             }
+            if (entity instanceof Mob mob && source.getEntity() instanceof LivingEntity attacker) {
+                HumanoidReactions.provoke(mob, attacker);
+            }
             return false;
         });
     }
+
+    /**
+     * 老人本来就在洞里（orch 12-16）：人离老人还有这么远、隔着山体看不见榻边时就把老人和弟子放好，
+     * 人走进洞时老人已经坐在榻上；走到跟前（{@link MountainEncounters#REACH}）老人才开口。
+     */
+    static final int PLACE_REACH = 56;
+    /** 放好了还没碰面：人走开这么远（离洞口）才算错过，悄悄收场。碰面以后照旧按 {@link MountainEncounters#AWAY}。 */
+    static final int UNMET_AWAY = PLACE_REACH + 40;
+    /** 老人已经对这名玩家开过口。 */
+    static final String GREETED = "meridian_story.bequest_greeted";
 
     boolean approach(ServerPlayer player, StoryStore.View view) {
         var level = player.level();
@@ -127,8 +151,12 @@ final class LastRequest {
             return false;
         }
         var site = nearby.get();
-        if (!site.caseId().isEmpty() || !site.elder().closerThan(feet, MountainEncounters.REACH)
-                || !site.walkable(level)) {
+        if (!site.caseId().isEmpty() || !site.elder().closerThan(feet, PLACE_REACH) || !site.walkable(level)) {
+            return false;
+        }
+        // 平常这时人还在洞外，隔着山体看不见榻边；读档、传送进洞正看着榻边的，等他转开视线再放，
+        // 一直看着就一直不放，绝不当面冒出来（orch 12-16 20:14，取代先前的推迟上限）。
+        if (!HumanoidVisitors.clearToAppear(level, site.bedside(), KIND + ":" + site.mouth().asLong())) {
             return false;
         }
         return FateSites.gate(player).flatMap(gate -> FateSites.feet(level, gate))
@@ -157,7 +185,8 @@ final class LastRequest {
         }
         var host = elder.get();
         StorySkins.dress(host, "cave_elder");
-        var disciple = HumanoidVisitors.arrive(level, gate, discipleId, text("disciple"));
+        // 弟子从外头走来。
+        var disciple = HumanoidVisitors.enter(player, discipleId, text("disciple"), gate);
         disciple.ifPresent(mob -> StorySkins.dress(mob, "village_disciple"));
         // 这一案的玉佩放进榻边的展示框；框不在或被占了，照旧揣在老人身上。
         boolean framed = MountainRetreats.hangJade(level, site, Gift.JADE.stack(c));
@@ -179,9 +208,25 @@ final class LastRequest {
             StoryPoses.sit(host, net.minecraft.world.phys.Vec3.atBottomCenterOf(site.elder()), MountainRetreats.ELDER_YAW);
         }
         disciple.get().addTag(TAG);
+        StoryReactions.assign(host, StoryReactions.HELPLESS, KIND + ":" + c.getNumber());
+        StoryReactions.assign(disciple.get(), StoryReactions.FIGHTER, KIND + ":" + c.getNumber());
         MountainRetreats.get(level).assign(site, c.getActor());
-        offer(player, c);
+        greet(player, c);
         return true;
+    }
+
+    /** 人走到老人跟前、老人还没对他开过口：开口。 */
+    private void greet(ServerPlayer player, RoadsideCase c) {
+        elder(player, c).filter(host -> !host.entityTags().contains(GREETED))
+                .filter(host -> MountainEncounters.near(player, host)).ifPresent(host -> {
+                    host.addTag(GREETED);
+                    offer(player, c);
+                });
+    }
+
+    /** 放好了的老人有没有对人开过口；老人不在（卸载、离场）按开过算，照旧按走开收场。 */
+    static boolean greeted(ServerPlayer player, RoadsideCase c) {
+        return elder(player, c).map(host -> host.entityTags().contains(GREETED)).orElse(true);
     }
 
     static Optional<Mob> elder(ServerPlayer player, RoadsideCase c) {
@@ -315,9 +360,14 @@ final class LastRequest {
             case FUNDED -> receive(player, c);
             case "paid" -> handOver(player, c);
             default -> {
+                boolean met = greeted(player, c);
+                int away = met ? MountainEncounters.AWAY : UNMET_AWAY;
                 if (player.level().dimension() != Level.OVERWORLD || !player.isAlive()
-                        || !BlockPos.of(c.getSite()).closerThan(player.blockPosition(), MountainEncounters.AWAY)) {
-                    events.end(player, c, "gone", "", 0);
+                        || !BlockPos.of(c.getSite()).closerThan(player.blockPosition(), away)) {
+                    // 没碰上面就走了的，不说「回到榻边人不在了」。
+                    events.end(player, c, met ? "gone" : "unmet", "", 0);
+                } else if (!met) {
+                    greet(player, c);
                 }
             }
         }

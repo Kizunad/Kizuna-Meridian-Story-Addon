@@ -19,6 +19,8 @@ import net.minecraft.world.item.Items;
 
 public final class MountainGameTest {
     private static final int TIMEOUT = 600;
+    /** 要等少年从远处走来的用例：走来的时限是 1200 刻，另留查验的工夫。 */
+    private static final int WALK_TIMEOUT = 2000;
     private static final int SPACING = 96;
     private static final int DISTANT = 240;
     private static final int FLOWERS = 2;
@@ -85,12 +87,63 @@ public final class MountainGameTest {
                     var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * spacing, 0, DISTANT + band);
                     var scene = new MountainScene(owner.player(), at, terrain, lot);
                     fixture[0] = new Run(test, owner, scene);
-                }).thenIdle(LoneStarRoad.SECOND).thenExecute(() -> {
+                }).thenIdle(LoneStarRoad.SECOND).thenWaitUntil(() -> settled(fixture[0])).thenExecute(() -> {
                     try (owner) {
                         fixture[0].scene.move(fixture[0].scene.feet);
-                        check.accept(fixture[0]);
+                        safely(test, () -> check.accept(fixture[0]));
                     }
                 }).thenSucceed();
+    }
+
+    /** 用例里抛出的非断言异常（没开场、找不到人）只算本条没过，不把整个测试服带崩。 */
+    private static void safely(GameTestHelper test, Runnable work) {
+        try {
+            work.run();
+        } catch (net.minecraft.gametest.framework.GameTestException failed) {
+            throw failed;
+        } catch (RuntimeException error) {
+            test.fail(error.toString());
+        }
+    }
+
+    /**
+     * 寻仇少年从 32 格外走来，走到跟前才开口（用户 12-15）：{@code before} 备好旧仇，开场后等他走到、报了选项，
+     * 再做 {@code check}。
+     */
+    private static void debt(GameTestHelper test, int index, MountainScene.Lot lot, Consumer<Run> before,
+                             java.util.function.BiConsumer<Run, RoadsideCase> check) {
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var fixture = new Run[1];
+        var opened = new RoadsideCase[1];
+        PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
+                test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待本人身体记录"))
+                .thenExecute(() -> {
+                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * SPACING, 0, DISTANT);
+                    fixture[0] = new Run(test, owner, new MountainScene(owner.player(), at,
+                            MountainScene.Terrain.TRAIL, lot));
+                }).thenIdle(LoneStarRoad.SECOND).thenWaitUntil(() -> settled(fixture[0])).thenExecute(() -> safely(test, () -> {
+                    fixture[0].scene.move(fixture[0].scene.feet);
+                    before.accept(fixture[0]);
+                    opened[0] = fixture[0].enter(FathersDebt.KIND);
+                }))
+                .thenWaitUntil(() -> arrived(fixture[0], opened[0]))
+                .thenExecute(() -> {
+                    try (owner) {
+                        safely(test, () -> check.accept(fixture[0], opened[0]));
+                    }
+                }).thenSucceed();
+    }
+
+    /** 场景压住的区块都开始跑实体了才开场：整仓负载高时一秒不够，外圈没跑起来就没有一处能让人走来。 */
+    private static void settled(Run r) {
+        r.test.assertTrue(r.scene.running(), "等场地四周的区块跑起实体");
+    }
+
+    private static void arrived(Run r, RoadsideCase c) {
+        r.test.assertTrue(c != null, "寻仇没开场");
+        r.test.assertTrue(MountainEncounters.actor(r.player(), c.getActor()).filter(
+                dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors::ready).isPresent()
+                && !r.owner.offers().isEmpty(), "等寻仇少年走到跟前开口");
     }
 
     @GameTest(maxTicks = TIMEOUT)
@@ -101,12 +154,12 @@ public final class MountainGameTest {
         });
     }
 
-    @GameTest(maxTicks = TIMEOUT)
+    @GameTest(maxTicks = WALK_TIMEOUT)
     public void compensationClosesOnlyAfterRealPayment(GameTestHelper test) {
-        run(test, 1, MountainScene.Terrain.TRAIL, MountainScene.Lot.GOOD, r -> {
+        debt(test, 1, MountainScene.Lot.GOOD, r -> {
             r.killFather();
             test.assertTrue(!r.scene.enter(), "杀人还没过五在线日就有少年上门");
-            var c = r.enter(FathersDebt.KIND);
+        }, (r, c) -> {
             var offer = r.owner.offers().getLast();
             test.assertTrue(offer.buttons().size() == 1, "先手未知却允许讲实情");
             r.click(0);
@@ -127,11 +180,9 @@ public final class MountainGameTest {
         });
     }
 
-    @GameTest(maxTicks = TIMEOUT)
+    @GameTest(maxTicks = WALK_TIMEOUT)
     public void paidBadKeepsMoneyAndSchedulesSameYouth(GameTestHelper test) {
-        run(test, 2, MountainScene.Terrain.TRAIL, MountainScene.Lot.BAD, r -> {
-            r.killFather();
-            var c = r.enter(FathersDebt.KIND);
+        debt(test, 2, MountainScene.Lot.BAD, Run::killFather, (r, c) -> {
             String youth = r.scene.actor(c.getActor()).getAttached(StorySkins.SKIN);
             test.assertTrue("avenger_youth".equals(youth), "寻仇少年穿的是 " + youth);
             r.player().getInventory().add(MountainScene.silver(1));
@@ -144,17 +195,15 @@ public final class MountainGameTest {
         });
     }
 
-    @GameTest(maxTicks = TIMEOUT)
+    @GameTest(maxTicks = WALK_TIMEOUT)
     public void slainYouthSchedulesMaster(GameTestHelper test) {
-        run(test, 3, MountainScene.Terrain.TRAIL, MountainScene.Lot.BAD, r -> {
-            r.killFather();
-            var c = r.enter(FathersDebt.KIND);
+        debt(test, 3, MountainScene.Lot.BAD, Run::killFather, (r, c) -> {
             r.scene.actor(c.getActor()).die(r.player().damageSources().playerAttack(r.player()));
             test.assertTrue(r.history(c).getReturnParty().equals(FathersDebt.MASTER), "本人杀徒没有留下师父的新债");
         });
     }
 
-    @GameTest(maxTicks = TIMEOUT)
+    @GameTest(maxTicks = WALK_TIMEOUT)
     public void sparedYouthReturnsStrongerAndSettlesOnce(GameTestHelper test) {
         var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
         var player = owner.player();
@@ -164,12 +213,13 @@ public final class MountainGameTest {
             var column = test.absolutePos(BlockPos.ZERO).east(SPARE_SITE * SPACING);
             var scene = new MountainScene(player, column, MountainScene.Terrain.TRAIL, MountainScene.Lot.GOOD);
             run[0] = new Run(test, owner, scene);
-        }).thenIdle(LoneStarRoad.SECOND).thenExecute(() -> {
+        }).thenIdle(LoneStarRoad.SECOND).thenWaitUntil(() -> settled(run[0])).thenExecute(() -> {
             var r = run[0];
             r.scene.move(r.scene.feet);
             r.killFather();
             initial[0] = r.enter(FathersDebt.KIND);
-        }).thenIdle(LoneStarRoad.SECOND).thenExecute(() -> disarm(run[0], initial[0]))
+        }).thenWaitUntil(() -> arrived(run[0], initial[0]))
+                .thenExecute(() -> safely(test, () -> disarm(run[0], initial[0])))
                 .thenWaitUntil(() -> test.assertTrue(run[0].scene.road().getLastEnding().equals("spared"),
                         "受伤后存活收手应放行"))
                 .thenExecute(() -> {
@@ -209,34 +259,33 @@ public final class MountainGameTest {
                 "倒下后身上还留着速度：" + youth.getDeltaMovement());
     }
 
-    @GameTest(maxTicks = TIMEOUT)
+    @GameTest(maxTicks = WALK_TIMEOUT)
     public void truthfulAccountCanCloseDebt(GameTestHelper test) {
-        run(test, 8, MountainScene.Terrain.TRAIL, MountainScene.Lot.GOOD, r -> truth(r, MountainScene.Lot.GOOD));
+        debt(test, 8, MountainScene.Lot.GOOD, MountainGameTest::struckFirst,
+                (r, c) -> truth(r, c, MountainScene.Lot.GOOD));
     }
 
-    @GameTest(maxTicks = TIMEOUT)
+    @GameTest(maxTicks = WALK_TIMEOUT)
     public void rejectedTruthIsSpentAndFleeingSchedulesOnce(GameTestHelper test) {
-        run(test, 9, MountainScene.Terrain.TRAIL, MountainScene.Lot.BAD, r -> truth(r, MountainScene.Lot.BAD));
+        debt(test, 9, MountainScene.Lot.BAD, MountainGameTest::struckFirst,
+                (r, c) -> truth(r, c, MountainScene.Lot.BAD));
     }
 
-    @GameTest(maxTicks = TIMEOUT)
+    @GameTest(maxTicks = WALK_TIMEOUT)
     public void youthMentionsTheBoatwomanOnceAndKeepsTheCase(GameTestHelper test) {
         // 少年谈完父亲，顺口提起父亲生前去旧渡问过船娘：只说一次、只记一次，船娘多一回引见；
         // 真实死者、父亲先手的证据和亲子归属一概不动，实情按钮照旧。
-        run(test, 12, MountainScene.Terrain.TRAIL, MountainScene.Lot.GOOD, r -> {
+        var slain = new java.util.ArrayList<dev.kizuna.meridian.humanoid.protocol.pb.CrisisMessages.SlainAdult>();
+        debt(test, 12, MountainScene.Lot.GOOD, r -> {
+            struckFirst(r);
+            slain.addAll(CrisisEncounters.current(r.player()).orElseThrow().getSlainAdultsList());
+        }, (r, c) -> {
             var player = r.player();
-            var father = r.scene.father();
-            var hit = new VanillaDamageFabric.DirectDamage(player, player.damageSources().mobAttack(father),
-                    "left_forearm", FIRST_BLOW);
-            r.test.assertTrue(VanillaDamageFabric.damageDirect(hit).isPresent(), "父亲首击没有提交");
-            father.die(player.damageSources().playerAttack(player));
-            var slain = CrisisEncounters.current(player).orElseThrow().getSlainAdultsList();
-            var c = r.enter(FathersDebt.KIND);
             r.test.assertTrue(mentions(r) == 1, "少年没提父亲问过船娘");
             var ferry = StoryChat.wuxia.records.read(player).orElseThrow();
             r.test.assertTrue(ferry.getFerry().getDebtReferral()
                     && dev.kizuna.meridian.story.server.WuxiaRules.introductionsLeft(ferry) == 1, "船娘没多一回引见");
-            r.test.assertTrue(c.getVictim().equals(father.getStringUUID()), "死者换了人");
+            r.test.assertTrue(c.getVictim().equals(slain.getLast().getVictim()), "死者换了人");
             r.test.assertTrue(CrisisEncounters.current(player).orElseThrow().getSlainAdultsList().equals(slain),
                     "死亡记录、先手或归属被改了");
             r.test.assertTrue(r.owner.offers().getLast().buttons().size() == 2, "提了船娘以后实情按钮没了");
@@ -252,14 +301,17 @@ public final class MountainGameTest {
                 && text.getKey().equals(FathersDebt.KEY + "ferry")).count();
     }
 
-    private static void truth(Run r, MountainScene.Lot lot) {
+    /** 父亲先动的手，再被本人打死。 */
+    private static void struckFirst(Run r) {
         var player = r.player();
         var father = r.scene.father();
         var hit = new VanillaDamageFabric.DirectDamage(player, player.damageSources().mobAttack(father),
                 "left_forearm", FIRST_BLOW);
         r.test.assertTrue(VanillaDamageFabric.damageDirect(hit).isPresent(), "父亲首击没有提交");
         father.die(player.damageSources().playerAttack(player));
-        var c = r.enter(FathersDebt.KIND);
+    }
+
+    private static void truth(Run r, RoadsideCase c, MountainScene.Lot lot) {
         var offer = r.owner.offers().getLast();
         r.test.assertTrue(offer.buttons().size() == 2, "有父亲先手证据却没有实情按钮");
         r.owner.choose(offer, 1);
@@ -309,6 +361,70 @@ public final class MountainGameTest {
                     && level.getBlockState(ledge.flower()).is(net.minecraft.world.level.block.Blocks.LILY_OF_THE_VALLEY),
                     "收场后崖顶没换回铃兰");
         });
+    }
+
+    // ---- 逐人：登场没人看见、挨打照人物反应（任务书 V012-G 三） ----
+
+    @GameTest(maxTicks = WALK_TIMEOUT)
+    public void castYouthFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, 13, MountainScene.Terrain.TRAIL, "寻父仇少年", r -> {
+            r.killFather();
+            return r.enter(FathersDebt.KIND).getActor();
+        }, null);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castGathererFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, 15, MountainScene.Terrain.CLIFF, "药崖采药人", r -> r.enter(HerbHarvest.KIND).getActor(),
+                StoryReactions.FIGHTER);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void castHerbBuyerBegsThenFleesWhenStruck(GameTestHelper test) {
+        cast(test, 16, MountainScene.Terrain.CLIFF, "药崖收药商", r -> r.enter(HerbHarvest.KIND).getBuyer(),
+                StoryReactions.PLEADER);
+    }
+
+    /** {@code profile} 为空：剧情自己接手还手（寻仇少年），核他盯上打他的人。 */
+    private static void cast(GameTestHelper test, int index, MountainScene.Terrain terrain, String who,
+                             java.util.function.Function<Run, String> open, String profile) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var fixture = new Run[1];
+        var id = new String[1];
+        // 开场那步可能还没做完（断言失败会下一刻重来），id 还空着就当没到。
+        java.util.function.Supplier<java.util.Optional<Mob>> mob = () -> id[0] == null
+                ? java.util.Optional.empty() : MountainEncounters.actor(owner.player(), id[0]);
+        PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
+                test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待本人身体记录"))
+                .thenExecute(() -> {
+                    boolean cliff = terrain == MountainScene.Terrain.CLIFF;
+                    int band = cliff ? LEDGE_BAND : 0;
+                    int spacing = cliff ? LEDGE_SPACING : SPACING;
+                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * spacing, 0, DISTANT + band);
+                    fixture[0] = new Run(test, owner, new MountainScene(owner.player(), at, terrain,
+                            MountainScene.Lot.GOOD));
+                }).thenIdle(LoneStarRoad.SECOND).thenWaitUntil(() -> settled(fixture[0])).thenExecute(() -> safely(test, () -> {
+                    fixture[0].scene.move(fixture[0].scene.feet);
+                    id[0] = open.apply(fixture[0]);
+                }))
+                .thenWaitUntil(() -> test.assertTrue(mob.get().filter(
+                        dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors::ready).isPresent(), "等" + who + "到位"))
+                .thenExecute(() -> {
+                    var target = mob.get().orElseThrow();
+                    CastCheck.spawnedUnseen(test, target, who);
+                    Runnable done = () -> {
+                        owner.close();
+                        test.succeed();
+                    };
+                    if (profile == null) {
+                        // 近身回调只认跟前的人：走到他身边再动手。
+                        fixture[0].scene.move(target.blockPosition());
+                        CastCheck.hitAndTargeted(test, owner.player(), target, who, done);
+                    } else {
+                        CastCheck.hit(test, owner.player(), target, profile, who, done);
+                    }
+                });
     }
 
     private static void expectAt(GameTestHelper test, Mob mob, BlockPos spot, float yaw, String role) {

@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.CrisisRules;
@@ -25,7 +26,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 
 final class GraveVisits {
     static final String ORIGIN = "meridian_story:grave_keeper";
@@ -42,8 +42,6 @@ final class GraveVisits {
     static final String FRIEND = "meridian_story.grave_friend";
     // 死了或被清掉的这一趟记成散场，等下一趟抽签再来，不在原地另生一个。
     static final String DEPARTED = "departed";
-    private static final double STEP_BACK = 0.5;
-    private static final double HOME = 0.1;
     private record Stay(long firstTick, long enteredOnline, long lastOnlineTick) { }
 
     private final Map<UUID, Stay> arrived = new HashMap<>();
@@ -85,25 +83,15 @@ final class GraveVisits {
     }
 
     private void struck(ServerPlayer player, Mob friend) {
-        var level = (ServerLevel) friend.level();
-        var site = GraveSite.get(level);
-        var away = friend.position().subtract(player.position()).multiply(1, 0, 1);
-        if (site.anchor().isPresent() && away.lengthSqr() > 0
-                && friend.position().distanceToSqr(Vec3.atBottomCenterOf(site.guest())) < HOME * HOME) {
-            var step = away.normalize().scale(STEP_BACK);
-            var target = friend.position().add(step);
-            if (level.noCollision(friend, friend.getBoundingBox().move(step))
-                    && level.getBlockState(BlockPos.containing(target).below()).isSolid()) {
-                friend.teleportTo(target.x, target.y, target.z);
-            }
-        }
+        // 不再退半步抱臂站着挨（用户 12-15）：放下背手，转身还手。
         StoryPoses.drop(friend, StoryPoses.HANDS_BEHIND);
-        StoryPoses.pose(friend, StoryPoses.ARMS_CROSSED);
         StoryPoses.face(friend, player.position());
         if (spoken.add(friend.getUUID())) {
             HumanoidSpeech.SPOKE.invoker().spoke(friend, player,
                     Component.translatable("story.meridian_story.friend.struck"));
         }
+        // 用户 12-15：不能站着挨打。周前辈照旧不掉血（用户 12-02），但会还手，点到为止，收手后走回冢边。
+        HumanoidReactions.provoke(friend, player);
     }
 
     private void gone(Entity entity) {
@@ -355,16 +343,19 @@ final class GraveVisits {
             var guest = visitor(player, grave);
             if (site.receive(level, player.getUUID(), guest)) {
                 // 周前辈背着手站在冢边。
-                HumanoidVisitors.arrive(level, site.guest(), guest,
-                        Component.translatable("story.meridian_story.friend.name"))
+                // 冢边有人看得见就从远处走来，不当面冒出来（用户 12-15）。
+                HumanoidVisitors.enter(player, guest, Component.translatable("story.meridian_story.friend.name"),
+                                site.guest())
                         .ifPresent(friend -> {
                             StorySkins.dress(friend, "friend_zhou");
+                            StoryReactions.assign(friend, StoryReactions.ELDER, LINE, site.guest());
                             // 每次巡看都会拿回同一个在场的旧识；只在他头一回挂上标记、真正到场那一刻说一句旁白（走查 D19）。
                             // 走上前说话时另有一句 friend.approach。
                             if (friend.addTag(FRIEND)) {
                                 StoryChat.narrate(player, "story.meridian_story.friend.scene");
                             }
-                            if (!friend.entityTags().contains(StoryPoses.PREFIX + StoryPoses.ARMS_CROSSED)) {
+                            // 走到了、也没在还手或走回来的时候，才背着手站好。
+                            if (HumanoidVisitors.ready(friend) && !HumanoidReactions.busy(friend)) {
                                 StoryPoses.pose(friend, StoryPoses.HANDS_BEHIND);
                             }
                         });

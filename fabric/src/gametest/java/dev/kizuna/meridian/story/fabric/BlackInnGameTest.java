@@ -31,6 +31,8 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.TrapDoorBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import net.minecraft.world.entity.Mob;
 
 public final class BlackInnGameTest {
     private static final int TIMEOUT = 900;
@@ -441,6 +443,128 @@ public final class BlackInnGameTest {
                     owner.close();
                 }))
                 .thenSucceed();
+    }
+
+    // ---- 逐人：登场没人看见、挨打照人物反应（任务书 V012-G 三） ----
+
+    /** 逐人用例的道，和前面十条错开。 */
+    private static final int CAST_LANE = 12;
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void castKeeperFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE, s -> s.actor(s.current().getActor()), StoryReactions.FIGHTER, "黑店掌柜");
+    }
+
+    /** 坏签：掀桌以后证明店家清白，当场收场；他不站着挨打，离开柜台走远。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void castInnocentKeeperLeavesWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 4, s -> s.actor(s.current().getActor()), "黑店掌柜", BAD, (s, mob, done) -> {
+            WalkInGround.keep(s.player.level(), s.site.origin());
+            CastCheck.hitAndLeaves(test, s.player, mob, "清白的掌柜", 0.5, done);
+        });
+    }
+
+    /** 同上，走着再挨一下：不再从容，跑起来。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void castInnocentKeeperRunsWhenStruckAgain(GameTestHelper test) {
+        cast(test, CAST_LANE + 5, s -> s.actor(s.current().getActor()), "黑店掌柜", BAD, (s, mob, done) -> {
+            WalkInGround.keep(s.player.level(), s.site.origin());
+            CastCheck.hitLeavesThenFlees(test, s.player, mob, "清白的掌柜", 0.5, done);
+        });
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void castCaptiveTravelerOnlyBegsWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 1, s -> s.actor(s.current().getCastOrThrow(BlackInn.TRAVELER)),
+                StoryReactions.HELPLESS, "柴房旅人");
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void castCornerGuestBegsThenFleesWhenStruck(GameTestHelper test) {
+        cast(test, CAST_LANE + 2, s -> s.actor(s.current().getCastOrThrow(BlackInn.GUEST)),
+                StoryReactions.PLEADER, "角落客人");
+    }
+
+    /** 看着柜台时掌柜不当面冒出来：从门外看不见处走进店、站到柜后，到了才递酒。 */
+    @GameTest(maxTicks = 2 * TIMEOUT, environment = ENV)
+    public void keeperWalksInWhenTheCounterIsWatched(GameTestHelper test) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var scene = new InnScene[1];
+        ready(test, owner, CAST_LANE + 3, scene)
+                .thenExecute(() -> WalkInGround.keep(scene[0].player.level(), scene[0].site.origin()))
+                .thenIdle(SETTLE)
+                .thenWaitUntil(() -> {
+                    var s = scene[0];
+                    s.faceCounter();
+                    test.assertTrue(s.current().hasInn() || test.getTick() % SETTLE == 0 && s.enter(),
+                            "看着柜台进前厅，一直没开场");
+                })
+                .thenExecute(() -> guard(test, () -> {
+                    var s = scene[0];
+                    test.assertTrue(!HumanoidVisitors.ready(s.keeper()), "柜台就在眼前，掌柜却没有走进来");
+                    CastCheck.spawnedUnseen(test, s.keeper(), "黑店掌柜");
+                    test.assertTrue(owner.offers().isEmpty(), "掌柜还没到柜后就递了酒");
+                }))
+                .thenWaitUntil(() -> {
+                    scene[0].tick();
+                    test.assertTrue(scene[0].actor(scene[0].current().getActor()).filter(HumanoidVisitors::ready)
+                            .isPresent() && !owner.offers().isEmpty(), "等掌柜走到柜后递酒");
+                })
+                .thenExecute(() -> guard(test, () -> {
+                    var s = scene[0];
+                    test.assertTrue(s.keeper().blockPosition().equals(s.site.at(RoadInns.KEEPER)),
+                            "掌柜没站到柜后：" + s.keeper().blockPosition());
+                    owner.close();
+                }))
+                .thenSucceed();
+    }
+
+    @FunctionalInterface
+    private interface Blow {
+        void land(InnScene scene, Mob mob, Runnable done);
+    }
+
+    private static void cast(GameTestHelper test, int lane, java.util.function.Function<InnScene, java.util.Optional<Mob>> who,
+                             String profile, String name) {
+        // 固定好签：坏签打掌柜当场收场，走的是另一支（castInnocentKeeperLeavesWhenStruck）。
+        cast(test, lane, who, name, GOOD, (s, mob, done) -> CastCheck.hit(test, s.player, mob, profile, name, done));
+    }
+
+    private static void cast(GameTestHelper test, int lane, java.util.function.Function<InnScene, java.util.Optional<Mob>> who,
+                             String name, int roll, Blow blow) {
+        CastCheck.watch();
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var scene = new InnScene[1];
+        ready(test, owner, lane, scene)
+                .thenExecute(() -> guard(test, () -> {
+                    test.assertTrue(scene[0].meet(), "黄昏进前厅没有开场");
+                    scene[0].roll(roll);
+                }))
+                .thenWaitUntil(() -> {
+                    scene[0].tick();
+                    // 人还在远处走来时场里查不到，查不到就接着等；抛 IllegalStateException 会把整个测试服带崩。
+                    test.assertTrue(present(who, scene[0]).filter(HumanoidVisitors::ready).isPresent(), "等" + name + "到位");
+                })
+                .thenExecute(() -> guard(test, () -> {
+                    var s = scene[0];
+                    var mob = who.apply(s).orElseThrow();
+                    CastCheck.spawnedUnseen(test, mob, name);
+                    blow.land(s, mob, () -> {
+                        owner.close();
+                        test.succeed();
+                    });
+                }));
+    }
+
+    /** 场里还没登记这个角色（getCastOrThrow 抛 IllegalArgumentException）、或还查不到人时当作没到，不把测试服带崩。 */
+    private static java.util.Optional<Mob> present(java.util.function.Function<InnScene, java.util.Optional<Mob>> who,
+                                                   InnScene scene) {
+        try {
+            return who.apply(scene);
+        } catch (IllegalArgumentException | IllegalStateException notYet) {
+            return java.util.Optional.empty();
+        }
     }
 
     // ---- 小工具 ----

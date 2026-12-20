@@ -145,6 +145,12 @@ public final class RoadGameTest {
         new Journey(test, 5).footmanFalls();
     }
 
+    /** 逐人（任务书 V012-G 三）：营火边借宿的脚夫望着营火等他从远处走来，挨打就跑。 */
+    @GameTest(maxTicks = 4 * TIMEOUT)
+    public void castFootmanRunsWhenStruck(GameTestHelper test) {
+        new Journey(test, 7).footmanShies();
+    }
+
     @GameTest(maxTicks = TIMEOUT)
     public void legacyWaitingTicketSurvivesRejoinAndDeliversOnce(GameTestHelper test) {
         var run = new Journey(test, 4);
@@ -276,6 +282,8 @@ public final class RoadGameTest {
                     .thenExecute(() -> {
                         scene.camp();
                         camp = scene.player().blockPosition();
+                        // 抬头望天：脚夫的落脚处不在眼前，当场就在；从远处走来那一段由 castFootmanRunsWhenStruck 管。
+                        scene.player().setXRot(OutOfView.SKY);
                     }).thenWaitUntil(() -> handInWaybill(escort ? 0 : 1))
                     .thenExecute(() -> StoryPoseChecks.seatedClearOfSmoke(test, scene.visitor(),
                             Vec3.atBottomCenterOf(camp)))
@@ -313,6 +321,8 @@ public final class RoadGameTest {
                     .thenExecute(() -> {
                         scene.camp();
                         camp = scene.player().blockPosition();
+                        // 抬头望天：脚夫的落脚处不在眼前，当场就在；从远处走来那一段由 castFootmanRunsWhenStruck 管。
+                        scene.player().setXRot(OutOfView.SKY);
                     }).thenWaitUntil(() -> test.assertTrue(scene.visitor() != null, "等待营地脚夫"))
                     .thenExecute(() -> {
                         var guest = scene.visitor();
@@ -332,6 +342,32 @@ public final class RoadGameTest {
                             .is(net.minecraft.tags.BlockTags.CAMPFIRES) + " 记死 "
                             + RoadFootman.fallen(scene.player()) + " 有追兵 " + scene.record().hasPending()))
                     .thenExecute(owner::close).thenSucceed();
+        }
+
+        void footmanShies() {
+            CastCheck.watch();
+            var sequence = start();
+            encounter(sequence, LoneStarRoad.SCOUT);
+            sequence.thenExecute(scene::win)
+                    .thenWaitUntil(() -> test.assertTrue(scene.delivered("waybill"), "等待驿记"))
+                    .thenExecute(() -> {
+                        scene.camp();
+                        // 营地四周的地面在跑实体，人才走得过来；眼睛望着营火，落脚处就在眼前。
+                        WalkInGround.keep(scene.player().level(), scene.player().blockPosition());
+                        scene.player().lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                                Vec3.atCenterOf(scene.fireSpot()));
+                        scene.player().setYHeadRot(scene.player().getYRot());
+                    })
+                    .thenWaitUntil(() -> test.assertTrue(scene.visitor() != null
+                            && dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(scene.visitor()), "等待营地脚夫"))
+                    .thenExecute(() -> {
+                        var guest = scene.visitor();
+                        CastCheck.spawnedUnseen(test, guest, "借宿脚夫");
+                        CastCheck.hit(test, scene.player(), guest, StoryReactions.SHY, "借宿脚夫", () -> {
+                            owner.close();
+                            test.succeed();
+                        });
+                    });
         }
 
         private static dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadTravel road(RoadScene scene) {

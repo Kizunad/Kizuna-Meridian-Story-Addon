@@ -439,6 +439,52 @@ public final class FameVisitsGameTest {
                 .thenExecute(() -> leave(test, person)).thenSucceed();
     }
 
+    // ---- 逐人：远处走来、挨打照人物反应（任务书 V012-G 三）；切磋里的那一下归切磋，这里是没应战时 ----
+
+    @GameTest(maxTicks = LIMIT)
+    public void castChallengerFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, 10, Visitor.CHALLENGER, StoryReactions.FIGHTER, "挑战者");
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void castAdmirerBegsThenFleesWhenStruck(GameTestHelper test) {
+        cast(test, 11, Visitor.ADMIRER, StoryReactions.PLEADER, "慕名行商");
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void castBountyHunterFightsBackWhenStruck(GameTestHelper test) {
+        cast(test, 12, Visitor.BOUNTY_HUNTER, StoryReactions.FIGHTER, "赏金客");
+    }
+
+    private static void cast(GameTestHelper test, int lane, Visitor visitor, String profile, String who) {
+        CastCheck.watch();
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        ready(test, person, lane)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    if (visitor == Visitor.ADMIRER) {
+                        test.assertTrue(deeds(player, 70, 10, 10), "账没写进去");
+                    }
+                    // 还手的人真打着了也别把人打死，打死就按「死在来人手里」收场。
+                    player.addEffect(new MobEffectInstance(MobEffects.RESISTANCE, -1, 4));
+                    fame().force(player, visitor);
+                })
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), who + "没走到"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    var guest = guest(test, player);
+                    var spawn = CastCheck.spawn(guest);
+                    CastCheck.spawnedUnseen(test, guest, who);
+                    test.assertTrue(spawn.nearest() >= HumanoidApproaches.Plan.DEFAULT.nearest() - 1,
+                            who + "生成得太近：" + spawn.nearest());
+                    CastCheck.hit(test, player, guest, profile, who, () -> {
+                        guest.discard();
+                        leave(test, person);
+                        test.succeed();
+                    });
+                });
+    }
+
     private static void leave(GameTestHelper test, StoryPlayer person) {
         // 放掉本用例加的强制加载票，再让玩家下线。
         for (long[] chunk : FORCED.getOrDefault(person.player().getUUID(), java.util.List.of())) {

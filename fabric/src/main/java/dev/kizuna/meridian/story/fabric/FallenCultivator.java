@@ -264,7 +264,14 @@ final class FallenCultivator {
         }
         if (now >= roadside.getRestUntil()) {
             if (RoadsideRules.opens(seed, tile)) {
-                openFallen(player, roadside, drawn, site.get(), seed);
+                // 伤者躺着走不来，也不能在眼前冒出来（用户 12-15）：落在玩家身后、此刻谁也看不见的路边，
+                // 找不到就这一程先不开，下一块地再抽。
+                var behind = site(level, feet, direction.getOpposite())
+                        .filter(spot -> !HumanoidVisitors.seen(level, spot));
+                if (behind.isEmpty()) {
+                    return;
+                }
+                openFallen(player, roadside, drawn, behind.get(), seed);
             } else {
                 save(player, roadside, drawn.build());
             }
@@ -289,7 +296,7 @@ final class FallenCultivator {
         }
         var opened = drawn.setCases(number).setCurrent(current).clearLastEnding().build();
         if (!save(player, roadside, opened)) {
-            actor.get().discard();
+            HumanoidVisitors.depart(player.level(), actor.get().getUUID());
             return;
         }
     }
@@ -350,6 +357,8 @@ final class FallenCultivator {
                     actor.addTag(GUEST);
                     actor.addTag(OWNER + player.getStringUUID());
                     StorySkins.dress(actor, "fallen_cultivator");
+                    // 重伤躺在路边跑不了：挨打只求饶。
+                    StoryReactions.assign(actor, StoryReactions.HELPLESS, KEY + current.getNumber());
                     return actor;
                 });
     }
@@ -367,7 +376,7 @@ final class FallenCultivator {
         if (!injured(actor)) {
             if (store.change(player, view -> view.progress().toBuilder().setRoadside(view.progress().getRoadside()
                     .toBuilder().clearCurrent()).build())) {
-                actor.discard();
+                HumanoidVisitors.depart(level, actor.getUUID());
             }
             return;
         }

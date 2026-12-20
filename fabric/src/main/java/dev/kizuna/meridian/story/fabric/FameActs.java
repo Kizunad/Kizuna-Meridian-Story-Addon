@@ -1,5 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.server.FameRules.Visitor;
 import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import dev.kizuna.playeranimation.mobs.MobClipIndex;
@@ -43,6 +45,8 @@ final class FameActs {
     static final String CARRY = "idle_fame_admirer_carry";
     /** 道具在手势里换手的那一刻（从这段手势起播算，WIRING.md 第 5 节）。 */
     static final int ARRIVE_RELEASE = 38;
+    /** 卸担起播几刻后收掉扶担走（淡入约三刻）。 */
+    static final int CARRY_OVERLAP = 4;
     static final int PRESENT_GRAB = 25;
     static final int PRESENT_RELEASE = 66;
     static final int FAREWELL_GRAB = 21;
@@ -51,6 +55,8 @@ final class FameActs {
     static final int POSTER_STOW = 64;
     static final int CASH_SHOW = 13;
     static final int CASH_STOW = 38;
+    /** 赏金客的刀一路提在手里，转敌对时从提刀站抬成战斗架势。 */
+    static final String HUNTER_RAISE = "gesture_react_hunter_raise";
     private static final String SHOULDER = "fame_admirer_farewell";
     /** 掂钱入怀、认栽退走的末帧比基准往后挪了这么多（格）；播完把实体挪过去，免得跳回原处。 */
     static final double POCKET_BACK = 1.4 / 16;
@@ -168,6 +174,7 @@ final class FameActs {
         }
         if (visitor == Visitor.BOUNTY_HUNTER) {
             FameArms.arm(guest);
+            HumanoidReactions.raises(guest, HUNTER_RAISE);
         }
     }
 
@@ -178,7 +185,8 @@ final class FameActs {
     static void arrive(Mob guest, Visitor visitor) {
         var act = act(guest);
         if (visitor == Visitor.ADMIRER) {
-            MobAnimationServer.stop(guest, CARRY);
+            // 扶担走留到卸担盖满了再收，中间不垂手。
+            cue(guest, act, gestureClip(visitor, "arrive"), CARRY_OVERLAP, mob -> MobAnimationServer.stop(mob, CARRY));
             cue(guest, act, gestureClip(visitor, "arrive"), ARRIVE_RELEASE, FameActs::putDown);
         } else {
             act.work = "idle_" + work(visitor);
@@ -344,7 +352,8 @@ final class FameActs {
                 }
             }
         }
-        if (act.body != null) {
+        // 挨了打在跑、在走远的人不按落担的朝向站：每刻把身子拧回去，他就在原地打滑。
+        if (act.body != null && !HumanoidReactions.busy(guest) && !HumanoidVisitors.withdrawing(guest)) {
             hold(guest, act.body);
         }
         if (act.then == null) {

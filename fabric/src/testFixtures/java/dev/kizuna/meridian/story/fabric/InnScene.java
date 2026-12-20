@@ -36,6 +36,22 @@ final class InnScene {
                 .orElseThrow(() -> new IllegalStateException("超平坦上放不下客栈"));
         clock(LastRequest.DUSK);
         move(site.at(RoadInns.SEAT));
+        lookUp();
+    }
+
+    /** 抬头望着房梁：三处人位都在同一层，一处也不在视野里，店里的人照「本来就在」当场就位。 */
+    void lookUp() {
+        player.setXRot(OutOfView.SKY);
+    }
+
+    /** 低头看着柜台：掌柜不能当面冒出来，得从门外走进来。 */
+    void faceCounter() {
+        var delta = Vec3.atBottomCenterOf(site.at(RoadInns.KEEPER)).subtract(player.position());
+        float yaw = (float) Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90;
+        player.setYRot(yaw);
+        // 看不看得见按头的朝向算，只转身子不算看过去。
+        player.setYHeadRot(yaw);
+        player.setXRot(0);
     }
 
     /** 第二名玩家走进同一座客栈。 */
@@ -45,6 +61,7 @@ final class InnScene {
         store.ready(player, "");
         site = host.site;
         move(site.at(RoadInns.SEAT).east());
+        lookUp();
     }
 
     void clock(int time) {
@@ -54,6 +71,12 @@ final class InnScene {
     }
 
     boolean meet() {
+        lookUp();
+        return enter();
+    }
+
+    /** 同 {@link #meet}，但照现在的朝向进门。 */
+    boolean enter() {
         clock(LastRequest.DUSK);
         return events.inn.approach(player, view());
     }

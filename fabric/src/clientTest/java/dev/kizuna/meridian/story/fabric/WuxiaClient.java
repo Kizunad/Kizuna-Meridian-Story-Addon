@@ -222,6 +222,8 @@ public final class WuxiaClient implements ClientModInitializer {
     }
 
     private void bell() {
+        // 这段拍的是钟边的戏，不是走来：先背对钟叫齐三人（没人看得见就当场站到位），再敲钟开场。
+        scene.gatherOutOfSight();
         scene.ringBell();
         // 退到钟西边几步朝东看：钟在正中，北边贺灯草、东边船娘、南边账房都入画，仍在点选项的距离内。
         for (Contact contact : Contact.values()) {

@@ -2,6 +2,8 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.currency.ParcelEscrow;
 import dev.kizuna.meridian.currency.TradeRejected;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.fabric.TempleMarkets.Phase;
 import dev.kizuna.meridian.story.fabric.TempleMarkets.Site;
 import dev.kizuna.meridian.story.fabric.TempleMarkets.Stall;
@@ -54,11 +56,16 @@ final class MidnightMarket {
             }
             return InteractionResult.PASS;
         });
+        // 摊主照旧伤不着（能不能打伤待用户定，INVENTORY.md 问题 2），但不再站着挨打（用户 12-15）：
+        // 卖货的求饶后逃，收货的还手；动手照旧散市，散市的人各自走开。
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, damage) -> {
             if (entity instanceof Mob mob && mob.entityTags().contains(TempleMarkets.TAG)) {
                 if (source.getEntity() instanceof ServerPlayer player
                         && source.getDirectEntity() instanceof AbstractArrow) {
                     strike(player, mob);
+                }
+                if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
+                    HumanoidReactions.provoke(mob, attacker);
                 }
                 return false;
             }
@@ -68,7 +75,9 @@ final class MidnightMarket {
             if (!(entity instanceof Mob mob) || !mob.entityTags().contains(TempleMarkets.TAG)) {
                 return InteractionResult.PASS;
             }
-            if (p instanceof ServerPlayer player && p.isShiftKeyDown() && VillageEncounters.near(player, mob)) {
+            // 还在走向摊位的、挨了打正在反应的不接待。
+            if (p instanceof ServerPlayer player && p.isShiftKeyDown() && VillageEncounters.near(player, mob)
+                    && HumanoidVisitors.ready(mob) && !HumanoidReactions.busy(mob)) {
                 store.read(player).ifPresent(view -> visitAt(player, view, mob));
             }
             return InteractionResult.SUCCESS;
@@ -200,6 +209,7 @@ final class MidnightMarket {
         }
         markets.nearby(player.blockPosition()).map(markets::site).filter(site -> site.phase() == Phase.OPEN)
                 .ifPresent(site -> {
+                    TempleMarkets.fill(player, site);
                     String key = key(player, site);
                     var visit = view.progress().getMarketVisitsOrDefault(key, null);
                     if (visit != null && trading(player.level().getOverworldClockTime(), site.dawn())
@@ -451,6 +461,10 @@ final class MidnightMarket {
         var actor = site.actor(level, stall);
         if (actor == null || !site.stalls().contains(stall)) {
             return Optional.of(Component.translatable("screen.meridian_story.expired"));
+        }
+        if (!HumanoidVisitors.ready(actor) || HumanoidReactions.busy(actor)) {
+            // 摊主不在摊后（走在路上、挨打在反应）：这一下不成，摊上的东西照旧。
+            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (!VillageEncounters.near(player, actor)) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",

@@ -6,6 +6,7 @@ import dev.kizuna.meridian.fabric.MeridianCommands;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.inventory.MobInventories;
@@ -189,9 +190,10 @@ public final class FameVisits {
     private void tick(MinecraftServer server) {
         if (server.getTickCount() % STEP != 0) {
             // 动手的那一位每刻都看：血掉到三成就得当刻退走，隔一秒再看会被一刀打死。
+            // 走来的也每刻看：到了当刻就接上到场那一下，隔一会儿才接，中间会垂手站着、扁担歪倒。
             for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
                 var visit = visits.get(player.getUUID());
-                if (visit != null && visit.stage == Stage.FIGHTING) {
+                if (visit != null && (visit.stage == Stage.FIGHTING || visit.stage == Stage.WALKING)) {
                     advance(player, visit, server.getTickCount());
                 }
             }
@@ -250,6 +252,9 @@ public final class FameVisits {
             return;
         }
         FameActs.cast(guest.get(), visitor);
+        // 挑战者、赏金客会武，挨打还手；慕名的行商不会武，先求饶再跑（用户定类前按推荐）。
+        StoryReactions.assign(guest.get(), visitor == Visitor.ADMIRER ? StoryReactions.PLEADER : StoryReactions.FIGHTER,
+                "fame:" + guestId);
         forced.remove(player.getUUID());
         visits.put(player.getUUID(), new Visit(visitor, guestId, settled.getWave() + 1, now));
         store.change(player, current -> fame(current.progress(),
@@ -323,6 +328,11 @@ public final class FameVisits {
             visits.remove(player.getUUID());
             return;
         }
+        if (guest != null && HumanoidReactions.busy(guest)
+                && (visit.stage == Stage.WALKING || visit.stage == Stage.WAITING || visit.stage == Stage.AFTER)) {
+            // 走来路上、搭话时挨了打：正在还手、求饶、逃的，先由他去；收了手再接着等回话（逃走的人就此不在）。
+            return;
+        }
         switch (visit.stage) {
             case WALKING -> walking(player, visit, guest, now);
             case WAITING -> waiting(player, visit, guest, now);
@@ -337,6 +347,10 @@ public final class FameVisits {
         if (phase.isEmpty() || phase.get() == HumanoidApproaches.Phase.FAILED) {
             HumanoidApproaches.release(visit.guest);
             visits.remove(player.getUUID());
+            if (phase.isEmpty() && !HumanoidVisitors.withdrawing(guest)) {
+                // 路上挨了打、打完收了手的：这趟不来了，走开，不留在半路站着。
+                HumanoidVisitors.withdraw(guest, player.getUUID());
+            }
             return;
         }
         if (phase.get() != HumanoidApproaches.Phase.ARRIVED) {

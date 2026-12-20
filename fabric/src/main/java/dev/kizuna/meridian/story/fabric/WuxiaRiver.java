@@ -153,6 +153,12 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     // ---- 到场 ----
 
     @Override
+    String reaction() {
+        // 玩家体型的剑客不寻路：就地还手，不跑。
+        return StoryReactions.DUELIST;
+    }
+
+    @Override
     Optional<? extends Mob> summon(ServerLevel level, BlockPos post, UUID identity, Component name) {
         // 玩家体型、持剑、学着两路剑式；物种照陈恪（大脑不接管，由比试驱动）。
         var form = new HumanoidVisitors.Guest<>(RivalSwordsman.type(), HumanoidTier.TRUE_QI);
