@@ -113,6 +113,11 @@ final class JianghuLayout extends SavedData {
             return JianghuPlan.box(size(), plan.rotation(), plan.origin());
         }
 
+        /** 占地中心、模板地面那一格。 */
+        BlockPos centre() {
+            return JianghuPlan.centre(box()).above(ground());
+        }
+
         /** 新地登记用：占地连整地外沿。 */
         BoundingBox reach() {
             var box = box();
@@ -255,9 +260,21 @@ final class JianghuLayout extends SavedData {
         return !nodes.isEmpty();
     }
 
-    /** 这一处据点在布局里的中心（占地中心、地面那一格）；没布局或没这一处为空。 */
+    /**
+     * 这一处据点在布局里的中心（占地中心、地面那一格）；没布局或没这一处为空。有建筑的按建筑的高度给：
+     * 早先挪地方时坐标表只改了横向，老档里记的还是原处的高度。
+     */
     Optional<BlockPos> anchor(String key) {
-        return nodes.stream().filter(node -> node.key().equals(key)).findFirst().map(JianghuPlan.Node::anchor);
+        for (int i = 0; i < nodes.size(); i++) {
+            int node = i;
+            if (nodes.get(i).key().equals(key)) {
+                var at = nodes.get(i).anchor();
+                return Optional.of(pieces.stream().filter(piece -> piece.plan.node() == node
+                                && piece.plan.kind().equals(JianghuPlan.Piece.SITE)).findFirst()
+                        .map(piece -> at.atY(piece.centre().getY())).orElse(at));
+            }
+        }
+        return Optional.empty();
     }
 
     /** 这一处据点的建筑已经铺完。 */
@@ -269,6 +286,12 @@ final class JianghuLayout extends SavedData {
             }
         }
         return false;
+    }
+
+    /** 这一处据点四周都没有新地，不放了。 */
+    boolean dropped(String key) {
+        return pieces.stream().anyMatch(piece -> piece.abandoned && piece.plan.kind().equals(JianghuPlan.Piece.SITE)
+                && nodes.get(piece.plan.node()).key().equals(key));
     }
 
     /**
@@ -297,7 +320,7 @@ final class JianghuLayout extends SavedData {
         var centre = JianghuPlan.centre(site.bounds());
         for (int i = 0; i < nodes.size(); i++) {
             if (nodes.get(i).key().equals(JianghuPlan.FERRY)) {
-                moveNode(level, i, centre);
+                moveNode(level, i, centre.atY(nodes.get(i).anchor().getY()));
             }
         }
     }
@@ -305,8 +328,7 @@ final class JianghuLayout extends SavedData {
     /** 一处挪了位置：改坐标表，连到它的路标、路亭牌子记成过时，载入了就改写。 */
     private void moveNode(ServerLevel level, int i, BlockPos centre) {
         var node = nodes.get(i);
-        nodes.set(i, new JianghuPlan.Node(node.key(), new BlockPos(centre.getX(), node.anchor().getY(),
-                centre.getZ())));
+        nodes.set(i, new JianghuPlan.Node(node.key(), centre));
         for (int e = 0; e < edges.size(); e++) {
             var edge = edges.get(e);
             if (edge.a() == i || edge.b() == i) {
@@ -753,7 +775,7 @@ final class JianghuLayout extends SavedData {
         preparing.remove(index);
         fresh.reserve(candidate.claim(), candidate.reach());
         fresh.surveyed(check);
-        moveNode(level, piece.plan.node(), JianghuPlan.centre(candidate.box()));
+        moveNode(level, piece.plan.node(), candidate.centre());
         setDirty();
         LOGGER.info("江湖布局：{} 原处不是新地，挪到 {}", piece.plan.variant(), candidate.plan.origin().toShortString());
     }
@@ -829,7 +851,8 @@ final class JianghuLayout extends SavedData {
         for (var piece : pieces) {
             var box = piece.box();
             lines.add(piece.plan.variant() + " " + new BlockPos((box.minX() + box.maxX()) / 2, box.minY(),
-                    (box.minZ() + box.maxZ()) / 2).toShortString() + (piece.done() ? " 已放完 "
+                    (box.minZ() + box.maxZ()) / 2).toShortString() + (piece.abandoned ? " 不是新地，不放了"
+                    : piece.done() ? " 已放完 "
                     + piece.nanos / 1_000_000 + " ms" : " 还有 " + piece.pending.size() + " 块区块没铺"));
         }
         return lines;

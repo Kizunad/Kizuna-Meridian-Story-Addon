@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.ChatFormatting;
@@ -62,7 +63,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
 
     /**
      * 一处据点的场地：坐镇的人、存档键、老世界从村钟往哪退、场地半径与上下高差。
-     * 有江湖布局的世界取布局里那一处的中心，要等铺完；没有布局的老世界退到村钟边，不放建筑。一经定下不再变。
+     * 有江湖布局的世界取布局里那一处的中心，要等铺完；据点动工前挪了地方，场地跟着挪。没有布局的老世界、
+     * 和那一处四周都没有新地而没放的，退到村钟边，不放建筑；退到钟边的一经定下不再变。
      */
     static final class Ground {
         final Master master;
@@ -82,22 +84,31 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             this.type = new SavedDataType<>(Identifier.parse("meridian_story:" + id), Site::new, Site.CODEC, null);
         }
 
+        /** 场地存档；布局那一处挪了或不放了，读的时候跟着改，原处坐着的人撤掉。 */
         private Site site(ServerLevel level) {
-            return level.getServer().overworld().getDataStorage().computeIfAbsent(type);
+            var site = level.getServer().overworld().getDataStorage().computeIfAbsent(type);
+            var before = site.center;
+            if (site.follow(JianghuLayout.get(level), master.site, fallback)) {
+                before.ifPresent(center -> retire(level, center));
+            }
+            return site;
+        }
+
+        private void retire(ServerLevel level, BlockPos center) {
+            if (level.getServer().overworld().getEntity(identity(center)) instanceof Mob mob) {
+                mob.discard();
+            }
+        }
+
+        /** 这个人坐的是早先定的旧场地：场地挪走时他那一块没载入，等载入了再撤。 */
+        private boolean outdated(ServerLevel level, Entity entity) {
+            return center(level).filter(center -> !identity(center).equals(entity.getUUID())).isPresent();
         }
 
         /** 定下场地：已有就沿用；有江湖布局取布局里那一处；都没有时，给了村钟就照退法。定不下来为空。 */
         Optional<BlockPos> settle(ServerLevel level, Optional<BlockPos> bell) {
             var site = site(level);
-            if (site.center.isPresent()) {
-                return site.center;
-            }
-            var planned = JianghuLayout.get(level).anchor(master.site);
-            if (planned.isPresent()) {
-                site.assign(planned.get(), true /* fromLayout */, bell);
-            } else if (bell.isPresent()) {
-                site.assign(bell.get().offset(fallback), false /* fromLayout */, bell);
-            }
+            site.settle(JianghuLayout.get(level), master.site, fallback, bell);
             return site.center;
         }
 
@@ -178,6 +189,39 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             this.bell = bell;
         }
 
+        /** 第一次定场地，见 {@link Ground#settle}；那一处不放了、先前又没记下钟的，这回给了钟就退到钟边。 */
+        void settle(JianghuLayout plan, String key, Vec3i fallback, Optional<BlockPos> from) {
+            boolean dropped = plan.dropped(key);
+            if (center.isPresent() && !(layout && dropped)) {
+                return;
+            }
+            var planned = dropped ? Optional.<BlockPos>empty() : plan.anchor(key);
+            if (planned.isPresent()) {
+                assign(planned.get(), true /* fromLayout */, from);
+            } else if (from.isPresent()) {
+                assign(from.get().offset(fallback), false /* fromLayout */, from);
+            }
+        }
+
+        /** 布局来的场地跟着布局：据点挪了就换到新中心，不放了就退到定场地时那口钟边。换了地方返回真。 */
+        boolean follow(JianghuLayout plan, String key, Vec3i fallback) {
+            if (!layout || center.isEmpty()) {
+                return false;
+            }
+            var before = center;
+            if (plan.dropped(key)) {
+                settle(plan, key, fallback, bell);
+            } else {
+                plan.anchor(key).filter(at -> !before.equals(Optional.of(at)))
+                        .ifPresent(at -> assign(at, true /* fromLayout */, bell));
+            }
+            return !before.equals(center);
+        }
+
+        Optional<BlockPos> center() {
+            return center;
+        }
+
         private void assign(BlockPos at, boolean fromLayout, Optional<BlockPos> from) {
             center = Optional.of(at.immutable());
             layout = fromLayout;
@@ -256,6 +300,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     private final Map<UUID, String> trails = new HashMap<>();
     // 这一趟被打死的席主：人都走开（场地 ARRIVE 内没人）再回来才重新到场。
     private final Set<UUID> fallen = new HashSet<>();
+    // 刚载入的席主里坐着旧场地的：载入当中不能撤，下一次巡看再撤。
+    private final Set<Entity> loaded = new HashSet<>();
 
     WuxiaSeat(WuxiaRecord records, Ground ground, String part) {
         this.records = records;
@@ -269,6 +315,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             if (entity.entityTags().contains(ground.tag)) {
                 fallen.add(entity.getUUID());
                 StoryNotables.slain(entity, ground.master.key, source);
+            }
+        });
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity.entityTags().contains(ground.tag)) {
+                loaded.add(entity);
             }
         });
         VanillaDamageFabric.registerDamageObserver(this::observe);
@@ -379,6 +430,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
 
     /** 有人走近场地他就在场；离岗太远又不在场次里，送回岗位。 */
     private void attend(ServerLevel level) {
+        loaded.stream().filter(entity -> ground.outdated(level, entity)).forEach(Entity::discard);
+        loaded.clear();
         var center = ground.center(level);
         if (center.isEmpty() || !ground.open(level) || !level.isPositionEntityTicking(center.get())) {
             return;

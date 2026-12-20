@@ -342,6 +342,44 @@ public final class JianghuGameTest {
         test.succeed();
     }
 
+    /** 坐镇的场地先定下、据点后来挪了或不放了：场地跟着挪到新中心；不放了就退到钟边，没记下钟的等下次敲钟再退。 */
+    @GameTest(maxTicks = LIMIT)
+    public void seatFollowsMovedOrDroppedSite(GameTestHelper test) {
+        var level = test.getLevel();
+        var base = test.absolutePos(BlockPos.ZERO).offset(-2 * REMOTE, 0, -2 * REMOTE);
+        var terrain = JianghuPlan.Terrain.of(level);
+        String key = "hui_zhan";
+        var fallback = new net.minecraft.core.Vec3i(-8, 0, 0);
+        var bell = base.above();
+        var layout = new JianghuLayout();
+        layout.adopt(JianghuPlan.plan(terrain, base, level.getSeed(), Optional.empty()));
+        var moved = new JianghuLayout();
+        moved.adopt(JianghuPlan.plan(terrain, test.absolutePos(BlockPos.ZERO).offset(REMOTE, 0, REMOTE), level.getSeed(), Optional.empty()));
+        expect(test, !layout.anchor(key).equals(moved.anchor(key)), "两份布局的中心一样，测不出挪没挪");
+
+        var site = new WuxiaSeat.Site();
+        expect(test, !site.follow(layout, key, fallback) && site.center().isEmpty(), "还没定场地就跟着布局走了");
+        site.settle(layout, key, fallback, Optional.of(bell));
+        expect(test, site.center().equals(layout.anchor(key)), "场地没取布局的中心 " + site.center());
+        expect(test, !site.follow(layout, key, fallback), "布局没动，场地却换了");
+        expect(test, site.follow(moved, key, fallback) && site.center().equals(moved.anchor(key)),
+                "据点挪了，场地还在 " + site.center());
+
+        var unbelled = new WuxiaSeat.Site();
+        unbelled.settle(moved, key, fallback, Optional.empty());
+        moved.pieces().get(indexOf(moved.pieces(), JianghuPlan.Piece.SITE, key)).abandoned = true;
+        var beside = Optional.of(bell.offset(fallback));
+        expect(test, site.follow(moved, key, fallback) && site.center().equals(beside),
+                "据点不放了，场地没退到钟边 " + site.center());
+        expect(test, !site.follow(layout, key, fallback) && site.center().equals(beside), "退到钟边以后又变了");
+        expect(test, !unbelled.follow(moved, key, fallback), "没记下钟却换了地方");
+        unbelled.settle(moved, key, fallback, Optional.of(bell));
+        expect(test, unbelled.center().equals(beside), "再敲钟没退到钟边 " + unbelled.center());
+        expect(test, layout.table().stream().noneMatch(line -> line.contains("不放了"))
+                && moved.table().stream().anyMatch(line -> line.startsWith(key) && line.endsWith("不放了")), "坐标表没写明不放了");
+        test.succeed();
+    }
+
     /** 据点动工前原处有人去过：分刻挪到别处的新地上，登记、坐标表跟着换；主线程每刻只干租期里那一点。 */
     @GameTest(maxTicks = LIMIT)
     public void visitedSiteMovesAcrossTicks(GameTestHelper test) {
@@ -378,6 +416,9 @@ public final class JianghuGameTest {
                     expect(test, fresh.claim(before.claim()).isEmpty() && fresh.claim(after.claim()).isPresent(), "登记没跟着换");
                     var moved = layout.nodes().get(after.plan.node()).anchor();
                     expect(test, !moved.equals(anchor), "坐标表没跟着改");
+                    int floor = after.plan.origin().getY() + after.ground();
+                    expect(test, moved.getY() == floor && layout.anchor("hui_zhan").equals(Optional.of(moved)),
+                            "坐标表还是原处的高度 " + moved + "，新处地面在 " + floor);
                     expect(test, percentile(spent, 0.95) <= P95_ALLOWED, "挪据点每刻 " + spread(spent));
                 })
                 .thenSucceed();
