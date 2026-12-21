@@ -1040,6 +1040,11 @@ final class JianghuLayout extends SavedData {
         }
     }
 
+    /** 正铺到一块区块的半中间：这一刻的租期用完了，这块还没落完（测试用）。 */
+    boolean midTile() {
+        return working >= 0 && (workingFrom > 0 || workingSwept || workingTrees != null);
+    }
+
     /** 立刻铺完第 index 件，缺的区块当场载入（测试和调试用）。 */
     void placeNow(ServerLevel level, int index) {
         var piece = pieces.get(index);

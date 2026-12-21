@@ -494,6 +494,102 @@ public final class JianghuGameTest {
                 .thenSucceed();
     }
 
+    /**
+     * 服务端卡、玩家在场的时候没铺完就走了（鸣汀会实测 81 块铺了 74 块）：走时一块正铺到半中间，接着关服。
+     * 再开服、玩家回来时，那几块区块待过的时间早超过宽限，已经动工的据点不重新查新地、不挪、不放弃，
+     * 从没铺完的那几块接着铺；铺到一半的那块从头再落，最后模板里每一格实心方块都在，不留半截。
+     */
+    @GameTest(maxTicks = LIMIT)
+    public void laggedSiteResumesWhenPlayerReturns(GameTestHelper test) {
+        var level = test.getLevel();
+        var base = test.absolutePos(BlockPos.ZERO).offset(2 * REMOTE, 0, 2 * REMOTE);
+        var result = JianghuPlan.plan(JianghuPlan.Terrain.of(level), base, level.getSeed(), Optional.empty());
+        var layout = new JianghuLayout();
+        layout.adopt(result);
+        layout.vet(level);
+        int hall = indexOf(layout.pieces(), JianghuPlan.Piece.SITE, "mingting_hui");
+        var first = layout.pieces().get(hall);
+        int total = JianghuLayout.tiles(first.box(), first.apron()).size();
+        var origin = first.plan.origin();
+        var claim = first.claim();
+        var fresh = FreshGround.get(level);
+        var resumed = new JianghuLayout[1];
+        int[] left = new int[1];
+        var laidBefore = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        forced(level, first, true);
+        test.startSequence()
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
+                    // 玩家在场：一刻按租期铺一点；铺过三分之一、正停在一块的半中间就走。
+                    layout.advance(level);
+                    expect(test, first.pending.size() > 1, "还没停下就快铺完了");
+                    expect(test, first.pending.size() <= total * 2 / 3 && layout.midTile(),
+                            "还没铺到一半：" + first.pending.size() + "/" + total);
+                }))
+                .thenExecute(() -> {
+                    left[0] = first.pending.size();
+                    laidBefore.addAll(JianghuLayout.tiles(first.box(), first.apron()));
+                    laidBefore.removeAll(first.pending);
+                    expect(test, fresh.claim(claim).map(FreshGround.Claim::state)
+                            .equals(Optional.of(FreshGround.State.BUILDING)), "动工了却没登记成施工中");
+                    forced(level, first, false);
+                    // 关服再开：布局从存档读回，内存里铺到一半的进度没了；人走开这段时间加上之前卡着，早过了宽限。
+                    var tag = JianghuLayout.CODEC.encodeStart(NbtOps.INSTANCE, layout).getOrThrow();
+                    resumed[0] = JianghuLayout.CODEC.parse(NbtOps.INSTANCE, tag).getOrThrow();
+                    var back = resumed[0].pieces().get(hall);
+                    expect(test, back.pending.size() == left[0], "存档读回来没铺的块数变了");
+                    forced(level, back, true);
+                    for (long tile : JianghuLayout.tiles(back.box(), back.apron())) {
+                        level.getChunk(ChunkPos.getX(tile), ChunkPos.getZ(tile)).setInhabitedTime(
+                                GroundSettings.current().visitTicks() * 10L);
+                    }
+                })
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
+                    resumed[0].advance(level);
+                    var back = resumed[0].pieces().get(hall);
+                    expect(test, !back.abandoned && back.plan.origin().equals(origin),
+                            "回来以后据点被挪走或放弃了：" + resumed[0].progress());
+                    expect(test, back.done(), "还在接着铺：" + back.pending.size() + "/" + total);
+                }))
+                .thenExecute(() -> {
+                    var back = resumed[0].pieces().get(hall);
+                    expect(test, fresh.claim(claim).map(FreshGround.Claim::state)
+                            .equals(Optional.of(FreshGround.State.BUILT)), "铺完没登记成已落成");
+                    var missing = new ArrayList<BlockPos>();
+                    var kinds = new java.util.TreeMap<String, Integer>();
+                    int solid = 0;
+                    int belowWorld = 0;
+                    for (var cell : JianghuBuild.of(level, JianghuPlan.template(back.plan.variant()), origin,
+                            back.plan.rotation(), back.ground(), back.apron()).placedCells()) {
+                        var state = cell.getValue();
+                        // 测试世界是平地，落点离底只有几格；模板往下垫的底子出了世界，本来就落不下。
+                        if (level.isOutsideBuildHeight(cell.getKey())) {
+                            belowWorld++;
+                            continue;
+                        }
+                        if (!state.isCollisionShapeFullBlock(level, cell.getKey())
+                                || state.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) {
+                            continue;
+                        }
+                        solid++;
+                        var actual = level.getBlockState(cell.getKey());
+                        if (!actual.equals(state)) {
+                            missing.add(cell.getKey());
+                            boolean before = laidBefore.contains(ChunkPos.pack(cell.getKey().getX() >> 4, cell.getKey().getZ() >> 4));
+                            kinds.merge((before ? "走前铺的片 " : "回来铺的片 ") + state + " → " + actual, 1, Integer::sum);
+                        }
+                    }
+                    forced(level, back, false);
+                    LOGGER.info("江湖布局 GameTest 卡后接着铺：鸣汀会 {} 块，走时还剩 {} 块，回来铺完；实心格 {}，缺 {}，出了世界不算的 {}",
+                            total, left[0], solid, missing.size(), belowWorld);
+                    kinds.entrySet().stream().sorted(java.util.Map.Entry.<String, Integer>comparingByValue().reversed()).limit(12)
+                            .forEach(kind -> LOGGER.info("江湖布局 GameTest 卡后接着铺 缺格：{} ×{}", kind.getKey(), kind.getValue()));
+                    expect(test, solid > 0, "模板里没有实心格，没测到");
+                    expect(test, missing.isEmpty(), "留了半截：" + missing.size() + " 格没落，头几格 "
+                            + missing.stream().limit(5).map(BlockPos::toShortString).toList());
+                })
+                .thenSucceed();
+    }
+
     /** 刚传送到大场地当中：场地外一块区块都没载入，也要先离开正要铺的那一片，不能原地不动等着被埋。 */
     @GameTest(maxTicks = LIMIT)
     public void playerLeavesTileWhileOutsideIsUnloaded(GameTestHelper test) {
