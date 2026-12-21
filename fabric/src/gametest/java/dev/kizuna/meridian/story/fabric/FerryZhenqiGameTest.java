@@ -25,14 +25,14 @@ import static dev.kizuna.meridian.story.fabric.YunxiForms.*;
 
 /**
  * 真炁功法·枪类第一套「渡舷五枪」：读卷前置；点膝、挑盾两枪把人推开，人仍在后面几枪够得着的地方，
- * 五枪都落下、末段带金行；回刺只戳身后；挑盾把举着的盾挑开，下一枪锁喉照样刺到人；
+ * 五枪都落下、末段带金行；回刺只戳身后，绕劈一整圈连身后也扫到；挑盾把举着的盾挑开，下一枪锁喉照样刺到人；
  * 锁喉前沉身蓄力里挨打整套断，挑盾那段起势里挨打不断；真元接不上断在锁喉那一段。
  */
 public final class FerryZhenqiGameTest {
     private static final String PREFIX = "meridian_story:";
     private static final String CHAIN = PREFIX + "ferry_zhenqi_chain";
     private static final String METAL = PREFIX + "zhenqi_metal";
-    private static final String PLAIN_RETURN = PREFIX + "ferry_return_horse_main_hand";
+    private static final String PLAIN_FINALE = PREFIX + "ferry_mast_finale_main_hand";
     private static final List<String> VOLUMES = List.of("ferry_upper", "ferry_lower", "ferry_zhenqi");
     private static final int TIMEOUT = 160;
     /** 整套 4.3 秒，多给几刻收势。 */
@@ -45,6 +45,8 @@ public final class FerryZhenqiGameTest {
     /** 点膝、挑盾、锁喉、绕劈四枪打在身前，加绕劈的金行附伤。 */
     private static final int FRONT_HITS_WITH_METAL = 5;
     private static final int FRONT_HITS_PLAIN = 4;
+    /** 拧胯回刺第 51 刻到位、绕劈第 70 刻到位，中间这一刻身后只挨过回刺。 */
+    private static final int AFTER_RETURN = 55;
     /** 推开至少要比原地多出这么些，才算站位真结算了。 */
     private static final double PUSHED = 0.1;
     /** 第三段沉身蓄力的起势 [1500, 1850) 毫秒里。 */
@@ -111,21 +113,25 @@ public final class FerryZhenqiGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void ferryReturnThrustOnlyReachesBehind(GameTestHelper test) {
-        // 身上只有无属性真元，身后正中站一人：只有拧胯回刺戳到他，绕劈留着身后那一小片，不带金行。
+    public void ferryReturnThrustAndSweepReachBehind(GameTestHelper test) {
+        // 身上只有无属性真元，身后正中站一人：先挨拧胯回刺，再被绕劈扫到，不带金行。
         var actor = adept(test);
         var player = actor.player();
         var rear = enemy(test, player, -REAR);
         accepted(test, player);
-        test.runAfterDelay(RUN_TICKS, () -> {
-            try (actor) {
-                TechniqueFabric.service().tick();
-                test.assertTrue(rear.hits == 1, "身后应只中回刺一枪，实际 " + rear.hits);
-                test.assertTrue(PLAIN_RETURN.equals(rear.damageType), "回刺伤害类型不对 " + rear.damageType);
-                test.assertTrue(ending(player) == CastPhase.FINISHED, "整套没有正常收势 " + ending(player));
-                test.succeed();
-            }
-        });
+        test.startSequence()
+                .thenExecuteAfter(AFTER_RETURN, () -> {
+                    TechniqueFabric.service().tick();
+                    test.assertTrue(rear.hits == 1, "绕劈之前身后应只中回刺一枪，实际 " + rear.hits);
+                })
+                .thenExecuteAfter(RUN_TICKS - AFTER_RETURN, () -> {
+                    try (actor) {
+                        TechniqueFabric.service().tick();
+                        test.assertTrue(rear.hits == 2, "身后应中回刺和绕劈两枪，实际 " + rear.hits);
+                        test.assertTrue(PLAIN_FINALE.equals(rear.damageType), "绕劈伤害类型不对 " + rear.damageType);
+                        test.assertTrue(ending(player) == CastPhase.FINISHED, "整套没有正常收势 " + ending(player));
+                    }
+                }).thenSucceed();
     }
 
     @GameTest(maxTicks = TIMEOUT)

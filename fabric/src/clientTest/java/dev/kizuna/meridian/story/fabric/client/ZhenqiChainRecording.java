@@ -187,6 +187,8 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
         mob.setYHeadRot(yaw);
         mob.setNoAi(true /* noAi */);
         mob.setSilent(true /* silent */);
+        // 挨打的台词气泡会叠在片子左上角的式名上，录像时不让靶子开口。
+        mob.addTag("meridian.no_taunt");
         mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(TOUGH_HEALTH);
         mob.setHealth(TOUGH_HEALTH);
         isTrue(level.addFreshEntity(mob), "没生成挨打的靶子");

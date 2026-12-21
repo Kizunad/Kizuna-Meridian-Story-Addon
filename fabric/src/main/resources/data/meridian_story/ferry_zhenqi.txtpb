@@ -297,7 +297,7 @@ definitions {
     weapon_strike {
       shape: SECTOR
       distance { value: 3.2 unit: METER }
-      angle { value: 330 unit: DEGREE }
+      angle { value: 360 unit: DEGREE }
       facing_offset { value: 0 unit: DEGREE }
       multiplier { value: 1.30 unit: RATIO }
       maximum_targets: 4

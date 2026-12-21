@@ -3,6 +3,7 @@ package dev.kizuna.meridian.story.fabric.client.mixin;
 import dev.kizuna.meridian.story.fabric.NpcReactRecording;
 import dev.kizuna.meridian.story.fabric.client.BookFormsRecording;
 import dev.kizuna.meridian.story.fabric.client.FightVfxRecording;
+import dev.kizuna.meridian.story.fabric.client.NpcSwingRecording;
 import dev.kizuna.meridian.story.fabric.client.StanceRecording;
 import dev.kizuna.meridian.story.fabric.client.YunxiRecording;
 import dev.kizuna.meridian.story.fabric.client.ZhenqiChainRecording;
@@ -23,6 +24,7 @@ public abstract class RecordingCameraMixin {
         // 固定侧视机位；镜头实体仍是本地玩家，可以走动和施放。
         var view = YunxiRecording.camera() != null ? YunxiRecording.camera()
                 : BookFormsRecording.view() != null ? BookFormsRecording.view()
+                : NpcSwingRecording.view() != null ? NpcSwingRecording.view()
                 : StanceRecording.view() != null ? StanceRecording.view()
                 : ZhenqiChainRecording.view() != null ? ZhenqiChainRecording.view() : FightVfxRecording.camera();
         if (view != null) {
