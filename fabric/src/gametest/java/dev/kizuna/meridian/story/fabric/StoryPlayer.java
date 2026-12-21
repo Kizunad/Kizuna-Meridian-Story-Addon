@@ -126,6 +126,17 @@ record StoryPlayer(ServerPlayer player, RecordingConnection connection) implemen
                 instanceof net.minecraft.network.chat.contents.TranslatableContents text && text.getKey().equals(key));
     }
 
+    /** 动作栏上出现过以这个键为整句的提示。 */
+    boolean overlaid(String key) {
+        return connection.packets().stream()
+                .flatMap(packet -> packet instanceof ClientboundSystemChatPacket chat && chat.overlay()
+                        ? Stream.of(chat.content())
+                        : packet instanceof net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket bar
+                        ? Stream.of(bar.text()) : Stream.empty())
+                .anyMatch(line -> line.getContents()
+                        instanceof net.minecraft.network.chat.contents.TranslatableContents text && text.getKey().equals(key));
+    }
+
     /** 服务端单独发来改背包某一格的那些东西，按先后。 */
     List<net.minecraft.world.item.ItemStack> inventorySlots() {
         return connection.packets().stream()

@@ -617,6 +617,34 @@ public final class JianghuGameTest {
         test.succeed();
     }
 
+    /** 被挪开的人在动作栏看到一句提示；没被挪的不说。 */
+    @GameTest(maxTicks = LIMIT)
+    public void movedPlayerIsToldOnce(GameTestHelper test) {
+        var level = test.getLevel();
+        var middle = test.absolutePos(BlockPos.ZERO).offset(3 * REMOTE, 0, 0);
+        loadAround(level, middle);
+        var corner = new ChunkPos(middle.getX() >> 4, middle.getZ() >> 4);
+        int x = corner.getMinBlockX() + 8;
+        int z = corner.getMinBlockZ() + 8;
+        var stand = new BlockPos(x, JianghuBuild.ground(level, x, z) + 1, z);
+        var tile = new net.minecraft.world.level.levelgen.structure.BoundingBox(corner.getMinBlockX(), stand.getY() - 1,
+                corner.getMinBlockZ(), corner.getMaxBlockX(), stand.getY() + 8, corner.getMaxBlockZ());
+        var site = tile.inflatedBy(4, 0, 4);
+        try (var inside = StoryPlayer.join(test, StoryPlayer.offered(test));
+             var away = StoryPlayer.join(test, StoryPlayer.offered(test))) {
+            inside.player().teleportTo(x + 0.5, stand.getY(), z + 0.5);
+            int fx = site.maxX() + 20;
+            away.player().teleportTo(fx + 0.5, JianghuBuild.ground(level, fx, z) + 1, z + 0.5);
+            StandAside.clear(level, tile, site);
+            var at = inside.player().blockPosition();
+            expect(test, at.getX() < site.minX() || at.getX() > site.maxX() || at.getZ() < site.minZ()
+                    || at.getZ() > site.maxZ(), "人没挪出场地 " + at.toShortString());
+            expect(test, inside.overlaid(StandAside.MOVED), "挪开了，动作栏没说");
+            expect(test, !away.overlaid(StandAside.MOVED), "场地外没挪的人也收到了提示");
+        }
+        test.succeed();
+    }
+
     @GameTest(maxTicks = LIMIT)
     public void piecesWaitForChunksThenBuildWithSigns(GameTestHelper test) {
         var level = test.getLevel();

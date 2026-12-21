@@ -13,6 +13,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
  * 铺到哪一片，先把站在那一片里的人挪到整座场地外面，免得墙和土落在人身上、或脚下的山被削掉摔下去。
  * 场地大、外面还没载入的，先挪到这一片旁边。
  * 每刻动手前看一次，所以挪出去又走回来的，轮到他脚下那一片时照样挪；已经铺好的那几片随便进。旁观的人不管。
+ * 挪一次在动作栏说一句，免得人以为是卡了、被传送了。
  */
 final class StandAside {
     /** 落脚处离场地外沿：先看这么远的一圈，没有再往外看下一圈。 */
@@ -22,6 +23,8 @@ final class StandAside {
     /** 一圈上隔几格看一列。 */
     private static final int STRIDE = 2;
     private static final int HEAD = 2;
+    /** 挪开以后动作栏上一句短提示（字待 Gemini）。 */
+    static final String MOVED = "story.meridian_story.site.stand_aside";
 
     private StandAside() { }
 
@@ -61,6 +64,7 @@ final class StandAside {
         }
         player.teleportTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
         player.resetFallDistance();
+        player.sendOverlayMessage(net.minecraft.network.chat.Component.translatable(MOVED));
     }
 
     /** 场地外离 from 最近的落脚处；四周都是水就落在水面上；附近一块区块都没载入才为空。 */
