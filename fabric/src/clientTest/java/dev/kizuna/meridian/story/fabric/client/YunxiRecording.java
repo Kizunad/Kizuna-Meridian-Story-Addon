@@ -110,9 +110,9 @@ public final class YunxiRecording implements FabricClientGameTest {
                 TechniqueFabric.service().learn(player.getUUID(), form);
             }
         });
-        single(context, world, REED_THRUST, "taiji_huangfeng_rudong", 18);
-        single(context, world, REED_CLEAVE, "taiji_fenghuang_zhanchi", 23);
-        single(context, world, POST_COIL, "taiji_wulong_jiaozhu", 24);
+        single(context, world, REED_THRUST, "wj_chuanwei", 23);
+        single(context, world, REED_CLEAVE, "wj_fenwei", 26);
+        single(context, world, POST_COIL, "wj_raozhuang", 28);
         var frames = stage(context, world, "weijian-combo", InteractionHand.MAIN_HAND, RIGHT);
         frames.advance(LEAD);
         start(world, REED_PROBE, 0);
@@ -120,7 +120,7 @@ public final class YunxiRecording implements FabricClientGameTest {
         frames.advance(PROBE_TO_OFFER);
         start(world, LEVEL_OFFER, OFFER_SKIP_MILLIS);
         frames.advance((OFFER_HIT_MILLIS - OFFER_SKIP_MILLIS) / 50 + OFFER_RECOVERY_TICKS + TAIL);
-        frames.finish("taiji_qinglong_tanzhao", "taiji_baiyuan_xianguo");
+        frames.finish("wj_tanwei", "wj_pengjian");
     }
 
     private void single(ClientGameTestContext context, TestSingleplayerContext world, String form, String clip,

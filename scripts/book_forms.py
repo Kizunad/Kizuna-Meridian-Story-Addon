@@ -2,6 +2,7 @@
 """给客户端录像（-PstoryScene=book-forms）出拍摄单：从式卡和 PA 剪辑索引取每式的剪辑、时长、兵器。
 用法：python3 scripts/book_forms.py <PA 树> <输出.tsv> <书,书,…>，然后
   kz client <本树> dialogue … -- -PstoryScene=book-forms -PstoryForms=<输出.tsv 的绝对路径>
+拍摄单可在末尾加第九格拍法（off 左手持、rear 身后也站靶子、struck 守式挨一下、far 靶子站远些），没有式卡的书手写单子即可。
 书名写 tempo 另拍《迸火急息集》运功前后的连打和走路（动作速度对比）。"""
 import glob
 import json

@@ -357,7 +357,7 @@ public final class WeijianGameTest {
     }
 
     private static void guardOpens(GameTestHelper test, Form next) {
-        // 单发从剪辑 350 毫秒处起播：起手 8 刻成架。架住正面一击后，后一式在收势结束后的窗口里跳过 250 毫秒起手。
+        // 起手 8 刻成架。架住正面一击后，后一式在收势结束后的窗口里跳过 250 毫秒起手。
         var actor = adept(test, InteractionHand.MAIN_HAND);
         var player = actor.player();
         var enemy = enemy(test, player, 0, REACH);

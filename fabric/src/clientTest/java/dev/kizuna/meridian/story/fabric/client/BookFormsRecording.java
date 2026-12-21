@@ -24,6 +24,7 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -39,21 +40,40 @@ import static org.apache.commons.lang3.Validate.isTrue;
  * 学会所在的卷、拿对兵器，由服务端真正施放。每一刻从侧面、斜前方两个机位各重画一帧，存到
  * {@code ../book-forms-frames/<书>/<式>/<side|front>-0000.png}；frames.tsv 记每帧的世界刻和 PA 正在播的剪辑。
  * 某一式没起手或播的不是拍摄单里的剪辑，记下来接着拍，最后一起报。
+ * 拍摄单第九格可写拍法，逗号分开：{@code off} 左手持兵器、镜头换到左边；{@code rear} 身后也站一个靶子；
+ * {@code struck} 守式成架后由身前靶子打一下；{@code far} 身前靶子站远些，给前冲的式留出路。
  *
  * <p>单子里书名写 tempo 的一行另拍《迸火急息集》：不运功、运完「叩拳引火」「碎步踏灰」各打一遍擂台三手拳、走一段路。</p>
  */
 public final class BookFormsRecording implements FabricClientGameTest {
     private record Take(String book, String volume, String form, String name, String clip, int ticks, String weapon,
-                        List<String> meridians) {
+                        List<String> meridians, List<String> options) {
         static Take parse(String line) {
+            // 第八格是内功要开的经脉，第九格是拍法，后者可以不写。
             var cells = line.split("\t", -1);
             return new Take(cells[0], cells[1], cells[2], cells[3], cells[4], Integer.parseInt(cells[5]), cells[6],
-                    cells[7].isEmpty() ? List.of() : List.of(cells[7].split(",")));
+                    list(cells[7]), cells.length > 8 ? list(cells[8]) : List.of());
+        }
+
+        private static List<String> list(String cell) {
+            // 空格子是空表。
+            return cell.isEmpty() ? List.of() : List.of(cell.split(","));
+        }
+
+        boolean off() {
+            // 左手持兵器的一段，另存一个目录。
+            return options.contains(OFF);
         }
     }
 
     private static final String SCENE = "book-forms";
     private static final String TEMPO = "tempo";
+    private static final String OFF = "off";
+    private static final String REAR = "rear";
+    private static final String STRUCK = "struck";
+    private static final String FAR = "far";
+    /** 守式成架后挨打的那一刻（横舟架浪第 8 刻成架）。 */
+    private static final int STRUCK_TICK = 10;
     private static final String NAMESPACE = "meridian_story:";
     private static final Path FRAMES = Path.of("../book-forms-frames");
     private static final int WIDTH = 960;
@@ -64,6 +84,8 @@ public final class BookFormsRecording implements FabricClientGameTest {
     private static final int EAST = -90;
     private static final int WEST = 90;
     private static final double REACH = 1.6;
+    /** 会往前冲的式，靶子离这么远，冲完不贴到身上。 */
+    private static final double FAR_REACH = 2.2;
     private static final int LEAD = 4;
     private static final int TAIL = 6;
     private static final int SETTLE = 24;
@@ -71,6 +93,8 @@ public final class BookFormsRecording implements FabricClientGameTest {
     private static final double EYE_Y = GROUND_Y + 1.18;
     private static final Camera SIDE = new Camera(1.15, EYE_Y, 4.4, 180, 3);
     private static final Camera FRONT = new Camera(3.9, GROUND_Y + 1.7, 3.1, 127, 10);
+    private static final Camera LEFT_SIDE = new Camera(1.15, EYE_Y, -3.4, 0, 3);
+    private static final Camera LEFT_FRONT = new Camera(3.9, GROUND_Y + 1.7, -2.1, 53, 10);
     private static final Camera WALK = new Camera(2.5, GROUND_Y + 1.6, 8.0, 180, 3);
     private static final List<String> RING = List.of("ring_body_jab", "ring_chin_cross", "ring_hook_finish");
     /** 三手拳一式接一式的间隔：前一式收势还没完就接下一式。 */
@@ -83,6 +107,7 @@ public final class BookFormsRecording implements FabricClientGameTest {
     private static volatile Camera camera;
     private final List<String> problems = new ArrayList<>();
     private Vindicator target;
+    private Vindicator rear;
 
     public static Camera view() {
         return camera;
@@ -175,14 +200,43 @@ public final class BookFormsRecording implements FabricClientGameTest {
                 target.discard();
                 target = null;
             }
+            if (rear != null) {
+                rear.discard();
+                rear = null;
+            }
             if (enemy) {
-                target = EntityTypes.VINDICATOR.create(player.level(), EntitySpawnReason.COMMAND);
-                target.snapTo(START_X + REACH, GROUND_Y, LANE_Z, WEST, 0);
-                target.setYBodyRot(WEST);
-                target.setYHeadRot(WEST);
-                target.setNoAi(true /* noAi */);
-                target.setSilent(true /* silent */);
-                isTrue(player.level().addFreshEntity(target), "没生成挨打的目标");
+                target = enemy(player.level(), START_X + REACH, WEST);
+            }
+        });
+    }
+
+    private static Vindicator enemy(ServerLevel level, double x, float yaw) {
+        // 不动不出声的靶子。
+        var mob = EntityTypes.VINDICATOR.create(level, EntitySpawnReason.COMMAND);
+        mob.snapTo(x, GROUND_Y, LANE_Z, yaw, 0);
+        mob.setYBodyRot(yaw);
+        mob.setYHeadRot(yaw);
+        mob.setNoAi(true /* noAi */);
+        mob.setSilent(true /* silent */);
+        // 挨打的台词气泡会盖住画面上沿，录像时不让靶子开口。
+        mob.addTag("meridian.no_taunt");
+        isTrue(level.addFreshEntity(mob), "没生成挨打的目标");
+        return mob;
+    }
+
+    private void arrange(TestServerContext host, Take take) {
+        // 按拍法把兵器换到左手、把身前靶子挪远、在身后添一个靶子。
+        host.runOnServer(server -> {
+            var player = YunxiRecording.player(server);
+            if (take.off()) {
+                player.setItemInHand(InteractionHand.OFF_HAND, player.getMainHandItem().copy());
+                player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            }
+            if (take.options().contains(FAR)) {
+                target.snapTo(START_X + FAR_REACH, GROUND_Y, LANE_Z, WEST, 0);
+            }
+            if (take.options().contains(REAR)) {
+                rear = enemy(player.level(), START_X - REACH, EAST);
             }
         });
     }
@@ -191,19 +245,28 @@ public final class BookFormsRecording implements FabricClientGameTest {
         var host = world.getServer();
         boolean inner = !take.meridians().isEmpty();
         place(context, host, START_X, take.weapon(), !inner);
+        arrange(host, take);
         if (inner) {
             attune(host, take.meridians());
         }
         context.waitTicks(SETTLE);
-        var reel = new Reel(context, host, take.book() + "/" + take.form(), List.of(SIDE, FRONT));
+        String directory = take.book() + "/" + take.form() + (take.off() ? "-off" : "");
+        var views = take.off() ? List.of(LEFT_SIDE, LEFT_FRONT) : List.of(SIDE, FRONT);
+        var reel = new Reel(context, host, directory, views);
         reel.advance(LEAD);
         if (!cast(host, take.form())) {
             return;
         }
-        reel.advance(take.ticks() + TAIL);
+        int left = take.ticks() + TAIL;
+        if (take.options().contains(STRUCK)) {
+            reel.advance(STRUCK_TICK);
+            left -= STRUCK_TICK;
+            host.runOnServer(server -> YunxiForms.incoming(YunxiRecording.player(server), target));
+        }
+        reel.advance(left);
         reel.finish();
         if (!reel.seen.contains(take.clip())) {
-            problems.add(take.form() + "：该播 " + take.clip() + "，实际播的是 " + reel.seen);
+            problems.add(directory + "：该播 " + take.clip() + "，实际播的是 " + reel.seen);
         }
     }
 
@@ -284,7 +347,7 @@ public final class BookFormsRecording implements FabricClientGameTest {
     }
 
     /** 一段逐刻录像，每刻每个机位一帧。 */
-    private static final class Reel {
+    private final class Reel {
         private static final List<String> NAMES = List.of("side", "front");
         private final ClientGameTestContext context;
         private final TestServerContext host;
@@ -304,11 +367,17 @@ public final class BookFormsRecording implements FabricClientGameTest {
         void advance(int ticks) {
             for (int tick = 0; tick < ticks; tick++) {
                 context.waitTick();
-                long now = host.computeOnServer(server -> server.overworld().getGameTime());
+                String now = host.computeOnServer(server -> server.overworld().getGameTime() + "\t" + health());
                 int frame = rows.size();
                 String playing = context.computeOnClient(client -> sample(client, frame));
-                rows.add(frame + "\t" + now + "\t" + playing);
+                rows.add(frame + "\t" + now + playing);
             }
+        }
+
+        private String health() {
+            // 身前身后两个靶子的血，没有的不写；和玩家位置、剪辑写在同一格。
+            return (target == null ? "" : String.format(Locale.ROOT, "front=%.1f ", target.getHealth()))
+                    + (rear == null ? "" : String.format(Locale.ROOT, "rear=%.1f ", rear.getHealth()));
         }
 
         private String sample(Minecraft client, int frame) {

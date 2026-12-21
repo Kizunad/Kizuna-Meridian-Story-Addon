@@ -117,7 +117,7 @@ definitions {
   cooldown_millis: 2500
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_huangfeng_rudong" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_chuanwei" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 600
@@ -196,7 +196,7 @@ definitions {
   cooldown_millis: 3000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_yutiao_longmen" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_yuebo" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects { at_millis: 300 impulse { direction: TOWARD_TARGET speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
   effects {
@@ -262,7 +262,7 @@ definitions {
   cooldown_millis: 4000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_qingting_dianshui" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_dianshui" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 850
@@ -334,7 +334,7 @@ definitions {
   cooldown_millis: 3500
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_qinglong_tanzhao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_tanwei" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 800
@@ -432,7 +432,7 @@ definitions {
   cooldown_millis: 4000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_lingmao_bushu" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_cigen" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 850
@@ -528,7 +528,7 @@ definitions {
   cooldown_millis: 4500
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_baiyuan_xianguo" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_pengjian" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 750
@@ -617,7 +617,7 @@ definitions {
   cooldown_millis: 4500
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_fenghuang_zhanchi" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_fenwei" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 750
@@ -703,7 +703,7 @@ definitions {
   cooldown_millis: 4000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_fengjuan_heye" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_juanye" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 700
@@ -762,7 +762,7 @@ definitions {
   cooldown_millis: 5000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_yanzi_chaoshui" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_tieshui" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 750
@@ -840,7 +840,7 @@ definitions {
   cooldown_millis: 5500
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_zuoyou_xuanfeng" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_huifeng" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 750
@@ -918,7 +918,7 @@ definitions {
   cooldown_millis: 4000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_wulong_baiwei" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_baiwei" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 600
@@ -996,7 +996,7 @@ definitions {
   cooldown_millis: 4000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_yunv_chuansuo" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_chuansuo" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 700
@@ -1075,7 +1075,7 @@ definitions {
   allow_use_while_casting: false
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_fengsao_meihua" duration: UNTIL_RECOVERY_END start_millis: 350 }
+    presentation { id: "meridian_story:wj_hengzhou" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 400
@@ -1157,7 +1157,7 @@ definitions {
   cooldown_millis: 3500
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_baihu_jiaowei" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_jiaolang" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 550
@@ -1235,7 +1235,7 @@ definitions {
   cooldown_millis: 3500
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_sheyan" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_chougao" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 550
@@ -1291,7 +1291,7 @@ definitions {
   cooldown_millis: 4000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_yanzi_ruchao" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_huishen" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 650
@@ -1389,7 +1389,7 @@ definitions {
   cooldown_millis: 6000
   effects {
     at_millis: 0
-    presentation { id: "meridian_story:taiji_wulong_jiaozhu" duration: UNTIL_RECOVERY_END start_millis: 0 }
+    presentation { id: "meridian_story:wj_raozhuang" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
     at_millis: 800
