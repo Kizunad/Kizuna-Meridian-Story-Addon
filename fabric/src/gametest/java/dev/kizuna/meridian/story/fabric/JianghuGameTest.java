@@ -572,7 +572,10 @@ public final class JianghuGameTest {
                         }
                         solid++;
                         var actual = level.getBlockState(cell.getKey());
-                        if (!actual.equals(state)) {
+                        // 落下的土挨着草，随机刻会长成草方块（12-22 整仓偶发：dirt → grass_block 一格），那是落了，不算半截。
+                        boolean grown = state.is(net.minecraft.world.level.block.Blocks.DIRT)
+                                && actual.getBlock() instanceof net.minecraft.world.level.block.SpreadingSnowyBlock;
+                        if (!actual.equals(state) && !grown) {
                             missing.add(cell.getKey());
                             boolean before = laidBefore.contains(ChunkPos.pack(cell.getKey().getX() >> 4, cell.getKey().getZ() >> 4));
                             kinds.merge((before ? "走前铺的片 " : "回来铺的片 ") + state + " → " + actual, 1, Integer::sum);

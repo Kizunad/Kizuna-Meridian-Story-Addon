@@ -21,21 +21,21 @@ public final class MountainGameTest {
     private static final int TIMEOUT = 600;
     /** 要等少年从远处走来的用例：走来的时限是 1200 刻，另留查验的工夫。 */
     private static final int WALK_TIMEOUT = 2000;
-    private static final int SPACING = 96;
     private static final int DISTANT = 240;
     private static final int FLOWERS = 2;
     private static final int VANILLA_STACK = 64;
     private static final int TRAINING_DAYS = 30;
     private static final int FIRST_BLOW = 3;
-    private static final int SPARE_SITE = 12;
+    /** 放过少年那条用例自己的场地号，不和别的用例共用。 */
+    private static final int SPARE_SITE = 17;
     private static final int LEDGE_SITE = 14;
     private static final int LEDGE_BAND = 640;
     /**
-     * 药崖用例之间的 x 间距。同批测试的格位彼此差几十到几百格，按 SPACING 错开时可能正好抵掉
-     * （12-02 整仓：两个用例的格位差约 87 格，两座崖原点只差 9 格，后落的崖整地压掉了先落的花和崖脚）。
-     * 拉到远超一批测试网格跨度，崖与崖不会再重叠。
+     * 每个用例场地之间的 x 间距。同批测试的格位彼此差几十到几百格，按小间距错开时可能正好抵掉
+     * （12-02 整仓：两座药崖原点只差 9 格；12-21 整仓：小路用例 12、13 的落脚只差 6 格，后搭的小路压在先搭的上面，
+     * 寻仇开不了场）。小路和药崖一律拉到远超一批测试网格跨度，场地不会再重叠。
      */
-    private static final int LEDGE_SPACING = 4096;
+    private static final int SITE_SPACING = 4096;
     private static final int DISARM_HITS = 8;
     private static final double WALKING = 0.2;
 
@@ -73,6 +73,12 @@ public final class MountainGameTest {
         }
     }
 
+    /** 第 {@code index} 号用例的场地：药崖连坡脚 53×46 还要整地，另放一条带，不压到小路。 */
+    private static BlockPos site(GameTestHelper test, int index, MountainScene.Terrain terrain) {
+        int band = terrain == MountainScene.Terrain.CLIFF ? LEDGE_BAND : 0;
+        return test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * SITE_SPACING, 0, DISTANT + band);
+    }
+
     private static void run(GameTestHelper test, int index, MountainScene.Terrain terrain,
                             MountainScene.Lot lot, Consumer<Run> check) {
         var owner = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
@@ -80,11 +86,7 @@ public final class MountainGameTest {
         PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
                 test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待本人身体记录"))
                 .thenExecute(() -> {
-                    // 药崖连坡脚 53×46，还要整地：另放一条带，不压到别的用例的小路。
-                    boolean cliff = terrain == MountainScene.Terrain.CLIFF;
-                    int band = cliff ? LEDGE_BAND : 0;
-                    int spacing = cliff ? LEDGE_SPACING : SPACING;
-                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * spacing, 0, DISTANT + band);
+                    var at = site(test, index, terrain);
                     var scene = new MountainScene(owner.player(), at, terrain, lot);
                     fixture[0] = new Run(test, owner, scene);
                 }).thenIdle(LoneStarRoad.SECOND).thenWaitUntil(() -> settled(fixture[0])).thenExecute(() -> {
@@ -118,7 +120,7 @@ public final class MountainGameTest {
         PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
                 test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待本人身体记录"))
                 .thenExecute(() -> {
-                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * SPACING, 0, DISTANT);
+                    var at = site(test, index, MountainScene.Terrain.TRAIL);
                     fixture[0] = new Run(test, owner, new MountainScene(owner.player(), at,
                             MountainScene.Terrain.TRAIL, lot));
                 }).thenIdle(LoneStarRoad.SECOND).thenWaitUntil(() -> settled(fixture[0])).thenExecute(() -> safely(test, () -> {
@@ -210,7 +212,7 @@ public final class MountainGameTest {
         var run = new Run[1];
         var initial = new RoadsideCase[1];
         PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenExecute(() -> {
-            var column = test.absolutePos(BlockPos.ZERO).east(SPARE_SITE * SPACING);
+            var column = site(test, SPARE_SITE, MountainScene.Terrain.TRAIL);
             var scene = new MountainScene(player, column, MountainScene.Terrain.TRAIL, MountainScene.Lot.GOOD);
             run[0] = new Run(test, owner, scene);
         }).thenIdle(LoneStarRoad.SECOND).thenWaitUntil(() -> settled(run[0])).thenExecute(() -> {
@@ -398,10 +400,7 @@ public final class MountainGameTest {
         PhysiqueGameTest.choose(test, owner, PhysiqueScene.ORDINARY).thenWaitUntil(() ->
                 test.assertTrue(CrisisEncounters.current(owner.player()).isPresent(), "等待本人身体记录"))
                 .thenExecute(() -> {
-                    boolean cliff = terrain == MountainScene.Terrain.CLIFF;
-                    int band = cliff ? LEDGE_BAND : 0;
-                    int spacing = cliff ? LEDGE_SPACING : SPACING;
-                    var at = test.absolutePos(BlockPos.ZERO).offset(DISTANT + index * spacing, 0, DISTANT + band);
+                    var at = site(test, index, terrain);
                     fixture[0] = new Run(test, owner, new MountainScene(owner.player(), at, terrain,
                             MountainScene.Lot.GOOD));
                 }).thenIdle(LoneStarRoad.SECOND).thenWaitUntil(() -> settled(fixture[0])).thenExecute(() -> safely(test, () -> {

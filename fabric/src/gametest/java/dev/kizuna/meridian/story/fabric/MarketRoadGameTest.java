@@ -31,7 +31,11 @@ public final class MarketRoadGameTest {
     private static final int LIMIT = 400;
     private static final int SETTLE = 20;
     private static final int ESCAPE_CHUNK_RADIUS = 1;
-    private static final int SPACING = 384;
+    /**
+     * 每个场地沿北边错开的距离。同一批 GameTest 的格位本身就差几十到几百格，384 会被格位差抵掉：
+     * 12-13 整仓 11、12 号两场落脚只差 112、44 格，村子和钟互相串，两场都等不到开场。拉到 4096，格位差抵不掉。
+     */
+    private static final int SPACING = 4096;
     private static final int FAKE = 30;
     private static final int SPY = 75;
     private static final int TRUE = 95;
