@@ -270,6 +270,7 @@ final class QingjiangFerry extends SavedData {
             if (level.getChunkSource().getChunkNow(next.x(), next.z()) == null) {
                 break;
             }
+            StandAside.clear(level, overlap(site, next), site.bounds());
             if (!felled) {
                 // 平整会削掉树干、留下浮着的树冠，先把这块区块里的树整棵砍掉；隔壁没载入就等，免得留半边。
                 var area = overlap(site, next);
@@ -319,8 +320,8 @@ final class QingjiangFerry extends SavedData {
     }
 
     /**
-     * 动工前查是不是新地（{@link FreshGround}）：码头一带的区块要么还没生成，要么是定址以后才生成、没人去过的。
-     * 不过就照定址未动土处理，挪到新地上的岸；挪不开就隔一阵再看。过了登记成施工中。
+     * 动工前查是不是新地（{@link FreshGround}）：码头一带的区块要么还没生成，要么是定址以后才生成、有人待过的时间没超过
+     * {@link GroundSettings#visitTicks()} 的。不过就照定址未动土处理，挪到新地上的岸；挪不开就隔一阵再看。过了登记成施工中。
      */
     private boolean started(ServerLevel level, Site site) {
         var lease = Paving.lease(level.getServer());

@@ -940,7 +940,8 @@ final class JianghuLayout extends SavedData {
     }
 
     /**
-     * 一件动工前再查一次是不是新地：区块要么还没生成，要么是布局定下以后才生成、没人去过的（InhabitedTime 为 0）。
+     * 一件动工前再查一次是不是新地：区块要么还没生成，要么是布局定下以后才生成、有人待过的时间没超过
+     * {@link GroundSettings#visitTicks()} 的。
      * 过了就登记成施工中；不过（老档、或者铺得慢有人先走到了）就照定址未动土处理：据点挪地方，路亭、土地庙不放。
      */
     private boolean startable(ServerLevel level, int index, Paving.Lease lease) {
@@ -975,6 +976,7 @@ final class JianghuLayout extends SavedData {
                 var piece = pieces.get(working);
                 var builder = builders.get(working);
                 long sliceBegan = System.nanoTime();
+                builder.clearPlayers(level, workingTile);
                 if (!workingSwept) {
                     var area = builder.trees(workingTile);
                     if (area.isPresent() && !Groundwork.ready(level, area.get())) {

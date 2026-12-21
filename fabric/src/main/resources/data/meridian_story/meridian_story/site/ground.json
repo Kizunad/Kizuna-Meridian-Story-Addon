@@ -16,5 +16,8 @@
   },
   "edge": {
     "blend": 2
+  },
+  "fresh": {
+    "visit_ticks": 200
   }
 }

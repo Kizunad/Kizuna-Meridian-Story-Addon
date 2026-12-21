@@ -386,7 +386,7 @@ public final class JianghuGameTest {
         test.succeed();
     }
 
-    /** 据点动工前原处有人去过：分刻挪到别处的新地上，登记、坐标表跟着换；主线程每刻只干租期里那一点。 */
+    /** 据点动工前原处有人待得久了（超过宽限一刻）：分刻挪到别处的新地上，登记、坐标表跟着换；主线程每刻只干租期里那一点。 */
     @GameTest(maxTicks = LIMIT)
     public void visitedSiteMovesAcrossTicks(GameTestHelper test) {
         var level = test.getLevel();
@@ -400,7 +400,8 @@ public final class JianghuGameTest {
         var anchor = layout.nodes().get(before.plan.node()).anchor();
         long tile = before.pending.getFirst();
         level.setChunkForced(ChunkPos.getX(tile), ChunkPos.getZ(tile), true);
-        level.getChunk(ChunkPos.getX(tile), ChunkPos.getZ(tile)).setInhabitedTime(1);
+        level.getChunk(ChunkPos.getX(tile), ChunkPos.getZ(tile)).setInhabitedTime(
+                GroundSettings.current().visitTicks() + 1L);
         var fresh = FreshGround.get(level);
         expect(test, fresh.claim(before.claim()).isPresent(), "定址没登记");
         var spent = new ArrayList<Long>();
@@ -433,6 +434,91 @@ public final class JianghuGameTest {
                     expect(test, slowRun(spent) <= SLOW_RUN_ALLOWED, "挪据点每刻 " + spread(spent));
                 })
                 .thenSucceed();
+    }
+
+    /**
+     * 赶路的人刚到：原处有人待过、没超过宽限，据点照原处铺；铺的时候有人正站在要落墙的那一格，
+     * 先被挪到场外能站的地方，不埋在墙里。
+     */
+    @GameTest(maxTicks = LIMIT)
+    public void arrivingPlayerKeepsSiteAndIsNotBuried(GameTestHelper test) {
+        var level = test.getLevel();
+        var base = test.absolutePos(BlockPos.ZERO).offset(2 * REMOTE, 0, -2 * REMOTE);
+        var result = JianghuPlan.plan(JianghuPlan.Terrain.of(level), base, level.getSeed(), Optional.empty());
+        var layout = new JianghuLayout();
+        layout.adopt(result);
+        layout.vet(level);
+        int inn = indexOf(layout.pieces(), JianghuPlan.Piece.SITE, "hui_zhan");
+        var piece = layout.pieces().get(inn);
+        var origin = piece.plan.origin();
+        forced(level, piece, true);
+        for (long tile : piece.pending) {
+            level.getChunk(ChunkPos.getX(tile), ChunkPos.getZ(tile)).setInhabitedTime(GroundSettings.current().visitTicks());
+        }
+        // 最后铺的那几块里，模板会落实心整块的一格。
+        var wall = JianghuBuild.of(level, JianghuPlan.template(piece.plan.variant()), origin, piece.plan.rotation(),
+                piece.ground(), piece.apron()).placedCells().stream()
+                .filter(cell -> cell.getKey().getY() > origin.getY() + piece.ground()
+                        && cell.getValue().isCollisionShapeFullBlock(level, cell.getKey()))
+                .map(java.util.Map.Entry::getKey)
+                .max(java.util.Comparator.comparingInt(pos -> piece.pending.indexOf(ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4))))
+                .orElseThrow();
+        long tile = ChunkPos.pack(wall.getX() >> 4, wall.getZ() >> 4);
+        var player = new net.minecraft.server.level.ServerPlayer[1];
+        test.startSequence()
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
+                    if (player[0] == null) {
+                        expect(test, piece.pending.contains(tile), "人还没站上去那一块就铺完了");
+                        // 落了第一块再站上去：人在附近会接着记时间，早了就超过宽限了。
+                        if (piece.started()) {
+                            player[0] = test.makeMockServerPlayerInLevel();
+                            player[0].teleportTo(wall.getX() + 0.5, wall.getY(), wall.getZ() + 0.5);
+                        }
+                    }
+                    layout.advance(level);
+                    expect(test, layout.pieces().get(inn) == piece && !piece.abandoned, "待过的时间没超过宽限，据点却挪了");
+                    expect(test, piece.done(), "还在铺：" + layout.progress());
+                }))
+                .thenExecute(() -> {
+                    var at = player[0].blockPosition();
+                    boolean clear = level.noCollision(player[0]);
+                    boolean ground = level.getBlockState(at.below()).isSolid();
+                    level.getServer().getPlayerList().remove(player[0]);
+                    forced(level, piece, false);
+                    expect(test, level.getBlockState(wall).isCollisionShapeFullBlock(level, wall), "原先站的那一格没落墙，没测到");
+                    var reach = piece.reach();
+                    expect(test, at.getX() < reach.minX() || at.getX() > reach.maxX() || at.getZ() < reach.minZ()
+                            || at.getZ() > reach.maxZ(), "人还在场地里 " + at.toShortString() + "，场地 " + reach);
+                    expect(test, clear && ground, "挪到的地方站不住 " + at.toShortString());
+                })
+                .thenSucceed();
+    }
+
+    /** 刚传送到大场地当中：场地外一块区块都没载入，也要先离开正要铺的那一片，不能原地不动等着被埋。 */
+    @GameTest(maxTicks = LIMIT)
+    public void playerLeavesTileWhileOutsideIsUnloaded(GameTestHelper test) {
+        var level = test.getLevel();
+        var middle = test.absolutePos(BlockPos.ZERO).offset(-2 * REMOTE, 0, 2 * REMOTE);
+        loadAround(level, middle);
+        var corner = new ChunkPos(middle.getX() >> 4, middle.getZ() >> 4);
+        int x = corner.getMinBlockX() + 8;
+        int z = corner.getMinBlockZ() + 8;
+        var stand = new BlockPos(x, JianghuBuild.ground(level, x, z) + 1, z);
+        var tile = new net.minecraft.world.level.levelgen.structure.BoundingBox(corner.getMinBlockX(), stand.getY() - 1,
+                corner.getMinBlockZ(), corner.getMaxBlockX(), stand.getY() + 8, corner.getMaxBlockZ());
+        var site = tile.inflatedBy(REMOTE / 100, 0, REMOTE / 100);
+        expect(test, StandAside.outside(level, stand, site).isEmpty(), "场地外已经载入了，没测到");
+        var player = test.makeMockServerPlayerInLevel();
+        player.teleportTo(x + 0.5, stand.getY(), z + 0.5);
+        StandAside.clear(level, tile, site);
+        var at = player.blockPosition();
+        boolean clear = level.noCollision(player);
+        boolean ground = level.getBlockState(at.below()).isSolid();
+        level.getServer().getPlayerList().remove(player);
+        expect(test, at.getX() < tile.minX() || at.getX() > tile.maxX() || at.getZ() < tile.minZ()
+                || at.getZ() > tile.maxZ(), "人还在正要铺的那一片里 " + at.toShortString());
+        expect(test, clear && ground, "挪到的地方站不住 " + at.toShortString());
+        test.succeed();
     }
 
     @GameTest(maxTicks = LIMIT)

@@ -38,7 +38,9 @@ import org.slf4j.LoggerFactory;
  * <ol>
  *   <li>占地连外扩 {@link #MARGIN} 格压到的每块区块，在这次量地之前没生成过（内存里没有到 FULL 的，磁盘上也没有到 FULL 的）；
  *       剧情自己量地时第一次生成出来的区块记在 {@link #story} 里，之后再量、再建都还算新地。</li>
- *   <li>这些区块的 InhabitedTime 是 0（玩家没在附近待过）；定址以后到开工之前有人走近过的，作废重选（{@link #touched}）。</li>
+ *   <li>这些区块的 InhabitedTime 是 0（玩家没在附近待过）；定址以后到开工之前有人走近过的，作废重选（{@link #touched}）。
+ *       江湖布局的据点和清江渡宽一些：原处早就占下、占下时还没生成过的区块，待过不超过 {@link GroundSettings#visitTicks()} 刻仍算新地
+ *       （见 {@link Check}）。区块一载入，没等开工就记上一两刻；鞘翅、传送赶路的人一到，原处每回都被判成有人去过，据点总要挪开（12-20 实测）。</li>
  *   <li>不压原版结构（村庄、Wild-Houses 都在原版结构系统里），也不压别的剧情建筑（全局登记 {@link #claims}）。</li>
  * </ol>
  * 都只在服务端刻里调；判断新地只读区块状态，不生成区块。
@@ -165,12 +167,13 @@ final class FreshGround extends SavedData {
             full = status.isOrAfter(ChunkStatus.FULL);
             inhabited = tag.getLongOr(INHABITED, 0L);
         }
-        return judge(packed, full, inhabited);
+        return judge(packed, full, inhabited, 0 /* allowed */);
     }
 
-    private Ground judge(long packed, boolean full, long inhabited) {
+    /** allowed：剧情的区块有人待过多少刻以内还算没人去过。 */
+    private Ground judge(long packed, boolean full, long inhabited, long allowed) {
         if (story.contains(packed)) {
-            return inhabited == 0 ? Ground.STORY : Ground.USED;
+            return inhabited <= allowed ? Ground.STORY : Ground.USED;
         }
         // 没到 FULL 的半成品只是生成器给邻块备的，玩家进不去，也算新地。
         return full ? Ground.USED : Ground.FRESH;
@@ -180,6 +183,7 @@ final class FreshGround extends SavedData {
      * 不卡主线程的 {@link #unfit}（加上查过以后的 {@link #surveying}）：一步看一块，按租期分刻；
      * 不在内存里的区块，盘上那两个字段由后台读，读到了再看，不在主线程上等
      * （12-11 普查：大据点动工前一口气查几十块，一刻 CPU 19.7 ms、墙钟 54 ms，停在等读盘上）。
+     * 查的正是 except 已经占下、还没建成的那一处时，待过的时间放宽到 {@link GroundSettings#visitTicks()}；另找的地方照旧一刻都不许。
      */
     static final class Check {
         /** 最多提前让后台读这么多块。 */
@@ -196,6 +200,7 @@ final class FreshGround extends SavedData {
         private final List<ChunkPos> untouched = new ArrayList<>();
         private int cursor = -1;
         private long steppedAt;
+        private long allowed;
         private Optional<String> unfit;
 
         Check(BoundingBox box, String except) {
@@ -214,6 +219,7 @@ final class FreshGround extends SavedData {
                 untouched.clear();
             }
             steppedAt = now;
+            allowed = fresh.holds(except, box) ? GroundSettings.current().visitTicks() : 0;
             while (unfit == null) {
                 if (lease != null && lease.expired()) {
                     return false;
@@ -256,7 +262,7 @@ final class FreshGround extends SavedData {
             var loaded = future.isDone() ? future.join().orElse(null) : null;
             if (loaded != null) {
                 return fresh.judge(chunk.pack(), loaded.getPersistedStatus().isOrAfter(ChunkStatus.FULL),
-                        inhabited(loaded));
+                        inhabited(loaded), allowed);
             }
             for (int i = cursor; i < Math.min(chunks.size(), cursor + AHEAD); i++) {
                 if (!scans.containsKey(i)) {
@@ -277,11 +283,11 @@ final class FreshGround extends SavedData {
                 return Ground.USED;
             }
             if (!(scan.fields().getResult() instanceof CompoundTag tag) || tag.isEmpty()) {
-                return fresh.judge(chunk.pack(), false /* full */, 0);
+                return fresh.judge(chunk.pack(), false /* full */, 0, allowed);
             }
             return fresh.judge(chunk.pack(),
                     ChunkStatus.byName(tag.getStringOr(STATUS, "minecraft:empty")).isOrAfter(ChunkStatus.FULL),
-                    tag.getLongOr(INHABITED, 0L));
+                    tag.getLongOr(INHABITED, 0L), allowed);
         }
 
         String progress() {
@@ -292,6 +298,12 @@ final class FreshGround extends SavedData {
         Optional<String> unfit() {
             return unfit;
         }
+    }
+
+    /** 这块地正是 key 已经占下、还没建成的那一处。登记成施工中以后、落第一块之前（等模板、等隔壁区块）每刻还会再查，也算。 */
+    private boolean holds(String key, BoundingBox box) {
+        var claim = claims.get(key);
+        return claim != null && claim.state() != State.BUILT && claim.box().equals(box);
     }
 
     /** 查过是新地的这一处：还没生成过的区块记成剧情生成，同 {@link #surveying}，不再读一遍盘。 */

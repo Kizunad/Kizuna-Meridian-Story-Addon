@@ -177,6 +177,40 @@ public final class FreshGroundTest {
         }).thenSucceed();
     }
 
+    /** 宽限只给已经占下、还没建成的原处：没占下的、别处占的、待得更久的、占下前就生成过的，都不算新地。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void shortVisitsAreForgivenOnlyOnReservedGround(GameTestHelper test) {
+        var level = test.getLevel().getServer().overworld();
+        var fresh = FreshGround.get(level);
+        var box = square(far(test, 21));
+        long allowed = GroundSettings.current().visitTicks();
+        var chunks = FreshGround.chunks(box, FreshGround.MARGIN);
+        var visited = chunks.getFirst();
+        fresh.surveying(level, box);
+        level.getChunk(visited.x(), visited.z()).setInhabitedTime(allowed);
+        test.assertTrue(unfit(level, box, "test_visit/a"), "没占下的地，有人去过还算新地");
+        fresh.reserve("test_visit/a", box);
+        test.assertTrue(!unfit(level, box, "test_visit/a"), "占下的原处待过 " + allowed + " 刻就不算新地了");
+        test.assertTrue(unfit(level, box.moved(1, 0, 0), "test_visit/a"), "另找的地方也给了宽限");
+        fresh.begin("test_visit/a", box);
+        test.assertTrue(!unfit(level, box, "test_visit/a"), "登记成施工中、等着落第一块时，宽限没了");
+        level.getChunk(visited.x(), visited.z()).setInhabitedTime(allowed + 1);
+        test.assertTrue(unfit(level, box, "test_visit/a"), "待过的时间超过宽限还算新地");
+        var old = square(far(test, 22));
+        var first = FreshGround.chunks(old, FreshGround.MARGIN).getFirst();
+        level.getChunk(first.x(), first.z());
+        fresh.reserve("test_visit/b", old);
+        test.assertTrue(unfit(level, old, "test_visit/b"), "占下之前就生成过的区块算成了新地");
+        fresh.forgetForTest("test_visit/");
+        test.succeed();
+    }
+
+    private static boolean unfit(ServerLevel level, BoundingBox box, String claim) {
+        var check = new FreshGround.Check(box, claim);
+        check.step(level, null);
+        return check.unfit().isPresent();
+    }
+
     /** 只读口 StoryClaims（道路附属拿它避让剧情占地）：定址、开工、建成三种进度都照实读出，包围盒原样。 */
     @GameTest(maxTicks = TIMEOUT)
     public void storyClaimsReadEveryState(GameTestHelper test) {

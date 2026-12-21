@@ -185,6 +185,11 @@ final class JianghuBuild {
         return java.util.Optional.of(new BoundingBox(minX, box.minY(), minZ, maxX, box.maxY(), maxZ));
     }
 
+    /** 这一块区块里会动到的那一片（占地连整地外沿）；有人站在里面就先请到场外。 */
+    void clearPlayers(ServerLevel level, long chunk) {
+        trees(chunk).ifPresent(area -> StandAside.clear(level, area, box.inflatedBy(apron, 0, apron)));
+    }
+
     /** 每块区块开头整地的那几件（每列一件）；叠上去、整块落的没有。 */
     int columns() {
         return columns;
