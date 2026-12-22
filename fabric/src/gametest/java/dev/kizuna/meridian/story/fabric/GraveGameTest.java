@@ -44,6 +44,8 @@ public final class GraveGameTest {
     private static final int DISTANT = 100;
     private static final int SEARCH = 2000;
     private static final double LETHAL_HP = 10_000;
+    /** 轻轻一下：周前辈挨三下也死不了。 */
+    private static final float LIGHT_BLOW = 1.0F;
     private static final String ORIGIN = GraveVisits.ORIGIN;
     private static final String WUXIA = "story.meridian_story.wuxia.";
 
@@ -293,8 +295,8 @@ public final class GraveGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void oldFriendShrugsOffBlowsAndSpeaksOnce(GameTestHelper test) {
-        // 用户 12-02：冢边挨玩家打、挨别的伤都不掉血；一趟只开口一次。
+    public void oldFriendTakesBlowsAndSpeaksOnce(GameTestHelper test) {
+        // 用户 12-18：能打伤打死；一趟只开口一次。
         // 用户 12-15：不再站着挨打，放下背手转身还手，过后走回冢边。也是周前辈的逐人用例（任务书 V012-G 三）。
         CastCheck.watch();
         var owner = keeper(test);
@@ -316,11 +318,9 @@ public final class GraveGameTest {
                     health[0] = guest.getHealth();
                     for (int blow = 0; blow < 3; blow++) {
                         guest.invulnerableTime = 0;
-                        guest.hurtServer(level, level.damageSources().playerAttack(player), (float) LETHAL_HP);
+                        guest.hurtServer(level, level.damageSources().playerAttack(player), LIGHT_BLOW);
                     }
-                    guest.invulnerableTime = 0;
-                    guest.hurtServer(level, level.damageSources().lava(), (float) LETHAL_HP);
-                    test.assertTrue(guest.isAlive() && guest.getHealth() == health[0], "周前辈挨打掉了血 "
+                    test.assertTrue(guest.isAlive() && guest.getHealth() < health[0], "周前辈挨打没掉血 "
                             + guest.getHealth() + " / " + health[0]);
                     test.assertTrue(!guest.entityTags().contains(StoryPoses.PREFIX + StoryPoses.HANDS_BEHIND),
                             "挨打后还背着手站着 " + guest.entityTags());
@@ -330,8 +330,7 @@ public final class GraveGameTest {
                 .thenWaitUntil(() -> {
                     // 还手 = 真的朝打他的人挥了手、打着了，不只是记下目标。
                     var guest = (Mob) actor(owner);
-                    test.assertTrue(guest != null && guest.isAlive() && guest.getHealth() == health[0],
-                            "周前辈挨打后不在场或掉血");
+                    test.assertTrue(guest != null && guest.isAlive(), "周前辈挨了几下轻的就不在场了");
                     if (guest.getTarget() == player) {
                         aimed[0]++;
                     }
@@ -353,6 +352,63 @@ public final class GraveGameTest {
                             + " 玩家血 " + player.getHealth() + " 瞄着玩家的刻数 " + aimed[0] + " 玩家受击刻数 " + aimed[1]
                             + " 标签 " + guest.entityTags());
                 }).thenExecute(owner::close).thenSucceed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void slainOldFriendNeverReturnsAndDropsTheBlade(GameTestHelper test) {
+        // 用户 12-18：周前辈被玩家打死永不再来；长线还没透露的，断刃从他身上掉出来、当场透露；钱不掉；记一笔弑友。
+        // 本该是他来的那一趟，冢旁只多一座新坟（旁白）。
+        var owner = keeper(test);
+        var player = owner.player();
+        var site = GraveSite.get(player.level());
+        var slain = new UUID[1];
+        var visits = new int[1];
+        var sequence = friendArrives(test, owner, selected(test, owner).thenWaitUntil(() ->
+                test.assertTrue(record(owner).getDelivered() == GraveItems.GIFTS.size(), "等待开局")))
+                .thenExecute(() -> {
+                    test.assertTrue(!StoryProgress.read(new PhysiqueScene(player).body()).getQuest().getRevealed(),
+                            "开打前长线已透露，测不出断刃掉落");
+                    player.setGameMode(GameType.SURVIVAL);
+                    var guest = (Mob) actor(owner);
+                    slain[0] = guest.getUUID();
+                    var level = (ServerLevel) guest.level();
+                    guest.invulnerableTime = 0;
+                    guest.hurtServer(level, level.damageSources().playerAttack(player), (float) LETHAL_HP);
+                    test.assertTrue(!guest.isAlive(), "周前辈挨了致命一下还活着 " + guest.getHealth());
+                    // 冢是全服共用的：掉出来的东西当刻看完就收走，免得别的冢前用例在地上看见这把断刃。
+                    var items = player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new net.minecraft.world.phys.AABB(site.guest()).inflate(8));
+                    var dropped = items.stream().map(item -> item.getItem()).toList();
+                    items.forEach(net.minecraft.world.entity.Entity::discard);
+                    test.assertTrue(dropped.stream().anyMatch(stack -> stack.is(GraveItems.FRAGMENT)),
+                            "断刃没从他身上掉出来：" + dropped);
+                    test.assertTrue(dropped.stream().allMatch(stack -> stack.is(GraveItems.FRAGMENT)),
+                            "除了断刃还掉了别的：" + dropped);
+                })
+                .thenExecuteAfter(SETTLE, () -> {
+                    var progress = StoryProgress.read(new PhysiqueScene(player).body());
+                    test.assertTrue(progress.getGrave().getFriendSlain(), "打死后没记周前辈已故");
+                    test.assertTrue(progress.getQuest().getRevealed(), "打死后长线没透露");
+                    test.assertTrue(owner.heard("story.meridian_story.grave_quest.hint_slain"), "没出已故那句旁白");
+                    test.assertTrue(progress.getWuxia().containsLedger("friend/" + slain[0] + "/slain"),
+                            "没记弑友那一笔：" + progress.getWuxia().getLedgerMap().keySet());
+                });
+        sequence.thenExecute(() -> {
+            move(owner, site.guest().east(DISTANT));
+            selectLot(owner, site, "friend");
+            // selectLot 会把签数直接拨到下一回该他来的前一签：签数得在拨完以后再记。
+            visits[0] = record(owner).getVisits();
+            StoryRaidFixture.passDay(player);
+        }).thenExecuteAfter(SETTLE, () -> move(owner, site.guest().east(1)))
+                // 在冢前待满一签的工夫才重新抽签。
+                .thenWaitUntil(() -> test.assertTrue(record(owner).getVisits() > visits[0], "等待下一签"))
+                .thenExecuteAfter(SETTLE, () -> {
+                    test.assertTrue(record(owner).getLot().equals("quiet"), "周前辈已故，签还抽到他："
+                            + record(owner).getLot());
+                    test.assertTrue(actor(owner) == null, "周前辈已故还来了 " + where(owner));
+                    test.assertTrue(owner.heard("story.meridian_story.friend.grave"), "本该他来的那一趟没有新坟的旁白");
+                    owner.close();
+                }).thenSucceed();
     }
 
     @GameTest(maxTicks = TIMEOUT)

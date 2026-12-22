@@ -50,7 +50,15 @@ final class LastRequest {
     static final long BETRAYAL = MountainEncounters.DAY;
     static final String ENEMY = "meridian_story:bequest_enemy";
     static final String ACCUSER = "meridian_story:bequest_accuser";
-    private static final String TAG = "meridian_story.bequest_actor";
+    /** 弟子被玩家杀了：同门隔一天找上门（用户 12-18）。 */
+    static final String KIN = "meridian_story:bequest_kin";
+    /** 弟子死了（不是玩家杀的），老人改托玩家：收场「代为送还」。 */
+    static final String ENTRUSTED = "entrusted";
+    static final String SLAIN = WuxiaDeeds.SLAIN;
+    static final String SLAIN_DISCIPLE = KIND + ".slain_disciple";
+    /** 同门补到村口的间隔（一日）。 */
+    static final long SUCCESSION = MountainEncounters.DAY;
+    static final String TAG = "meridian_story.bequest_actor";
     private static final int PEACEFUL = 65;
     private static final int NOTES = 60;
     private static final int LOOT = 50;
@@ -58,12 +66,14 @@ final class LastRequest {
     /** 洞口到村口的寻路预算：新洞在山腰，下山要绕。 */
     private static final int GATE_BUDGET = 4096;
     private final MountainEncounters events;
+    private final StoryStore store;
     private final Set<UUID> receiving = new HashSet<>();
     private final Set<UUID> failed = new HashSet<>();
     final BequestPromise promise;
 
     LastRequest(MountainEncounters events, StoryStore store) {
         this.events = events;
+        this.store = store;
         promise = new BequestPromise(store);
     }
 
@@ -100,26 +110,175 @@ final class LastRequest {
             if (user instanceof ServerPlayer player && MountainEncounters.near(player, mob)) {
                 attack(player, mob);
             }
-            // 近身这一下拦下了（不走伤害），伤害回调里的 provoke 收不到：这里照样算挨了打，老人求饶、弟子还手。
-            if (user instanceof ServerPlayer player && !player.isSpectator()) {
-                HumanoidReactions.provoke(mob, player);
-            }
-            return InteractionResult.SUCCESS;
+            // 能打伤打死（用户 12-18）：这一下照常落下去，挨打的反应（老人求饶、弟子还手）由伤害回调起。
+            return InteractionResult.PASS;
         });
-        // 照旧伤不着（能不能打伤打死待用户定，INVENTORY.md 问题 2），但不再站着挨打（用户 12-15）：
-        // 老人只求饶，弟子护师还手。
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            if (!entity.entityTags().contains(TAG)) {
-                return true;
-            }
-            if (entity instanceof Mob mob && source.getEntity() instanceof ServerPlayer player
+            if (entity.entityTags().contains(TAG) && entity instanceof Mob mob
+                    && source.getEntity() instanceof ServerPlayer player
                     && source.getDirectEntity() instanceof Projectile arrow && arrow.getOwner() == player) {
                 attack(player, mob);
             }
-            if (entity instanceof Mob mob && source.getEntity() instanceof LivingEntity attacker) {
-                HumanoidReactions.provoke(mob, attacker);
+            return true;
+        });
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
+            if (entity instanceof Mob mob && mob.entityTags().contains(TAG)) {
+                dropJade(mob);
+                StoryLoot.strip(mob);
             }
-            return false;
+            return true;
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register(this::died);
+    }
+
+    /** 老人身上揣着的这一案玉佩落在尸身旁（钱和别的随身物照旧清掉）：玩家能拿走，只是交不出去了。 */
+    private void dropJade(Mob mob) {
+        if (!(mob.level() instanceof net.minecraft.server.level.ServerLevel level)) {
+            return;
+        }
+        for (var player : level.getServer().getPlayerList().getPlayers()) {
+            var found = bequestOf(player, mob.getStringUUID());
+            if (found.isPresent() && found.get().getActor().equals(mob.getStringUUID())) {
+                var jade = BequestGoods.take(mob, Gift.JADE.stack(found.get()));
+                if (!jade.isEmpty()) {
+                    mob.spawnAtLocation(level, jade);
+                }
+                return;
+            }
+        }
+    }
+
+    /** 这名玩家名下、老人或弟子是这个人的那一案：先看进行中的，再看收了场的。 */
+    private Optional<RoadsideCase> bequestOf(ServerPlayer player, String id) {
+        return store.read(player).flatMap(view -> {
+            var road = view.progress().getRoadside();
+            if (road.hasCurrent() && road.getCurrent().hasBequest() && involves(road.getCurrent(), id)) {
+                return Optional.of(road.getCurrent());
+            }
+            return road.getMountainHistoryMap().values().stream()
+                    .filter(c -> c.hasBequest() && involves(c, id)).findFirst();
+        });
+    }
+
+    private static boolean involves(RoadsideCase c, String id) {
+        return c.getActor().equals(id) || c.getDisciple().equals(id);
+    }
+
+    /**
+     * 老人或弟子死了（用户 12-18 定的打死方案）。玩家亲手杀的：老人这一案以「害命」收场，弟子被杀记一笔，
+     * 交佩都不再算，隔一天有人找上门。不是玩家杀的：老人走了按「人不在了」收场；弟子死了老人改托玩家，
+     * 隔一天同门走到村口接替收佩。
+     */
+    private void died(LivingEntity entity, net.minecraft.world.damagesource.DamageSource source) {
+        if (!entity.entityTags().contains(TAG) || !(entity.level() instanceof net.minecraft.server.level.ServerLevel)) {
+            return;
+        }
+        var killer = source.getEntity() instanceof ServerPlayer p && !p.isSpectator() ? p : null;
+        String id = entity.getStringUUID();
+        for (var player : entity.level().getServer().getPlayerList().getPlayers()) {
+            var found = bequestOf(player, id);
+            if (found.isEmpty()) {
+                continue;
+            }
+            var c = found.get();
+            boolean byOwner = killer == player;
+            boolean current = events.current(player).filter(open -> open.getActor().equals(c.getActor())).isPresent();
+            if (c.getActor().equals(id)) {
+                elderDied(player, c, current, byOwner);
+            } else {
+                discipleDied(player, c, current, byOwner);
+            }
+            if (killer != null && !byOwner) {
+                // 别人名下这一案的人被这名玩家杀了：照样记他一笔，案子按不是本人杀的走。
+                boolean elder = c.getActor().equals(id);
+                StoryKillings.record(killer, elder ? KIND + "." + SLAIN : SLAIN_DISCIPLE, entity.getUUID(),
+                        elder ? WuxiaDeeds.KILL_ELDER : WuxiaDeeds.KILL_DISCIPLE);
+            }
+            return;
+        }
+        if (killer != null) {
+            // 找不到是谁名下的（主人下线了）：照样记杀人的这一笔。
+            boolean elder = !entity.entityTags().contains(KIN_TAG);
+            StoryKillings.record(killer, elder ? KIND + "." + SLAIN : SLAIN_DISCIPLE, entity.getUUID(),
+                    elder ? WuxiaDeeds.KILL_ELDER : WuxiaDeeds.KILL_DISCIPLE);
+        }
+    }
+
+    /** 挂在弟子（和接替的同门）身上，主人下线时也认得出这是弟子不是老人。 */
+    static final String KIN_TAG = "meridian_story.bequest_kin";
+
+    private void elderDied(ServerPlayer player, RoadsideCase c, boolean current, boolean byOwner) {
+        if (current) {
+            if (!byOwner) {
+                events.end(player, c, "gone", "", 0);
+                return;
+            }
+            var slain = c.toBuilder().setBequest(c.getBequest().toBuilder().setElderSlain(true)).build();
+            String party = c.getBequest().getDiscipleSlain() ? KIN : ACCUSER;
+            events.end(player, slain, SLAIN, party, BETRAYAL);
+            return;
+        }
+        if (!byOwner) {
+            return;
+        }
+        long now = store.read(player).map(v -> v.facts().ticks()).orElse(0L);
+        boolean waiting = BequestPromise.owed(c);
+        store.change(player, view -> {
+            var road = view.progress().getRoadside();
+            var before = road.getMountainHistoryOrDefault(c.getActor(), null);
+            if (before == null || before.getBequest().getElderSlain()) {
+                return view.progress();
+            }
+            var next = before.toBuilder().setBequest(before.getBequest().toBuilder().setElderSlain(true));
+            if (before.getReturnParty().isEmpty() && !before.getBequest().getDelivered()) {
+                next.setReturnParty(before.getBequest().getDiscipleSlain() ? KIN : ACCUSER)
+                        .setReturnAt(view.facts().ticks() + BETRAYAL)
+                        .clearTicket();
+            }
+            var saved = view.progress().toBuilder()
+                    .setRoadside(road.toBuilder().putMountainHistory(c.getActor(), next.build())).build();
+            return WuxiaDeeds.slain(saved, KIND + "." + SLAIN, UUID.fromString(c.getActor()), WuxiaDeeds.KILL_ELDER,
+                    view.facts().ticks());
+        });
+        if (waiting && now > 0) {
+            // 村口等着收佩的弟子不再等，回去叫人。
+            var level = player.level().getServer().overworld();
+            MountainRetreats.get(level).depart(level, UUID.fromString(c.getDisciple()));
+        }
+        StoryChat.narrate(player, KEY + "slain.after");
+    }
+
+    private void discipleDied(ServerPlayer player, RoadsideCase c, boolean current, boolean byOwner) {
+        store.change(player, view -> {
+            var road = view.progress().getRoadside();
+            long now = view.facts().ticks();
+            RoadsideCase before = current ? road.getCurrent() : road.getMountainHistoryOrDefault(c.getActor(), null);
+            if (before == null || !before.getActor().equals(c.getActor())
+                    || !before.getDisciple().equals(c.getDisciple())) {
+                return view.progress();
+            }
+            var terms = before.getBequest().toBuilder();
+            var next = before.toBuilder();
+            if (byOwner) {
+                terms.setDiscipleSlain(true).clearSuccessorAt();
+                if (!current && before.getReturnParty().isEmpty() && !before.getBequest().getDelivered()) {
+                    next.setReturnParty(KIN).setReturnAt(now + BETRAYAL).clearTicket();
+                }
+            } else if (current || BequestPromise.owed(before)) {
+                terms.setSuccessorAt(now + SUCCESSION);
+                if (current) {
+                    terms.setProxy(true);
+                }
+            }
+            var after = next.setBequest(terms).build();
+            var roadside = current ? road.toBuilder().setCurrent(after)
+                    : road.toBuilder().putMountainHistory(c.getActor(), after);
+            var saved = view.progress().toBuilder().setRoadside(roadside).build();
+            if (byOwner) {
+                saved = WuxiaDeeds.slain(saved, SLAIN_DISCIPLE, UUID.fromString(c.getDisciple()),
+                        WuxiaDeeds.KILL_DISCIPLE, now);
+            }
+            return saved;
         });
     }
 
@@ -208,6 +367,7 @@ final class LastRequest {
             StoryPoses.sit(host, net.minecraft.world.phys.Vec3.atBottomCenterOf(site.elder()), MountainRetreats.ELDER_YAW);
         }
         disciple.get().addTag(TAG);
+        disciple.get().addTag(KIN_TAG);
         StoryReactions.assign(host, StoryReactions.HELPLESS, KIND + ":" + c.getNumber());
         StoryReactions.assign(disciple.get(), StoryReactions.FIGHTER, KIND + ":" + c.getNumber());
         MountainRetreats.get(level).assign(site, c.getActor());
@@ -251,7 +411,8 @@ final class LastRequest {
         if (!c.getStage().equals(MountainEncounters.OPEN)) {
             return;
         }
-        StoryChat.narrate(player, KEY + "opening");
+        // 弟子死在村口（不是玩家杀的），老人改托玩家把玉佩送回门派（用户 12-18；对白待 Gemini）。
+        StoryChat.narrate(player, KEY + (c.getBequest().getProxy() ? "opening.entrust" : "opening"));
         if (BequestGoods.slot(player, Gift.JADE.stack(c)) >= 0) {
             StoryChat.narrate(player, KEY + "taken");
         }
@@ -330,7 +491,7 @@ final class LastRequest {
                 && (elder.isEmpty() || !BequestGoods.give(player, elder.get(), jade))) {
             return;
         }
-        String ending = "accepted";
+        String ending = c.getBequest().getProxy() ? ENTRUSTED : "accepted";
         String party = "";
         if (c.getRoll() >= PEACEFUL) {
             ending = "marked";
@@ -430,9 +591,9 @@ final class LastRequest {
     static void retire(ServerPlayer player, RoadsideCase c) {
         var level = player.level().getServer().overworld();
         var sites = MountainRetreats.get(level);
-        // 剧情收场：框里若还挂着这一案的玉佩，跟着老人一起走，框留空，不补。
+        // 剧情收场：框里若还挂着这一案的玉佩，跟着老人一起走，框留空，不补。老人被杀的，玉佩留在框里。
         var site = sites.site(c.getSite());
-        if (site != null) {
+        if (site != null && !c.getBequest().getElderSlain()) {
             MountainRetreats.takeJade(level, site, Gift.JADE.stack(c));
         }
         sites.depart(level, UUID.fromString(c.getActor()));

@@ -22,6 +22,12 @@ final class WuxiaDeeds {
     /** 杀了行脚货郎、抢他的担（用户 12-04 定记进品德）：比抢伤者的卷（−10）、作伪证（−15）重，比杀已投降的证人（−25）轻。 */
     static final int KILL_PEDDLER = -20;
     static final String PEDDLER = "peddler";
+    /** 剧情人物被玩家杀了（用户 12-18 定的打死方案）：杀手无寸铁的垂死老人、弑友最重，杀还手的弟子轻一些。 */
+    static final int KILL_ELDER = -25;
+    static final int KILL_DISCIPLE = -15;
+    static final int KILL_FRIEND = -25;
+    static final int KILL_KEEPER = -20;
+    static final String SLAIN = "slain";
     static final String KILLED = "killed";
     private static final int ORIGINAL_JADE = 1;
     private static final String ROADSIDE = "roadside/";
@@ -33,7 +39,8 @@ final class WuxiaDeeds {
             FALLEN + ".wrested", ROB_SCROLL,
             FALLEN + ".marked", ROB_SCROLL,
             EscortCart.KIND + ".returned", RETURN_CRATE,
-            FathersDebt.KIND + ".spared", SPARE_YOUTH);
+            FathersDebt.KIND + ".spared", SPARE_YOUTH,
+            LastRequest.KIND + "." + SLAIN, KILL_ELDER);
 
     private WuxiaDeeds() { }
 
@@ -68,6 +75,17 @@ final class WuxiaDeeds {
     static Progress killedPeddler(Progress progress, UUID peddler, long now) {
         var deed = new Deed(PEDDLER + "/" + peddler, KILLED, KILL_PEDDLER, PEDDLER + "." + KILLED, "",
                 true /* quiet */);
+        return book(progress, deed, now);
+    }
+
+    /**
+     * 玩家杀了剧情人物：每人一案（案号带他的 UUID），杀几个记几笔，同一人只记一次。
+     * {@code reason} 是「类别.slain_xxx」，人物页上按 {@code wuxia.deed.<reason>} 列出。
+     */
+    static Progress slain(Progress progress, String reason, UUID victim, int delta, long now) {
+        int dot = reason.indexOf('.');
+        String act = reason.substring(dot + 1);
+        var deed = new Deed(reason.substring(0, dot) + "/" + victim, act, delta, reason, "", true /* quiet */);
         return book(progress, deed, now);
     }
 

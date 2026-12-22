@@ -53,7 +53,7 @@ final class BequestPromise {
 
     static boolean owed(RoadsideCase c) {
         return c.hasBequest() && c.getBequest().getDue() > 0 && !c.getBequest().getDelivered()
-                && !c.getBequest().getSold();
+                && !c.getBequest().getSold() && !c.getBequest().getElderSlain() && !c.getBequest().getDiscipleSlain();
     }
 
     static boolean overdue(Progress progress, long now) {
@@ -71,6 +71,9 @@ final class BequestPromise {
             if (c.getBequest().getDue() > 0) {
                 retirePaid(player, c);
             }
+            if (owed(c) && c.getBequest().getSuccessorAt() > 0 && now >= c.getBequest().getSuccessorAt()) {
+                succeed(player, c);
+            }
             if (owed(c) && c.getBequest().getDue() <= now && !c.getBequest().getOverdue()) {
                 var terms = c.getBequest().toBuilder().setOverdue(true /* overdue */).build();
                 if (save(player, c, c.toBuilder().setBequest(terms).build())) {
@@ -81,6 +84,42 @@ final class BequestPromise {
                     && !view.progress().getRoadside().hasCurrent()) {
                 returnToCave(player, c);
             }
+        }
+    }
+
+    /** 请不到接替的同门（找不到看不见的地方走来）时，隔这么多刻再请。 */
+    private static final int SUCCESSOR_RETRY = 20;
+    /** 案号 → 下回再请同门的刻（只在内存里，重启后头一回就请）。 */
+    private final java.util.Map<String, Long> retry = new java.util.HashMap<>();
+
+    /**
+     * 弟子死了（不是玩家杀的）、玉佩还欠着：同门从远处走到村口接替收佩（用户 12-18）。新人新 UUID、新名字、
+     * 群演池里的一张脸；接上以后交佩照旧对着他。
+     */
+    private void succeed(ServerPlayer player, RoadsideCase c) {
+        var level = player.level();
+        if (level.dimension() != Level.OVERWORLD || retry.getOrDefault(c.getActor(), Long.MIN_VALUE) > level.getGameTime()) {
+            return;
+        }
+        var id = UUID.nameUUIDFromBytes((c.getActor() + "/successor/" + c.getDisciple())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var gate = BlockPos.of(c.getBequest().getGate());
+        var arrived = HumanoidVisitors.enter(player, id, LastRequest.text("successor"), gate);
+        if (arrived.isEmpty()) {
+            retry.put(c.getActor(), level.getGameTime() + SUCCESSOR_RETRY);
+            return;
+        }
+        retry.remove(c.getActor());
+        var mob = arrived.get();
+        StorySkins.dressPasserby(mob, null, "壮");
+        mob.addTag(LastRequest.TAG);
+        mob.addTag(LastRequest.KIN_TAG);
+        StoryReactions.assign(mob, StoryReactions.FIGHTER, LastRequest.KIND + ":" + c.getNumber());
+        var terms = c.getBequest().toBuilder().clearSuccessorAt().build();
+        if (save(player, c, c.toBuilder().setDisciple(id.toString()).setBequest(terms).build())) {
+            StoryChat.narrate(player, LastRequest.KEY + "successor.arrived");
+        } else {
+            HumanoidVisitors.depart(level, id);
         }
     }
 

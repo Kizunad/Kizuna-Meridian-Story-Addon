@@ -27,7 +27,7 @@ final class StoryReactions {
     static final String HELPLESS = "meridian_story:helpless";
     /** 站着不走、打不死的剑客（陈恪）：就地还手，不逃。 */
     static final String DUELIST = "meridian_story:duelist";
-    /** 主线离不了的前辈（周前辈，不掉血）：还手，收手后走回原处。 */
+    /** 主线上的前辈（周前辈）：还手，三成血以下逃，收手后走回原处；被玩家打死就永不再来（用户 12-18）。 */
     static final String ELDER = "meridian_story:elder";
 
     private static final int DAY = 24000;

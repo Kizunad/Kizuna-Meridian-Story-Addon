@@ -52,24 +52,36 @@ final class MidnightMarket {
                     && mob.entityTags().contains(TempleMarkets.TAG)
                     && VillageEncounters.near(player, mob)) {
                 strike(player, mob);
-                return InteractionResult.SUCCESS;
             }
+            // 能打伤打死（用户 12-18）：这一下照常落下去；挨打的反应由伤害回调起，动手照旧散市。
             return InteractionResult.PASS;
         });
-        // 摊主照旧伤不着（能不能打伤待用户定，INVENTORY.md 问题 2），但不再站着挨打（用户 12-15）：
-        // 卖货的求饶后逃，收货的还手；动手照旧散市，散市的人各自走开。
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, damage) -> {
-            if (entity instanceof Mob mob && mob.entityTags().contains(TempleMarkets.TAG)) {
-                if (source.getEntity() instanceof ServerPlayer player
-                        && source.getDirectEntity() instanceof AbstractArrow) {
-                    strike(player, mob);
-                }
-                if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker) {
-                    HumanoidReactions.provoke(mob, attacker);
-                }
-                return false;
+            if (entity instanceof Mob mob && mob.entityTags().contains(TempleMarkets.TAG)
+                    && source.getEntity() instanceof ServerPlayer player
+                    && source.getDirectEntity() instanceof AbstractArrow) {
+                strike(player, mob);
             }
             return true;
+        });
+        ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, damage) -> {
+            // 摊上的货是寄卖的、收货人的封银包是别人的，都不掉；随身的钱也清掉（防刷钱）。
+            if (entity instanceof Mob mob && keeper(mob)) {
+                StoryLoot.strip(mob);
+            }
+            return true;
+        });
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            if (!(entity instanceof Mob mob) || !keeper(mob)
+                    || !(mob.level() instanceof net.minecraft.server.level.ServerLevel level)) {
+                return;
+            }
+            // 那一摊空 3 夜后换新摊主（用户 12-18）；杀人的记一笔。
+            TempleMarkets.get(level).slain(mob);
+            if (source.getEntity() instanceof ServerPlayer killer) {
+                store.change(killer, view -> WuxiaDeeds.slain(view.progress(), SLAIN_KEEPER, mob.getUUID(),
+                        WuxiaDeeds.KILL_KEEPER, view.facts().ticks()));
+            }
         });
         UseEntityCallback.EVENT.register((p, level, hand, entity, hit) -> {
             if (!(entity instanceof Mob mob) || !mob.entityTags().contains(TempleMarkets.TAG)) {
@@ -82,6 +94,14 @@ final class MidnightMarket {
             }
             return InteractionResult.SUCCESS;
         });
+    }
+
+    /** 人物页上「杀了鬼市摊主」那一笔的缘由键。 */
+    static final String SLAIN_KEEPER = "midnight.slain_keeper";
+
+    /** 是不是鬼市摊主（开着市的，或散市逃开的）。 */
+    private static boolean keeper(Mob mob) {
+        return mob.entityTags().stream().anyMatch(tag -> tag.startsWith(TempleMarkets.KEEPER_OF));
     }
 
     /** 潜行右键摊主：没接过邀请的先接上，再在这座摊前打招呼。 */
@@ -265,7 +285,9 @@ final class MidnightMarket {
         var changed = store.change(player, v -> {
             var road = v.progress().getRoadside();
             var c = road.getMountainHistoryOrDefault(actor, null);
-            if (c == null || !c.hasBequest() || c.getBequest().getSold() || c.getBequest().getDelivered()) {
+            // 老人或弟子已死在玩家手里：玉佩是赃物，照卖，案子已经按害命走过了，不再改成背约。
+            if (c == null || !c.hasBequest() || c.getBequest().getSold() || c.getBequest().getDelivered()
+                    || c.getBequest().getElderSlain() || c.getBequest().getDiscipleSlain()) {
                 return v.progress();
             }
             var terms = c.getBequest().toBuilder().setSold(true).setOverdue(true).build();

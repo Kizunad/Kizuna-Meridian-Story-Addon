@@ -487,6 +487,11 @@ final class MountainEncounters {
             return false;
         }
         long now = view.facts().ticks();
+        if (c.hasBequest() && c.getBequest().getDiscipleSlain() && party.isEmpty()) {
+            // 弟子死在玩家手里：不管这一案怎么收，同门隔一天找上门（用户 12-18）。
+            party = LastRequest.KIN;
+            delay = LastRequest.BETRAYAL;
+        }
         var result = c.toBuilder()
                 .setEnding(ending)
                 .setReturnParty(party)

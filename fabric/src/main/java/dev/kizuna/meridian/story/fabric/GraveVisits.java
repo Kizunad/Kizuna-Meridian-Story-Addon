@@ -19,7 +19,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -38,10 +37,12 @@ final class GraveVisits {
     private static final int VISITOR_PERCENT = 35;
     private static final int PERCENT = 100;
     private static final long ABSENCE = 5 * CrisisRules.DAY_TICKS;
-    // 冢边的周前辈：挡掉一切伤害（/kill、虚空除外），挨打退半步抱臂，一趟来访只开口一次。
+    // 冢边的周前辈：能打伤打死（用户 12-18），挨打放下背手还手，一趟来访只开口一次。
     static final String FRIEND = "meridian_story.grave_friend";
-    // 死了或被清掉的这一趟记成散场，等下一趟抽签再来，不在原地另生一个。
+    // 死了或被清掉的这一趟记成散场，等下一趟抽签再来，不在原地另生一个；被玩家打死的不再来。
     static final String DEPARTED = "departed";
+    /** 人物页上「弑友」那一笔的缘由键。 */
+    static final String FRIEND_SLAIN = "friend.slain";
     private record Stay(long firstTick, long enteredOnline, long lastOnlineTick) { }
 
     private final Map<UUID, Stay> arrived = new HashMap<>();
@@ -59,22 +60,23 @@ final class GraveVisits {
 
     void register() {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            if (!entity.entityTags().contains(FRIEND) || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-                return true;
-            }
-            if (entity instanceof Mob friend && source.getEntity() instanceof ServerPlayer player) {
+            if (entity.entityTags().contains(FRIEND) && entity instanceof Mob friend
+                    && source.getEntity() instanceof ServerPlayer player) {
                 struck(player, friend);
             }
-            return false;
+            return true;
         });
         ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
-            // 只有 /kill、虚空走得到这里。他背囊里的随身钱财先清掉，死了不掉铜钱（用户 12-02：刷钱）。
+            // 他背囊里的随身钱财先清掉，死了不掉铜钱（用户 12-02：刷钱）。
             if (entity instanceof Mob friend && friend.entityTags().contains(FRIEND)) {
                 StoryLoot.strip(friend);
             }
             return true;
         });
-        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> gone(entity));
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
+            slain(entity, source.getEntity());
+            gone(entity);
+        });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity.getRemovalReason() == Entity.RemovalReason.DISCARDED) {
                 gone(entity);
@@ -90,8 +92,63 @@ final class GraveVisits {
             HumanoidSpeech.SPOKE.invoker().spoke(friend, player,
                     Component.translatable("story.meridian_story.friend.struck"));
         }
-        // 用户 12-15：不能站着挨打。周前辈照旧不掉血（用户 12-02），但会还手，点到为止，收手后走回冢边。
-        HumanoidReactions.provoke(friend, player);
+        // 用户 12-15：不能站着挨打；还手点到为止，收手后走回冢边。还手由伤害回调起（HumanoidReactions）。
+    }
+
+    /**
+     * 玩家打死了周前辈（用户 12-18）：永不再来（以后抽签不再出他），长线还没透露的，断刃从他身上掉出来、
+     * 当场透露，长线照走；记一笔弑友。不是玩家打的（/kill、虚空、怪）照旧只算这一趟散场。
+     */
+    private void slain(LivingEntity entity, Entity cause) {
+        if (!entity.entityTags().contains(FRIEND) || !(cause instanceof ServerPlayer killer)
+                || !(entity.level() instanceof ServerLevel level)) {
+            return;
+        }
+        var host = GraveSite.get(level).hosting(entity.getUUID())
+                .map(owner -> level.getServer().getPlayerList().getPlayer(owner)).orElse(null);
+        if (host == null) {
+            StoryKillings.record(killer, FRIEND_SLAIN, entity.getUUID(), WuxiaDeeds.KILL_FRIEND);
+            return;
+        }
+        var before = store.read(host);
+        if (before.isEmpty() || !entity.getUUID().equals(visitor(host, before.get().progress().getGrave()))) {
+            return;
+        }
+        var grave = before.get().progress().getGrave();
+        boolean reveal = !before.get().progress().getQuest().getRevealed();
+        var marked = grave.toBuilder().setFriendSlain(true);
+        if (reveal) {
+            marked.setLastFragment(grave.getVisits());
+        }
+        var next = marked.build();
+        boolean changed = store.change(host, view -> {
+            var progress = view.progress();
+            if (!progress.getGrave().equals(grave)) {
+                return progress;
+            }
+            var updated = reveal ? GraveQuest.reveal(view, grave, next) : progress.toBuilder().setGrave(next).build();
+            if (!updated.getGrave().getFriendSlain()) {
+                updated = updated.toBuilder().setGrave(next).build();
+            }
+            return updated;
+        });
+        if (!changed) {
+            return;
+        }
+        if (killer == host) {
+            store.change(host, view -> WuxiaDeeds.slain(view.progress(), FRIEND_SLAIN, entity.getUUID(),
+                    WuxiaDeeds.KILL_FRIEND, view.facts().ticks()));
+        } else {
+            StoryKillings.record(killer, FRIEND_SLAIN, entity.getUUID(), WuxiaDeeds.KILL_FRIEND);
+        }
+        if (reveal) {
+            // 断刃从他身上掉出来，玩家照样拿得到，长线照样往下走。
+            var blade = entity.spawnAtLocation(level, GraveItems.gift(GraveItems.FRAGMENT, entity.getStringUUID()));
+            if (blade != null) {
+                blade.setUnlimitedLifetime();
+            }
+            GraveQuest.unveilSlain(host);
+        }
     }
 
     private void gone(Entity entity) {
@@ -339,7 +396,7 @@ final class GraveVisits {
             }
             site.release(level, player.getUUID());
         }
-        if (grave.getLot().equals("friend") && state != null && state.getEnding().isEmpty()) {
+        if (grave.getLot().equals("friend") && state != null && state.getEnding().isEmpty() && !grave.getFriendSlain()) {
             var guest = visitor(player, grave);
             if (site.receive(level, player.getUUID(), guest)) {
                 // 周前辈背着手站在冢边。
@@ -369,12 +426,19 @@ final class GraveVisits {
         }
         int visit = Math.incrementExact(grave.getVisits());
         String lot = lot(player, site, visit);
+        // 周前辈死在玩家手里：本该是他来的这一趟，冢旁只多一座新坟（用户 12-18；旁白待 Gemini）。
+        boolean mourned = lot.equals("friend") && grave.getFriendSlain();
+        if (mourned) {
+            lot = "quiet";
+        }
         var next = grave.toBuilder()
                 .setVisits(visit)
                 .setLastDraw(now)
                 .setLot(lot)
                 .build();
-        store.change(player, current -> draw(current, grave, next));
+        if (store.change(player, current -> draw(current, grave, next)) && mourned) {
+            StoryChat.narrate(player, "story.meridian_story.friend.grave");
+        }
     }
 
     private void awardFragment(ServerPlayer player, StoryStore.View view, GraveKeeper grave) {

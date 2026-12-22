@@ -58,8 +58,39 @@ final class StoryPoses {
 
     /** 子夜鬼市摊主：自己的皮肤、手里的东西、自己的闲时动作。 */
     static void keeper(Mob actor, TempleMarkets.Stall stall) {
-        StorySkins.dress(actor, stall.skin);
+        wear(actor, stall);
         pose(actor, stall.idle);
+        hold(actor, stall);
+    }
+
+    /** 公共平和待机池里袖手站的那一种（PA-Mobs MobIdlePoses）。 */
+    static final String CALM_SLEEVES = MobIdlePoses.CALM_PREFIX + "sleeves";
+
+    /**
+     * 原摊主被打死后接这一摊的新人（用户 12-18）：群演池里的一张脸，摊上的东西照拿；原摊主那套闲时动作和手势是他本人的，
+     * 新人不借，摆公共平和待机（袖手）。
+     */
+    static void successor(Mob actor, TempleMarkets.Stall stall) {
+        wear(actor, stall);
+        actor.addTag(CALM_SLEEVES);
+        hold(actor, stall);
+    }
+
+    /**
+     * 摊主的脸：一请到就穿上，走来的路上就是这张，不到了摊后才当面换脸。接替的人从群演池里挑，
+     * 性别年纪跟这一摊的话走（药摊的话里是「她」「老身」，别的摊是「他」）。
+     */
+    static void wear(Mob actor, TempleMarkets.Stall stall) {
+        if (!actor.entityTags().contains(TempleMarkets.SUCCESSOR)) {
+            StorySkins.dress(actor, stall.skin);
+        } else if (stall == TempleMarkets.Stall.MEDICINE) {
+            StorySkins.dressPasserby(actor, "女", "老");
+        } else {
+            StorySkins.dressPasserby(actor, "男", null);
+        }
+    }
+
+    private static void hold(Mob actor, TempleMarkets.Stall stall) {
         var held = switch (stall) {
             case WARES -> new ItemStack(Items.LANTERN);
             case BOOKS -> new ItemStack(Items.BOOK);
@@ -76,6 +107,9 @@ final class StoryPoses {
 
     /** 摊主开口（或袖里捏指）时比一个自己的手势。 */
     static void gesture(Entity actor, TempleMarkets.Stall stall) {
+        if (actor.entityTags().contains(TempleMarkets.SUCCESSOR)) {
+            return;
+        }
         gesture(actor, stall.gesture);
     }
 

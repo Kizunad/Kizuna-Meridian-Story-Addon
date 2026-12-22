@@ -185,7 +185,9 @@ public final class FreshGroundTest {
         var box = square(far(test, 21));
         long allowed = GroundSettings.current().visitTicks();
         var chunks = FreshGround.chunks(box, FreshGround.MARGIN);
-        var visited = chunks.getFirst();
+        // 取东北角那块：下面把地往东挪一格再查，挪后的外扩边一定还压着它；取西南角的话，
+        // 场地落点让 (中心 x - 32) 除 16 余 15 时，挪一格就把那一列让出去了，「另找的地方」反倒成了新地。
+        var visited = chunks.getLast();
         fresh.surveying(level, box);
         level.getChunk(visited.x(), visited.z()).setInhabitedTime(allowed);
         test.assertTrue(unfit(level, box, "test_visit/a"), "没占下的地，有人去过还算新地");

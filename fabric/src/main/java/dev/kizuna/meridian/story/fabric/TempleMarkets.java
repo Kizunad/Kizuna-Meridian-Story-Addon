@@ -91,14 +91,51 @@ final class TempleMarkets extends SavedData {
         return version == LEGACY ? FateSites.LEGACY_ALTAR : FateSites.ALTAR;
     }
 
-    record Site(Layout layout, long dawn, Phase phase, List<UUID> banned, List<Long> dispersed) {
+    /**
+     * 一座庙的鬼市。{@code vacant}：摊主被打死的那一摊空到哪一夜（这一夜的天亮刻，含）为止（用户 12-18：空 3 夜）；
+     * {@code successors}：这一摊换过几任摊主（0 是原来那位），新人新 UUID、新名字、新脸。
+     */
+    record Site(Layout layout, long dawn, Phase phase, List<UUID> banned, List<Long> dispersed,
+                Map<String, Long> vacant, Map<String, Integer> successors) {
         private static final Codec<Site> CODEC = RecordCodecBuilder.create(b -> b.group(
                 Layout.CODEC.fieldOf("temple").forGetter(Site::layout),
                 Codec.LONG.fieldOf("dawn").forGetter(Site::dawn),
                 Codec.STRING.xmap(Phase::valueOf, Phase::name).fieldOf("phase").forGetter(Site::phase),
                 UUIDUtil.CODEC.listOf().fieldOf("refused").forGetter(Site::banned),
-                Codec.LONG.listOf().fieldOf("dispersed").forGetter(Site::dispersed)
+                Codec.LONG.listOf().fieldOf("dispersed").forGetter(Site::dispersed),
+                Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("vacant", Map.of())
+                        .forGetter(Site::vacant),
+                Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("successors", Map.of())
+                        .forGetter(Site::successors)
         ).apply(b, Site::new));
+
+        Site(Layout layout, long dawn, Phase phase, List<UUID> banned, List<Long> dispersed) {
+            this(layout, dawn, phase, banned, dispersed, Map.of(), Map.of());
+        }
+
+        /** 换了 dawn、phase、拉黑名单，空摊和换人的记录照旧带着。 */
+        Site with(long dawn, Phase phase, List<UUID> banned, List<Long> dispersed) {
+            return new Site(layout, dawn, phase, banned, dispersed, vacant, successors);
+        }
+
+        /** 这一摊今夜空着：摊主被打死还没满 3 夜。 */
+        boolean vacant(Stall stall) {
+            return vacant.getOrDefault(stall.role, Long.MIN_VALUE) >= dawn;
+        }
+
+        /** 这一摊第几任摊主（0 是原来那位）。 */
+        int generation(Stall stall) {
+            return successors.getOrDefault(stall.role, 0);
+        }
+
+        /** 摊主死了：这一摊从下一夜起再空 {@code nights} 夜，之后换新人。 */
+        Site slain(Stall stall, int nights) {
+            var empty = new java.util.HashMap<>(vacant);
+            empty.put(stall.role, dawn + (long) nights * MidnightMarket.DAY);
+            var next = new java.util.HashMap<>(successors);
+            next.put(stall.role, generation(stall) + 1);
+            return new Site(layout, dawn, phase, banned, dispersed, Map.copyOf(empty), Map.copyOf(next));
+        }
 
         BlockPos altar() {
             return layout.origin().offset(altarOffset(layout.version()));
@@ -189,7 +226,9 @@ final class TempleMarkets extends SavedData {
         }
 
         UUID merchant(Stall stall) {
-            return id(altar().asLong() + "/" + stall.role);
+            int generation = generation(stall);
+            String key = altar().asLong() + "/" + stall.role;
+            return id(generation == 0 ? key : key + "/" + generation);
         }
 
         UUID visit() {
@@ -210,11 +249,17 @@ final class TempleMarkets extends SavedData {
             if (striker.isPresent()) {
                 nights.add(dawn);
             }
-            return new Site(layout, dawn, Phase.RETIRING, List.copyOf(refused), List.copyOf(nights));
+            return with(dawn, Phase.RETIRING, List.copyOf(refused), List.copyOf(nights));
         }
     }
 
     static final String TAG = "meridian_story.midnight_trader";
+    /** 摊主身上一直带着的「哪座庙/哪一摊」标签，后接 {@code <香案坐标>/<摊>}。 */
+    static final String KEEPER_OF = "meridian_story.midnight_keeper=";
+    /** 接替的新摊主（还没有自己的闲时动作和手势：摆公共平和待机，不比手势）。 */
+    static final String SUCCESSOR = "meridian_story.midnight_successor";
+    /** 摊主被打死后那一摊空几夜（用户 12-18）。 */
+    static final int VACANT_NIGHTS = 3;
     private static final float FACE_NORTH = 180.0F;
     private static final float FACE_SOUTH = 0.0F;
     private static final float FACE_EAST = -90.0F;
@@ -403,7 +448,7 @@ final class TempleMarkets extends SavedData {
                     + " room " + room(player, old);
             return null;
         }
-        var site = new Site(old.layout(), dawn, Phase.OPEN, old.banned(), old.dispersed());
+        var site = old.with(dawn, Phase.OPEN, old.banned(), old.dispersed());
         if (old.layout().legacy()) {
             // 第一版庙前没有摊，开市现搭、收市拆走；第二版庙自带摊棚，不搭不拆。
             if (!MarketStall.Legacy.place(level, site.stall(Stall.WARES), MarketStall.Legacy.Light.WHITE)) {
@@ -418,6 +463,10 @@ final class TempleMarkets extends SavedData {
         }
         save(site);
         for (var stall : site.stalls()) {
+            if (site.vacant(stall)) {
+                // 摊主被打死还没满 3 夜：这一摊空着，市照开。
+                continue;
+            }
             if (!arrive(player, site, stall)) {
                 refusal = "arrive " + stall + ": " + arrival;
                 if (arrival.equals(COMING_LATER)) {
@@ -446,7 +495,8 @@ final class TempleMarkets extends SavedData {
             return;
         }
         for (var stall : site.stalls()) {
-            if (site.actor(level, stall) == null && level.isPositionEntityTicking(site.stall(stall))) {
+            if (!site.vacant(stall) && site.actor(level, stall) == null
+                    && level.isPositionEntityTicking(site.stall(stall))) {
                 arrive(player, site, stall);
             }
         }
@@ -456,8 +506,11 @@ final class TempleMarkets extends SavedData {
         var level = player.level();
         var form = new HumanoidVisitors.Guest<>(EntityTypes.WANDERING_TRADER, HumanoidTier.TRUE_QI);
         // 摊主从看不见的暗处走到摊后，不在眼前冒出来（用户 12-15）；摊位没人看得见就当场在。
-        var guest = HumanoidVisitors.enter(player, site.merchant(stall),
-                Component.translatable(MidnightMarket.KEY + stall.role), form, site.stall(stall));
+        // 换过人的摊：新摊主新名字（待 Gemini）。
+        int generation = site.generation(stall);
+        String name = MidnightMarket.KEY + stall.role + (generation == 0 ? "" : ".successor");
+        var guest = HumanoidVisitors.enter(player, site.merchant(stall), Component.translatable(name), form,
+                site.stall(stall));
         if (guest.isEmpty()) {
             arrival = COMING_LATER;
             return false;
@@ -468,6 +521,12 @@ final class TempleMarkets extends SavedData {
             return true;
         }
         actor.addTag(TAG);
+        // 散市摘掉 TAG 以后也认得这是哪座庙哪一摊的摊主：死了按这个空摊、换人。
+        actor.addTag(KEEPER_OF + site.altar().asLong() + "/" + stall.role);
+        if (generation > 0) {
+            actor.addTag(SUCCESSOR);
+        }
+        StoryPoses.wear(actor, stall);
         // 三位卖货的不会武，先求饶再跑；收货的看场子，会还手。
         StoryReactions.assign(actor, stall.sells() ? StoryReactions.PLEADER : StoryReactions.FIGHTER,
                 TAG + site.visit());
@@ -475,7 +534,11 @@ final class TempleMarkets extends SavedData {
             mob.setYRot(site.facing(stall));
             mob.setYHeadRot(site.facing(stall));
             mob.setYBodyRot(site.facing(stall));
-            StoryPoses.keeper(mob, stall);
+            if (mob.entityTags().contains(SUCCESSOR)) {
+                StoryPoses.successor(mob, stall);
+            } else {
+                StoryPoses.keeper(mob, stall);
+            }
         });
         try {
             CurrencyService.get(level.getServer()).parcels().arrive(actor, site.visit());
@@ -502,12 +565,33 @@ final class TempleMarkets extends SavedData {
         }
     }
 
+    /**
+     * 摊主死了（用户 12-18）：那一夜的市照「挨打散市」走，这一摊从下一夜起空 {@link #VACANT_NIGHTS} 夜，之后来新摊主。
+     * 返回死的是哪座庙的哪一摊；认不出的不动。
+     */
+    Optional<Stall> slain(Mob mob) {
+        var marker = mob.entityTags().stream().filter(tag -> tag.startsWith(KEEPER_OF)).findFirst();
+        if (marker.isEmpty()) {
+            return Optional.empty();
+        }
+        String[] parts = marker.get().substring(KEEPER_OF.length()).split("/");
+        var site = sites.get(BlockPos.of(Long.parseLong(parts[0])));
+        var stall = java.util.Arrays.stream(Stall.values()).filter(s -> s.role.equals(parts[1])).findFirst();
+        if (site == null || stall.isEmpty() || !site.merchant(stall.get()).equals(mob.getUUID())) {
+            return Optional.empty();
+        }
+        save(site.slain(stall.get(), VACANT_NIGHTS));
+        return stall;
+    }
+
     void close(ServerLevel level, Site site, Optional<UUID> striker) {
         if (site.phase() == Phase.OPEN) {
             save(site.retiring(striker));
         }
         for (var stall : site.stalls()) {
-            if (!level.isPositionEntityTicking(site.stall(stall)) && site.actor(level, stall) == null) {
+            // 空着的摊（摊主被打死未满 3 夜）本就没人：不等它那块地跑起来，不然市一直收不掉。
+            if (!site.vacant(stall) && !level.isPositionEntityTicking(site.stall(stall))
+                    && site.actor(level, stall) == null) {
                 return;
             }
         }
@@ -538,6 +622,6 @@ final class TempleMarkets extends SavedData {
             }
         }
         var retiring = sites.get(site.altar());
-        save(new Site(site.layout(), site.dawn(), Phase.CLOSED, retiring.banned(), retiring.dispersed()));
+        save(retiring.with(site.dawn(), Phase.CLOSED, retiring.banned(), retiring.dispersed()));
     }
 }

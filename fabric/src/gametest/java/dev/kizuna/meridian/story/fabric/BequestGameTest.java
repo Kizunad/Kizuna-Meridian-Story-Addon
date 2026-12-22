@@ -327,6 +327,119 @@ public final class BequestGameTest {
     }
 
     private static final int CAST_LEAVES_LANE = 22;
+    private static final int SLAIN_ELDER_LANE = 23;
+    private static final int SLAIN_DISCIPLE_LANE = 24;
+    private static final int ENTRUST_LANE = 25;
+    private static final float LETHAL = 10_000F;
+
+    /** 一下打死：{@code by} 为空是不是玩家打的（不记在谁头上）。 */
+    private static void slay(net.minecraft.server.level.ServerPlayer by, net.minecraft.world.entity.Mob mob) {
+        var level = (net.minecraft.server.level.ServerLevel) mob.level();
+        mob.invulnerableTime = 0;
+        var source = by == null ? level.damageSources().genericKill() : level.damageSources().playerAttack(by);
+        mob.hurtServer(level, source, LETHAL);
+    }
+
+    private static boolean booked(BequestScene s, String key) {
+        return s.view().progress().getWuxia().containsLedger(key);
+    }
+
+    /** 用户 12-18：玩家杀了洞中老人，这一案按「害命」收场：玉佩留下能拿但交不出去，钱不掉，弟子隔一天带同伴找上门。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void slainElderEndsTheCaseAndTheDiscipleFetchesHelp(GameTestHelper test) {
+        run(test, SLAIN_ELDER_LANE, r -> {
+            var s = r.s;
+            var c = r.open(BAD);
+            var elder = LastRequest.elder(s.player, c).orElseThrow();
+            var where = elder.position();
+            slay(s.player, elder);
+            r.expect(!elder.isAlive(), "老人挨了致命一下还活着 " + elder.getHealth());
+            var closed = s.history(c.getActor());
+            r.expect(closed.getEnding().equals(LastRequest.SLAIN) && closed.getBequest().getElderSlain(),
+                    "老人死了这一案没按害命收场：" + closed.getEnding());
+            r.expect(closed.getReturnParty().equals(LastRequest.ACCUSER)
+                    && closed.getReturnAt() > s.view().facts().ticks(), "弟子没隔些时候找上门：" + closed.getReturnParty()
+                    + " @" + closed.getReturnAt());
+            r.expect(!BequestPromise.owed(closed), "老人死了交佩还算数");
+            r.expect(booked(s, "roadside/" + c.getNumber() + "/slain"), "没记杀老人那一笔");
+            var jade = Gift.JADE.stack(c);
+            var dropped = s.player.level().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(where, where).inflate(4)).stream().map(item -> item.getItem()).toList();
+            boolean framed = MountainRetreats.framed(s.player.level(), s.site, jade);
+            r.expect(framed || dropped.stream().anyMatch(stack -> BequestGoods.same(stack, jade)), "玉佩不见了");
+            r.expect(dropped.stream().allMatch(stack -> BequestGoods.same(stack, jade)), "老人身上掉了玉佩以外的东西：" + dropped);
+        });
+    }
+
+    /** 用户 12-18：玩家杀了村口的弟子：记一笔，交佩不再算，这一案怎么收都有同门隔一天找上门。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void slainDiscipleSendsKinAndVoidsTheJade(GameTestHelper test) {
+        run(test, SLAIN_DISCIPLE_LANE, r -> {
+            var s = r.s;
+            var c = r.open(0);
+            var disciple = MountainEncounters.actor(s.player, c.getDisciple()).orElseThrow();
+            slay(s.player, disciple);
+            r.expect(!disciple.isAlive(), "弟子挨了致命一下还活着");
+            var open = s.current();
+            r.expect(open.getActor().equals(c.getActor()) && open.getBequest().getDiscipleSlain()
+                    && !open.getBequest().getProxy() && open.getBequest().getSuccessorAt() == 0,
+                    "弟子死在玩家手里没记上，或者还派人来接替：" + open.getBequest());
+            r.expect(booked(s, "bequest/" + c.getDisciple() + "/slain_disciple"), "没记杀弟子那一笔");
+            r.expect(s.choose(open, LastRequest.DECLINE), "弟子死后推辞不了");
+            var closed = s.history(c.getActor());
+            r.expect(closed.getReturnParty().equals(LastRequest.KIN) && closed.getReturnAt() > s.view().facts().ticks(),
+                    "同门没隔些时候找上门：" + closed.getReturnParty());
+        });
+    }
+
+    /**
+     * 用户 12-18：弟子不是死在玩家手里：老人改托玩家「代为送还」，隔一天同门走到村口接替，交佩对着他。
+     */
+    @GameTest(maxTicks = RECEIPT_TIMEOUT, environment = ENV)
+    public void discipleDiesElderEntrustsAndKinTakesTheJade(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var player = owner.player();
+        var scene = new BequestScene[1];
+        var original = new RoadsideCase[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
+                .thenExecute(() -> scene[0] = new BequestScene(player, REGION.east(ENTRUST_LANE * SPACING)))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].gate(), "等村口登记"))
+                .thenExecute(() -> {
+                    var s = scene[0];
+                    var r = new Run(test, s);
+                    var c = r.open(GOOD);
+                    var disciple = MountainEncounters.actor(player, c.getDisciple()).orElseThrow();
+                    slay(null, disciple);
+                    var open = s.current();
+                    r.expect(open.getBequest().getProxy() && open.getBequest().getSuccessorAt() > 0
+                            && !open.getBequest().getDiscipleSlain(), "弟子死了老人没改托：" + open.getBequest());
+                    original[0] = open;
+                    r.expect(LastRequest.eligible(player, open), "改托后老人或受方缺实资");
+                    r.expect(s.choose(open, LastRequest.ACCEPT), "改托后受不了功");
+                }).thenWaitUntil(settled(test, scene, original, "等改托传功"))
+                .thenExecute(() -> {
+                    try (owner) {
+                        var s = scene[0];
+                        var r = new Run(test, s);
+                        String actor = original[0].getActor();
+                        var paid = s.history(actor);
+                        r.expect(paid.getEnding().equals(LastRequest.ENTRUSTED), "改托收场不是代为送还：" + paid.getEnding());
+                        r.expect(BequestPromise.owed(paid), "代为送还没欠着");
+                        s.advance(paid.getBequest().getSuccessorAt());
+                        var next = s.history(actor);
+                        r.expect(!next.getDisciple().equals(paid.getDisciple()) && next.getBequest().getSuccessorAt() == 0,
+                                "到了时候同门没来接替");
+                        var kin = MountainEncounters.actor(player, next.getDisciple()).orElseThrow();
+                        r.expect(kin.entityTags().contains(LastRequest.KIN_TAG) && !kin.getUUID().equals(UUID.fromString(
+                                paid.getDisciple())), "接替的不是新的一位同门");
+                        var gate = BlockPos.of(next.getBequest().getGate());
+                        kin.setPos(Vec3.atBottomCenterOf(gate));
+                        s.move(gate.east());
+                        r.expect(s.choose(next, LastRequest.DELIVER), "玉佩交不到接替的同门手里");
+                        r.expect(s.history(actor).getBequest().getDelivered(), "交给同门没落档");
+                    }
+                }).thenSucceed();
+    }
 
     /** 来碰面的本人动手：行李被搜走或老人回手，戏当场收，老人起身离开，不留在榻上挨打。 */
     @GameTest(maxTicks = TIMEOUT * 2, environment = ENV)

@@ -224,6 +224,23 @@ public final class MidnightGameTest {
         });
     }
 
+    /** 借流浪商人身子的剧情人物夜里不喝隐身药水（走来、逃开的摊主会凭空不见）；原版商人照喝，牛奶谁都不拦。 */
+    @GameTest
+    public void dressedTradersNeverDrinkInvisibility(GameTestHelper test) {
+        var plain = test.spawn(EntityTypes.WANDERING_TRADER, 2, 1, 2);
+        var keeper = test.spawn(EntityTypes.WANDERING_TRADER, 5, 1, 5);
+        plain.removeAttached(StorySkins.SKIN);
+        StoryPoses.wear(keeper, Stall.MEDICINE);
+        test.assertTrue(drinks(plain, Items.POTION), "原版流浪商人也不喝药水了");
+        test.assertTrue(!drinks(keeper, Items.POTION), "摊主夜里还会喝隐身药水");
+        test.assertTrue(drinks(keeper, Items.MILK_BUCKET), "摊主连牛奶也不喝了");
+        test.succeed();
+    }
+
+    private static boolean drinks(net.minecraft.world.entity.Mob mob, net.minecraft.world.item.Item item) {
+        return new net.minecraft.world.entity.ai.goal.UseItemGoal<>(mob, new ItemStack(item), null, any -> true).canUse();
+    }
+
     /** 指路的手势在剪辑索引里都有，登记的刻数和剪辑一样长：短了转身会落在上一个手势里、被锁住。 */
     @GameTest
     public void signGesturesMatchTheirClips(GameTestHelper test) {
@@ -624,6 +641,63 @@ public final class MidnightGameTest {
                 r.expect(invited.containsMarketVisits(MidnightMarket.key(witness, next))
                         && !s.store.read(p).orElseThrow().progress().containsMarketVisits(MidnightMarket.key(p, next)),
                         "次夜拒市误伤旁人或放行动手者");
+            }
+        });
+    }
+
+    /**
+     * 用户 12-18：鬼市摊主能打死。动手照旧散市；死的那一摊空 3 夜（别的摊照开），之后来新摊主：新身份、新名字、
+     * 群演池里的一张脸、不比原摊主的手势。摊上的货、身上的钱都不掉，杀人的记一笔。
+     */
+    @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:midnight")
+    public void slainKeeperLeavesTheStallEmptyThreeNightsThenANewFaceComes(GameTestHelper test) {
+        run(test, 16, MarketOutcome.ANY, r -> {
+            var s = r.scene();
+            var p = r.player();
+            var level = p.level();
+            var markets = TempleMarkets.get(level);
+            var site = s.site;
+            s.approach(Stall.MEDICINE);
+            var keeper = site.actor(level, Stall.MEDICINE);
+            var first = keeper.getUUID();
+            var where = keeper.position();
+            AttackEntityCallback.EVENT.invoker().interact(p, level, InteractionHand.MAIN_HAND, keeper, null);
+            keeper.invulnerableTime = 0;
+            keeper.hurtServer(level, level.damageSources().playerAttack(p), 10_000F);
+            r.expect(!keeper.isAlive(), "药婆挨了致命一下还活着");
+            var after = markets.site(s.altar);
+            r.expect(after.phase() == TempleMarkets.Phase.CLOSED, "动手没散市：" + after.phase());
+            r.expect(after.generation(Stall.MEDICINE) == 1
+                    && after.vacant().getOrDefault("medicine", 0L) == site.dawn() + 3L * MidnightMarket.DAY,
+                    "死了的那一摊没记空 3 夜：" + after.vacant() + " / " + after.successors());
+            r.expect(s.store.read(p).orElseThrow().progress().getWuxia()
+                    .containsLedger("midnight/" + first + "/slain_keeper"), "没记杀摊主那一笔");
+            var dropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(where, where).inflate(4)).stream().map(item -> item.getItem()).toList();
+            r.expect(dropped.isEmpty(), "摊主死了掉了东西：" + dropped);
+            for (int night = 1; night <= 4; night++) {
+                s.clock(site.dawn() + (night - 1) * (long) MidnightMarket.DAY + MidnightMarket.MIDNIGHT);
+                markets.tick(level);
+                var before = markets.site(s.altar);
+                r.expect(before.phase() == TempleMarkets.Phase.CLOSED, "第 " + night + " 夜前上一夜的市没收掉："
+                        + before.phase() + " dawn " + before.dawn() + " 空摊 " + before.vacant());
+                var next = MidnightScene.open(p, before);
+                r.expect(next != null, "第 " + night + " 夜没开市：" + TempleMarkets.refusal);
+                var medicine = next.actor(level, Stall.MEDICINE);
+                r.expect(next.actor(level, Stall.WARES) != null, "第 " + night + " 夜别的摊也空了");
+                if (night <= TempleMarkets.VACANT_NIGHTS) {
+                    r.expect(medicine == null, "第 " + night + " 夜药摊就来了人");
+                    continue;
+                }
+                r.expect(medicine != null && !medicine.getUUID().equals(first), "空满 3 夜没来新摊主");
+                r.expect(medicine.entityTags().contains(TempleMarkets.SUCCESSOR)
+                        && !"ghost_herbwife".equals(medicine.getAttached(StorySkins.SKIN)),
+                        "新摊主穿了原摊主的脸：" + medicine.getAttached(StorySkins.SKIN));
+                r.expect("old_woman".equals(medicine.getAttached(StorySkins.SKIN)),
+                        "药摊的话里是「她」「老身」，新摊主的脸对不上：" + medicine.getAttached(StorySkins.SKIN));
+                var name = medicine.getCustomName().getContents();
+                r.expect(name instanceof net.minecraft.network.chat.contents.TranslatableContents t
+                        && t.getKey().equals(MidnightMarket.KEY + "medicine.successor"), "新摊主没换名字：" + name);
             }
         });
     }

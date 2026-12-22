@@ -20,7 +20,7 @@ import net.minecraft.world.level.GameType;
 import static org.apache.commons.lang3.Validate.isTrue;
 
 /**
- * 周前辈挨打的真客户端录像（用户 12-02：周前辈能被打死）：平地上预留并建好剑冢，周前辈背手站在碑前石台，
+ * 周前辈挨打的真客户端录像（用户 12-18：周前辈能打伤打死）：平地上预留并建好剑冢，周前辈背手站在碑前石台，
  * 本人站在他东边两格连打三下。每两刻存一帧到 ../grave-friend-frames/，frames.tsv 记世界刻、他的血量和姿态标签。
  */
 public final class GraveFriendRecording implements FabricClientGameTest {
@@ -133,6 +133,7 @@ public final class GraveFriendRecording implements FabricClientGameTest {
             var guest = server.overworld().getEntity(friend);
             return guest instanceof Mob mob && mob.isAlive() ? Float.valueOf(mob.getHealth()) : Float.valueOf(-1);
         });
-        isTrue(after == before, "周前辈挨打掉血：%s → %s", before, after);
+        // 用户 12-18：能打伤打死。连打三下空手要掉血，但打不死。
+        isTrue(after > 0 && after < before, "周前辈挨三下空手没掉血或死了：%s → %s", before, after);
     }
 }

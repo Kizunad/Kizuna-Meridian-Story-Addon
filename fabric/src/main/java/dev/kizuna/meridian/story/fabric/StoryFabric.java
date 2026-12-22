@@ -81,6 +81,8 @@ public final class StoryFabric implements ModInitializer {
         StorySeats.load();
         OriginGoalNotices.initialize();
         store = new StoryStore();
+        StoryKillings.store = store;
+        StoryKillings.register();
         StoryChat.wuxia = new WuxiaRoad(store);
         StoryChat.wuxia.register();
         rival = new RivalVisit(store);

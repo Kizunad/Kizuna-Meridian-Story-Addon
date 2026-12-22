@@ -169,9 +169,9 @@ public final class GhostMarketRecording implements FabricClientGameTest {
                                 && seesPast(player, eye, keeper.position().add(0, CHEST, 0)),
                         "旧物摊写死的机位 %s 站不下人或看不见摊主", feet);
             } else {
-                feet = vantage(player, stall, keeper, true);
+                feet = vantage(scene.site, player, stall, keeper, true);
                 if (feet == null) {
-                    feet = vantage(player, stall, keeper, false);
+                    feet = vantage(scene.site, player, stall, keeper, false);
                 }
             }
             isTrue(feet != null, "%s 四周没有看得见摊主的地方", stall);
@@ -199,9 +199,8 @@ public final class GhostMarketRecording implements FabricClientGameTest {
      * boxed 为真时，挡视线按每个方块的整个外框算——铁砧腰细，按真形状射线会从腰旁漏过去，
      * 机位就挑到铁砧正后头；整框都找不到机位时才退回真形状。
      */
-    private Vec3 vantage(ServerPlayer player, Stall stall, Mob keeper, boolean boxed) {
+    static Vec3 vantage(TempleMarkets.Site site, ServerPlayer player, Stall stall, Mob keeper, boolean boxed) {
         var level = player.level();
-        var site = scene.site;
         var facing = Vec3.directionFromRotation(0, site.facing(stall));
         var side = new Vec3(-facing.z, 0, facing.x);
         Vec3 best = null;
@@ -265,7 +264,7 @@ public final class GhostMarketRecording implements FabricClientGameTest {
         return boxed ? seesPast(player, eye, target) && sees(player, eye, target) : sees(player, eye, target);
     }
 
-    private static boolean sees(ServerPlayer player, Vec3 eye, Vec3 target) {
+    static boolean sees(ServerPlayer player, Vec3 eye, Vec3 target) {
         return player.level().clip(new ClipContext(eye, target, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE,
                 player)).getType() == HitResult.Type.MISS;
     }
@@ -291,7 +290,7 @@ public final class GhostMarketRecording implements FabricClientGameTest {
         return server.getPlayerList().getPlayers().getFirst();
     }
 
-    private static void look(ServerPlayer player, Vec3 feet, Vec3 target) {
+    static void look(ServerPlayer player, Vec3 feet, Vec3 target) {
         var look = target.subtract(feet.add(0, EYE, 0));
         float yaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
         float pitch = (float) -Math.toDegrees(Math.atan2(look.y, Math.hypot(look.x, look.z)));

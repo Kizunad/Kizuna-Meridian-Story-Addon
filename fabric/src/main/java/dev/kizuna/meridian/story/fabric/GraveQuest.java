@@ -49,4 +49,10 @@ final class GraveQuest {
             StoryChat.narrate(player, PREFIX + "hint_recalled");
         }
     }
+
+    /** 周前辈死在玩家手里、断刃从他身上掉出来：陈垢那句旁白照旧，他那句话再也听不到，换一句已故的旁白（待 Gemini）。 */
+    static void unveilSlain(ServerPlayer player) {
+        StoryChat.narrate(player, PREFIX + "residue_slain");
+        StoryChat.narrate(player, PREFIX + "hint_slain");
+    }
 }

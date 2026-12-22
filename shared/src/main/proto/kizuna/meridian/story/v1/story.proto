@@ -237,6 +237,8 @@ message GraveKeeper {
   optional int64 scabbard_triggered = 16;
   // 鞘里的剑耐久已扣到底：效果结束后的下一次交手断。
   bool sword_breaking = 17;
+  // 周前辈被玩家打死：永不再来，长线提到他按已故（用户 12-18）。
+  bool friend_slain = 18;
 }
 
 // 通用路上事件：场次号、冷却、已抽签的网格，以及进行中的一场和同案门人追查。
@@ -345,6 +347,14 @@ message Bequest {
   bool witnessed_note = 10;
   // 托付的玉佩或老人的行李被拿去鬼市卖了：按背约收场，交佩走不通，弟子和同伴找上门。
   bool sold = 11;
+  // 玩家杀了老人：交佩不再算，弟子（或同门）隔一天找上门（用户 12-18）。
+  bool elder_slain = 12;
+  // 玩家杀了弟子：交佩不再算，同门隔一天找上门。
+  bool disciple_slain = 13;
+  // 弟子不是玩家杀的、死了：到这一刻同门走到村口接替收佩；0 是不用补人。
+  int64 successor_at = 14;
+  // 弟子死后老人改托玩家「代为送还」（收场 entrusted）。
+  bool proxy = 15;
 }
 
 // 黑店一案：店址、锁定的路线、昏睡与夜访时刻、本次核到的可失栈、藏点与地窖的领取、桌位出手者和见证者。

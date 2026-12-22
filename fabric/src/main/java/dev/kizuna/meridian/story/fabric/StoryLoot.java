@@ -11,6 +11,8 @@ final class StoryLoot {
     private StoryLoot() { }
 
     static void strip(Mob mob) {
+        // 掉落表也不出东西（技法卷轴之类）；剧情另放的玉佩、断刃不走掉落表，照旧掉。
+        mob.addTag(StoryKillings.NO_LOOT);
         if (MobInventories.supports(mob)) {
             var pack = MobInventories.open(mob);
             for (int slot = 0; slot < MobInventory.SIZE; slot++) {
