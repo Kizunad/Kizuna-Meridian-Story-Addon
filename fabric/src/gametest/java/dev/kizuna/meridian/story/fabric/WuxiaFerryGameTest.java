@@ -365,6 +365,7 @@ public final class WuxiaFerryGameTest {
                     v.expect(WuxiaRules.knows(journey, Fact.LEAK), "她没说出船何时漏");
                     v.expect(journey.getMorality() == morality[0], "按约赢擂动了品德");
                     var witness = v.scene.actor(Contact.WITNESS);
+                    v.expect(!dev.kizuna.meridian.humanoid.fabric.HumanoidReactions.busy(witness), "输了还追着应约人打");
                     v.expect(said(v.person, witness, Component.translatable(P + "ferry.bout.won"))
                             && said(v.person, witness, Component.translatable(P + "ferry.account")), "胜后没说亲历");
                     v.expect(replied(v.person, "leak.compare"), "没提醒拿抄件对一对");

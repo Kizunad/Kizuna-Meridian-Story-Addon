@@ -326,6 +326,7 @@ definitions {
       distance { value: 3 unit: METER }
       angle { value: 100 unit: DEGREE }
       facing_offset { value: 90 unit: DEGREE }
+      mirror_by_hand: true
       multiplier { value: 1.80 unit: RATIO }
       maximum_targets: 2
       cast_target_limit: 2

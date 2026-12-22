@@ -78,6 +78,7 @@
       "dev.kizuna.meridian.story.fabric.GhostRelicsGameTest",
       "dev.kizuna.meridian.story.fabric.TownSabersGameTest",
       "dev.kizuna.meridian.story.fabric.TaijiCardGameTest",
+      "dev.kizuna.meridian.story.fabric.OtherHandGameTest",
       "dev.kizuna.meridian.story.fabric.HandbookSettleGameTest",
       "dev.kizuna.meridian.story.fabric.HammerCardGameTest",
       "dev.kizuna.meridian.story.fabric.SaberCardGameTest",

@@ -325,9 +325,9 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         });
         VanillaDamageFabric.registerDamageObserver(this::observe);
         LethalHitVeto.register(this);
-        // 比试里的这一下归比试判，不另起挨打反应。
+        // 比试里的这一下归比试判，不另起挨打反应；制胜那一下先记下结果才问到这里，也算比试里的。
         HumanoidReactions.STRUCK.register((mob, attacker, source) -> involving(mob)
-                .filter(match -> match.outcome == null).isPresent());
+                .filter(match -> match.outcome == null || match.pair(mob, attacker)).isPresent());
         ServerTickEvents.END_SERVER_TICK.register(this::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             matches.clear();

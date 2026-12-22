@@ -142,6 +142,16 @@ public final class SaberDriftCardGameTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
+    public void driftFlankMainHandHitsTheSideItSwingsTo(GameTestHelper test) {
+        side(test, PREFIX + "drift_flank", 7, 2.2, 90, InteractionHand.MAIN_HAND);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void driftFlankOffHandHitsTheSideItSwingsTo(GameTestHelper test) {
+        side(test, PREFIX + "drift_flank", 7, 2.2, -90, InteractionHand.OFF_HAND);
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
     public void driftWithdrawLandsOnTick8(GameTestHelper test) {
         strike(test, DRIFT_WITHDRAW, InteractionHand.MAIN_HAND);
     }
@@ -704,6 +714,33 @@ public final class SaberDriftCardGameTest {
                     }
                 })
                 .anyMatch(feel -> feel.getTargetEntityId() == target.getId() && feel.getIntercepted());
+    }
+
+    private static void side(GameTestHelper test, String id, int hit, double distance, double facing, InteractionHand hand) {
+        // 兵器只在出招那只手上，两侧同样远各站一头牛：动作挥过去的那一侧挨一下，另一侧不挨。
+        var actor = StoryPlayer.join(test, UUID.randomUUID());
+        var player = actor.player();
+        YunxiGameTest.prepare(test, player);
+        YunxiPracticeBody.practitioner(player);
+        for (String volume : VOLUMES) {
+            test.assertTrue(read(player, volume), "读不了 " + volume);
+        }
+        player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        player.setItemInHand(hand, new ItemStack(Items.IRON_SWORD));
+        double reach = Math.min(1.6, distance - 0.4);
+        double radians = Math.toRadians(facing);
+        var near = enemy(test, player, Math.sin(radians) * reach, Math.cos(radians) * reach);
+        var other = enemy(test, player, -Math.sin(radians) * reach, Math.cos(radians) * reach);
+        var result = cast(player, id);
+        test.assertTrue(result.hasBinding(), "施放未受理 " + id + " " + result);
+        test.startSequence().thenExecuteAfter(hit, () -> {
+            try (actor) {
+                TechniqueFabric.service().tick();
+                test.assertTrue(near.hits == 1, "动作那一侧的人没挨打 " + hand + " " + id);
+                test.assertTrue(other.hits == 0, "伤到了另一侧的人 " + hand + " " + id);
+            }
+        }).thenSucceed();
     }
 
     private static boolean read(ServerPlayer player, String volume) {

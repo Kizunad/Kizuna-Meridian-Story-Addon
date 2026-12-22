@@ -696,6 +696,7 @@ public final class WuxiaGameTest {
                 .thenExecute(() -> {
                     v.expect(v.lastMatch().orElseThrow().getOutcome().equals(Outcome.WON.key), "胜场没记下");
                     var fighter = v.scene.actor(Contact.FIGHTER);
+                    v.expect(!dev.kizuna.meridian.humanoid.fabric.HumanoidReactions.busy(fighter), "输了还追着应约人打");
                     v.expect(said(v.person, fighter, Component.translatable(P + "bout.won")), "胜后没说出画押的手");
                     v.person.close();
                 });

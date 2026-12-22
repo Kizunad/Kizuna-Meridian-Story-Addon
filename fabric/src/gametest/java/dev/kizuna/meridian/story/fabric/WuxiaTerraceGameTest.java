@@ -219,6 +219,7 @@ public final class WuxiaTerraceGameTest {
                 .thenExecute(() -> {
                     var journey = v.journey();
                     v.expect(lastMatch(v).equals(Optional.of(Outcome.WON.key)), "胜场没记下");
+                    v.expect(!dev.kizuna.meridian.humanoid.fabric.HumanoidReactions.busy(jiang(v)), "输了还追着应约人打");
                     v.expect(climbs(journey).equals(List.of(5, 4, 3, 2)), "席次存档 " + climbs(journey));
                     var second = journey.getLadder().getClimbs(3);
                     v.expect(second.getHolder().equals(Master.JIANG_ZHAOYAN.key) && !second.getReckoned(),
