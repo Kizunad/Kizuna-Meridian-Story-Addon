@@ -30,6 +30,11 @@ public final class SiteQualityGameTest {
     /** 夹具只清到这么高：树七八格，客栈顶也在这以下。 */
     private static final int CLEAR_TO = 140;
     private static final int TIMEOUT = 2400;
+    /**
+     * 客栈单占一批、上限放宽：铺设额度全服共用、按每刻主线程时间给，和别的用例挤在一批、机器又忙时，
+     * 分到手的刻数远超平时（12-23 两趟整仓第 2402 刻还在铺）。用例本来就是铺完即核，上限只拦卡死。
+     */
+    private static final int INN_TIMEOUT = 8000;
     /** 夹具放方块：不发邻格更新（不然树叶 distance 会被重算、树叶会按邻格掉落）。 */
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -42,7 +47,7 @@ public final class SiteQualityGameTest {
         return BASE + Math.floorDiv(x - west, 8);
     }
 
-    @GameTest(maxTicks = TIMEOUT)
+    @GameTest(maxTicks = INN_TIMEOUT, environment = "meridian_story_test:site_inn")
     public void innOnWoodedSlopeLandsClean(GameTestHelper test) {
         var level = level(test);
         int west = CHUNK * 16 + AROUND;

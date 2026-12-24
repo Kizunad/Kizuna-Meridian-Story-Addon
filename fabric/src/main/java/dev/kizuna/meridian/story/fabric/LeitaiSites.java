@@ -189,6 +189,8 @@ final class LeitaiSites extends SavedData {
             Identifier.parse("meridian_story:leitai_sites"), () -> new LeitaiSites(List.of()), CODEC, null);
     private final Map<Long, Site> sites = new LinkedHashMap<>();
     private final Map<Long, LeitaiStage> stages = new HashMap<>();
+    /** 有村子的起点区块还在后台备着，下一刻接着问。 */
+    private boolean waiting;
 
     private LeitaiSites(List<Site> saved) {
         for (Site site : saved) {
@@ -288,7 +290,8 @@ final class LeitaiSites extends SavedData {
     }
 
     void tick(ServerLevel level) {
-        if (level.getGameTime() % DISCOVER_INTERVAL == 0) {
+        if (waiting || level.getGameTime() % DISCOVER_INTERVAL == 0) {
+            waiting = false;
             discover(level);
         }
         for (Site site : sites.values()) {
@@ -351,8 +354,7 @@ final class LeitaiSites extends SavedData {
             for (int ring = view + 1; ring <= view + HORIZON; ring++) {
                 for (int step = -ring; step <= ring; step += DISCOVER_STEP) {
                     for (var at : new int[][] {{step, -ring}, {step, ring}, {-ring, step}, {ring, step}}) {
-                        var chunk = level.getChunkSource().getChunk(here.x() + at[0], here.z() + at[1],
-                                ChunkStatus.STRUCTURE_STARTS, false /* load */);
+                        var chunk = ChunkPeek.at(level, here.x() + at[0], here.z() + at[1], ChunkStatus.STRUCTURE_STARTS);
                         if (chunk == null) {
                             continue;
                         }
@@ -368,9 +370,14 @@ final class LeitaiSites extends SavedData {
         }
     }
 
-    private static Optional<BoundingBox> villageBounds(ServerLevel level, Structure structure, long startChunk) {
+    private Optional<BoundingBox> villageBounds(ServerLevel level, Structure structure, long startChunk) {
         // 村子的外框取各部件外框的并集；结构起点自带的外框为了地形过渡多放了一圈，不用它。
-        var chunk = level.getChunk(ChunkPos.getX(startChunk), ChunkPos.getZ(startChunk), ChunkStatus.STRUCTURE_STARTS);
+        var chunk = ChunkPeek.request(level, ChunkPos.getX(startChunk), ChunkPos.getZ(startChunk),
+                ChunkStatus.STRUCTURE_STARTS);
+        if (chunk == null) {
+            waiting = true;
+            return Optional.empty();
+        }
         var start = chunk.getStartForStructure(structure);
         if (start == null || !start.isValid()) {
             return Optional.empty();
@@ -681,8 +688,12 @@ final class LeitaiSites extends SavedData {
         }
         var sites = get(level);
         long village = start.getChunkPos().pack();
-        var bounds = villageBounds(level, start.getStructure(), village).orElseThrow();
-        sites.consider(level, village, bounds, new Chance(1, 1));
+        var bounds = sites.villageBounds(level, start.getStructure(), village);
+        if (bounds.isEmpty()) {
+            source.sendFailure(Component.literal("这座村子的起点还没载入，过一会儿再试"));
+            return 0;
+        }
+        sites.consider(level, village, bounds.get(), new Chance(1, 1));
         var site = sites.sites.get(village);
         if (site.phase == Phase.SKIPPED) {
             site.phase = Phase.SCOUTING;

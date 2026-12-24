@@ -31,6 +31,8 @@ final class Paving {
     /** 同一刻用掉的主线程 CPU 时间：不含 GC 停顿和被别的进程抢走的时间，测试按它卡上限。 */
     private static long spentCpu;
     private static long worstTickCpu;
+    /** 主线程 CPU 超过上限（{@link #overNanos}）的刻数，不含还没收账的这一刻。 */
+    private static int overTicks;
     private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
     private static long total;
     private static int ticks;
@@ -160,6 +162,9 @@ final class Paving {
                 ticks++;
                 worstTick = Math.max(worstTick, spent);
                 worstTickCpu = Math.max(worstTickCpu, spentCpu);
+                if (spentCpu > overNanos()) {
+                    overTicks++;
+                }
                 // 几份租期合起来超了、每份单看都没超（12-08 客栈复测 2.11 ms，没有一条超时日志）：上一刻的账在这里补报，不算进哪一刻。
                 if (spentCpu > GroundSettings.current().tickNanos() && tickLeaseCpu <= GroundSettings.current().tickNanos()) {
                     LOGGER.warn("铺设一刻合计超时：{} 份租期共用 {} ms CPU，最大一份 {} ms（{}）", tickLeases, millis(spentCpu),
@@ -336,19 +341,28 @@ final class Paving {
     /**
      * 测试和摸底用的统计：动工过的刻数、最慢一刻的墙钟耗时、最慢一刻的主线程 CPU 耗时、累计、领过几份租期。
      * 墙钟含 GC 停顿和机器上别的进程抢占，CPU 时间只算铺设自己干的活。
+     * overTicks 是 CPU 超过一刻上限一倍半（默认 3 ms）的刻数。
      */
-    record Stats(int ticks, double worstTickMillis, double worstTickCpuMillis, double totalMillis, int leases) { }
+    record Stats(int ticks, double worstTickMillis, double worstTickCpuMillis, double totalMillis, int leases,
+            int overTicks) { }
+
+    /** 记超限刻的线：一刻上限（{@link GroundSettings#tickMillis}）的一倍半。 */
+    private static long overNanos() {
+        return GroundSettings.current().tickNanos() * 3 / 2;
+    }
 
     static Stats stats() {
         long last = Math.max(worstTick, spent);
         long lastCpu = Math.max(worstTickCpu, spentCpu);
-        return new Stats(ticks + (spent > 0 ? 1 : 0), last / 1e6, lastCpu / 1e6, total / 1e6, leases);
+        return new Stats(ticks + (spent > 0 ? 1 : 0), last / 1e6, lastCpu / 1e6, total / 1e6, leases,
+                overTicks + (spentCpu > overNanos() ? 1 : 0));
     }
 
     static void resetStats() {
         ticks = 0;
         worstTick = 0;
         worstTickCpu = 0;
+        overTicks = 0;
         spentCpu = 0;
         total = 0;
         leases = 0;

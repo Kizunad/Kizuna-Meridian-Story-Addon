@@ -89,6 +89,27 @@ final class ClassWarmup {
         LOGGER.info("预载类：{} 个，用了 {} ms", loaded, (System.nanoTime() - began) / 1_000_000);
     }
 
+    /**
+     * 头一个玩家进服要用的原版类（12-24 实测：进服那一刻约四分之三的采样停在载类和静态初始化，最重的是
+     * {@code GameProtocols} 拼整张收发包表）。单刻三四秒 CPU，机器忙时拖到十几秒，所以开服时就在后台载好。
+     */
+    static void joining() {
+        long began = System.nanoTime();
+        var loader = ClassWarmup.class.getClassLoader();
+        for (String name : List.of("net.minecraft.network.Connection", "net.minecraft.network.protocol.game.GameProtocols",
+                "net.minecraft.util.HashOps", "net.minecraft.world.inventory.InventoryMenu",
+                "net.minecraft.server.PlayerAdvancements", "net.minecraft.stats.ServerStatsCounter",
+                "net.minecraft.server.network.ServerGamePacketListenerImpl", "net.minecraft.server.level.ServerPlayer",
+                "dev.kizuna.backpack3d.service.TransferService")) {
+            try {
+                Class.forName(name, true, loader);
+            } catch (Throwable error) {
+                LOGGER.warn("预载进服用的类：{} 没载上", name, error);
+            }
+        }
+        LOGGER.info("预载进服用的类，用了 {} ms", (System.nanoTime() - began) / 1_000_000);
+    }
+
     /** 模板里每种方块实体，在不挂世界的实例上读一遍模板带的数据；同一种只读一次。 */
     static void entities(StructureTemplate template, HolderLookup.Provider registries, net.minecraft.world.level.Level level) {
         var palettes = ((GraveTemplateAccessor) template).meridianStory$palettes();

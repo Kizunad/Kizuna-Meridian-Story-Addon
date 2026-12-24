@@ -145,7 +145,7 @@ final class FreshGround extends SavedData {
     /** 一块区块是不是新地。不生成区块：先看内存，再看磁盘上的 Status 和 InhabitedTime 两个字段。 */
     Ground ground(ServerLevel level, int x, int z) {
         long packed = ChunkPos.pack(x, z);
-        var loaded = level.getChunkSource().getChunk(x, z, ChunkStatus.EMPTY, false /* load */);
+        var loaded = ChunkPeek.at(level, x, z, ChunkStatus.EMPTY);
         boolean full;
         long inhabited;
         if (loaded != null) {
@@ -252,14 +252,8 @@ final class FreshGround extends SavedData {
         private Ground look(FreshGround fresh, ServerLevel level, boolean wait) {
             var chunk = chunks.get(cursor);
             var source = level.getChunkSource();
-            var future = source.getChunkFuture(chunk.x(), chunk.z(), ChunkStatus.EMPTY, false /* load */);
-            if (!future.isDone()) {
-                if (!wait) {
-                    return null;
-                }
-                source.getChunk(chunk.x(), chunk.z(), ChunkStatus.EMPTY, false /* load */);
-            }
-            var loaded = future.isDone() ? future.join().orElse(null) : null;
+            // 正从盘上读进来的也给 null：盘上那两个字段就是它的现状，照不在内存里的办。
+            var loaded = ChunkPeek.at(level, chunk.x(), chunk.z(), ChunkStatus.EMPTY);
             if (loaded != null) {
                 return fresh.judge(chunk.pack(), loaded.getPersistedStatus().isOrAfter(ChunkStatus.FULL),
                         inhabited(loaded), allowed);
@@ -370,12 +364,11 @@ final class FreshGround extends SavedData {
      * （12-06 实测藏货处选址一步 85 ms CPU，就是同步备外扩边区块）。
      */
     static Optional<String> structuresNow(ServerLevel level, BoundingBox box) {
-        var source = level.getChunkSource();
         boolean waiting = false;
         var chunks = chunks(box, MARGIN);
         var accesses = new ArrayList<ChunkAccess>(chunks.size());
         for (var chunk : chunks) {
-            var access = now(source, chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_REFERENCES);
+            var access = ChunkPeek.request(level, chunk.x(), chunk.z(), ChunkStatus.STRUCTURE_REFERENCES);
             if (access == null) {
                 waiting = true;
             } else {
@@ -392,7 +385,8 @@ final class FreshGround extends SavedData {
         for (var access : accesses) {
             for (var reference : access.getAllReferences().entrySet()) {
                 for (long start : reference.getValue()) {
-                    var origin = now(source, ChunkPos.getX(start), ChunkPos.getZ(start), ChunkStatus.STRUCTURE_STARTS);
+                    var origin = ChunkPeek.request(level, ChunkPos.getX(start), ChunkPos.getZ(start),
+                            ChunkStatus.STRUCTURE_STARTS);
                     if (origin == null) {
                         waiting = true;
                         continue;
@@ -408,15 +402,6 @@ final class FreshGround extends SavedData {
             }
         }
         return waiting ? null : Optional.empty();
-    }
-
-    /** 区块已备到 status 就给出来，没备好就向后台申请（临时票，下一刻再问要续）并给 null，不在主线程上等。 */
-    private static ChunkAccess now(net.minecraft.server.level.ServerChunkCache source, int x, int z, ChunkStatus status) {
-        var future = source.getChunkFuture(x, z, status, true /* create */);
-        if (!future.isDone()) {
-            return null;
-        }
-        return future.join().orElse(null);
     }
 
     // ---- 加载票 ----

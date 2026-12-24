@@ -38,15 +38,32 @@ import net.minecraft.world.level.GameType;
 import static org.apache.commons.lang3.Validate.isTrue;
 
 /**
- * 真炁三套整条连招实拍（{@code -PstoryScene=zhenqi-chains}）：苇间五剑、重脊四刀、渡舷五枪各拍主手、副手一遍，
- * 身前身后各站一个挨打的卫道士。每一刻从持兵器那一侧、斜前方两个机位各重画一帧，存到
- * {@code ../zhenqi-chain-frames/<段>/<side|front>-0000.png}；frames.tsv 记每帧的世界刻、离起手的刻数、
+ * 真炁四套整条连招实拍（{@code -PstoryScene=zhenqi-chains}）：苇间五剑、重脊四刀、渡舷五枪、守院四棍各拍主手、副手一遍，
+ * 身前身后各站一个挨打的卫道士；守院四棍有一下往右拨，第二个靶子改站身体右侧，机位都放左边免得被它挡住。每一刻从持兵器那一侧、斜前方两个机位各重画一帧，存到
+ * {@code ../zhenqi-chain-frames/<段>/<side|front>-0000.png}；守院四棍另拍主手、副手两段第一人称（eyes-0000.png），
+ * 看自己眼里棍握得对不对、挡不挡画面。frames.tsv 记每帧的世界刻、离起手的刻数、
  * PA 正在播的剪辑和两个靶子的血。播的不是该播的剪辑（主手版或 _off 版）、或者没起手，记下来最后一起报。
  */
 public final class ZhenqiChainRecording implements FabricClientGameTest {
-    /** 一段：段名、要读的卷、连招式 ID、该播的剪辑、剪辑刻数、兵器、出招手、身后靶子离多远。 */
+    /**
+     * 一段：段名、要读的卷、连招式 ID、该播的剪辑、剪辑刻数、兵器、出招手、第二个靶子离多远、它是否站在身体右侧（否则在身后）、
+     * 经脉里的属性、是否第一人称。 */
     private record Take(String name, List<String> volumes, String chain, String clip, int ticks, String weapon,
-                        InteractionHand hand, double rear) { }
+                        InteractionHand hand, double rear, boolean flank, QiAttribute qi,
+                        boolean eyes) {
+        Take(String name, List<String> volumes, String chain, String clip, int ticks, String weapon,
+                InteractionHand hand, double rear) {
+            // 前三套：第二个靶子站身后，末段走金行。
+            this(name, volumes, chain, clip, ticks, weapon, hand, rear, false /* flank */, QiAttribute.METAL,
+                    false /* eyes */);
+        }
+
+        static Take gate(String name, String clip, InteractionHand hand, boolean eyes) {
+            // 守院四棍：第二个靶子站身体右侧，末段走火行。
+            return new Take(name, GATE, "gate_zhenqi_chain", clip, GATE_TICKS, STAFF, hand, REACH, true /* flank */,
+                    QiAttribute.FIRE, eyes);
+        }
+    }
 
     private static final String SCENE = "zhenqi-chains";
     private static final String NAMESPACE = "meridian_story:";
@@ -58,11 +75,14 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     private static final double LANE_Z = 0.5;
     private static final int EAST = -90;
     private static final int WEST = 90;
+    private static final int NORTH = 180;
     private static final double REACH = 1.6;
     private static final int LEAD = 6;
     private static final int TAIL = 12;
     private static final int SETTLE = 24;
     private static final int CAMERA_FOV = 50;
+    /** 第一人称用原版默认视野。 */
+    private static final int EYES_FOV = 70;
     private static final float TOUGH_HEALTH = 1000;
     private static final double EYE_Y = GROUND_Y + 1.18;
     /** 主手（右手）一侧和斜前方；副手两个机位按过道中线镜像到左边。 */
@@ -73,9 +93,13 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     private static final List<String> WEIJIAN = List.of("weijian_upper", "weijian_middle", "weijian_zhenqi");
     private static final List<String> SABER = List.of("saber_upper", "saber_lower", "saber_zhenqi");
     private static final List<String> FERRY = List.of("ferry_upper", "ferry_lower", "ferry_zhenqi");
+    private static final List<String> GATE = List.of("gate_upper", "gate_lower", "gate_zhenqi");
     private static final String SWORD = "minecraft:iron_sword";
     private static final String STEEL_SABER = "meridian_story:broad_tipped_steel_saber";
     private static final String SPEAR = "minecraft:iron_spear";
+    private static final String STAFF = "meridian_story:white_wax_staff";
+    /** 守院四棍剪辑 3.95 秒。 */
+    private static final int GATE_TICKS = 79;
     /** 渡舷五枪剪辑 4.3 秒；第五枪三百三十度横扫够得着身后，靶子和 GameTest 一样站 1.6 米。 */
     private static final int FERRY_TICKS = 86;
     private static final List<Take> TAKES = List.of(
@@ -90,7 +114,12 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             new Take("ferry_zhenqi_chain", FERRY, "ferry_zhenqi_chain", "ferry_zhenqi_chain", FERRY_TICKS, SPEAR,
                     InteractionHand.MAIN_HAND, REACH),
             new Take("ferry_zhenqi_chain_off", FERRY, "ferry_zhenqi_chain", "ferry_zhenqi_chain_off", FERRY_TICKS,
-                    SPEAR, InteractionHand.OFF_HAND, REACH));
+                    SPEAR, InteractionHand.OFF_HAND, REACH),
+            Take.gate("gate_zhenqi_chain", "gate_zhenqi_chain", InteractionHand.MAIN_HAND, false /* eyes */),
+            Take.gate("gate_zhenqi_chain_off", "gate_zhenqi_chain_off", InteractionHand.OFF_HAND, false /* eyes */),
+            Take.gate("gate_zhenqi_chain-eyes", "gate_zhenqi_chain", InteractionHand.MAIN_HAND, true /* eyes */),
+            Take.gate("gate_zhenqi_chain_off-eyes", "gate_zhenqi_chain_off", InteractionHand.OFF_HAND,
+                    true /* eyes */));
     private static volatile Camera camera;
     private final List<String> problems = new ArrayList<>();
     private Vindicator front;
@@ -103,7 +132,7 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        // 只在点名这一场景时录；六段依次拍完再统一报问题。
+        // 只在点名这一场景时录；十段依次拍完再统一报问题。
         if (!SCENE.equals(System.getProperty("meridian.story.scene"))) {
             return;
         }
@@ -123,7 +152,7 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     }
 
     private static void prepare(ClientGameTestContext context, TestSingleplayerContext world) throws IOException {
-        // 平地场子、正午；练家子到真炁境，学齐三部的上下卷和真炁篇，两手经脉的真元调成金行。
+        // 平地场子、正午；练家子到真炁境，学齐四部的上下卷和真炁篇。
         Files.createDirectories(FRAMES);
         world.getConnection().waitForChunksRender();
         var host = world.getServer();
@@ -142,19 +171,25 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             var volumes = new LinkedHashSet<String>(WEIJIAN);
             volumes.addAll(SABER);
             volumes.addAll(FERRY);
+            volumes.addAll(GATE);
             volumes.forEach(volume -> TechniqueFabric.service().learn(player.getUUID(), NAMESPACE + volume));
         });
+    }
+
+    private static void look(ClientGameTestContext context, boolean eyes) {
+        // 固定机位藏掉界面；第一人称留着，藏界面会连手里的兵器一起藏掉。
         context.runOnClient(client -> {
-            client.options.setCameraType(CameraType.THIRD_PERSON_BACK);
-            client.options.fov().set(CAMERA_FOV);
-            if (!client.gui.hud.isHidden()) {
+            camera = null;
+            client.options.setCameraType(eyes ? CameraType.FIRST_PERSON : CameraType.THIRD_PERSON_BACK);
+            client.options.fov().set(eyes ? EYES_FOV : CAMERA_FOV);
+            if (client.gui.hud.isHidden() == eyes) {
                 client.gui.hud.toggle();
             }
         });
     }
 
     private void place(ClientGameTestContext context, TestServerContext host, Take take) {
-        // 站回原位，清疲劳和冷却、补满血和真元（金行），兵器放到这一段的出招手；身前身后各立一个靶子。
+        // 站回原位，清疲劳和冷却、补满血和真元（换成这一段的属性），兵器放到这一段的出招手；身前立一个靶子，另一个立在身后或右侧。
         host.runCommand("tp @a " + START_X + " " + GROUND_Y + " " + LANE_Z + " " + EAST + " 0");
         context.getInput().lookAt(EAST, 0);
         host.runCommand("meridian debug fatigue clear @a all");
@@ -164,7 +199,7 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             player.setHealth(player.getMaxHealth());
             player.getFoodData().setFoodLevel(20);
             YunxiPracticeBody.fill(player);
-            YunxiPracticeBody.attune(player, YunxiPracticeBody.HANDS, QiAttribute.METAL);
+            YunxiPracticeBody.attune(player, YunxiPracticeBody.HANDS, take.qi());
             var item = BuiltInRegistries.ITEM.getOptional(Identifier.parse(take.weapon())).orElseThrow();
             var weapon = new ItemStack(item);
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
@@ -174,15 +209,17 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
                 front.discard();
                 rear.discard();
             }
-            front = target(player.level(), START_X + REACH, WEST);
-            rear = target(player.level(), START_X - take.rear(), EAST);
+            front = target(player.level(), START_X + REACH, LANE_Z, WEST);
+            // 人朝东，右侧是南（+Z）；右侧的靶子面朝北对着人。
+            rear = take.flank() ? target(player.level(), START_X, LANE_Z + take.rear(), NORTH)
+                    : target(player.level(), START_X - take.rear(), LANE_Z, EAST);
         });
     }
 
-    private static Vindicator target(ServerLevel level, double x, float yaw) {
+    private static Vindicator target(ServerLevel level, double x, double z, float yaw) {
         // 不动不出声、血量放大到砍不死的卫道士，才看得清每一下砍在哪、数得清掉几次血。
         var mob = EntityTypes.VINDICATOR.create(level, EntitySpawnReason.COMMAND);
-        mob.snapTo(x, GROUND_Y, LANE_Z, yaw, 0);
+        mob.snapTo(x, GROUND_Y, z, yaw, 0);
         mob.setYBodyRot(yaw);
         mob.setYHeadRot(yaw);
         mob.setNoAi(true /* noAi */);
@@ -198,9 +235,11 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     private void shoot(ClientGameTestContext context, TestSingleplayerContext world, Take take) throws IOException {
         // 一段：站好、等落定，开拍后第 LEAD 刻起手，拍完剪辑全长再多几刻，最后核对播的剪辑。
         var host = world.getServer();
+        look(context, take.eyes());
         place(context, host, take);
-        boolean off = take.hand() == InteractionHand.OFF_HAND;
-        var views = off ? List.of(LEFT_SIDE, LEFT_FRONT) : List.of(RIGHT_SIDE, RIGHT_FRONT);
+        boolean left = take.flank() || take.hand() == InteractionHand.OFF_HAND;
+        List<Camera> views = take.eyes() ? List.of()
+                : left ? List.of(LEFT_SIDE, LEFT_FRONT) : List.of(RIGHT_SIDE, RIGHT_FRONT);
         context.waitTicks(SETTLE);
         var reel = new Reel(context, host, take.name(), views);
         reel.advance(LEAD);
@@ -268,7 +307,11 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
         }
 
         private String sample(Minecraft client, int frame) {
-            // 两个机位各重画一帧，再读 PA 这一刻在播哪段剪辑、播到第几秒。
+            // 两个机位（第一人称只有自己眼里这一个）各重画一帧，再读 PA 这一刻在播哪段剪辑、播到第几秒。
+            if (views.isEmpty()) {
+                ClientFrames.capture(client, directory.resolve(String.format(Locale.ROOT, "eyes-%04d.png", frame)),
+                        WIDTH, HEIGHT);
+            }
             for (int view = 0; view < views.size(); view++) {
                 camera = views.get(view);
                 ClientFrames.capture(client, directory.resolve(String.format(Locale.ROOT, "%s-%04d.png",

@@ -30,6 +30,9 @@ import net.minecraft.world.phys.Vec3;
  * 每个用例一条道，互不相碰。
  */
 public final class FreshGroundTest {
+    /** 别的用例都不碰的一片区块（区块坐标）和它的边长。 */
+    private static final int PEEK_FAR = 90_000;
+    private static final int PEEK_SIDE = 6;
     private static final int TIMEOUT = 2400;
     private static final int FAR = 40000;
     private static final int LANE = 3000;
@@ -285,6 +288,34 @@ public final class FreshGroundTest {
             test.assertTrue(FreshGround.structuresNow(level, square(village.getCenter())).isPresent(),
                     "村心那块地的结构检查没认出村子");
         }).thenSucceed();
+    }
+
+    /**
+     * 主线程看区块绝不等：没生成过的一片头一回申请当刻必须全给空（原版的取法会停在当刻把它们生成出来，
+     * 新世界头一回进人就是这样卡几十秒），接着每刻再问，后台备好了才给。
+     */
+    @GameTest(maxTicks = 2400)
+    public void peekingNeverWaitsForGeneration(GameTestHelper test) {
+        var level = test.getLevel();
+        var corner = new ChunkPos(PEEK_FAR, PEEK_FAR);
+        for (int dx = 0; dx < PEEK_SIDE; dx++) {
+            for (int dz = 0; dz < PEEK_SIDE; dz++) {
+                test.assertTrue(ChunkPeek.at(level, corner.x() + dx, corner.z() + dz, ChunkStatus.EMPTY) == null, "这块早就在内存里，测不出来");
+                test.assertTrue(ChunkPeek.request(level, corner.x() + dx, corner.z() + dz, ChunkStatus.STRUCTURE_STARTS) == null,
+                        "没生成过的区块当刻就给出来了：在主线程上等了");
+            }
+        }
+        test.succeedWhen(() -> {
+            int ready = 0;
+            for (int dx = 0; dx < PEEK_SIDE; dx++) {
+                for (int dz = 0; dz < PEEK_SIDE; dz++) {
+                    if (ChunkPeek.request(level, corner.x() + dx, corner.z() + dz, ChunkStatus.STRUCTURE_STARTS) != null) {
+                        ready++;
+                    }
+                }
+            }
+            test.assertTrue(ready == PEEK_SIDE * PEEK_SIDE, "后台备好了 " + ready + " 块");
+        });
     }
 
     private static GraveSite oldGrave(ServerLevel level, BlockPos northWest, boolean complete, Optional<Boolean> started,

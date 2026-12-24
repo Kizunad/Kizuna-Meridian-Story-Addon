@@ -31,6 +31,7 @@ final class StoryTemplates {
     }
 
     static void register() {
+        ServerLifecycleEvents.SERVER_STARTING.register(server -> Util.backgroundExecutor().execute(ClassWarmup::joining));
         ServerLifecycleEvents.SERVER_STARTED.register(StoryTemplates::preload);
         // 数据包重载会清掉原版的模板缓存，重载完再读一遍。
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {

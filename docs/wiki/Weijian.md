@@ -1,7 +1,7 @@
 # 苇间剑谱
 
 白苇馆的剑，三卷十七式：上卷「听风」六式，中卷「折苇」六式，下卷「还渡」五式；另有真炁篇一套「苇间五剑」。卷轴物品为 `meridian_story:weijian_upper_scroll`、`meridian_story:weijian_middle_scroll`、`meridian_story:weijian_lower_scroll`、`meridian_story:weijian_zhenqi_scroll`，在功法创造栏里。
-生存中现在没有掉落、战利品和买卖：定下的获取方式是白苇馆主亲传，馆还没做出来，眼下只能读卷或用 `/meridian technique learn <标识>` 学到。持普通的剑即可施展，左右惯用手按实际持剑侧结算。
+生存中没有掉落和战利品，也不进抽签；眼下只有名声招来的慕名行商会带（他从你没学过的卷里挑一卷卖，底价 120 铜，按品德调价再打九折）。白苇馆已经在世界里，馆主关泊声还不收徒；调试可用 `/meridian technique learn <标识>`。持普通的剑即可施展，左右惯用手按实际持剑侧结算。
 
 这部剑谱比云溪慢、比云溪重：蓄势长，到位前才发力；一式打完接下一式时可以跳过蓄势。
 
