@@ -383,10 +383,11 @@ final class FranticCultivator {
     }
 
     private static void escape(Villager villager, BlockPos refuge) {
-        var target = new WalkTarget(refuge, 1.0F, 1);
+        double pace = HumanoidVisitors.fleePace(villager);
+        var target = new WalkTarget(refuge, (float) pace, 1);
         villager.getBrain().setMemory(MemoryModuleType.WALK_TARGET, target);
         var destination = Vec3.atBottomCenterOf(refuge);
-        villager.getNavigation().moveTo(destination.x, destination.y, destination.z, 1.0);
+        villager.getNavigation().moveTo(destination.x, destination.y, destination.z, pace);
     }
 
     private void relapse(ServerPlayer player, RoadsideCase c, String line) {

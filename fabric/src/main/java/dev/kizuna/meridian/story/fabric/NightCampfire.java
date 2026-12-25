@@ -72,7 +72,6 @@ final class NightCampfire {
     private static final int WALK_LIMIT = 15;
     private static final double ARRIVED = 1.8;
     private static final float WALK_SPEED = 0.6F;
-    private static final float FLEE_SPEED = 1.0F;
     /** 这么近以内有敌对的东西就溜。 */
     private static final int DANGER = 10;
     private static final long DAY = CrisisRules.DAY_TICKS;
@@ -421,7 +420,7 @@ final class NightCampfire {
                 HumanoidVisitors.depart(level, mob.getUUID());
                 visits.remove(player.getUUID(), visit);
             } else {
-                walk(mob, Vec3.atBottomCenterOf(visit.exit), visit.talked < 0 ? FLEE_SPEED : WALK_SPEED);
+                walk(mob, Vec3.atBottomCenterOf(visit.exit), visit.talked < 0 ? (float) HumanoidVisitors.fleePace(mob) : WALK_SPEED);
             }
             return;
         }
@@ -684,7 +683,7 @@ final class NightCampfire {
         dropIdle(mob);
         visit.phase = Phase.LEAVING;
         visit.since = 0;
-        walk(mob, Vec3.atBottomCenterOf(visit.exit), running ? FLEE_SPEED : WALK_SPEED);
+        walk(mob, Vec3.atBottomCenterOf(visit.exit), running ? (float) HumanoidVisitors.fleePace(mob) : WALK_SPEED);
     }
 
     private static void say(ServerPlayer player, Visit visit, String key) {
