@@ -1,0 +1,19 @@
+{
+  "replace": false,
+  "values": [
+    "meridian_story:bone_arm_line",
+    "meridian_story:bone_navel_press",
+    "meridian_story:bone_spine_drive",
+    "meridian_story:bone_crown_tap",
+    "meridian_story:frost_chest_jab",
+    "meridian_story:frost_flick",
+    "meridian_story:seal_shoulder_tap",
+    "meridian_story:seal_knee_tap",
+    "meridian_story:seal_twin_tap",
+    "meridian_story:seal_back_tap",
+    "meridian_story:seal_leap_tap",
+    "meridian_story:seam_collar_jab",
+    "meridian_story:seam_plate_rip",
+    "meridian_story:seam_armpit_drive"
+  ]
+}

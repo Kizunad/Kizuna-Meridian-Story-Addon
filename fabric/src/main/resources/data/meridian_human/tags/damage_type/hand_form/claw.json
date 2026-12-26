@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "meridian_story:ghost_half_rake",
+    "meridian_story:ghost_low_scrape",
+    "meridian_story:ghost_poison_nail",
+    "meridian_story:hawk_shoulder_clamp",
+    "meridian_story:hawk_wrist_twist",
+    "meridian_story:hawk_collar_drag",
+    "meridian_story:venom_face_rake",
+    "meridian_story:venom_gut_dig",
+    "meridian_story:venom_twin_pounce",
+    "meridian_story:venom_wrist_scratch",
+    "meridian_story:venom_spin_rake"
+  ]
+}
