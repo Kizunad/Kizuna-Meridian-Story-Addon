@@ -12,6 +12,8 @@ apply from: new File(rootDir.parentFile, 'Kizuna-Meridian-Mod-Framework/scripts/
 rootProject.name = 'kizuna-meridian-story-addon'
 include 'shared', 'server', 'fabric', 'client'
 
+// 通用音效库：声音事件按坐标引用。
+kizunaWorkspace.includeSource('sounds', ['': 'dev.kizuna.meridian.sounds:kizuna-meridian-sounds'])
 kizunaWorkspace.includeSource('framework', [
         client: ['local.meridian:client', 'dev.kizuna.meridian:client'],
         server: ['local.meridian:server', 'dev.kizuna.meridian:server']

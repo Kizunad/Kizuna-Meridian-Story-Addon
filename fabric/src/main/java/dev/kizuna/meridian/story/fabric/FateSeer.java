@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -14,7 +15,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
@@ -143,7 +143,7 @@ final class FateSeer {
         }
         long elapsed = now - kindle.start();
         if (!kindle.struck() && elapsed >= STRIKE) {
-            level.playSound(null, hearth.get(), SoundEvents.FLINTANDSTEEL_USE, SoundSource.NEUTRAL, 1, 1);
+            level.playSound(null, hearth.get(), MeridianSounds.get("town.flint.strike"), SoundSource.NEUTRAL, 1, 1);
             kindling.put(seer.getUUID(), new Kindling(kindle.start(), true /* struck */));
         }
         if (elapsed >= LIGHT && level.getBlockState(hearth.get()).isAir()) {

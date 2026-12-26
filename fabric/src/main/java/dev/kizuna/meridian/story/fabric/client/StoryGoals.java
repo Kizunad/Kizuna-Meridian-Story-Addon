@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric.client;
 
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import dev.kizuna.meridian.story.fabric.OriginGoalNotices;
 import dev.kizuna.meridian.story.fabric.OriginGoalNotices.Goals;
 import dev.kizuna.meridian.story.server.OriginGoals;
@@ -10,7 +11,6 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
 
 /**
  * 客户端手里本人最近一份出身长线进展：「江湖」窗的目标一节和小窗读它；刚透露时弹一条记下总目标的横幅，
@@ -21,14 +21,14 @@ public final class StoryGoals {
     private static final String BANNER_TITLE = "screen.meridian_story.goal.banner";
     /** 一声钟的余韵：和研习横幅的翻书声分开，取「定了一件事」的意思。 */
     private static final float BELL_VOLUME = 0.6F;
-    private static final float BELL_PITCH = 1.2F;
+    private static final float BELL_PITCH = 1.0F;
     private static final List<ScreenBanner.Cue> CUES = List.of(
-            new ScreenBanner.Cue(SoundEvents.BELL_RESONATE, BELL_VOLUME, BELL_PITCH));
-    /** 刚透露：压低的一声紫晶余鸣，像一件事落进心里；和阶段的钟声、研习的翻书声都分开。 */
+            new ScreenBanner.Cue(MeridianSounds.get("ui.goal.done"), BELL_VOLUME, BELL_PITCH));
+    /** 刚透露：低低两声清音，像一件事落进心里；和阶段的钟声、研习的翻书声都分开。 */
     private static final float RESONATE_VOLUME = 0.7F;
-    private static final float RESONATE_PITCH = 0.6F;
+    private static final float RESONATE_PITCH = 1.0F;
     private static final List<ScreenBanner.Cue> REVEAL_CUES = List.of(
-            new ScreenBanner.Cue(SoundEvents.AMETHYST_BLOCK_RESONATE, RESONATE_VOLUME, RESONATE_PITCH));
+            new ScreenBanner.Cue(MeridianSounds.get("ui.goal.revealed"), RESONATE_VOLUME, RESONATE_PITCH));
     private static final String REVEALED_TITLE = "screen.meridian_story.goal.revealed";
     private static final String CURRENT = "screen.meridian_story.goal.current";
     private static final String IDLE = "screen.meridian_story.goal.idle";

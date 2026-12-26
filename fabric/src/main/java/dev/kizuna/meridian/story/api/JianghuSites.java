@@ -3,6 +3,7 @@ package dev.kizuna.meridian.story.api;
 import dev.kizuna.meridian.story.fabric.JianghuSitesReader;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Rotation;
@@ -31,6 +32,15 @@ public final class JianghuSites {
      */
     public static Optional<Layout> snapshot() {
         return JianghuSitesReader.snapshot();
+    }
+
+    /**
+     * 登记已经有主的地：江湖布局定位置、挪据点时让开（四周另留出垫土坡的宽）。模组初始化时登记。
+     * 定布局的后台线程上会调，要线程安全，可以现算；一份布局只问一遍。这时 {@link #snapshot} 还是空的，
+     * 自己选址又避让剧情场地的一方要在这里把地方定下来，之后不再改，两边才不会撞上。
+     */
+    public static void keepClear(Function<ServerLevel, List<BoundingBox>> boxes) {
+        JianghuSitesReader.keepClear(boxes);
     }
 
     /**

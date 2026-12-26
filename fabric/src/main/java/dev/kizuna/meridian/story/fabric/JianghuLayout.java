@@ -724,7 +724,7 @@ final class JianghuLayout extends SavedData {
             int x = anchor.getX() + (int) Math.round(Math.cos(angle) * radius);
             int z = anchor.getZ() + (int) Math.round(Math.sin(angle) * radius);
             var survey = JianghuPlan.survey(terrain, x, z, half);
-            if (survey.lava() || (double) survey.wet() / survey.samples() > WET_SHARE || survey.range() > STEEP) {
+            if (terrain.taken(x, z, half) || survey.lava() || (double) survey.wet() / survey.samples() > WET_SHARE || survey.range() > STEEP) {
                 return Optional.empty();
             }
             var moved = new JianghuPlan.Piece(piece.plan.kind(), piece.plan.variant(),

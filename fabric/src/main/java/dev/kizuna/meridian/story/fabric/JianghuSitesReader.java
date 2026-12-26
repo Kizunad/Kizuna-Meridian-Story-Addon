@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
@@ -16,7 +18,18 @@ public final class JianghuSitesReader {
     private static final int SNAPSHOT_TICKS = 20;
     private static volatile Optional<JianghuSites.Layout> snapshot = Optional.empty();
 
+    private static final List<Function<ServerLevel, List<BoundingBox>>> TAKEN = new CopyOnWriteArrayList<>();
+
     private JianghuSitesReader() { }
+
+    public static void keepClear(Function<ServerLevel, List<BoundingBox>> boxes) {
+        TAKEN.add(boxes);
+    }
+
+    /** 别的附属占下的地，全部问一遍；登记的一方可能要现算，别在主线程上问。 */
+    static List<BoundingBox> taken(ServerLevel level) {
+        return TAKEN.stream().flatMap(boxes -> boxes.apply(level).stream()).toList();
+    }
 
     /** 开服后每秒在主线程抄一份快照；关服清掉，免得下一个世界读到上一个的。 */
     public static void register() {

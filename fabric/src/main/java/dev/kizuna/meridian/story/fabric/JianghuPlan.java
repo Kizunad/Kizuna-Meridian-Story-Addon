@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import com.google.common.base.Suppliers;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
@@ -65,6 +67,8 @@ final class JianghuPlan {
     private static final int RING_MARGIN = 24;
     /** 村子从起点区块往外最多伸几个区块：据点占地外再留这么多，不压可能出村的区块。 */
     private static final int VILLAGE_REACH = 4;
+    /** 离别的附属占下的地至少空这么多格：据点四周垫土接坡要用。 */
+    private static final int TAKEN_GAP = 48;
     private static final int STEEP = 48;
     private static final int PAVILION_RANGE = 3;
     private static final int SHRINE_RANGE = 4;
@@ -179,17 +183,23 @@ final class JianghuPlan {
 
     /** 选位用的地形：只问生成器，线程安全。 */
     record Terrain(ChunkGenerator generator, RandomState random, ChunkGeneratorStructureState structures,
-                   LevelHeightAccessor heights, Optional<Holder<StructureSet>> villages, Map<Long, Ground> cache)
+                   LevelHeightAccessor heights, Optional<Holder<StructureSet>> villages, Map<Long, Ground> cache,
+                   Supplier<List<BoundingBox>> taken)
             implements QingjiangFerry.Surface {
 
         static Terrain of(ServerLevel level) {
             var source = level.getChunkSource();
             return new Terrain(source.getGenerator(), source.randomState(), source.getGeneratorState(), level,
-                    villages(level), new HashMap<>());
+                    villages(level), new HashMap<>(), Suppliers.memoize(() -> JianghuSitesReader.taken(level)));
         }
 
         /** 不建世界，按种子单算一份原版主世界的地形（测试用）。 */
         static Terrain overworld(ServerLevel level, long seed) {
+            return overworld(level, seed, List.of());
+        }
+
+        /** 同上，另给几片已经有主的地。 */
+        static Terrain overworld(ServerLevel level, long seed, List<BoundingBox> taken) {
             var registries = level.registryAccess();
             var biomes = MultiNoiseBiomeSource.createFromPreset(registries
                     .lookupOrThrow(Registries.MULTI_NOISE_BIOME_SOURCE_PARAMETER_LIST)
@@ -198,7 +208,7 @@ final class JianghuPlan {
                     registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD));
             var random = RandomState.create(registries, NoiseGeneratorSettings.OVERWORLD, seed);
             var structures = generator.createState(registries.lookupOrThrow(Registries.STRUCTURE_SET), random, seed);
-            return new Terrain(generator, random, structures, level, villages(level), new HashMap<>());
+            return new Terrain(generator, random, structures, level, villages(level), new HashMap<>(), () -> taken);
         }
 
         private static Optional<Holder<StructureSet>> villages(ServerLevel level) {
@@ -273,6 +283,18 @@ final class JianghuPlan {
                     QuartPos.fromBlock(z), random.sampler());
         }
 
+        /** 以 (x, z) 为中心、半径 reach 格以内放东西，会不会压着别人的地：可能出村的区块，或别的附属占下的一片。 */
+        boolean occupied(int x, int z, int reach) {
+            return taken(x, z, reach) || village(x, z, reach);
+        }
+
+        /** 半径 reach 格以内，再往外留 {@link #TAKEN_GAP} 格（垫土坡的宽），有没有别的附属占下的地（{@link JianghuSites#keepClear}）。 */
+        boolean taken(int x, int z, int reach) {
+            int wide = reach + TAKEN_GAP;
+            return taken.get().stream().anyMatch(box -> box.minX() <= x + wide && box.maxX() >= x - wide
+                    && box.minZ() <= z + wide && box.maxZ() >= z - wide);
+        }
+
         /** 以 (x, z) 为中心、半径 reach 格以内，再往外留 {@link #VILLAGE_REACH} 个区块，有没有可能出村的区块（不核群系，从严）。 */
         boolean village(int x, int z, int reach) {
             return villages.isPresent() && structures.hasStructureChunkInRange(villages.get(), x >> 4, z >> 4,
@@ -287,7 +309,9 @@ final class JianghuPlan {
 
         @Override
         public boolean allows(BoundingBox bounds) {
-            return !heights.isOutsideBuildHeight(bounds.minY()) && !heights.isOutsideBuildHeight(bounds.maxY());
+            var centre = bounds.getCenter();
+            return !heights.isOutsideBuildHeight(bounds.minY()) && !heights.isOutsideBuildHeight(bounds.maxY())
+                    && !taken(centre.getX(), centre.getZ(), Math.max(bounds.getXSpan(), bounds.getZSpan()) / 2);
         }
     }
 
@@ -571,7 +595,7 @@ final class JianghuPlan {
                     for (int radius : RADII) {
                         int x = from.getX() + (int) Math.round(Math.cos(angle) * radius);
                         int z = from.getZ() + (int) Math.round(Math.sin(angle) * radius);
-                        if (crowded(nodes, x, z)) {
+                        if (crowded(nodes, x, z) || terrain.taken(x, z, half)) {
                             continue;
                         }
                         if (fallback == null) {
@@ -689,7 +713,7 @@ final class JianghuPlan {
                 for (int radius : RADII) {
                     int x = from.getX() + (int) Math.round(Math.cos(angle) * radius);
                     int z = from.getZ() + (int) Math.round(Math.sin(angle) * radius);
-                    if (crowded(nodes, x, z) || terrain.village(x, z, half)) {
+                    if (crowded(nodes, x, z) || terrain.occupied(x, z, half)) {
                         continue;
                     }
                     var survey = survey(terrain, x, z, half);
@@ -864,7 +888,7 @@ final class JianghuPlan {
             low = Math.min(low, ground.floor());
             high = Math.max(high, ground.floor());
         }
-        if (high - low > range || terrain.village(x, z, half) || terrain.ground(x, z).wet()) {
+        if (high - low > range || terrain.occupied(x, z, half) || terrain.ground(x, z).wet()) {
             return Optional.empty();
         }
         // 亭子的长边顺着连线。

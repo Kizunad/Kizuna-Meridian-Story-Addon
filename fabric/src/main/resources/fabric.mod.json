@@ -43,6 +43,8 @@
       "data/meridian_story/ferry_spear.txtpb",
       "data/meridian_story/ferry_zhenqi.txtpb",
       "data/meridian_story/gate_zhenqi.txtpb",
+      "data/meridian_story/through_zhenqi.txtpb",
+      "data/meridian_story/hammer_zhenqi.txtpb",
       "data/meridian_story/ring_fist.txtpb",
       "data/meridian_story/escort_saber.txtpb",
       "data/meridian_story/iron_lung.txtpb",
@@ -102,6 +104,7 @@
     "meridian_peddler": "*",
     "kizuna_players_animation": "*",
     "kizuna_players_animation_mobs": "*",
-    "backpack_storage_3d": "*"
+    "backpack_storage_3d": "*",
+    "meridian_sounds": "*"
   }
 }

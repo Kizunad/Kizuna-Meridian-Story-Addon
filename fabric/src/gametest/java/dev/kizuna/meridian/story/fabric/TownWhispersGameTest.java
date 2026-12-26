@@ -167,7 +167,8 @@ public final class TownWhispersGameTest {
                     var player = person.player();
                     var result = UseEntityCallback.EVENT.invoker().interact(player, player.level(),
                             InteractionHand.MAIN_HAND, town.far, null);
-                    test.assertTrue(result == InteractionResult.PASS, "嘀咕把搭话拦下了 " + result);
+                    // 嘀咕自己不接这一下，散了就放行；后面由江湖往来接着开搭话，那是成。
+                    test.assertTrue(result != InteractionResult.FAIL, "嘀咕把搭话拦下了 " + result);
                     test.assertTrue(StoryFabric.whispers.scene(player).isEmpty(), "搭话以后还在嘀咕");
                     unmarked(test, town);
                 }))

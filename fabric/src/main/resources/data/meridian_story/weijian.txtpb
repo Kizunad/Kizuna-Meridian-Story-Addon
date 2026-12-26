@@ -435,6 +435,13 @@ definitions {
     presentation { id: "meridian_story:wj_cigen" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 400
+    sound {
+      sound_id: "meridian_sounds:form.weijian.root_stab" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 850
     weapon_strike {
       shape: SECTOR
@@ -529,6 +536,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:wj_pengjian" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 250
+    sound {
+      sound_id: "meridian_sounds:form.weijian.level_offer" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
   }
   effects {
     at_millis: 750

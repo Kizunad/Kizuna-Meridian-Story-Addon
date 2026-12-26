@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import dev.kizuna.meridian.story.server.BoardRules;
 import dev.kizuna.meridian.story.server.BoardRules.Kind;
 import dev.kizuna.meridian.story.server.BoardRules.Notice;
@@ -32,7 +33,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -287,7 +287,7 @@ final class FameBoards {
         var face = Vec3.atCenterOf(at.get()).add(0, level.getBlockState(at.get()).is(BOARD) ? 0.6 : 0.3, 0);
         level.sendParticles(player, new ItemParticleOption(ParticleTypes.ITEM, Items.PAPER), false /* force */,
                 false /* alwaysShow */, face.x, face.y, face.z, SCRAPS, 0.25, 0.15, 0.25, 0.02);
-        player.connection.send(new ClientboundSoundPacket(Holder.direct(SoundEvents.BOOK_PAGE_TURN), SoundSource.BLOCKS,
+        player.connection.send(new ClientboundSoundPacket(Holder.direct(MeridianSounds.get("ui.scroll.open")), SoundSource.BLOCKS,
                 face.x, face.y, face.z, 1, 1, level.getRandom().nextLong()));
         return true;
     }

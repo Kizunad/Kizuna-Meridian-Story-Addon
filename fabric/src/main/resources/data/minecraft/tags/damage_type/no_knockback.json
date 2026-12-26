@@ -222,6 +222,12 @@
     "meridian_story:zhenqi_metal",
     "meridian_story:zhenqi_fire",
     "meridian_story:gate_zhenqi_parry_main_hand",
-    "meridian_story:gate_zhenqi_parry_off_hand"
+    "meridian_story:gate_zhenqi_parry_off_hand",
+    "meridian_story:through_zhenqi_press",
+    "meridian_story:through_zhenqi_belly",
+    "meridian_story:hammer_zhenqi_knock_main_hand",
+    "meridian_story:hammer_zhenqi_knock_off_hand",
+    "meridian_story:hammer_zhenqi_cleave_main_hand",
+    "meridian_story:hammer_zhenqi_cleave_off_hand"
   ]
 }

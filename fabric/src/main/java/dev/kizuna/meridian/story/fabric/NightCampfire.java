@@ -6,6 +6,7 @@ import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.CrisisArrival;
 import dev.kizuna.meridian.humanoid.server.CrisisRules;
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadTravel;
 import dev.kizuna.playeranimation.mobs.MobIdlePoses;
 import java.util.HashMap;
@@ -27,7 +28,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
@@ -574,7 +574,8 @@ final class NightCampfire {
             pocket(mob);
             if (player.isAlive() && player.level() == mob.level() && player.closerThan(mob, GIFT_REACH)) {
                 player.getInventory().placeItemBackInInventory(new ItemStack(item(gift.item())));
-                player.level().playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP, SoundSource.PLAYERS,
+                player.level().playSound(null, player.blockPosition(),
+                        MeridianSounds.get("ui.item.pickup"), SoundSource.PLAYERS,
                         GIFT_VOLUME, 1);
                 var seen = recall(player, visit.walkOn.id());
                 remember(player, visit.walkOn.id(), new Seen(seen.count(), seen.night(), seen.struck(), true));

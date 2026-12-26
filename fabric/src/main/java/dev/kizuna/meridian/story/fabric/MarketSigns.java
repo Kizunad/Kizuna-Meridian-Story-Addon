@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import dev.kizuna.meridian.story.fabric.TempleMarkets.Site;
 import java.util.HashMap;
 import java.util.List;
@@ -15,7 +16,6 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -169,7 +169,7 @@ final class MarketSigns {
 
     /** 开市那一刻，前庭近处听得见一声低沉的钟。 */
     static void chime(ServerLevel level, Site site) {
-        level.playSound(null, site.yard(), SoundEvents.BELL_RESONATE, SoundSource.AMBIENT, 1.6F, 0.55F);
+        level.playSound(null, site.yard(), MeridianSounds.get("town.bell.temple"), SoundSource.AMBIENT, 1.6F, 1);
     }
 
     // ---------- 传闻 ----------

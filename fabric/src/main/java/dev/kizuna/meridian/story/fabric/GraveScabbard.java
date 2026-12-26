@@ -8,6 +8,7 @@ import dev.kizuna.meridian.protocol.pb.BodyMessages.CapabilityModifier;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.CurvePoint;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.TissueDefinition;
 import dev.kizuna.meridian.protocol.pb.HealthMessages.FatigueRelief;
+import dev.kizuna.meridian.sounds.MeridianSounds;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
 import dev.kizuna.meridian.story.server.GraveScabbardRules;
 import dev.kizuna.meridian.story.server.StoryProgress;
@@ -25,7 +26,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -184,8 +184,9 @@ public final class GraveScabbard {
         player.addEffect(new MobEffectInstance(GraveResolve.EFFECT, rules.durationTicks()));
         StoryChat.narrate(player, "story.meridian_story.scabbard.surge");
         var at = player.position();
-        player.level().playSound(null, at.x, at.y + 1, at.z, SoundEvents.BELL_RESONATE, SoundSource.PLAYERS, 0.4f,
-                1.6f);
+        player.level().playSound(null, at.x, at.y + 1, at.z,
+                MeridianSounds.get("weapon.scabbard.surge"), SoundSource.PLAYERS, 0.6f,
+                1);
     }
 
     private static boolean low(ServerPlayer player, GraveScabbardRules rules) {
@@ -299,7 +300,8 @@ public final class GraveScabbard {
         StoryChat.narrate(player, "story.meridian_story.scabbard.snapped");
         var level = (ServerLevel) player.level();
         var at = player.position();
-        level.playSound(null, at.x, at.y + 1, at.z, SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 0.9f, 0.7f);
+        level.playSound(null, at.x, at.y + 1, at.z,
+                MeridianSounds.get("weapon.scabbard.snap"), SoundSource.PLAYERS, 0.9f, 1);
         level.sendParticles(ParticleTypes.CRIT, at.x, at.y + 1, at.z, 8, 0.2, 0.2, 0.2, 0.1);
     }
 

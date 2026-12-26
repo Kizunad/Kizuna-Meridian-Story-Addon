@@ -42,6 +42,7 @@ follow_up = [{ from = "taiji_swallow_nest", start_ms = 300 }, { from = "taiji_pl
 
 [[forms]]
 id = "taiji_lift_way"
+sound = { event = "meridian_sounds:form.taiji.lift_way", lead = 450 }
 twist = { kind = "时机", sub = "截击", effect = "托开对方起手的兵器，打断", part = "臂", high = "头" }
 timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 托开对方起手的兵器，打断
 type = "rising_cut"
@@ -65,6 +66,7 @@ note = "转身一周，剑横扫身周，收成横架"
 
 [[forms]]
 id = "taiji_ivory_tablet"
+sound = { event = "meridian_sounds:form.taiji.ivory_tablet", lead = 400 }
 exploit = { when = ["硬直"], placement = { main = "head" }, statuses = [{ id = "meridian_technique:dazed" }] }  # 硬直中：平送必落头并眩晕
 twist = { kind = "接续", effect = "目标在硬直中：平送必落头（眩晕）", part = "躯干", high = "头", needs = "硬直" }
 type = "thrust"
@@ -76,6 +78,7 @@ note = "双手捧剑立在面前，向前直送"
 
 [[forms]]
 id = "taiji_return_origin"
+sound = { event = "meridian_sounds:form.taiji.return_origin", lead = 450 }
 twist = { kind = "站位", sub = "逼退", effect = "收势一推约 1.5 格", part = "躯干" }
 shove = { kind = "SHOVE_PUSH", distance = 1.5 }  # 收势一推约 1.5 格
 type = "sweep"

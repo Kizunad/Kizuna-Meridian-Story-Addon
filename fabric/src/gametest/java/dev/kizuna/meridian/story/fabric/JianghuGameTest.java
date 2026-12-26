@@ -21,6 +21,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -80,6 +81,38 @@ public final class JianghuGameTest {
         // 三个种子的水边一起报，一处不贴水不挡住后面几处的结果。
         expect(test, dry.isEmpty(), String.join("；", dry));
         test.succeed();
+    }
+
+    /** 别的附属占下的地要让开：先不登记定一遍，把灰栈、清江渡和一座路亭落的地方圈成镇那么大的占地，再定一遍，什么都不许压上去。 */
+    @GameTest(maxTicks = LIMIT)
+    public void layoutYieldsToTakenGround(GameTestHelper test) {
+        var level = test.getLevel();
+        long seed = SEEDS[0];
+        var free = JianghuPlan.plan(JianghuPlan.Terrain.overworld(level, seed), BlockPos.ZERO, seed, Optional.empty());
+        var taken = List.of(area(box(free, "hui_zhan")), area(free.ferry().orElseThrow().bounds()),
+                area(free.pieces().stream().filter(piece -> piece.kind().equals(JianghuPlan.Piece.PAVILION)).findFirst()
+                        .map(piece -> box(free, piece.variant())).orElseThrow()));
+        var result = JianghuPlan.plan(JianghuPlan.Terrain.overworld(level, seed, taken), BlockPos.ZERO, seed, Optional.empty());
+        var hit = new ArrayList<String>();
+        for (var ground : taken) {
+            result.ferry().map(QingjiangFerry.Site::bounds).filter(ground::intersects).ifPresent(box -> hit.add("清江渡 " + box));
+            result.pieces().stream().filter(piece -> new JianghuLayout.Piece(piece, List.of(), false /* swept */, 0).reach()
+                    .intersects(ground)).forEach(piece -> hit.add(piece.variant() + " " + piece.origin()));
+        }
+        expect(test, hit.isEmpty(), "压着别人的地：" + hit + "；占下的 " + taken);
+        expect(test, result.nodes().size() == free.nodes().size(), "让开以后少了据点：" + result.nodes());
+        test.succeed();
+    }
+
+    private static BoundingBox box(JianghuPlan.Result result, String variant) {
+        return result.pieces().stream().filter(piece -> piece.variant().equals(variant)).findFirst()
+                .map(piece -> new JianghuLayout.Piece(piece, List.of(), false /* swept */, 0).box()).orElseThrow();
+    }
+
+    /** 以一处为中心、一座镇那么大的占地，高低不限。 */
+    private static BoundingBox area(BoundingBox at) {
+        var centre = at.getCenter();
+        return new BoundingBox(centre.getX() - 100, -64, centre.getZ() - 100, centre.getX() + 100, 319, centre.getZ() + 100);
     }
 
     /** 变体表和据点表里写的尺寸要和模板一致，路亭的告示牌要真在表里写的位置上。 */

@@ -70,6 +70,8 @@
       "dev.kizuna.meridian.story.fabric.ZhenqiChainGameTest",
       "dev.kizuna.meridian.story.fabric.FerryZhenqiGameTest",
       "dev.kizuna.meridian.story.fabric.GateZhenqiGameTest",
+      "dev.kizuna.meridian.story.fabric.ThroughZhenqiGameTest",
+      "dev.kizuna.meridian.story.fabric.HammerZhenqiGameTest",
       "dev.kizuna.meridian.story.fabric.YunxiComboTest",
       "dev.kizuna.meridian.story.fabric.XunxiGameTest",
       "dev.kizuna.meridian.story.fabric.RivalDuelTest",

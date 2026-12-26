@@ -38,10 +38,11 @@ import net.minecraft.world.level.GameType;
 import static org.apache.commons.lang3.Validate.isTrue;
 
 /**
- * 真炁四套整条连招实拍（{@code -PstoryScene=zhenqi-chains}）：苇间五剑、重脊四刀、渡舷五枪、守院四棍各拍主手、副手一遍，
+ * 真炁六套整条连招实拍（{@code -PstoryScene=zhenqi-chains}）：苇间五剑、重脊四刀、渡舷五枪、守院四棍、崩岳四锤各拍主手、
+ * 副手一遍，透腑四掌空手只拍一遍；只拍其中几段加 {@code -PstoryTakes=段名,段名}。
  * 身前身后各站一个挨打的卫道士；守院四棍有一下往右拨，第二个靶子改站身体右侧，机位都放左边免得被它挡住。每一刻从持兵器那一侧、斜前方两个机位各重画一帧，存到
- * {@code ../zhenqi-chain-frames/<段>/<side|front>-0000.png}；守院四棍另拍主手、副手两段第一人称（eyes-0000.png），
- * 看自己眼里棍握得对不对、挡不挡画面。frames.tsv 记每帧的世界刻、离起手的刻数、
+ * {@code ../zhenqi-chain-frames/<段>/<side|front>-0000.png}；守院四棍、崩岳四锤另拍主手、副手两段第一人称，
+ * 透腑四掌另拍一段（eyes-0000.png），看自己眼里兵器握得对不对、挡不挡画面。frames.tsv 记每帧的世界刻、离起手的刻数、
  * PA 正在播的剪辑和两个靶子的血。播的不是该播的剪辑（主手版或 _off 版）、或者没起手，记下来最后一起报。
  */
 public final class ZhenqiChainRecording implements FabricClientGameTest {
@@ -62,6 +63,18 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             // 守院四棍：第二个靶子站身体右侧，末段走火行。
             return new Take(name, GATE, "gate_zhenqi_chain", clip, GATE_TICKS, STAFF, hand, REACH, true /* flank */,
                     QiAttribute.FIRE, eyes);
+        }
+
+        static Take palm(String name, boolean eyes) {
+            // 透腑四掌：空手，没有 _off 版；第二个靶子站身后，末段走火行。
+            return new Take(name, THROUGH, "through_zhenqi_chain", "through_zhenqi_chain", THROUGH_TICKS, BARE,
+                    InteractionHand.MAIN_HAND, REACH, false /* flank */, QiAttribute.FIRE, eyes);
+        }
+
+        static Take hammer(String name, String clip, InteractionHand hand, boolean eyes) {
+            // 崩岳四锤：末锤扫四周一圈，第二个靶子站身后，末段走金行。
+            return new Take(name, HAMMER, "hammer_zhenqi_chain", clip, HAMMER_TICKS, MACE, hand, REACH,
+                    false /* flank */, QiAttribute.METAL, eyes);
         }
     }
 
@@ -94,10 +107,19 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     private static final List<String> SABER = List.of("saber_upper", "saber_lower", "saber_zhenqi");
     private static final List<String> FERRY = List.of("ferry_upper", "ferry_lower", "ferry_zhenqi");
     private static final List<String> GATE = List.of("gate_upper", "gate_lower", "gate_zhenqi");
+    private static final List<String> THROUGH = List.of("through_upper", "through_lower", "through_zhenqi");
+    private static final List<String> HAMMER = List.of("hammer_upper", "hammer_lower", "hammer_zhenqi");
     private static final String SWORD = "minecraft:iron_sword";
     private static final String STEEL_SABER = "meridian_story:broad_tipped_steel_saber";
     private static final String SPEAR = "minecraft:iron_spear";
     private static final String STAFF = "meridian_story:white_wax_staff";
+    private static final String MACE = "minecraft:mace";
+    /** 空手：两手都不放东西。 */
+    private static final String BARE = "minecraft:air";
+    /** 透腑四掌剪辑 3.85 秒。 */
+    private static final int THROUGH_TICKS = 77;
+    /** 崩岳四锤剪辑 4.4 秒。 */
+    private static final int HAMMER_TICKS = 88;
     /** 守院四棍剪辑 3.95 秒。 */
     private static final int GATE_TICKS = 79;
     /** 渡舷五枪剪辑 4.3 秒；第五枪三百三十度横扫够得着身后，靶子和 GameTest 一样站 1.6 米。 */
@@ -119,6 +141,15 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             Take.gate("gate_zhenqi_chain_off", "gate_zhenqi_chain_off", InteractionHand.OFF_HAND, false /* eyes */),
             Take.gate("gate_zhenqi_chain-eyes", "gate_zhenqi_chain", InteractionHand.MAIN_HAND, true /* eyes */),
             Take.gate("gate_zhenqi_chain_off-eyes", "gate_zhenqi_chain_off", InteractionHand.OFF_HAND,
+                    true /* eyes */),
+            Take.palm("through_zhenqi_chain", false /* eyes */),
+            Take.palm("through_zhenqi_chain-eyes", true /* eyes */),
+            Take.hammer("hammer_zhenqi_chain", "hammer_zhenqi_chain", InteractionHand.MAIN_HAND, false /* eyes */),
+            Take.hammer("hammer_zhenqi_chain_off", "hammer_zhenqi_chain_off", InteractionHand.OFF_HAND,
+                    false /* eyes */),
+            Take.hammer("hammer_zhenqi_chain-eyes", "hammer_zhenqi_chain", InteractionHand.MAIN_HAND,
+                    true /* eyes */),
+            Take.hammer("hammer_zhenqi_chain_off-eyes", "hammer_zhenqi_chain_off", InteractionHand.OFF_HAND,
                     true /* eyes */));
     private static volatile Camera camera;
     private final List<String> problems = new ArrayList<>();
@@ -132,13 +163,13 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        // 只在点名这一场景时录；十段依次拍完再统一报问题。
+        // 只在点名这一场景时录；点名的几段（没点就是全部）依次拍完再统一报问题。
         if (!SCENE.equals(System.getProperty("meridian.story.scene"))) {
             return;
         }
         try (var world = context.worldBuilder().create()) {
             prepare(context, world);
-            for (Take take : TAKES) {
+            for (Take take : wanted()) {
                 shoot(context, world, take);
             }
             Files.writeString(FRAMES.resolve("problems.txt"), String.join("\n", problems) + "\n");
@@ -151,8 +182,20 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
         }
     }
 
+    private static List<Take> wanted() {
+        // -PstoryTakes 点了段名就只拍那几段，写错的段名当场报错，免得白跑一趟。
+        String named = System.getProperty("meridian.story.takes", "");
+        if (named.isBlank()) {
+            return TAKES;
+        }
+        var names = List.of(named.split(","));
+        var takes = TAKES.stream().filter(take -> names.contains(take.name())).toList();
+        isTrue(takes.size() == names.size(), "-PstoryTakes 里有认不出的段名：%s", named);
+        return takes;
+    }
+
     private static void prepare(ClientGameTestContext context, TestSingleplayerContext world) throws IOException {
-        // 平地场子、正午；练家子到真炁境，学齐四部的上下卷和真炁篇。
+        // 平地场子、正午；练家子到真炁境，学齐六部的上下卷和真炁篇。
         Files.createDirectories(FRAMES);
         world.getConnection().waitForChunksRender();
         var host = world.getServer();
@@ -172,6 +215,8 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             volumes.addAll(SABER);
             volumes.addAll(FERRY);
             volumes.addAll(GATE);
+            volumes.addAll(THROUGH);
+            volumes.addAll(HAMMER);
             volumes.forEach(volume -> TechniqueFabric.service().learn(player.getUUID(), NAMESPACE + volume));
         });
     }

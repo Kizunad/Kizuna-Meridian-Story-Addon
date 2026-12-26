@@ -164,6 +164,13 @@ definitions {
     presentation { id: "meridian_story:taiji_qishi" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 200
+    sound {
+      sound_id: "meridian_sounds:form.taiji.opening" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 800
     weapon_strike {
       shape: SECTOR
@@ -244,6 +251,13 @@ definitions {
     presentation { id: "meridian_story:taiji_shangbu_hejian" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 100
+    sound {
+      sound_id: "meridian_sounds:form.taiji.close_sword" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 600
     weapon_strike {
       shape: SECTOR
@@ -322,6 +336,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:taiji_xianren_zhilu" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 200
+    sound {
+      sound_id: "meridian_sounds:form.taiji.point_way" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
   }
   effects {
     at_millis: 650
@@ -783,6 +804,13 @@ definitions {
     presentation { id: "meridian_story:taiji_yanzi_chaoshui_you" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 150
+    sound {
+      sound_id: "meridian_sounds:form.taiji.swallow_right" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 650
     weapon_strike {
       shape: SECTOR
@@ -868,6 +896,13 @@ definitions {
     presentation { id: "meridian_story:taiji_xiao_kuixing" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 200
+    sound {
+      sound_id: "meridian_sounds:form.taiji.small_star" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 600
     weapon_strike {
       shape: SECTOR
@@ -951,6 +986,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:taiji_da_kuixing" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 150
+    sound {
+      sound_id: "meridian_sounds:form.taiji.great_star" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
   }
   effects {
     at_millis: 850
@@ -1128,6 +1170,13 @@ definitions {
     presentation { id: "meridian_story:taiji_songfeng_rulin" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 150
+    sound {
+      sound_id: "meridian_sounds:form.taiji.bees_to_wood" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 800
     weapon_strike {
       shape: SECTOR
@@ -1300,6 +1349,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:taiji_wulong_baiwei" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 150
+    sound {
+      sound_id: "meridian_sounds:form.taiji.dragon_tail" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
   }
   effects {
     at_millis: 600
@@ -1486,6 +1542,13 @@ definitions {
     at_millis: 0
     presentation { id: "meridian_story:taiji_sheyan_chou" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
+  effects {
+    at_millis: 100
+    sound {
+      sound_id: "meridian_sounds:form.taiji.goose_draw" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
   effects { at_millis: 300 impulse { direction: BACKWARD speed { value: 6 unit: METERS_PER_SECOND } maximum_distance { value: 1.5 unit: METER } } }
   effects {
     at_millis: 450
@@ -1670,6 +1733,13 @@ definitions {
     presentation { id: "meridian_story:taiji_baihe_zhanchi" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 150
+    sound {
+      sound_id: "meridian_sounds:form.taiji.crane_wings" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 550
     weapon_strike {
       shape: SECTOR
@@ -1759,6 +1829,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:taiji_zuoyou_kualan" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 50
+    sound {
+      sound_id: "meridian_sounds:form.taiji.fence_step" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
   }
   effects {
     at_millis: 550
@@ -2519,6 +2596,13 @@ definitions {
     presentation { id: "meridian_story:taiji_xianren_tuojia" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 200
+    sound {
+      sound_id: "meridian_sounds:form.taiji.lift_way" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 650
     weapon_strike {
       shape: SECTOR
@@ -2702,6 +2786,13 @@ definitions {
     presentation { id: "meridian_story:taiji_shoupeng_yahu" duration: UNTIL_RECOVERY_END start_millis: 0 }
   }
   effects {
+    at_millis: 200
+    sound {
+      sound_id: "meridian_sounds:form.taiji.ivory_tablet" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
+  }
+  effects {
     at_millis: 600
     weapon_strike {
       shape: SECTOR
@@ -2800,6 +2891,13 @@ definitions {
   effects {
     at_millis: 0
     presentation { id: "meridian_story:taiji_baojian_guiyuan" duration: UNTIL_RECOVERY_END start_millis: 0 }
+  }
+  effects {
+    at_millis: 150
+    sound {
+      sound_id: "meridian_sounds:form.taiji.return_origin" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.04 unit: RATIO }
+    }
   }
   effects {
     at_millis: 600

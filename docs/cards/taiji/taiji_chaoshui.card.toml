@@ -26,6 +26,7 @@ lunge = { distance = 1.0 }
 
 [[forms]]
 id = "taiji_swallow_right"
+sound = { event = "meridian_sounds:form.taiji.swallow_right", lead = 500 }
 twist = { kind = "站位", sub = "换位", effect = "回抄时转到对方另一侧", part = "腿" }
 shove = { kind = "SHOVE_SWAP" }  # 回抄时转到对方另一侧：对调位置
 type = "sweep"
@@ -39,6 +40,7 @@ follow_up = [{ from = "taiji_swallow_left", start_ms = 250 }]
 
 [[forms]]
 id = "taiji_small_star"
+sound = { event = "meridian_sounds:form.taiji.small_star", lead = 400 }
 twist = { kind = "时机", sub = "加重", effect = "对方收招窗口内点中则加重", part = "臂" }
 timing = { kind = "PUNISH", punish_multiplier = 1.5, stagger_millis = 400 }  # 对方收招窗口内点中则加重
 type = "rising_cut"
@@ -50,6 +52,7 @@ note = "把剑提到头侧立住，顺势上挑，挑开对方的盾"
 
 [[forms]]
 id = "taiji_great_star"
+sound = { event = "meridian_sounds:form.taiji.great_star", lead = 700 }
 twist = { kind = "落点", effect = "高位：主落头（眩晕），低头落臂", part = "头", low = "臂" }
 type = "diagonal_cut"
 role = "常规"
@@ -73,6 +76,7 @@ note = "两臂张开，剑在身侧低位随转腰扫一周"
 
 [[forms]]
 id = "taiji_bees_to_wood"
+sound = { event = "meridian_sounds:form.taiji.bees_to_wood", lead = 650 }
 exploit = { when = ["臂伤"], placement = { main = "torso" }, unblockable = true }  # 已臂伤（架不住）：送剑必落躯干且不被格挡
 twist = { kind = "接续", effect = "目标已臂伤（架不住）：送剑必落躯干且不被格挡", part = "躯干", needs = "臂伤（架不住）" }
 type = "return_cut"

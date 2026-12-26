@@ -1,0 +1,274 @@
+# 真炁功法·锤类第一套（opus-combo 0.1.2 A）。崩岳锤四式连成一套，约 4.4 秒。
+# 数值（时长、费用、倍率、拉近、冷却、掉率）都是占位，档位待用户定；名字是暂名。
+# 玩法：点胸截住起手的人，钩沿把人拽到跟前、磕开盾，再往下砸，最后旋锤把四周绊倒。不破坏方块。
+# 表现：整套一条剪辑 hammer_zhenqi_chain（PA），四锤到位的时刻和下面各段出锤时刻对齐。
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+volumes {
+  id: "meridian_story:hammer_zhenqi"
+  book_id: "meridian_story:hammer"
+  display_name: "崩岳锤·真炁篇"
+  techniques { id: "meridian_story:hammer_zhenqi_chain" version: 1 }
+  prerequisite_volume_ids: "meridian_story:hammer_upper"
+  prerequisite_volume_ids: "meridian_story:hammer_lower"
+  # 和崩阵卷同一批来源，掉率减半。
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.025 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.025 }
+}
+
+definitions {
+  id: "meridian_story:hammer_zhenqi_chain"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0.5 unit: METER }
+    maximum_distance { value: 2.5 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0.3 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } target_shielding_weight { value: 4 unit: RATIO } }
+  }
+  slots {
+    id: "sword_arm"
+    module: TISSUE
+    tags: "human:arm_muscle"
+    minimum_count: 3
+    maximum_count: 3
+    relative_arm {
+      arm: WEAPON_ARM
+      left_module_ids: "left_biceps_brachii"
+      left_module_ids: "left_triceps_brachii"
+      left_module_ids: "left_brachioradialis"
+      right_module_ids: "right_biceps_brachii"
+      right_module_ids: "right_triceps_brachii"
+      right_module_ids: "right_brachioradialis"
+    }
+  }
+  # 后坐拽人、崩地沉身和旋锤碾步都靠两腿，六块腿肌都要在。
+  slots {
+    id: "leg_muscles" module: TISSUE tags: "human:leg_muscle"
+    minimum_count: 6 maximum_count: 6
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  # 四锤的轻重和拽人的远近跟臂力、腿力走，同原书旋锤震野。
+  body_scaling {
+    slot_ids: "sword_arm"
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.75 unit: RATIO }
+    maximum { value: 1.45 unit: RATIO }
+  }
+  cost {
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.8 unit: QI } distribution: EVEN
+    }
+    work {
+      slot_id: "sword_arm"
+      force { value: 0 unit: NEWTON }
+      power { value: 40 unit: WATT }
+      duration { value: 0.25 unit: SECOND }
+    }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 50 unit: WATT } duration { value: 0.25 unit: SECOND } }
+  }
+  phases { warmup_millis: 600 active_millis: 3100 recovery_millis: 700 interruptible_by_damage: true }
+  cooldown_millis: 15000
+  # 第 2 段：hammer_hook。锤头没收回，翻腕就搭上去，挨打不断。
+  segments {
+    start_millis: 950
+    strike_millis: 1450
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.9 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: false
+  }
+  # 第 3 段：hammer_cleave。举锤过顶是起势，挨打整套断。
+  segments {
+    start_millis: 1800
+    strike_millis: 2450
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.3 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+  }
+  # 第 4 段：hammer_finale。拖锤转身是起势，挨打断；身上有金行的炁才附金，没有就照常砸下。
+  segments {
+    start_millis: 2850
+    strike_millis: 3700
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.6 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+    infusion_qi {
+      slot_id: "hand_meridians" attribute: "meridian:metal" phase: GAS matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.4 unit: QI } distribution: EVEN
+    }
+  }
+  # 整套一条连贯剪辑，从起手放到收势；副手施放时宿主自动换 _off 版。
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:hammer_zhenqi_chain" duration: ONCE start_millis: 0 }
+  }
+  effects {
+    at_millis: 600
+    sound {
+      sound_id: "meridian_story:technique.hammer_knock" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 端锤点胸：短点身前一人，打断他正在起手的那一式；不把人点退，留给下一锤钩。
+  effects {
+    at_millis: 600
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 2.5 unit: METER }
+      angle { value: 40 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.2 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_1"
+      main_hand_damage_type_id: "meridian_story:hammer_zhenqi_knock_main_hand"
+      off_hand_damage_type_id: "meridian_story:hammer_zhenqi_knock_off_hand"
+      timing { kind: INTERCEPT stagger_millis: 600 }
+    }
+  }
+  effects {
+    at_millis: 1450
+    sound {
+      sound_id: "meridian_story:technique.hammer_hook" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 钩沿磕盾：把身前一人拽近 1 米；举着盾就先把盾磕开（进挡后冷却），不伤人也不拽。
+  effects {
+    at_millis: 1450
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.2 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: true
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 2000
+      shield_break_millis: 0
+      dedup_group: "chain_2"
+      main_hand_damage_type_id: "meridian_story:hammer_hook_main_hand"
+      off_hand_damage_type_id: "meridian_story:hammer_hook_off_hand"
+      shove { kind: SHOVE_PULL distance { value: 1 unit: METER } }
+      shield_interaction: COOLDOWN_AFTER_BLOCK
+    }
+  }
+  effects {
+    at_millis: 2450
+    sound {
+      sound_id: "meridian_story:technique.hammer_cleave" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 过顶崩地：砸身前至多三人，平视落头、低头落臂；不震退，人还在旋锤的圈里。
+  effects {
+    at_millis: 2450
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3 unit: METER }
+      angle { value: 120 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.3 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: false
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_3"
+      main_hand_damage_type_id: "meridian_story:hammer_zhenqi_cleave_main_hand"
+      off_hand_damage_type_id: "meridian_story:hammer_zhenqi_cleave_off_hand"
+      placement { main: "head" low: "arms" }
+    }
+  }
+  # 末段带金行真炁：第 4 段付上金行真炁时，旋锤多一截金行附伤。曲线只盖住这一锤。
+  effects {
+    at_millis: 2850
+    elemental_infusion {
+      attribute: "meridian:metal"
+      damage_type_id: "meridian_story:zhenqi_metal"
+      ratio { value: 0.3 unit: RATIO }
+      curve { offset_millis: 0 value: 0 }
+      curve { offset_millis: 500 value: 1 }
+      curve { offset_millis: 1050 value: 1 }
+      curve { offset_millis: 1150 value: 0 }
+    }
+  }
+  effects {
+    at_millis: 3700
+    sound {
+      sound_id: "meridian_story:technique.hammer_finale" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 旋锤震野：拖锤转一整圈砸地，四周至多四人，站不稳的倒地。
+  effects {
+    at_millis: 3700
+    weapon_strike {
+      shape: SECTOR
+      distance { value: 3.8 unit: METER }
+      angle { value: 360 unit: DEGREE }
+      facing_offset { value: 0 unit: DEGREE }
+      multiplier { value: 1.5 unit: RATIO }
+      maximum_targets: 4
+      cast_target_limit: 4
+      knockback { value: 0 unit: RATIO }
+      can_two_hand: false
+      two_hand_multiplier { value: 1 unit: RATIO }
+      break_shield: false
+      last_strike: true
+      durability_base: 1
+      shield_cooldown_millis: 0
+      shield_break_millis: 0
+      dedup_group: "chain_4"
+      main_hand_damage_type_id: "meridian_story:hammer_finale_main_hand"
+      off_hand_damage_type_id: "meridian_story:hammer_finale_off_hand"
+      shove { kind: SHOVE_TRIP down_millis: 1500 }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:hammer_zhenqi_chain"
+    display_name: "崩岳四锤"
+    description: "端锤往胸口一点，对方正要出手就被截住；锤沿跟着钩住他往回拽，举着盾也会被磕开。人到了跟前，举锤过顶砸下去，身前三人都躲不开；最后拖着锤转一整圈砸地，四周站不稳的人都会倒下。锤重，起手慢，举锤过顶和拖锤转身时最怕挨重手，一挨就散。每一锤要一份真炁，不够就停。身上有金行之炁时，最后一锤带着金行的锐气。"
+  }
+}

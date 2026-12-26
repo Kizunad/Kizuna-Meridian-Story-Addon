@@ -25,6 +25,7 @@ note = "两臂大开，剑向右后下方斜劈出去，劈开身前两人"
 
 [[forms]]
 id = "taiji_dragon_tail"
+sound = { event = "meridian_sounds:form.taiji.dragon_tail", lead = 450 }
 twist = { kind = "站位", sub = "逼退", effect = "身后的人推开约 1.2 格", part = "躯干" }
 shove = { kind = "SHOVE_PUSH", distance = 1.2 }  # 身后的人推开约 1.2 格
 type = "return_cut"
@@ -50,6 +51,7 @@ lunge = { distance = 1.0 }
 
 [[forms]]
 id = "taiji_goose_draw"
+sound = { event = "meridian_sounds:form.taiji.goose_draw", lead = 350 }
 twist = { kind = "站位", sub = "拉开", effect = "抽剑后撤约 1 格", part = "臂" }
 type = "return_cut"
 role = "入门"
@@ -73,6 +75,7 @@ angle = 18
 
 [[forms]]
 id = "taiji_crane_wings"
+sound = { event = "meridian_sounds:form.taiji.crane_wings", lead = 400 }
 exploit = { when = ["眩晕"], dose = 2 }  # 眩晕中：两侧两剑都中——一下打击写不出「两剑」，按两剑的伤害折成 ×2（近似，报 orch）
 twist = { kind = "接续", effect = "目标在眩晕中：两侧两剑都中", part = "躯干", needs = "眩晕" }
 type = "sweep"

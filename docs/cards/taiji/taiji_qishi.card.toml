@@ -12,6 +12,7 @@ sources = [
 
 [[forms]]
 id = "taiji_opening"
+sound = { event = "meridian_sounds:form.taiji.opening", lead = 600 }
 twist = { kind = "站位", sub = "逼退", effect = "基准 0.8 格", part = "躯干" }
 shove = { kind = "SHOVE_PUSH", distance = 0.8 }  # 逼退基准 0.8 格
 type = "sweep"
@@ -28,6 +29,7 @@ ai = { "combat.surrounded_weight" = 6.0, "combat.self_approached_weight" = 3.0 }
 
 [[forms]]
 id = "taiji_close_sword"
+sound = { event = "meridian_sounds:form.taiji.close_sword", lead = 500 }
 shove = { kind = "SHOVE_PULL", distance = 1 }  # 上步合剑拉近约 1 格（起势卷是凡人卷，不许上步位移，改由站位结算拉近）
 twist = { kind = "站位", sub = "拉近", effect = "上步约 1 格", part = "臂" }
 type = "thrust"
@@ -40,6 +42,7 @@ deviation = [{ quantity = "冷却", sigma = -2.5, reason = "入门短刺，空�
 
 [[forms]]
 id = "taiji_point_way"
+sound = { event = "meridian_sounds:form.taiji.point_way", lead = 450 }
 twist = { kind = "时机", sub = "截击", effect = "对方起手窗口内点中就打断", part = "躯干", high = "头" }
 timing = { kind = "INTERCEPT", stagger_millis = 600 }  # 对方起手窗口内点中就打断
 type = "thrust"

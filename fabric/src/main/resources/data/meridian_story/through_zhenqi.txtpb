@@ -1,0 +1,307 @@
+# 真炁功法·拳掌类第一套（opus-combo 0.1.2 A）。透腑掌法四式连成一套，约 3.85 秒。
+# 数值（时长、费用、倍率、灼伤、冷却、掉率）都是占位，档位待用户定；名字是暂名。
+# 玩法：贴住一个人叠内伤。前面几手都不击退，原式让步拍肋的换位也去掉，免得把人换到身后；末一抡接已有的内伤，让人岔气。
+# 空手套路，按前手（左）、后手（右）算，不分持兵器手，没有 _off 版。
+# 表现：整套一条剪辑 through_zhenqi_chain（PA），各掌到位的时刻和下面各段出掌时刻对齐。
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+volumes {
+  id: "meridian_story:through_zhenqi"
+  book_id: "meridian_story:through_palm"
+  display_name: "透腑掌法·真炁篇"
+  techniques { id: "meridian_story:through_zhenqi_chain" version: 1 }
+  prerequisite_volume_ids: "meridian_story:through_upper"
+  prerequisite_volume_ids: "meridian_story:through_lower"
+  # 和入腑卷同一批来源，掉率减半。
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.015 }
+  scroll_drops { entity_type: "minecraft:illusioner" chance: 0.015 }
+}
+
+definitions {
+  id: "meridian_story:through_zhenqi_chain"
+  version: 1
+  category: ATTACK
+  minimum_realm: TRUE_QI
+  learn_requires_open_meridians: true
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 1.5 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0.3 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_armored_weight { value: 4 unit: RATIO } }
+  }
+  slots {
+    id: "hand_meridians" module: MERIDIAN tags: "human:hand_meridian"
+    minimum_count: 2 maximum_count: 2 require_opened: true
+  }
+  slots {
+    id: "foot_meridian" module: MERIDIAN tags: "human:foot_meridian"
+    minimum_count: 1 maximum_count: 1 require_opened: true
+  }
+  # 四手里左右掌都要用，两条臂、两条腿的肌肉都要在，同原书入腑卷。
+  slots { id: "arm_muscles" module: TISSUE tags: "human:arm_muscle" minimum_count: 6 maximum_count: 6 }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    slot_ids: "arm_muscles"
+    ability: STRENGTH
+    minimum { value: 0.8 unit: RATIO }
+    maximum { value: 1.4 unit: RATIO }
+  }
+  cost {
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.7 unit: QI } distribution: EVEN
+    }
+    work { slot_id: "arm_muscles" force { value: 0 unit: NEWTON }
+      power { value: 100 unit: WATT } duration { value: 0.2 unit: SECOND } }
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 80 unit: WATT } duration { value: 0.2 unit: SECOND } }
+  }
+  phases { warmup_millis: 500 active_millis: 2750 recovery_millis: 600 interruptible_by_damage: true }
+  cooldown_millis: 13000
+  movement_speed_multiplier: 0.4
+  # 第 2 段：through_side_slap。右掌贴着落下、左掌已经提起，挨打不断。
+  segments {
+    start_millis: 850
+    strike_millis: 1150
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.7 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: false
+  }
+  # 第 3 段：through_belly_twin。收掌沉膝是起势，挨打整套断。
+  segments {
+    start_millis: 1450
+    strike_millis: 1950
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.1 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+  }
+  # 第 4 段：through_stake_finale 拆成三记：左掌、右掌、横抡。踏步起手挨打断；身上有火行的炁，横抡才附火。
+  segments {
+    start_millis: 2350
+    strike_millis: 2600
+    qi {
+      slot_id: "hand_meridians" phase: GAS matching: ANY_ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 1.5 unit: QI } distribution: EVEN
+    }
+    interruptible_by_damage: true
+    infusion_qi {
+      slot_id: "hand_meridians" attribute: "meridian:fire" phase: GAS matching: ATTRIBUTE_AT_LEAST_PHASE
+      amount { value: 0.4 unit: QI } distribution: EVEN
+    }
+  }
+  # 整套一条连贯剪辑，从起手放到收势。
+  effects {
+    at_millis: 0
+    presentation { id: "meridian_story:through_zhenqi_chain" duration: ONCE start_millis: 0 }
+  }
+  effects {
+    at_millis: 500
+    sound {
+      sound_id: "meridian_story:technique.through_chest_press" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 贴胸暗吐：后手掌根吐劲，按打中的部位留胸肺或腹中内伤；不推人。
+  effects {
+    at_millis: 500
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 1.8 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 1.6 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      arm: REAR_ARM
+      damage_type_id: "meridian_story:through_zhenqi_press"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: false
+      dedup_group: "chain_1"
+      placement { main: "torso" }
+      target_statuses {
+        status_id: "meridian_technique:internal_injury"
+      }
+    }
+  }
+  effects {
+    at_millis: 1150
+    sound {
+      sound_id: "meridian_story:technique.through_side_slap" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 让步拍肋：前手斜拍肋下，轻而快。
+  effects {
+    at_millis: 1150
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 2 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 1.0 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      arm: FRONT_ARM
+      damage_type_id: "meridian_story:through_side_slap"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: false
+      dedup_group: "chain_2"
+    }
+  }
+  effects {
+    at_millis: 1950
+    sound {
+      sound_id: "meridian_story:technique.through_belly_twin" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 落膝双按：两掌按小腹，留腹中内伤。
+  effects {
+    at_millis: 1950
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 1.8 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 1.5 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      arm: BOTH_ARMS
+      damage_type_id: "meridian_story:through_zhenqi_belly"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: false
+      dedup_group: "chain_3"
+      target_statuses {
+        status_id: "meridian_technique:internal_injury"
+        route: INJURY_ROUTE_ABDOMEN
+      }
+    }
+  }
+  effects {
+    at_millis: 2600
+    sound {
+      sound_id: "meridian_story:technique.through_side_slap" anchor: CASTER
+      volume { value: 0.6 unit: RATIO } pitch { value: 1.1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 连拍第一掌：左掌。
+  effects {
+    at_millis: 2600
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 2 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 0.6 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      arm: FRONT_ARM
+      damage_type_id: "meridian_story:through_side_slap"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: false
+      dedup_group: "chain_4a"
+    }
+  }
+  effects {
+    at_millis: 2850
+    sound {
+      sound_id: "meridian_story:technique.through_chest_press" anchor: CASTER
+      volume { value: 0.6 unit: RATIO } pitch { value: 1.1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 连拍第二掌：右掌。
+  effects {
+    at_millis: 2850
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 2 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 0.7 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 3
+      arm: REAR_ARM
+      damage_type_id: "meridian_story:through_zhenqi_press"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: false
+      dedup_group: "chain_4b"
+      placement { main: "torso" }
+    }
+  }
+  # 末段带火行真炁：第 4 段付上火行真炁时，只有横抡那一下多一截火行附伤并挂 2 秒灼伤；前两拍在曲线起点以前，附伤为零。
+  effects {
+    at_millis: 2900
+    elemental_infusion {
+      attribute: "meridian:fire"
+      damage_type_id: "meridian_story:zhenqi_fire"
+      ratio { value: 0.25 unit: RATIO }
+      curve { offset_millis: 0 value: 0 }
+      curve { offset_millis: 200 value: 1 }
+      curve { offset_millis: 500 value: 1 }
+      curve { offset_millis: 600 value: 0 }
+      burn_ticks: 40
+      burn_damage { value: 1 unit: DAMAGE_POINT }
+    }
+  }
+  effects {
+    at_millis: 3250
+    sound {
+      sound_id: "meridian_story:technique.through_stake_finale" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 1 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  # 横抡：扫身前至多三人并把人带开，留胸肺内伤；已经带着内伤的人岔气。
+  effects {
+    at_millis: 3250
+    limb_strike {
+      shape: SECTOR
+      facing: STRIKE_FORWARD
+      distance { value: 2.2 unit: METER }
+      angle { value: 90 unit: DEGREE }
+      multiplier { value: 1.3 unit: RATIO }
+      maximum_targets: 3
+      cast_target_limit: 3
+      arm: BOTH_ARMS
+      damage_type_id: "meridian_story:through_stake_finale"
+      knockback_kind: SIDEWAYS
+      knockback { value: 0.8 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "chain_4c"
+      exploit {
+        any { state: EXPLOIT_HAS_STATUS status_id: "meridian_technique:internal_injury" }
+        target_statuses {
+          status_id: "meridian_technique:winded"
+        }
+      }
+      target_statuses {
+        status_id: "meridian_technique:internal_injury"
+        route: INJURY_ROUTE_CHEST_LUNG
+      }
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:through_zhenqi_chain"
+    display_name: "透腑四掌"
+    description: "右掌贴上胸口吐劲，左掌接着拍肋，再沉膝两掌一齐按向小腹，最后踏着三角步左右各拍一掌，横抡收尾，扫到身前几人。前面几手都不把人推开，专为留住他；他自己退出一臂之外，后面就落空。暗吐、双按和收尾那一抡都会留下内伤，已经带着内伤的人挨到最后一抡，还会岔气。每一手另要一份真炁，不够就停；沉膝下按和踏步起手时挨了重手，整套就散。身上有火行之炁时，最后一抡掌心发烫，中的人会灼伤。"
+  }
+}

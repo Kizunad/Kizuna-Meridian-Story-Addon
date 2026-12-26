@@ -15,6 +15,7 @@ sources = [
 
 [[forms]]
 id = "taiji_fence_step"
+sound = { event = "meridian_sounds:form.taiji.fence_step", lead = 500 }
 twist = { kind = "站位", sub = "逼退", effect = "拦扫开约 1.5 格", part = "躯干", low = "腿" }
 shove = { kind = "SHOVE_PUSH", distance = 1.5 }  # 拦扫开约 1.5 格
 type = "return_cut"
