@@ -7,6 +7,7 @@ import dev.kizuna.meridian.story.server.WhisperRules.Flat;
 import dev.kizuna.meridian.story.server.WhisperRules.Role;
 import dev.kizuna.meridian.story.server.WhisperRules.Script;
 import dev.kizuna.meridian.story.server.WhisperRules.Stance;
+import dev.kizuna.playeranimation.mobs.MobIdlePoses;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -61,7 +62,7 @@ final class TownWhispers {
     private static final double IN_VIEW = 0.5;
     /** 附近这么近有人挨打就散。 */
     private static final double BRAWL = 8;
-    /** 打断时各退小半步。PA-Mobs 见人走动就停下手势，所以这一步也是停动作的办法。 */
+    /** 打断时各退小半步。 */
     private static final double STEP_BACK = 0.12;
     private static final int BACK_TICKS = 2;
     private static final float DEGREES_PER_RADIAN = (float) (180 / Math.PI);
@@ -238,7 +239,8 @@ final class TownWhispers {
     void advance() {
         for (var back : List.copyOf(backs)) {
             backs.remove(back);
-            if (back.villager.isAlive() && !back.villager.isRemoved()) {
+            // 被搭话留住的人停着 AI，推不动，也不该推：速度会留在身上。
+            if (back.villager.isAlive() && !back.villager.isRemoved() && !back.villager.isNoAi()) {
                 back.villager.setDeltaMovement(back.push.x, back.villager.getDeltaMovement().y, back.push.z);
                 if (back.left > 1) {
                     backs.add(new StepBack(back.villager, back.push, back.left - 1));
@@ -387,12 +389,17 @@ final class TownWhispers {
         List.copyOf(scenes).stream().filter(scene -> scene.has(target)).forEach(this::breakOff);
     }
 
-    /** 中途散开：两人各退小半步，手上的动作随之停下。还没开口的不用退。 */
+    /**
+     * 中途散开：手上的动作当场停下，各退小半步；还没开口的不用退。动作要在这里就停，不能靠退那一步：搭话排在后面接手，
+     * 当刻就停了那人的 AI、把他转向玩家，手势不停的话脸会一直锁在同伴那边，问候也要等咬完耳朵才做。
+     */
     private void breakOff(Scene scene) {
         if (!scenes.contains(scene)) {
             return;
         }
         if (scene.phase == Phase.WHISPERING) {
+            MobIdlePoses.cut(scene.teller);
+            MobIdlePoses.cut(scene.hearer);
             var apart = scene.hearer.position().subtract(scene.teller.position()).multiply(1, 0, 1).normalize()
                     .scale(STEP_BACK);
             backs.add(new StepBack(scene.teller, apart.reverse(), BACK_TICKS));

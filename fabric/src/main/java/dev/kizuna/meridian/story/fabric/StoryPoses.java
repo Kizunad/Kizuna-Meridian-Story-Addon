@@ -313,7 +313,7 @@ final class StoryPoses {
         });
     }
 
-    /** 停住：关掉 AI，走着的那一步也停掉。没有 AI 的生物速度不会自己消，留着的话 PA-Mobs 一直当他在走，不坐也不做手势。 */
+    /** 停住：关掉 AI，走着的那一步也停掉。没有 AI 的生物速度不会自己消，留着的话开回 AI 时会滑一下。 */
     static void halt(Mob actor) {
         actor.getNavigation().stop();
         actor.setNoAi(true /* noAi */);

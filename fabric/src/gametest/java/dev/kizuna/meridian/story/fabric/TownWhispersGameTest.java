@@ -5,6 +5,8 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.server.WhisperRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
+import dev.kizuna.playeranimation.mobs.MobAnimationServer;
+import dev.kizuna.playeranimation.mobs.MobIdlePoses;
 import java.util.List;
 import java.util.Optional;
 import java.util.SplittableRandom;
@@ -13,8 +15,8 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -32,6 +34,11 @@ public final class TownWhispersGameTest {
     private static final int TRIES = 200;
     private static final int AWAY = 6;
     private static final int CLEAR = 64;
+    /** 转过身来看清这一眼要的刻数；江湖往来的问候手势在转身后二十四刻起手，到这时应当正做着。 */
+    private static final int TURNED = 4;
+    private static final int GREETING = 24;
+    /** 江湖往来：正被搭话留着的人身上的记号（那边的 Holds.TAG）。寻常村民右键由它接走。 */
+    private static final String TALKING = "meridian_social.held";
     private static final long SEED = 20261210L;
 
     private static final class Town {
@@ -165,13 +172,36 @@ public final class TownWhispersGameTest {
                 .thenExecute(() -> running(test, person, town))
                 .thenExecute(() -> guard(test, () -> {
                     var player = person.player();
-                    var result = UseEntityCallback.EVENT.invoker().interact(player, player.level(),
-                            InteractionHand.MAIN_HAND, town.far, null);
-                    // 嘀咕自己不接这一下，散了就放行；后面由江湖往来接着开搭话，那是成。
-                    test.assertTrue(result != InteractionResult.FAIL, "嘀咕把搭话拦下了 " + result);
+                    // 站到两人跟前三格：再远搭话当刻就散了，再近是走到跟前那条规矩管。
+                    var near = town.far.position().add(3, 0, 0);
+                    player.snapTo(near.x, near.y, near.z, 90, 0);
+
+                    // 对照：跟旁边不相干的村民搭话，这两人接着嘀咕。
+                    var bystander = villager(test, person, near.add(1, 0, 2));
+                    click(player, bystander);
+                    test.assertTrue(StoryFabric.whispers.scene(player).filter(scene -> scene == town.scene).isPresent()
+                            && town.far.entityTags().contains(TownWhispers.TAG), "跟旁人搭话也把嘀咕打散了");
+                    bystander.discard();
+
+                    // 返回值归接走右键的那个仓定，这里只看结果：嘀咕当场散，搭话也没被拦下。
+                    click(player, town.far);
                     test.assertTrue(StoryFabric.whispers.scene(player).isEmpty(), "搭话以后还在嘀咕");
                     unmarked(test, town);
+                    test.assertTrue(town.far.entityTags().contains(TALKING),
+                            "嘀咕散了，搭话却没开起来 " + town.far.entityTags());
                 }))
+                .thenIdle(TURNED)
+                .thenExecute(() -> guard(test, () -> {
+                    // 咬耳朵那一段当场停下，脸朝着搭话的人，不是还对着同伴。
+                    test.assertTrue(clips(town.far).stream().noneMatch(clip -> clip.contains("whisper")),
+                            "搭上话了手上还在咬耳朵 " + clips(town.far));
+                    var toward = person.player().position().subtract(town.far.position()).multiply(1, 0, 1).normalize();
+                    facing(test, town.far, new WhisperRules.Flat(toward.x, toward.z));
+                }))
+                .thenIdle(GREETING)
+                .thenExecute(() -> guard(test, () -> test.assertTrue(MobIdlePoses.gesturing(town.far)
+                        && clips(town.far).stream().noneMatch(clip -> clip.contains("whisper")),
+                        "该问候的时候没做问候手势 " + clips(town.far))))
                 .thenIdle(WhisperRules.INTERVAL)
                 .thenExecute(() -> guard(test, () -> {
                     test.assertTrue(StoryPoses.acted(town.near).stream().noneMatch(name -> name.contains("peek")),
@@ -182,6 +212,16 @@ public final class TownWhispersGameTest {
                     person.close();
                 }))
                 .thenSucceed();
+    }
+
+    /** 主手右键一个人，走全部登记过的处理，和游戏里同一个入口。 */
+    private static void click(ServerPlayer player, Villager target) {
+        UseEntityCallback.EVENT.invoker().interact(player, player.level(), InteractionHand.MAIN_HAND, target, null);
+    }
+
+    private static List<String> clips(Villager villager) {
+        return MobAnimationServer.snapshot(villager).stream().filter(request -> request.hasPlay())
+                .map(request -> request.getPlay().getAnimationId()).toList();
     }
 
     /** 五案恶行，品德到邪极。 */
