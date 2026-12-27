@@ -17,6 +17,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -49,14 +51,23 @@ public final class NpcActsRecording implements FabricClientGameTest {
     private static final double AT = 0.5;
     private static final String TAG = "meridian_story_test.act";
     private static final String CALM = "calm_hands_down";
+    private static final String GIVE_COPY = "gesture_guan_give_copy";
+    /** 左手平放的书：右手要抹得到封面，原版缺省摆法会竖在掌外。 */
+    private static final Identifier FLAT_BOOK =
+            Identifier.fromNamespaceAndPath("meridian_story_client_test", "flat_book");
     private static final int CALM_TICKS = 10;
     /** 换段后过这么多刻停掉上一段：一次性剪辑播完停在末帧，不停就一直盖着后面的循环。 */
     private static final int RELEASE_TICKS = 5;
     /** 从这一刻起上一段应当已经淡完。 */
     private static final int CLEAR_TICKS = 9;
 
-    /** 一段：片段、播多少刻、是否循环，主手拿什么、起止刻（起止都是 0 就是空手），左手整段拿什么。 */
-    private record Beat(String clip, int ticks, boolean loop, Item held, int from, int to, Item left) {
+    /** 一段：片段、播多少刻、是否循环，主手拿什么、起止刻（起止都是 0 就是空手），左手拿什么、起止刻。 */
+    private record Beat(String clip, int ticks, boolean loop, Item held, int from, int to, Item left, int leftFrom,
+            int leftTo) {
+        Beat(String clip, int ticks, boolean loop, Item held, int from, int to, Item left) {
+            this(clip, ticks, loop, held, from, to, left, 0, ticks);
+        }
+
         Beat(String clip, int ticks, boolean loop, int paperFrom, int paperTo) {
             this(clip, ticks, loop, Items.PAPER, paperFrom, paperTo, Items.AIR);
         }
@@ -71,7 +82,7 @@ public final class NpcActsRecording implements FabricClientGameTest {
 
         /** 同一段的村民袍子版。 */
         Beat robed() {
-            return new Beat(clip + "_robed", ticks, loop, held, from, to, left);
+            return new Beat(clip + "_robed", ticks, loop, held, from, to, left, leftFrom, leftTo);
         }
     }
 
@@ -114,7 +125,7 @@ public final class NpcActsRecording implements FabricClientGameTest {
             new Take("guan2", "guan_bosheng", List.of(REST, new Beat("gesture_guan_correct_wrist", 45), REST,
                     new Beat("gesture_guan_correct_stance", 45), REST, new Beat("gesture_guan_receive_blade", 25), REST,
                     new Beat("gesture_guan_slow_palm", 35), REST,
-                    new Beat("gesture_guan_give_copy", 60, Items.BOOK, 16, 49), REST,
+                    new Beat(GIVE_COPY, 60, false, Items.BOOK, 16, 20, Items.BOOK, 20, 49), REST,
                     new Beat("gesture_guan_hang_plate", 70, Items.PAPER, 0, 26), REST,
                     new Beat("gesture_guan_farewell_pupil", 50), REST)),
             new Take("pupil2", "scholar", List.of(REST, new Beat("pupil_offer_incense", 100, Items.STICK, 0, 74),
@@ -214,11 +225,17 @@ public final class NpcActsRecording implements FabricClientGameTest {
         String previous = null;
         for (var beat : take.beats()) {
             host.runCommand("kizuna_anim_mob play @e[tag=" + TAG + "] " + beat.clip() + (beat.loop() ? " true" : ""));
-            hold(host, id, EquipmentSlot.OFFHAND, beat.left());
+            hold(host, id, EquipmentSlot.OFFHAND, Items.AIR);
             hold(host, id, EquipmentSlot.MAINHAND, Items.AIR);
             for (int tick = 0; tick < beat.ticks(); tick++) {
                 if (beat.to() > 0 && (tick == beat.from() || tick == beat.to())) {
                     hold(host, id, EquipmentSlot.MAINHAND, tick == beat.from() ? beat.held() : Items.AIR);
+                }
+                if (tick == beat.leftFrom() || tick == beat.leftTo()) {
+                    hold(host, id, EquipmentSlot.OFFHAND, tick == beat.leftFrom() ? beat.left() : Items.AIR);
+                    if (tick == beat.leftFrom() && beat.clip().equals(GIVE_COPY)) {
+                        layFlat(host, id);
+                    }
                 }
                 String ended = previous;
                 boolean changed = ended != null && !ended.equals(beat.clip());
@@ -246,6 +263,11 @@ public final class NpcActsRecording implements FabricClientGameTest {
 
     private static void hold(TestServerContext host, int id, EquipmentSlot slot, Item item) {
         host.runOnServer(server -> ((Mob) server.overworld().getEntity(id)).setItemSlot(slot, new ItemStack(item)));
+    }
+
+    private static void layFlat(TestServerContext host, int id) {
+        host.runOnServer(server -> ((Mob) server.overworld().getEntity(id)).getOffhandItem()
+                .set(DataComponents.ITEM_MODEL, FLAT_BOOK));
     }
 
     private static void aim(TestServerContext host, Angle angle) {

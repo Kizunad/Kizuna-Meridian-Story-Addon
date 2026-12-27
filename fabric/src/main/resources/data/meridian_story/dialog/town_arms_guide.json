@@ -1,0 +1,128 @@
+{
+  "type": "minecraft:notice",
+  "title": {
+    "translate": "guide.meridian_story.town_arms.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "translate": "guide.meridian_story.town_arms.note"
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:bounty_poster"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.bounty_poster",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.bounty_poster.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:rumor_paper"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.rumor_paper",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.rumor_paper.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:town_board"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.town_board",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.town_board.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:wooden_training_saber"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.wooden_training_saber",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.wooden_training_saber.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:broad_tipped_steel_saber"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.broad_tipped_steel_saber",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.broad_tipped_steel_saber.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:white_wax_staff"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.white_wax_staff",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.white_wax_staff.description"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

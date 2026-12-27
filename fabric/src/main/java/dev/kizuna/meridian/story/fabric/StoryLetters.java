@@ -19,6 +19,7 @@ import net.minecraft.world.item.component.ItemLore;
 
 record StoryLetters(String owner, String line, String reward, Claim claim) {
     static void deliverPending(ServerPlayer owner, StoryStore store, Progress progress) {
+        StoryIcons.refresh(owner);
         progress.getLinesMap().forEach((line, state) -> state.getClaimsMap().forEach((id, claim) -> {
             if (claim.getAwaitingDelivery()) {
                 var letter = new StoryLetters(owner.getStringUUID(), line, id, claim);
@@ -63,7 +64,7 @@ record StoryLetters(String owner, String line, String reward, Claim claim) {
         stack.set(DataComponents.ITEM_NAME, Component.translatable(key));
         stack.set(DataComponents.LORE, new ItemLore(List.of(lore(key))));
         stack.set(DataComponents.CUSTOM_DATA, identity());
-        return stack;
+        return StoryIcons.apply(stack);
     }
 
     private Component lore(String key) {

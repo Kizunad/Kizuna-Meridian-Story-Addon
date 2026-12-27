@@ -47,6 +47,215 @@
       "contents": {
         "translate": "guide.meridian_story.ghost_market.note"
       }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:notched_blood_saber"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.notched_blood_saber",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.notched_blood_saber.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:rusted_broken_spear"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.rusted_broken_spear",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.rusted_broken_spear.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:executioners_hammer"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.executioners_hammer",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.executioners_hammer.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:ownerless_mountain_axe"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.ownerless_mountain_axe",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.ownerless_mountain_axe.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:broken_string_bow"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.broken_string_bow",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.broken_string_bow.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:half_execution_tally"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.half_execution_tally",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.half_execution_tally.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:dead_mans_pawn_ticket"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.dead_mans_pawn_ticket",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.dead_mans_pawn_ticket.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:nameless_ledger"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.nameless_ledger",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.nameless_ledger.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:strangers_diary"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.strangers_diary",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.strangers_diary.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:torn_map_page"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.torn_map_page",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.torn_map_page.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:wanted_notice"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.wanted_notice",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.wanted_notice.description"
+            }
+          ]
+        }
+      }
     }
   ]
 }

@@ -34,6 +34,48 @@ public final class StorySkins {
             "ring_patron", "ring_house", "ring_bettor", "ring_white", "ring_second", "ring_third", "ring_master",
             // 名声旺了找上门的三位访客
             "fame_challenger", "fame_admirer", "fame_bounty_hunter");
+    /** 各门各派的人物：分档的一档一张，有名有姓的一人一张。只画了第一层，外层留给行头。 */
+    public static final List<String> SECTS = List.of(
+            // 各派分档：弟子、长老、掌门，教众到教主，别派，联军，白棚大夫
+            "shaolin_disciple", "shaolin_elder", "shaolin_abbot", "wudang_disciple", "wudang_elder",
+            "wudang_master", "emei_disciple", "emei_elder", "emei_master", "kunlun_disciple", "kunlun_elder",
+            "kunlun_master", "mojiao_acolyte", "mojiao_altar_master", "mojiao_left_guardian",
+            "mojiao_right_guardian", "mojiao_lord", "duzhai_member", "duzhai_chief", "firetemple_monk",
+            "firetemple_priest", "ganshi_walker", "ganshi_master", "ganshi_corpse", "alliance_soldier",
+            "alliance_bearer", "alliance_messenger", "alliance_wounded", "truce_healer",
+            // 长明教，加平头山守墓人、崖脚卖茶的
+            "mojiao_lord_plain", "mojiao_cen_po", "mojiao_yan_wugui", "mojiao_zhan_wen", "mojiao_ji_youyu",
+            "mojiao_song_chi", "mojiao_a_zhu", "mojiao_niu_dashao", "mojiao_lao_keng", "mojiao_liu_zhezhi",
+            "pingtou_shi_jiu", "yakou_wan_sao",
+            // 瓮寨、烬寺、归乡门
+            "duzhai_lan_sanniang", "duzhai_a_luo", "duzhai_xiao_weng", "duzhai_lan_laoer", "firetemple_a_da",
+            "firetemple_hu_liu", "ganshi_liao_jiuniang", "ganshi_xia_bo",
+            // 少林
+            "shaolin_kuan_gu", "shaolin_kuan_mo", "shaolin_hui_an", "shaolin_ming_yan", "shaolin_ming_dun",
+            "shaolin_ming_dou", "shaolin_wei_si",
+            // 武当
+            "wudang_zhu_huaiyuan", "wudang_cheng_yanqiu", "wudang_wen_di", "wudang_shen_shushi", "wudang_han_shi",
+            "wudang_shang_ruogu", "wudang_luo_xiaoman", "wudang_chu_wei", "wudang_lao_qiao",
+            // 峨眉
+            "emei_jing_heng", "emei_jing_wujiu", "emei_su_ling", "emei_ye_qingyuan", "emei_xiao_xing",
+            "emei_ding_yiwei", "emei_wen_bo",
+            // 昆仑
+            "kunlun_yan_tongchen", "kunlun_gu_jiuling", "kunlun_alimu", "kunlun_xue_guandou", "kunlun_lu_binghe",
+            "kunlun_xie_changfeng", "kunlun_qi_xiaohan",
+            // 樟荫谷、丐帮、铁背门
+            "zhangyin_shao_ping", "zhangyin_pei_cheng", "zhangyin_jiang_po", "zhangyin_bai_zhu",
+            "zhangyin_changgeng", "zhangyin_du_ruo", "gaibang_she_jiu", "gaibang_ya_sao", "gaibang_que_li",
+            "gaibang_he_banxian", "gaibang_tie_dan", "gaibang_jiuyi", "tiebei_hao_zhong", "tiebei_qiu_daniang",
+            "tiebei_he_men", "tiebei_hao_shu", "tiebei_xiao_doubao", "tiebei_jiu_qi",
+            // 断石山庄、半月书院
+            "duanshi_shen_duanlou", "duanshi_yin_suge", "duanshi_gao_bo", "duanshi_zhuo_yifan",
+            "duanshi_yu_niangzi", "duanshi_a_song", "banyue_ji_changgeng", "banyue_yang_jie", "banyue_he_caiwei",
+            "banyue_meng_xiaokai", "banyue_wan_sansheng", "banyue_xiao_haozi",
+            // 垄上门、覆舟帮、闻家石堡
+            "longshang_mao_qiniang", "longshang_ge_sandao", "longshang_tian_xiaosui", "longshang_a_hua",
+            "longshang_erwa_niang", "longshang_lao_xia", "fuzhou_man_sanjiang", "fuzhou_you_suanpan",
+            "fuzhou_luo_tiaoyu", "fuzhou_lao_dingzi", "fuzhou_shuiwa_nai", "fuzhou_lu_si", "wenjia_wen_buming",
+            "wenjia_wen_xian", "wenjia_wen_dachui", "wenjia_qiqiao_po", "wenjia_wen_dou", "wenjia_yu_mao");
     /** 城镇商人三位掌柜（商人附属的店铺人物穿：{@code StorySkins.dress(mob, "apothecary_keeper")}）。 */
     public static final List<String> TOWN_MERCHANTS = List.of("apothecary_keeper", "smith_keeper", "bookshop_master");
     /** 群演池：给没有人物条目的无名路人。每张带性别和年纪，{@link #dressPasserby} 按调用方要的身份挑。 */
@@ -56,7 +98,7 @@ public final class StorySkins {
             java.util.Map.entry("hunter", new String[]{"男", "壮"}),
             java.util.Map.entry("ferryman", new String[]{"男", "壮"}),
             java.util.Map.entry("tea_seller", new String[]{"男", "老"}));
-    public static final List<String> CHARACTERS = concat(FERRY_CASE, CAST, TOWN_MERCHANTS, POOL);
+    public static final List<String> CHARACTERS = concat(FERRY_CASE, CAST, TOWN_MERCHANTS, SECTS, POOL);
     /** 别的附属登记的皮肤：人物 ID → 贴图；服务端和客户端两边都要在模组初始化时登记（见 {@link #register}）。 */
     private static final java.util.Map<String, Identifier> REGISTERED = new java.util.concurrent.ConcurrentHashMap<>();
     /** 挑群演皮肤时看这么远之内别人穿的什么，同一处不撞脸。 */

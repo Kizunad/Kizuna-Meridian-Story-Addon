@@ -59,6 +59,12 @@ public final class WuxiaFerryGameTest {
     private static final int SHORE_DEPTH = 3;
     /** 选位接管用例：一处远在测试区外、没人去过的位置。 */
     private static final BlockPos FAR_SHORE = new BlockPos(60_000, -40, 60_000);
+    /** 看码头江面的用例：另一处远在测试区外的位置。 */
+    private static final BlockPos RIVER_SHORE = new BlockPos(64_000, -40, 52_000);
+    /** 模板里江面这一侧的进深（石阶入水那一行以北），和栈桥头外、原先浮着残船的那几行。 */
+    private static final int RIVER_ROWS = 20;
+    private static final int OUTER_ROWS = 7;
+    private static final int RIVER_LEVEL = 21;
     /** 区块没载入时多推几刻，确认不铺也不生成区块。 */
     private static final int IDLE = 20;
 
@@ -787,6 +793,44 @@ public final class WuxiaFerryGameTest {
         test.assertTrue(site.origin().getY() == water - 21, "江面高度没对上 " + site.origin());
         var inland = QingjiangFerry.search(level, SHORE_AT.south(SHORE_LAND - 8), true /* shoreOnly */);
         test.assertTrue(inland.isEmpty(), "内陆平地也当成了水岸 " + inland);
+        test.succeed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void riverAtThePierHasNoHoleAndNoWreck(GameTestHelper test) {
+        // 码头模板整块落，空气也写进世界：江面这一侧水面以下一格空气都不能有，外侧几行不能有浮着的红树木残船，
+        // 半空不能有吊着的木桶和没有墙的墙牌。放下的当刻就看，水还来不及流动，坑不会被旁边的水盖住。
+        var level = test.getLevel();
+        var site = QingjiangFerry.aligned(RIVER_SHORE, RIVER_SHORE.getY(), Rotation.NONE);
+        new QingjiangFerry().placeNow(level, site);
+        int holes = 0;
+        int dry = 0;
+        int wreck = 0;
+        for (int x = 0; x < QingjiangFerry.PIER_WIDTH; x++) {
+            for (int z = 0; z < RIVER_ROWS; z++) {
+                for (int y = 0; y <= RIVER_LEVEL; y++) {
+                    holes += level.getBlockState(site.at(new BlockPos(x, y, z))).isAir() ? 1 : 0;
+                }
+                if (z >= OUTER_ROWS) {
+                    continue;
+                }
+                var surface = site.at(new BlockPos(x, RIVER_LEVEL, z));
+                var state = level.getBlockState(surface);
+                dry += state.isAir() || state.is(Blocks.WATER) && !state.getFluidState().isSource() ? 1 : 0;
+                for (int y = RIVER_LEVEL; y < RIVER_LEVEL + 6; y++) {
+                    var id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(
+                            level.getBlockState(site.at(new BlockPos(x, y, z))).getBlock());
+                    wreck += id.getPath().startsWith("mangrove") ? 1 : 0;
+                }
+            }
+        }
+        test.assertTrue(holes == 0 && dry == 0 && wreck == 0,
+                "江里空气 " + holes + " 格，江面缺水 " + dry + " 格，残船 " + wreck + " 块");
+        for (var loose : List.of(new BlockPos(43, 29, 31), new BlockPos(43, 30, 31), new BlockPos(43, 31, 31),
+                new BlockPos(13, 26, 31))) {
+            test.assertTrue(level.getBlockState(site.at(loose)).isAir(),
+                    "悬空件还在 " + loose.toShortString() + " " + level.getBlockState(site.at(loose)));
+        }
         test.succeed();
     }
 

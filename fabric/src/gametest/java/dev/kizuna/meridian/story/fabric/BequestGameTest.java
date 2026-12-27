@@ -389,6 +389,7 @@ public final class BequestGameTest {
             var closed = s.history(c.getActor());
             r.expect(closed.getReturnParty().equals(LastRequest.KIN) && closed.getReturnAt() > s.view().facts().ticks(),
                     "同门没隔些时候找上门：" + closed.getReturnParty());
+            r.expect(CrisisEncounters.partyExists(LastRequest.KIN), "同门这支队伍没有定义：人不来，后面的路遇也全卡住");
         });
     }
 

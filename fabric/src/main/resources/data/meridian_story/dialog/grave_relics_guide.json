@@ -1,0 +1,128 @@
+{
+  "type": "minecraft:notice",
+  "title": {
+    "translate": "guide.meridian_story.grave_relics.title"
+  },
+  "body": [
+    {
+      "type": "minecraft:plain_message",
+      "contents": {
+        "translate": "guide.meridian_story.grave_relics.note"
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:grave_marker"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.grave_marker",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.grave_marker.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:grave_sword"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.grave_sword",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.grave_sword.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:grave_guide"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.grave_guide",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.grave_guide.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:yunxi_notes"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.yunxi_notes",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.yunxi_notes.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:grave_fragment"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.grave_fragment",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.grave_fragment.description"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "minecraft:item",
+      "item": {
+        "id": "meridian_story:old_jade"
+      },
+      "description": {
+        "contents": {
+          "translate": "item.meridian_story.old_jade",
+          "extra": [
+            {
+              "text": "  "
+            },
+            {
+              "translate": "item.meridian_story.old_jade.description"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

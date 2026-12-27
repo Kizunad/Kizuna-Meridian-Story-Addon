@@ -40,7 +40,7 @@ final class BequestGoods {
                     tag.putInt("serial", c.getBequest().getSerial());
                 }
             });
-            return stack;
+            return StoryIcons.apply(stack);
         }
     }
 

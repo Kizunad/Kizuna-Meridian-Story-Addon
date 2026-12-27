@@ -45,6 +45,7 @@ final class MarketOrders {
     ParcelEscrow.Offer parcel(ItemStack goods) {
         var wrapper = new ItemStack(Items.RABBIT_HIDE);
         wrapper.set(DataComponents.CUSTOM_NAME, text("parcel"));
+        StoryIcons.apply(wrapper);
         var contents = record.getPaper() ? ParcelEscrow.Contents.PAPER : ParcelEscrow.Contents.SILVER;
         var payment = new CurrencyCatalog.Bundle(FRAGMENT, record.getSilverFragments());
         var seal = new ParcelEscrow.Seal(wrapper, payment, contents, record.getDawn());

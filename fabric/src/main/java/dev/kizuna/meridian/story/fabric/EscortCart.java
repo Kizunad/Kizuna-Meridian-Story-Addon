@@ -165,7 +165,7 @@ final class EscortCart extends RoadShow {
         tag.putString("meridian_story:crate", c.getActor());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         stack.set(DataComponents.CUSTOM_NAME, Component.translatable(MountainEncounters.PREFIX + KIND + ".crate"));
-        return stack;
+        return StoryIcons.apply(stack);
     }
 
     @Override
@@ -415,7 +415,7 @@ final class EscortCart extends RoadShow {
             var bill = new ItemStack(Items.PAPER);
             bill.set(DataComponents.CUSTOM_DATA, crate(won).get(DataComponents.CUSTOM_DATA));
             bill.set(DataComponents.CUSTOM_NAME, Component.translatable(key("bill")));
-            owner.get().setItemSlot(EquipmentSlot.OFFHAND, bill);
+            owner.get().setItemSlot(EquipmentSlot.OFFHAND, StoryIcons.apply(bill));
             var claim = won.toBuilder()
                     .putCast("owner", visit.toString())
                     .setStage(CLAIM)

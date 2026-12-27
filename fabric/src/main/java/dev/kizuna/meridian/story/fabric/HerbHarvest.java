@@ -201,12 +201,16 @@ final class HerbHarvest {
         var tag = new CompoundTag();
         tag.putString("meridian_story:harvest", c.getActor());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-        return stack;
+        if (item == Items.WITHER_ROSE) {
+            stack.set(DataComponents.CUSTOM_NAME, Component.translatable(KEY + "flower"));
+        }
+        return StoryIcons.apply(stack);
     }
 
     static ItemStack map(RoadsideCase c) {
         var map = marked(c, Items.MAP, 1);
         map.set(DataComponents.CUSTOM_NAME, Component.translatable(KEY + "map"));
+        StoryIcons.apply(map);
         return map;
     }
 

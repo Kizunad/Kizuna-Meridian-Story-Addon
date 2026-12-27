@@ -95,7 +95,7 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
         if (player.level().getBlockEntity(RoadVenue.table(player.level(), site(c))) instanceof Container box) {
             var lots = new ItemStack(Items.PAPER);
             lots.set(DataComponents.CUSTOM_NAME, Component.translatable(key("lots")));
-            box.setItem(0, lots);
+            box.setItem(0, StoryIcons.apply(lots));
             box.setChanged();
         }
     }

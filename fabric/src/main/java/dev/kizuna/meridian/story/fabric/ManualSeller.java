@@ -113,7 +113,7 @@ final class ManualSeller {
         if (c.getRoll() < GENUINE) {
             book.set(DataComponents.CUSTOM_NAME, Component.translatable(KEY + "fake"));
         }
-        return book;
+        return StoryIcons.apply(book);
     }
 
     static boolean carries(ServerPlayer player, RoadsideCase c) {

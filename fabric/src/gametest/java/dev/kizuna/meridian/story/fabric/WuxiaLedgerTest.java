@@ -118,7 +118,8 @@ public final class WuxiaLedgerTest {
                     test.assertTrue(journey(player).orElseThrow().getMorality() == before, "杀原版流浪商人记了品德");
                     // 货郎不是玩家杀的（摔死、怪打死）：不记。
                     var fell = peddler(test, 2);
-                    fell.hurtServer(level, level.damageSources().fellOutOfWorld(), Float.MAX_VALUE);
+                    // 虚空的伤害会按身体总量放大，留出余地才不越界。
+                    fell.hurtServer(level, level.damageSources().fellOutOfWorld(), Float.MAX_VALUE / 1024);
                     test.assertTrue(journey(player).orElseThrow().getMorality() == before, "货郎不是玩家杀的也记了");
                     // 玩家杀了货郎：记 −20，缘由是杀货郎。
                     var first = peddler(test, 3);
