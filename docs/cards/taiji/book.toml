@@ -31,6 +31,11 @@ humanoid = [
   { species = "minecraft:pillager", tier = "true_qi", volume = "taiji_chaoshui", chance = 0.10 },
   { species = "minecraft:vindicator", tier = "true_qi", volume = "taiji_chuansuo", chance = 0.10 },
   { species = "minecraft:vindicator", tier = "true_qi", volume = "taiji_guiyuan", chance = 0.05 },
+  # 《苇间剑谱》手写、没有式卡，和本书共用太极剑动作，学卷借这里登记：掠夺者里跟人学过苇间剑的，佩剑时用得上。
+  { species = "minecraft:pillager", tier = "true_qi", volume = "weijian_upper", chance = 0.10 },
+  { species = "minecraft:pillager", tier = "true_qi", volume = "weijian_middle", chance = 0.06 },
+  # 真炁篇：抽中的人整本都会，几率只看这一卷。掠夺者只有这一本真炁篇，所以比别的书高一倍（高于 0.25 就不算稀有卷了）。
+  { species = "minecraft:pillager", tier = "true_qi", volume = "weijian_zhenqi", chance = 0.20, with_prerequisites = true },
 ]
 
 [gametest]

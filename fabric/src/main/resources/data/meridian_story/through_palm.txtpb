@@ -32,8 +32,8 @@ volumes {
   techniques { id: "meridian_story:through_back_palm" version: 1 }
   techniques { id: "meridian_story:through_double_heart" version: 1 }
   techniques { id: "meridian_story:through_stake_finale" version: 1 }
-  scroll_drops { entity_type: "minecraft:evoker" chance: 0.03 }
-  scroll_drops { entity_type: "minecraft:illusioner" chance: 0.03 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.25 }
+  scroll_drops { entity_type: "minecraft:illusioner" chance: 0.25 }
 }
 
 definitions {

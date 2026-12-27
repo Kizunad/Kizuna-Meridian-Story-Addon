@@ -14,9 +14,11 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.LineState;
 import dev.kizuna.meridian.story.server.StoryLine;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -57,18 +59,19 @@ final class FateScenes {
     private record Fallen(String chapter, BlockPos at) { }
     private final Map<UUID, Fallen> fallen = new HashMap<>();
     private static final int APPROACH = 14;
-    private static final int LIFETIME = 600;
     private static final long GRIEF = 7 * CrisisRules.DAY_TICKS;
     private static final double WALK_SPEED = 0.75;
     private static final int MIN_PACES = 1;
     private final StoryStore store;
     private final FateSeer seer = new FateSeer();
     private final FateQuest quest;
-    private final Map<UUID, Offer> offers = new HashMap<>();
+    private final PendingChoices<Offer> offers = new PendingChoices<Offer>().followSpeakers();
+    /** 列过选项又从东西掉落处走开的人：再走近时重列一遍，那里没有人可以搭话。 */
+    private final Set<UUID> strayed = new HashSet<>();
     private final Map<UUID, UUID> opened = new HashMap<>();
     private StoryLine definition;
 
-    record Offer(String nonce, long revision, long until, String actor, List<String> choices) { }
+    record Offer(long revision, String actor, List<String> choices) { }
 
     FateScenes(StoryStore store) {
         this.store = store;
@@ -78,11 +81,12 @@ final class FateScenes {
     void definitions(StoryLine line) {
         definition = line;
         // 重载使旧按钮失效，已见过的演员在本次在线期间仍只开场一次。
-        offers.clear();
+        offers.reset();
     }
 
     void leave(ServerPlayer player) {
-        offers.remove(player.getUUID());
+        offers.leave(player);
+        strayed.remove(player.getUUID());
         opened.remove(player.getUUID());
         fallen.remove(player.getUUID());
     }
@@ -342,9 +346,23 @@ final class FateScenes {
 
     private void approachEvidence(ServerPlayer owner, StoryStore.View view, String reward) {
         var claim = FateRoad.state(view.progress()).getClaimsMap().get(reward);
-        if (claim != null && nearFall(owner, claim) && !sent(owner, view)) {
+        if (claim != null && due(owner, claim, sent(owner, view, "", choices(chapter(view))))) {
             present(owner, view, "");
         }
+    }
+
+    /** 走到掉落处该不该列选项：没列过就列；列过的，走开又回来才重列。 */
+    private boolean due(ServerPlayer owner, Claim claim, boolean sent) {
+        if (!nearFall(owner, claim)) {
+            boolean away = !owner.blockPosition().closerThan(
+                    BlockPos.containing(claim.getX(), claim.getY(), claim.getZ()), APPROACH);
+            if (away) {
+                strayed.add(owner.getUUID());
+            }
+            return false;
+        }
+        boolean back = strayed.remove(owner.getUUID());
+        return !sent || back;
     }
 
     private static boolean nearFall(ServerPlayer player, Claim claim) {
@@ -407,9 +425,10 @@ final class FateScenes {
             reward = "slip";
         }
         var letter = letter(player, view, reward);
-        if (letter.isPresent() && letter.get().carried(player) == 0 && nearFall(player, letter.get().claim())
-                && !sent(player, view)) {
-            offer(player, view, "", "recover", List.of("recover"));
+        var again = List.of("recover");
+        if (letter.isPresent() && letter.get().carried(player) == 0
+                && due(player, letter.get().claim(), sent(player, view, "", again))) {
+            offer(player, view, "", "recover", again);
         }
     }
 
@@ -478,39 +497,59 @@ final class FateScenes {
         return "northwest";
     }
 
-    private boolean sent(ServerPlayer owner, StoryStore.View view) {
-        var offer = offers.get(owner.getUUID());
-        return offer != null && offer.revision() == FateRoad.state(view.progress()).getRevision()
-                && owner.level().getGameTime() < offer.until();
+    /** 眼下这一步的选项已经列给他、还没选。 */
+    private boolean sent(ServerPlayer owner, StoryStore.View view, String actor, List<String> choices) {
+        return offers.current(owner, actor)
+                .equals(Optional.of(new Offer(FateRoad.state(view.progress()).getRevision(), actor, choices)));
+    }
+
+    private static List<String> choices(String chapter) {
+        return switch (chapter) {
+            case "reading" -> List.of("pay", "leave");
+            case "escort" -> List.of("accompany");
+            case "walking" -> List.of("dismiss");
+            case "search" -> List.of("search", "mark");
+            case "directions" -> List.of("follow");
+            case "temple" -> List.of("retreat");
+            case "victory" -> List.of("take");
+            case "decision" -> List.of("drawn", "stilled", "later");
+            default -> List.of();
+        };
     }
 
     private void present(ServerPlayer owner, StoryStore.View view, String actor) {
-        boolean repeat = sent(owner, view);
-        switch (chapter(view)) {
-            case "reading" -> offer(owner, view, actor, "", List.of("pay", "leave"));
-            case "escort" -> offer(owner, view, actor, "", List.of("accompany"));
-            case "walking" -> offer(owner, view, actor, "", List.of("dismiss"));
-            case "search" -> offer(owner, view, "", repeat ? "" : "hired", List.of("search", "mark"));
-            case "directions" -> offer(owner, view, "", "", List.of("follow"));
-            case "temple" -> offer(owner, view, actor, repeat ? "" : "temple", List.of("retreat"));
-            case "victory" -> offer(owner, view, "", repeat ? "" : "victory", List.of("take"));
-            case "decision" -> offer(owner, view, "", repeat ? "" : "read.after",
-                    List.of("drawn", "stilled", "later"));
-            default -> { }
+        String chapter = chapter(view);
+        var choices = choices(chapter);
+        if (choices.isEmpty()) {
+            return;
         }
+        boolean faced = List.of("reading", "escort", "walking", "temple").contains(chapter);
+        String speaker = faced ? actor : "";
+        String prompt = "";
+        if (!sent(owner, view, speaker, choices)) {
+            prompt = switch (chapter) {
+                case "search" -> "hired";
+                case "temple", "victory" -> chapter;
+                case "decision" -> "read.after";
+                default -> "";
+            };
+        }
+        offer(owner, view, speaker, prompt, choices);
     }
 
     private void offer(ServerPlayer owner, StoryStore.View view, String actor, String prompt, List<String> choices) {
-        var invitation = new Offer(UUID.randomUUID().toString(), FateRoad.state(view.progress()).getRevision(),
-                owner.level().getGameTime() + LIFETIME, actor, choices);
-        offers.put(owner.getUUID(), invitation);
+        long revision = FateRoad.state(view.progress()).getRevision();
+        var guest = actor.isEmpty() ? null : actor(owner, view.progress().getFate());
+        Component name = guest == null ? Component.translatable("screen.meridian_story.choice_place")
+                : guest.getDisplayName();
+        String nonce = offers.put(owner, actor, name, new Offer(revision, actor, choices));
         if (!prompt.isEmpty()) {
             narrate(owner, prompt);
         }
         var row = Component.empty();
         for (int index = 0; index < choices.size(); index++) {
             String key = PREFIX + choices.get(index);
-            var selection = new StoryChat.Selection(invitation.nonce(), invitation.revision(), index);
+            var selection = new StoryChat.Selection(nonce, revision, index);
             row.append(StoryChat.button(key, Component.translatable(key + ".hint"), ChatFormatting.GOLD,
                     selection, ACTION)).append("  ");
         }
@@ -518,32 +557,76 @@ final class FateScenes {
     }
 
     Optional<Component> choose(ServerPlayer player, StoryChat.Selection selection) {
-        var offer = offers.get(player.getUUID());
-        if (offer == null || !offer.nonce().equals(selection.nonce())) {
+        var round = offers.find(player, selection).orElse(null);
+        if (round == null) {
             return Optional.empty();
         }
-        offers.remove(player.getUUID());
+        var offer = round.offer();
         var current = store.read(player);
-        if (current.isEmpty() || !eligible(current.get()) || !player.isAlive() || player.isSpectator()
-                || player.level().dimension() != Level.OVERWORLD || player.level().getGameTime() >= offer.until()
-                || selection.revision() != offer.revision() || selection.option() < 0
-                || selection.option() >= offer.choices().size()) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        if (selection.revision() != offer.revision() || selection.option() < 0
+                || selection.option() >= offer.choices().size()
+                || current.isEmpty() || !player.isAlive() || player.isSpectator()) {
+            return Optional.of(StoryChat.unavailable());
         }
         var view = current.get();
-        var mob = actor(player, view.progress().getFate());
-        if (FateRoad.state(view.progress()).getRevision() != offer.revision() || !offer.actor().isEmpty()
-                && (mob == null || !mob.getStringUUID().equals(offer.actor()) || !personal(player, view, mob))) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        if (!eligible(view) || FateRoad.state(view.progress()).getRevision() != offer.revision()) {
+            return Optional.of(StoryChat.changed());
+        }
+        Mob mob = null;
+        if (!offer.actor().isEmpty()) {
+            if (!offer.actor().equals(view.progress().getFate().getActor())) {
+                return Optional.of(StoryChat.gone(round.name()));
+            }
+            mob = actor(player, view.progress().getFate());
+            if (mob != null && !mob.isAlive()) {
+                return Optional.of(StoryChat.gone(round.name()));
+            }
+            if (mob == null || !personal(player, view, mob)) {
+                return Optional.of(StoryChat.tooFar(round.name()));
+            }
+        } else if (player.level().dimension() != Level.OVERWORLD) {
+            return Optional.of(StoryChat.unavailable());
         }
         String action = offer.choices().get(selection.option());
+        var obstacle = obstacle(player, view, action);
+        if (obstacle.isPresent()) {
+            return obstacle;
+        }
         String reply = act(player, view, mob, action);
         if (reply.isEmpty()) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+            return Optional.of(StoryChat.unavailable());
         }
-        Component label = Component.translatable(PREFIX + action);
         Component consequence = Component.translatable(PREFIX + reply);
-        return Optional.of(StoryChat.accepted(player, selection, label, consequence));
+        if (reply.equals("poor") || reply.equals("no_site")) {
+            // 付不起、一时找不到地方：什么都没做成，这一轮留着。
+            return Optional.of(consequence);
+        }
+        return Optional.of(StoryChat.accepted(player, selection, Component.translatable(PREFIX + action),
+                consequence));
+    }
+
+    /** 做不成又说得清缘由的：离东西掉落的地方太远，或该拿在手上的没拿着。 */
+    private static Optional<Component> obstacle(ServerPlayer player, StoryStore.View view, String action) {
+        switch (action) {
+            case "search", "take", "recover", "mark" -> {
+                boolean slip = !action.equals("take")
+                        && (!action.equals("recover") || chapter(view).equals("directions"));
+                if (letter(player, view, slip ? "slip" : "notebook")
+                        .filter(found -> !nearFall(player, found.claim())).isPresent()) {
+                    return Optional.of(StoryChat.tooFar(
+                            Component.translatable("screen.meridian_story.choice_place")));
+                }
+            }
+            case "follow", "drawn", "stilled", "later" -> {
+                String reward = action.equals("follow") ? "slip" : "notebook";
+                if (!holding(player, view, reward)) {
+                    return Optional.of(Component.translatable("screen.meridian_story.choice_hold",
+                            Component.translatable(StoryLetters.nameKey(FateRoad.LINE, reward))));
+                }
+            }
+            default -> { }
+        }
+        return Optional.empty();
     }
 
     private String act(ServerPlayer player, StoryStore.View view, Mob mob, String action) {

@@ -421,8 +421,10 @@ final class RivalVisit {
         if (player.level().getEntity(guest(owner)) instanceof Mob mob && mob.isAlive()) {
             rival = mob;
         }
-        if (rival == null || selection.revision() != offer.revision()) {
-            offers.remove(owner);
+        if (rival == null) {
+            return Optional.of(StoryChat.gone(Component.translatable(PREFIX + "name")));
+        }
+        if (selection.revision() != offer.revision()) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (selection.option() != ACCEPT && selection.option() != DECLINE) {
@@ -455,7 +457,7 @@ final class RivalVisit {
         if (refusal.isPresent()) {
             // 不满足就由他开口点一句，邀请原样保留。
             invite(player, rival, refusal.orElseThrow().line);
-            return Optional.empty();
+            return Optional.of(Component.empty());
         }
         offers.remove(player.getUUID());
         return Optional.of(StoryChat.accepted(player, selection, label, Component.translatable(PREFIX + "stand")));

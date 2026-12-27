@@ -63,6 +63,8 @@
     "meridian_story:ferry_low_sweep_main_hand",
     "meridian_story:ferry_low_sweep_off_hand",
     "meridian_story:ferry_mast_finale_main_hand",
-    "meridian_story:ferry_mast_finale_off_hand"
+    "meridian_story:ferry_mast_finale_off_hand",
+    "meridian_story:ferry_zhenqi_sweep_main_hand",
+    "meridian_story:ferry_zhenqi_sweep_off_hand"
   ]
 }

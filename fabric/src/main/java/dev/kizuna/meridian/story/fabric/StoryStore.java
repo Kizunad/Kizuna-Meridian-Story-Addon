@@ -78,6 +78,7 @@ final class StoryStore {
                 return false;
             }
             if (bodies.write(player, view.body(), next)) {
+                StoryTimeline.booked(player, view.progress().getWuxia(), next.getWuxia());
                 return true;
             }
         }

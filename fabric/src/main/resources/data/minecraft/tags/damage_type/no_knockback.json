@@ -228,6 +228,8 @@
     "meridian_story:hammer_zhenqi_knock_main_hand",
     "meridian_story:hammer_zhenqi_knock_off_hand",
     "meridian_story:hammer_zhenqi_cleave_main_hand",
-    "meridian_story:hammer_zhenqi_cleave_off_hand"
+    "meridian_story:hammer_zhenqi_cleave_off_hand",
+    "meridian_story:ferry_zhenqi_sweep_main_hand",
+    "meridian_story:ferry_zhenqi_sweep_off_hand"
   ]
 }

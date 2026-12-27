@@ -9,7 +9,6 @@ import dev.kizuna.meridian.story.server.StoryLine.Kind;
 import dev.kizuna.meridian.story.server.StoryLine.Trigger;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,7 +16,6 @@ import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.ai.gossip.GossipType;
@@ -29,8 +27,7 @@ import net.minecraft.world.entity.LivingEntity;
 final class StoryDialogue {
     private static final int RANGE = 5;
     private static final int BELL_RADIUS = 5;
-    private static final int LIFETIME = 600;
-    private final Map<UUID, Conversation> conversations = new HashMap<>();
+    private final PendingChoices<Conversation> conversations = new PendingChoices<Conversation>().followSpeakers();
     private final StoryStore store;
 
     StoryDialogue(StoryStore store) {
@@ -39,15 +36,18 @@ final class StoryDialogue {
 
     private record Choice(String line, LineState state, StoryLine definition, Trigger trigger, Action action) { }
     private enum Action { BRANCH, REPLACE }
-    private record Conversation(String nonce, UUID actor, ResourceKey<Level> dimension, long expires,
-                                List<Choice> choices) { }
+    private record Conversation(UUID actor, List<Choice> choices) { }
 
     void clear() {
         conversations.clear();
     }
 
+    void reset() {
+        conversations.reset();
+    }
+
     void leave(ServerPlayer player) {
-        conversations.remove(player.getUUID());
+        conversations.leave(player);
     }
 
     private static boolean near(ServerPlayer player, LivingEntity actor) {
@@ -68,9 +68,7 @@ final class StoryDialogue {
             return false;
         }
         if (event == Kind.ATTACK) {
-            if (apply(player, actor, choices.getFirst())) {
-                conversations.remove(player.getUUID());
-            }
+            apply(player, actor, choices.getFirst());
         } else {
             StoryPoses.talk(actor);
             offer(player, actor, choices);
@@ -133,7 +131,8 @@ final class StoryDialogue {
     }
 
     private void offer(ServerPlayer player, LivingEntity actor, List<Choice> choices) {
-        var conversation = invitation(player, actor, choices);
+        String nonce = conversations.put(player, actor.getStringUUID(), actor.getDisplayName(),
+                new Conversation(actor.getUUID(), choices));
         var first = choices.getFirst();
         var chapter = first.definition().chapters().get(first.state().getChapter());
         StoryChat.narrate(player, chapter.prompt());
@@ -150,28 +149,11 @@ final class StoryDialogue {
             HumanoidSpeech.SPOKE.invoker().spoke(actor, player,
                     Component.translatable("story.meridian_story.friend.blade_worn"));
         }
-        player.sendSystemMessage(buttons(conversation));
+        player.sendSystemMessage(buttons(nonce, choices));
     }
 
-    private Conversation invitation(ServerPlayer player, LivingEntity actor, List<Choice> choices) {
-        var owner = player.getUUID();
-        var actorId = actor.getUUID();
-        var dimension = actor.level().dimension();
-        long now = player.level().getGameTime();
-        var existing = conversations.get(owner);
-        if (existing != null && actorId.equals(existing.actor()) && dimension.equals(existing.dimension())
-                && now < existing.expires() && choices.equals(existing.choices())) {
-            return existing;
-        }
-        var fresh = new Conversation(UUID.randomUUID().toString(), actorId, dimension, now + LIFETIME, choices);
-        conversations.put(owner, fresh);
-        return fresh;
-    }
-
-    private static Component buttons(Conversation conversation) {
+    private static Component buttons(String nonce, List<Choice> choices) {
         var row = Component.empty();
-        var choices = conversation.choices();
-        String nonce = conversation.nonce();
         for (int index = 0; index < choices.size(); index++) {
             Choice choice = choices.get(index);
             var selection = new StoryChat.Selection(nonce, choice.state().getRevision(), index);
@@ -197,39 +179,59 @@ final class StoryDialogue {
     }
 
     Optional<Component> choose(ServerPlayer player, StoryChat.Selection selection) {
-        UUID owner = player.getUUID();
-        Conversation conversation = conversations.get(owner);
-        if (conversation == null || !conversation.nonce().equals(selection.nonce())) {
+        // 只有选中被认下才用掉这一轮；太远、一时做不了的，条件满足后再点照样成立。
+        var round = conversations.find(player, selection).orElse(null);
+        if (round == null) {
             return Optional.empty();
         }
-        conversations.remove(owner);
-        if (player.level().getGameTime() >= conversation.expires()) {
-            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+        var choices = round.offer().choices();
+        int option = selection.option();
+        boolean later = option == StoryChat.LATER;
+        if (!later && (option < 0 || option >= choices.size())) {
+            return Optional.of(StoryChat.unavailable());
         }
-        if (!player.level().dimension().equals(conversation.dimension())
-                || !(player.level().getEntity(conversation.actor()) instanceof LivingEntity actor)) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        Choice offered = choices.get(later ? 0 : option);
+        var view = store.read(player);
+        if (selection.revision() != offered.state().getRevision() || view.isEmpty()
+                || !player.isAlive() || player.isSpectator()) {
+            return Optional.of(StoryChat.unavailable());
+        }
+        var current = current(view.get(), offered);
+        if (current.isEmpty()) {
+            return Optional.of(StoryChat.changed());
+        }
+        if (!(player.level().getEntity(round.offer().actor()) instanceof LivingEntity actor)) {
+            // 真没了的人，名下的选项已经收走；这里只剩离得太远没载入、或不在同一个维度的。
+            return Optional.of(StoryChat.tooFar(round.name()));
+        }
+        if (!actor.isAlive()) {
+            return Optional.of(StoryChat.gone(round.name()));
         }
         if (!near(player, actor)) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far", actor.getDisplayName()));
+            return Optional.of(StoryChat.tooFar(actor.getDisplayName()));
         }
-        int option = selection.option();
-        if (option == StoryChat.LATER) {
-            var first = conversation.choices().getFirst();
-            return store.read(player).filter(view -> selection.revision() == first.state().getRevision()
-                            && valid(view, actor, player, first))
-                    .map(view -> StoryChat.accepted(player, selection,
-                            Component.translatable("screen.meridian_story.later"),
-                            Component.translatable("chat.meridian_story.later")));
+        Choice choice = current.get();
+        if (later) {
+            return Optional.of(StoryChat.accepted(player, selection,
+                    Component.translatable("screen.meridian_story.later"),
+                    Component.translatable("chat.meridian_story.later")));
         }
-        if (option < 0 || option >= conversation.choices().size()) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
-        }
-        Choice choice = conversation.choices().get(option);
-        if (selection.revision() != choice.state().getRevision() || !apply(player, actor, choice)) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        if (!apply(player, actor, choice)) {
+            return Optional.of(StoryChat.unavailable());
         }
         return Optional.of(StoryChat.accepted(player, selection, buttonLabel(choice), confirmation(choice)));
+    }
+
+    /** 这一步还停在列选项时的地方，就按眼下的进度重取这个选项；已经往下走了或了结了，为空。 */
+    private static Optional<Choice> current(StoryStore.View view, Choice offered) {
+        var before = offered.state();
+        var state = view.progress().getLinesMap().get(offered.line());
+        if (state == null || !state.getEnding().isEmpty() || state.getRevision() != before.getRevision()
+                || state.getStartedAt() != before.getStartedAt() || !state.getChapter().equals(before.getChapter())) {
+            return Optional.empty();
+        }
+        return Optional.of(new Choice(offered.line(), state, offered.definition(), offered.trigger(),
+                offered.action()));
     }
 
     private static Component buttonLabel(Choice choice) {

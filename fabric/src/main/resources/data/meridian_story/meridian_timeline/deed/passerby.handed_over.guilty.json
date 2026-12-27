@@ -1,0 +1,7 @@
+{
+  "kind": "neglect",
+  "weight": 1,
+  "tell": "timeline.meridian_story.deed.passerby.handed_over.guilty",
+  "spreads": [1, 3],
+  "within": 1024
+}

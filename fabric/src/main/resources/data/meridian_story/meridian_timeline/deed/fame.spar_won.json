@@ -1,0 +1,7 @@
+{
+  "kind": "contest",
+  "weight": 1,
+  "tell": "timeline.meridian_story.deed.fame.spar_won",
+  "spreads": [1, 3],
+  "within": 1024
+}

@@ -13,9 +13,9 @@ volumes {
   techniques { id: "meridian_story:saber_zhenqi_chain" version: 1 }
   prerequisite_volume_ids: "meridian_story:saber_upper"
   prerequisite_volume_ids: "meridian_story:saber_lower"
-  # 和裂阵卷同一批来源，掉得更少。
-  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.02 }
-  scroll_drops { entity_type: "minecraft:evoker" chance: 0.025 }
+  # 掉率和破门刀下卷这类稀有卷一样；会的人有多少写在学卷表里。
+  scroll_drops { entity_type: "minecraft:vindicator" chance: 0.25 }
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.25 }
 }
 
 definitions {

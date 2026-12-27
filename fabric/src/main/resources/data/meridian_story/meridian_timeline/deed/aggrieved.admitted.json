@@ -1,0 +1,10 @@
+{
+  "kind": "amends",
+  "weight": 1,
+  "tell": "timeline.meridian_story.deed.aggrieved.admitted",
+  "spreads": [
+    1,
+    3
+  ],
+  "within": 1024
+}

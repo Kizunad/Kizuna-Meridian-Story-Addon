@@ -53,6 +53,9 @@ public final class WuxiaGameTest {
     private static final int APTITUDE_50 = 2;
     private static final int LATER = 1;
     private static final int RESTING_LANE = 77;
+    private static final int CHOICE_LANE = 90;
+    /** 从前按钮只有 600 刻，等过了它再点。 */
+    private static final int PAST_OLD_DEADLINE = 700;
     /** 往全服共用的账本里报败、再治好：单独一批跑，不和看账本心境的用例同时。 */
     private static final String VILLAGE_RESTING = "meridian_story_test:village_resting";
     private static final String P = WuxiaRoad.PREFIX;
@@ -319,6 +322,69 @@ public final class WuxiaGameTest {
             v.expect(said(v.person, witness, clue), "再问船娘时没读出姓名、品德和假押线索");
             v.person.close();
         }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT + PAST_OLD_DEADLINE)
+    public void originPathQuestionOutlivesTheOldDeadlineAndDeath(GameTestHelper test) {
+        // 选完出身列的「去向」：过了从前的三十秒、中间倒下过一回，照样能点。
+        var v = new Visit(test);
+        test.onEachTick(() -> v.person.tickConnection());
+        var saved = new StoryPlayer.Invitation[1];
+        v.bare(CHOICE_LANE).thenWaitUntil(() -> v.expect(!v.person.offers(WuxiaRoad.ACTION).isEmpty(), "没问去向"))
+                .thenExecute(() -> {
+                    saved[0] = v.latest();
+                    StoryChat.wuxia.fell(v.person.player());
+                }).thenExecuteAfter(PAST_OLD_DEADLINE, () -> {
+                    v.person.choose(saved[0], Path.KIN.ordinal());
+                    var aptitudes = v.latest();
+                    v.expect(labels(aptitudes).size() == WuxiaRules.APTITUDES.size() + LATER, "过了三十秒去向点不了");
+                    v.person.choose(aptitudes, APTITUDE_50);
+                    v.expect(v.journey().getPath().equals(Path.KIN.key), "资质没有存下 " + v.journey());
+                    v.person.close();
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void bellAndContactsKeepTheirRoundsWhenYouStepAway(GameTestHelper test) {
+        // 钟前的取向、两位当事人各自的选项：走远点一次只说太远，走近再点照样成立；一位的办完，另一位的说有了变化。
+        var v = new Visit(test);
+        v.arrive(CHOICE_LANE + 1).thenExecute(() -> {
+            v.scene.ringBell();
+            var paths = v.latest();
+            afar(v, () -> v.person.choose(paths, Path.SWORD.ordinal()));
+            v.expect(v.latest().equals(paths), "隔着老远就选了取向");
+            v.meet(Path.SWORD);
+            var fighter = v.latest();
+            v.scene.talk(Contact.WITNESS);
+            v.expect(!v.latest().equals(fighter), "船娘没列出选项");
+            var witness = v.latest();
+            v.scene.talk(Contact.FIGHTER);
+            v.expect(v.latest().equals(fighter), "再问贺灯草换了一轮");
+            afar(v, () -> v.person.choose(fighter, labels(fighter).indexOf(P + Fare.REFUND.act)));
+            v.expect(v.journey().getMorality() == 0, "隔着老远退了证钱 " + v.journey());
+            v.person.choose(fighter, labels(fighter).indexOf(P + Fare.REFUND.act));
+            v.expect(v.journey().getMorality() == WuxiaRules.FARE, "走近再点没有退成 " + v.journey());
+            v.person.player().setPos(v.scene.actor(Contact.WITNESS).position());
+            v.person.choose(witness, labels(witness).indexOf(P + Fare.KEEP.act));
+            v.expect(v.person.heard("screen.meridian_story.choice_changed"), "办完以后点船娘那一行没说有了变化");
+            v.expect(v.journey().getMorality() == WuxiaRules.FARE, "同一笔证钱记了两次 " + v.journey());
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    private static void afar(Visit v, Runnable click) {
+        var player = v.person.player();
+        var before = player.position();
+        long told = tooFar(v.person);
+        player.setPos(before.add(0, 20, 0));
+        click.run();
+        v.expect(tooFar(v.person) == told + 1, "走远了点没说太远");
+        player.setPos(before);
+    }
+
+    private static long tooFar(StoryPlayer person) {
+        return person.chat().stream().filter(line -> line.getContents() instanceof TranslatableContents text
+                && text.getKey().equals("screen.meridian_story.choice_too_far")).count();
     }
 
     /** 敲钟叫人的专测：走来要几百刻，到 GATHER_HOLD 的上限再留余量。 */

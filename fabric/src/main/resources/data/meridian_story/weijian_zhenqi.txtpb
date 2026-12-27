@@ -12,6 +12,8 @@ volumes {
   techniques { id: "meridian_story:weijian_zhenqi_chain" version: 1 }
   prerequisite_volume_ids: "meridian_story:weijian_upper"
   prerequisite_volume_ids: "meridian_story:weijian_middle"
+  # 掉率和破门刀下卷这类稀有卷一样；会的人有多少写在学卷表里。
+  scroll_drops { entity_type: "minecraft:pillager" chance: 0.25 }
 }
 
 definitions {

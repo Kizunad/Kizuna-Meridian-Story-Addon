@@ -29,9 +29,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.monster.illager.Vindicator;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 
@@ -43,7 +44,8 @@ import static org.apache.commons.lang3.Validate.isTrue;
  * 身前身后各站一个挨打的卫道士；守院四棍有一下往右拨，第二个靶子改站身体右侧，机位都放左边免得被它挡住。每一刻从持兵器那一侧、斜前方两个机位各重画一帧，存到
  * {@code ../zhenqi-chain-frames/<段>/<side|front>-0000.png}；守院四棍、崩岳四锤另拍主手、副手两段第一人称，
  * 透腑四掌另拍一段（eyes-0000.png），看自己眼里兵器握得对不对、挡不挡画面。frames.tsv 记每帧的世界刻、离起手的刻数、
- * PA 正在播的剪辑和两个靶子的血。播的不是该播的剪辑（主手版或 _off 版）、或者没起手，记下来最后一起报。
+ * PA 正在播的剪辑和两个靶子的血、位置。卫道士靶子关了 AI，谁也推不动；看击退的段（段名带 {@code -push}）换成推得动的牛。
+ * 播的不是该播的剪辑（主手版或 _off 版）、或者没起手，记下来最后一起报。
  */
 public final class ZhenqiChainRecording implements FabricClientGameTest {
     /**
@@ -78,6 +80,8 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
         }
     }
 
+    /** 段名带这个后缀的，靶子换成推得动的牛。 */
+    private static final String PUSH = "-push";
     private static final String SCENE = "zhenqi-chains";
     private static final String NAMESPACE = "meridian_story:";
     private static final Path FRAMES = Path.of("../zhenqi-chain-frames");
@@ -137,6 +141,8 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
                     InteractionHand.MAIN_HAND, REACH),
             new Take("ferry_zhenqi_chain_off", FERRY, "ferry_zhenqi_chain", "ferry_zhenqi_chain_off", FERRY_TICKS,
                     SPEAR, InteractionHand.OFF_HAND, REACH),
+            new Take("ferry_zhenqi_chain-push", FERRY, "ferry_zhenqi_chain", "ferry_zhenqi_chain", FERRY_TICKS,
+                    SPEAR, InteractionHand.MAIN_HAND, REACH),
             Take.gate("gate_zhenqi_chain", "gate_zhenqi_chain", InteractionHand.MAIN_HAND, false /* eyes */),
             Take.gate("gate_zhenqi_chain_off", "gate_zhenqi_chain_off", InteractionHand.OFF_HAND, false /* eyes */),
             Take.gate("gate_zhenqi_chain-eyes", "gate_zhenqi_chain", InteractionHand.MAIN_HAND, true /* eyes */),
@@ -153,8 +159,8 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
                     true /* eyes */));
     private static volatile Camera camera;
     private final List<String> problems = new ArrayList<>();
-    private Vindicator front;
-    private Vindicator rear;
+    private Mob front;
+    private Mob rear;
 
     public static Camera view() {
         // 录像期间的固定机位；不录时为空，镜头照常跟人。
@@ -254,20 +260,26 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
                 front.discard();
                 rear.discard();
             }
-            front = target(player.level(), START_X + REACH, LANE_Z, WEST);
+            boolean push = take.name().endsWith(PUSH);
+            front = target(player.level(), push, START_X + REACH, LANE_Z, WEST);
             // 人朝东，右侧是南（+Z）；右侧的靶子面朝北对着人。
-            rear = take.flank() ? target(player.level(), START_X, LANE_Z + take.rear(), NORTH)
-                    : target(player.level(), START_X - take.rear(), LANE_Z, EAST);
+            rear = take.flank() ? target(player.level(), push, START_X, LANE_Z + take.rear(), NORTH)
+                    : target(player.level(), push, START_X - take.rear(), LANE_Z, EAST);
         });
     }
 
-    private static Vindicator target(ServerLevel level, double x, double z, float yaw) {
-        // 不动不出声、血量放大到砍不死的卫道士，才看得清每一下砍在哪、数得清掉几次血。
-        var mob = EntityTypes.VINDICATOR.create(level, EntitySpawnReason.COMMAND);
+    private static Mob target(ServerLevel level, boolean push, double x, double z, float yaw) {
+        // 不动不出声、血量放大到砍不死的靶子，才看得清每一下砍在哪、数得清掉几次血；看击退时换成自己不走、但推得动的牛。
+        EntityType<? extends Mob> type = push ? EntityTypes.COW : EntityTypes.VINDICATOR;
+        var mob = type.create(level, EntitySpawnReason.COMMAND);
         mob.snapTo(x, GROUND_Y, z, yaw, 0);
         mob.setYBodyRot(yaw);
         mob.setYHeadRot(yaw);
-        mob.setNoAi(true /* noAi */);
+        if (push) {
+            mob.removeFreeWill();
+        } else {
+            mob.setNoAi(true /* noAi */);
+        }
         mob.setSilent(true /* silent */);
         // 挨打的台词气泡会叠在片子左上角的式名上，录像时不让靶子开口。
         mob.addTag("meridian.no_taunt");
@@ -344,10 +356,12 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
                 context.waitTick();
                 String server = host.computeOnServer(level -> String.format(Locale.ROOT, "%d\t%.1f\t%.1f",
                         level.overworld().getGameTime(), front.getHealth(), rear.getHealth()));
+                String stood = host.computeOnServer(level -> String.format(Locale.ROOT, "%.3f,%.3f %.3f,%.3f",
+                        front.getX(), front.getZ(), rear.getX(), rear.getZ()));
                 int frame = rows.size();
                 String playing = context.computeOnClient(client -> sample(client, frame));
                 int since = cast < 0 ? -1 : frame - cast;
-                rows.add(frame + "\t" + since + "\t" + server + "\t" + playing);
+                rows.add(frame + "\t" + since + "\t" + server + "\t" + playing + "\t" + stood);
             }
         }
 
@@ -377,7 +391,7 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
         void finish() throws IOException {
             // 写帧表。
             Files.writeString(directory.resolve("frames.tsv"),
-                    "frame\tsince_cast\tworld_tick\tfront_health\trear_health\tclip@seconds/weight\n"
+                    "frame\tsince_cast\tworld_tick\tfront_health\trear_health\tclip@seconds/weight\tfront_xz rear_xz\n"
                             + String.join("\n", rows) + "\n");
         }
     }

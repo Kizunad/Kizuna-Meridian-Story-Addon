@@ -128,7 +128,8 @@ public final class StoryGameTest {
             owner.player().setPos(actor.position());
             use(owner, actor);
             Invitation again = owner.offers().getLast();
-            test.assertTrue(!again.equals(old), "重谈没有换凭据");
+            // 隔远点的那一下不吃掉这一轮：回来重谈，内容没变就还是同一张凭据。
+            test.assertTrue(again.click(0).equals(old.click(0)), "隔远点过一次，这一轮就没了");
             AttackEntityCallback.EVENT.invoker().interact(owner.player(), test.getLevel(),
                     InteractionHand.MAIN_HAND, actor, null);
             owner.choose(again);

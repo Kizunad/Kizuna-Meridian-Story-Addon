@@ -21,6 +21,9 @@ humanoid = [
   { species = "minecraft:pillager", tier = "wandering_qi", volume = "saber_upper", chance = 0.06 },
   { species = "minecraft:evoker", tier = "true_qi", volume = "saber_upper", chance = 0.06 },
   { species = "minecraft:evoker", tier = "true_qi", volume = "saber_lower", chance = 0.04 },
+  # 真炁篇：抽中的人整本都会，几率只看这一卷（和破门下卷一样的稀有卷；高于 0.25 就不算稀有卷了）。
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "saber_zhenqi", chance = 0.10, with_prerequisites = true },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "saber_zhenqi", chance = 0.10, with_prerequisites = true },
 ]
 
 [gametest]

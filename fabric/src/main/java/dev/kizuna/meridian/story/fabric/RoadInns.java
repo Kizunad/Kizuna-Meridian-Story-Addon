@@ -32,7 +32,10 @@ final class RoadInns extends SavedData {
     static final Identifier CACHE = Identifier.parse("meridian_story:road_cache");
     private static final Logger LOGGER = LoggerFactory.getLogger("meridian_story");
     static final int VERSION = 1;
+    /** Gemini 搭的三栋。新店从 {@link #FRESH} 里挑；老档里已经建好的店（Site 上没有 variant）一直是旧灰模。 */
+    static final List<Layout> VARIANTS;
     // road_inn 锚点：模板西北下角为原点，前厅朝 +Z。与 handoff 的 grey_models.py 同步。
+    // 这些常量是旧灰模里的坐标，同时也是锚点的名字：Site.at(常量) 按这座店的变体查到它自己的坐标。
     static final int INN_WIDTH = 23;
     static final int INN_HEIGHT = 13;
     static final int INN_DEPTH = 19;
@@ -56,6 +59,10 @@ final class RoadInns extends SavedData {
     static final BlockPos RUT_START = new BlockPos(11, 4, 0);
     // 前厅：西半边屋内，人站的那一层。
     private static final BoundingBox FRONT_ROOM = new BoundingBox(1, 5, 11, 14, 8, 16);
+    /** 旧灰模：老档里 variant 为空的店。 */
+    static final Layout GREY = new Layout("", INN, INN_WIDTH, INN_HEIGHT, INN_DEPTH, GROUND, FRONT_ROOM, Map.of());
+    /** 新店随机挑的几栋。三栋的外观还在整修，先照旧放灰模；新模板换进来以后改成 {@link #VARIANTS}。 */
+    private static final List<Layout> FRESH = List.of(GREY);
     // road_cache 锚点：前缘（+Z）朝来路。
     static final int CACHE_SIZE = 7;
     static final int CACHE_HEIGHT = 4;
@@ -76,32 +83,106 @@ final class RoadInns extends SavedData {
     private static final int CACHE_STEP = 4;
     private static final int CACHE_SWAY = 6;
 
-    record Site(BlockPos origin, int version, String caseId) {
-        static final Codec<Site> CODEC = RecordCodecBuilder.create(b -> b.group(
-                BlockPos.CODEC.fieldOf("origin").forGetter(Site::origin),
-                Codec.INT.fieldOf("template_version").forGetter(Site::version),
-                Codec.STRING.fieldOf("case").forGetter(Site::caseId)
-        ).apply(b, Site::new));
+    static {
+        // 坐标取自各栋 handoff/road-inn-gemini-20261202 的 transcript.txt（助手报的），对着 NBT 核过；几处手标见任务书。
+        // 三栋的模板第 6 层是草方块地面，对应灰模的 GROUND。
+        VARIANTS = List.of(
+                variant("a", 25, 16, 30, new BoundingBox(3, 8, 10, 15, 11, 17), new int[][] {
+                        {9, 7, 19}, {9, 8, 18}, {12, 8, 14}, {12, 9, 14}, {12, 8, 13}, {12, 8, 15}, {13, 8, 17},
+                        {5, 8, 11}, {9, 8, 13}, {21, 8, 10}, {9, 8, 9}, {9, 7, 6}, {16, 7, 6}, {19, 7, 5},
+                        {5, 6, 5}, {6, 2, 5}, {7, 2, 5}, {8, 2, 5}, {9, 6, 0}}),
+                variant("b", 26, 17, 28, new BoundingBox(6, 7, 11, 15, 10, 15), new int[][] {
+                        {10, 6, 17}, {10, 7, 16}, {10, 7, 13}, {10, 8, 13}, {10, 7, 12}, {10, 7, 14}, {13, 7, 15},
+                        {7, 7, 14}, {12, 7, 12}, {19, 7, 12}, {10, 7, 10}, {9, 7, 5}, {16, 7, 5}, {19, 7, 4},
+                        {7, 6, 6}, {8, 2, 5}, {8, 2, 4}, {6, 2, 4}, {9, 6, 0}}),
+                variant("c", 21, 16, 29, new BoundingBox(3, 7, 11, 9, 10, 16), new int[][] {
+                        {6, 6, 18}, {6, 7, 17}, {5, 7, 14}, {5, 8, 14}, {5, 7, 13}, {5, 7, 15}, {4, 7, 14},
+                        {7, 7, 13}, {4, 7, 12}, {16, 7, 12}, {6, 7, 10}, {6, 7, 6}, {14, 7, 8}, {17, 7, 3},
+                        {4, 6, 6}, {4, 2, 3}, {5, 2, 3}, {3, 2, 5}, {6, 6, 0}}));
+    }
 
-        BlockPos at(BlockPos local) {
-            return origin.offset(local);
+    /** 灰模锚点的次序，和 {@link #variant} 里坐标表一一对应。 */
+    private static List<BlockPos> anchorOrder() {
+        var order = new java.util.ArrayList<>(List.of(ENTRANCE_STEP, FRONT_DOOR, TABLE, BOWL, KEEPER, SEAT, WITNESS,
+                STAFF_A, STAFF_B, BED, BACK_DOOR, YARD, SHED_DOOR, CAPTIVE, HATCH));
+        order.addAll(PACKS);
+        order.add(RUT_START);
+        return order;
+    }
+
+    private static Layout variant(String name, int width, int height, int depth, BoundingBox frontRoom, int[][] at) {
+        var order = anchorOrder();
+        if (order.size() != at.length) {
+            throw new IllegalStateException("客栈 " + name + " 的锚点表有 " + at.length + " 项，应有 " + order.size());
+        }
+        var anchors = new HashMap<BlockPos, BlockPos>();
+        for (int index = 0; index < at.length; index++) {
+            anchors.put(order.get(index), new BlockPos(at[index][0], at[index][1], at[index][2]));
+        }
+        return new Layout(name, Identifier.parse("meridian_story:road_inn_" + name), width, height, depth, 6, frontRoom,
+                Map.copyOf(anchors));
+    }
+
+    /**
+     * 一栋客栈的模板和锚点。anchors 把灰模锚点（常量）映射到这栋自己的坐标；不在表里的原样用（灰模的表是空的）。
+     * ground 是模板里地面那一层：放店时这一层对齐量出来的地面。
+     */
+    record Layout(String variant, Identifier template, int width, int height, int depth, int ground,
+                  BoundingBox frontRoom, Map<BlockPos, BlockPos> anchors) {
+        BlockPos local(BlockPos grey) {
+            return anchors.getOrDefault(grey, grey);
         }
 
-        boolean inFrontRoom(BlockPos feet) {
-            return FRONT_ROOM.isInside(feet.subtract(origin));
+        static Layout of(String variant) {
+            return VARIANTS.stream().filter(layout -> layout.variant().equals(variant)).findFirst().orElse(GREY);
         }
     }
 
-    private static final Codec<RoadInns> CODEC = RecordCodecBuilder.create(b -> b.group(
+    /** variant 是哪一栋（{@link #VARIANTS}）；老档没有这个字段，读出来是空，按旧灰模走。藏货处的 variant 也是空。 */
+    record Site(BlockPos origin, int version, String caseId, String variant) {
+        static final Codec<Site> CODEC = RecordCodecBuilder.create(b -> b.group(
+                BlockPos.CODEC.fieldOf("origin").forGetter(Site::origin),
+                Codec.INT.fieldOf("template_version").forGetter(Site::version),
+                Codec.STRING.fieldOf("case").forGetter(Site::caseId),
+                Codec.STRING.optionalFieldOf("variant", "").forGetter(Site::variant)
+        ).apply(b, Site::new));
+
+        Site(BlockPos origin, int version, String caseId) {
+            this(origin, version, caseId, "");
+        }
+
+        Layout layout() {
+            return Layout.of(variant);
+        }
+
+        /** 锚点在世界里的位置：local 给灰模的锚点常量，换成这一栋自己的坐标。 */
+        BlockPos at(BlockPos local) {
+            return origin.offset(layout().local(local));
+        }
+
+        boolean inFrontRoom(BlockPos feet) {
+            return layout().frontRoom().isInside(feet.subtract(origin));
+        }
+
+        Site withCase(String caseId) {
+            return new Site(origin, version, caseId, variant);
+        }
+    }
+
+    static final Codec<RoadInns> CODEC = RecordCodecBuilder.create(b -> b.group(
             Site.CODEC.listOf().fieldOf("inns").forGetter(data -> List.copyOf(data.inns.values())),
-            Site.CODEC.listOf().optionalFieldOf("caches", List.of()).forGetter(data -> List.copyOf(data.caches.values()))
+            Site.CODEC.listOf().optionalFieldOf("caches", List.of()).forGetter(data -> List.copyOf(data.caches.values())),
+            Site.CODEC.listOf().optionalFieldOf("paving", List.of()).forGetter(data -> List.copyOf(data.paving.values()))
     ).apply(b, RoadInns::new));
     private static final SavedDataType<RoadInns> TYPE = new SavedDataType<>(
-            Identifier.parse("meridian_story:road_inns"), () -> new RoadInns(List.of(), List.of()), CODEC, null);
+            Identifier.parse("meridian_story:road_inns"), () -> new RoadInns(List.of(), List.of(), List.of()), CODEC, null);
     private final Map<BlockPos, Site> inns = new HashMap<>();
     private final Map<BlockPos, Site> caches = new HashMap<>();
+    /** 还在铺的客栈是哪一栋：重开世界接着铺时要认得。老档没铺完的不在这里，是灰模。 */
+    private final Map<BlockPos, Site> paving = new HashMap<>();
 
-    private RoadInns(List<Site> inns, List<Site> caches) {
+    private RoadInns(List<Site> inns, List<Site> caches, List<Site> paving) {
+        paving.forEach(site -> this.paving.put(site.origin(), site));
         inns.forEach(site -> this.inns.put(site.origin(), site));
         caches.forEach(site -> this.caches.put(site.origin(), site));
     }
@@ -121,7 +202,7 @@ final class RoadInns extends SavedData {
 
     /** 摸底和测试用：这座客栈车辙外最近的一处藏货处。 */
     Optional<BlockPos> cacheNear(BlockPos innOrigin) {
-        var start = innOrigin.offset(RUT_START);
+        var start = inn(innOrigin.asLong()).map(site -> site.at(RUT_START)).orElse(innOrigin.offset(RUT_START));
         return caches.keySet().stream().filter(origin -> origin.closerThan(start, CACHE_FAR + CACHE_SIZE * 2))
                 .min(Comparator.comparingDouble(origin -> origin.distSqr(start)));
     }
@@ -130,8 +211,20 @@ final class RoadInns extends SavedData {
         return Optional.ofNullable(caches.get(BlockPos.of(origin)));
     }
 
+    /** 还在铺的这一处是哪一栋；没记的是老档，按灰模。 */
+    Layout paving(BlockPos origin) {
+        var half = paving.get(origin);
+        return half == null ? GREY : half.layout();
+    }
+
+    /** 测试用：存一遍再读回来的一份。 */
+    RoadInns reloaded() {
+        var ops = net.minecraft.nbt.NbtOps.INSTANCE;
+        return CODEC.parse(ops, CODEC.encodeStart(ops, this).getOrThrow()).getOrThrow();
+    }
+
     void assign(Site site, String caseId) {
-        inns.put(site.origin(), new Site(site.origin(), site.version(), caseId));
+        inns.put(site.origin(), site.withCase(caseId));
         setDirty();
     }
 
@@ -169,27 +262,30 @@ final class RoadInns extends SavedData {
         if (Paving.busyPrefix(level, INN_CLAIM)) {
             return Optional.empty();
         }
-        int near = PropSites.frontier(level) + INN_WIDTH;
+        // 先定这次放哪一栋：占地框要按它的大小量。
+        var layout = FRESH.get(level.getRandom().nextInt(FRESH.size()));
+        int near = PropSites.frontier(level) + layout.width();
         var rings = new FreshGround.Rings(feet, near, near + BAND, PER_ROUND, heading);
         var scout = new FreshGround.Scout<BlockPos>(rings, level.getSeed() ^ INN.hashCode(),
-                center -> innBox(innCorner(center)),
+                center -> innBox(innCorner(center, layout), layout),
                 center -> {
-                    var corner = innCorner(center);
-                    var floor = survey(level, corner.getX(), corner.getZ(), INN_WIDTH, INN_DEPTH, false);
-                    return floor.isPresent() ? Optional.of(new BlockPos(corner.getX(), floor.getAsInt() - GROUND,
-                            corner.getZ())) : Optional.empty();
+                    var corner = innCorner(center, layout);
+                    var floor = survey(level, corner.getX(), corner.getZ(), layout.width(), layout.depth(),
+                            layout.ground(), layout.height(), false);
+                    return floor.isPresent() ? Optional.of(new BlockPos(corner.getX(),
+                            floor.getAsInt() - layout.ground(), corner.getZ())) : Optional.empty();
                 }, origin -> 0, 1);
-        FreshGround.start(level, INN_CLAIM, scout, origin -> raise(level, origin));
+        FreshGround.start(level, INN_CLAIM, scout, origin -> raise(level, origin, layout));
         return Optional.empty();
     }
 
-    private static BlockPos innCorner(BlockPos center) {
-        return new BlockPos(center.getX() - INN_WIDTH / 2, center.getY(), center.getZ() - INN_DEPTH / 2);
+    private static BlockPos innCorner(BlockPos center, Layout layout) {
+        return new BlockPos(center.getX() - layout.width() / 2, center.getY(), center.getZ() - layout.depth() / 2);
     }
 
-    private static BoundingBox innBox(BlockPos origin) {
-        return new BoundingBox(origin.getX(), 0, origin.getZ(), origin.getX() + INN_WIDTH - 1, 0,
-                origin.getZ() + INN_DEPTH - 1);
+    private static BoundingBox innBox(BlockPos origin, Layout layout) {
+        return new BoundingBox(origin.getX(), 0, origin.getZ(), origin.getX() + layout.width() - 1, 0,
+                origin.getZ() + layout.depth() - 1);
     }
 
     private static BoundingBox cacheBox(BlockPos origin) {
@@ -200,16 +296,17 @@ final class RoadInns extends SavedData {
     /**
      * 测试和调试用：在 feet 附近已载入的地上量一块放客栈和藏货处，不查新地（剧情选址走 {@link #search}）。
      */
-    Optional<Site> placeAt(ServerLevel level, BlockPos feet) {
+    Optional<Site> placeAt(ServerLevel level, BlockPos feet, Layout layout) {
         for (int probe = 0; probe < 8; probe++) {
             double angle = Math.TAU * probe / 8;
-            int x = feet.getX() + (int) Math.round(36 * Math.cos(angle)) - INN_WIDTH / 2;
-            int z = feet.getZ() + (int) Math.round(36 * Math.sin(angle)) - INN_DEPTH / 2;
-            var floor = survey(level, x, z, INN_WIDTH, INN_DEPTH);
+            int x = feet.getX() + (int) Math.round(36 * Math.cos(angle)) - layout.width() / 2;
+            int z = feet.getZ() + (int) Math.round(36 * Math.sin(angle)) - layout.depth() / 2;
+            var floor = survey(level, x, z, layout.width(), layout.depth(), layout.ground(), layout.height(),
+                    true);
             if (floor.isPresent()) {
-                var origin = new BlockPos(x, floor.getAsInt() - GROUND, z);
-                build(level, INN, origin, INN_HEIGHT);
-                var site = new Site(origin, VERSION, "");
+                var origin = new BlockPos(x, floor.getAsInt() - layout.ground(), z);
+                build(level, layout.template(), origin, layout.height());
+                var site = new Site(origin, VERSION, "", layout.variant());
                 inns.put(origin, site);
                 setDirty();
                 layAnywhere(level, site);
@@ -238,20 +335,24 @@ final class RoadInns extends SavedData {
     }
 
     /**
-     * 选定的地上落客栈：登记成施工中，排进铺设队按时间限一刻一刻铺（{@link Paving}）；铺完登记、
+     * 选定的地上落客栈：登记成施工中（连同是哪一栋），排进铺设队按时间限一刻一刻铺（{@link Paving}）；铺完登记、
      * 再在车辙外落一处空着的藏货处（藏货处才两百来格，当刻落成）。重开世界时没铺完的由 {@link #resume} 接着铺。
      */
-    void raise(ServerLevel level, BlockPos origin) {
+    void raise(ServerLevel level, BlockPos origin, Layout layout) {
         String claim = INN_CLAIM + "/" + origin.asLong();
-        var fresh = FreshGround.get(level);
-        fresh.begin(claim, innBox(origin));
-        Paving.submit(level, claim, new Build(INN, origin, INN_HEIGHT, innBox(origin)), () -> finish(level, origin));
+        var box = innBox(origin, layout);
+        paving.put(origin, new Site(origin, VERSION, "", layout.variant()));
+        setDirty();
+        FreshGround.get(level).begin(claim, box);
+        Paving.submit(level, claim, new Build(layout.template(), origin, layout.height(), box),
+                () -> finish(level, origin, layout));
     }
 
-    private void finish(ServerLevel level, BlockPos origin) {
-        var site = new Site(origin, VERSION, "");
+    private void finish(ServerLevel level, BlockPos origin, Layout layout) {
+        paving.remove(origin);
+        var site = new Site(origin, VERSION, "", layout.variant());
         inns.put(origin, site);
-        FreshGround.get(level).built(INN_CLAIM + "/" + origin.asLong(), innBox(origin));
+        FreshGround.get(level).built(INN_CLAIM + "/" + origin.asLong(), innBox(origin, layout));
         setDirty();
         // 藏货处也分刻找地、分刻落：当刻量地会把车辙外没载入的区块当场生成出来（客栈那一刻 3 秒就卡在这类读取上）。
         Paving.submit(level, CACHE_CLAIM + "-lay/" + origin.asLong(), new CacheLay(site), () -> { });
@@ -354,7 +455,8 @@ final class RoadInns extends SavedData {
             if (entry.getKey().startsWith(INN_CLAIM + "/") && !Paving.busy(level, entry.getKey())) {
                 var origin = BlockPos.of(Long.parseLong(entry.getKey().substring(INN_CLAIM.length() + 1)));
                 LOGGER.info("{} 上次没铺完，接着铺", entry.getKey());
-                get(level).raise(level, origin);
+                var inns = get(level);
+                inns.raise(level, origin, inns.paving(origin));
             } else if (entry.getKey().startsWith(CACHE_CLAIM + "/") && !Paving.busy(level, entry.getKey())) {
                 var origin = BlockPos.of(Long.parseLong(entry.getKey().substring(CACHE_CLAIM.length() + 1)));
                 LOGGER.info("{} 上次没铺完，接着铺", entry.getKey());
@@ -520,10 +622,18 @@ final class RoadInns extends SavedData {
 
     /** 老档迁移：登记过的客栈、藏货处报给新地登记。 */
     void footprints(Footprints.Sink sink) {
-        inns.keySet().forEach(origin -> sink.accept(INN_CLAIM + "/" + origin.asLong(), innBox(origin),
-                FreshGround.State.BUILT));
+        inns.values().forEach(site -> sink.accept(INN_CLAIM + "/" + site.origin().asLong(),
+                innBox(site.origin(), site.layout()), FreshGround.State.BUILT));
         caches.keySet().forEach(origin -> sink.accept(CACHE_CLAIM + "/" + origin.asLong(), cacheBox(origin),
                 FreshGround.State.BUILT));
+    }
+
+    /** 这座店模板里锚点那一格原来是什么方块（掀翻的桌子收场时照原样放回去）；模板里没有这一格就是空气。 */
+    static BlockState original(ServerLevel level, Site site, BlockPos anchor) {
+        var local = site.layout().local(anchor);
+        return ((GraveTemplateAccessor) level.getStructureManager().get(site.layout().template()).orElseThrow())
+                .meridianStory$palettes().getFirst().blocks().stream().filter(cell -> cell.pos().equals(local))
+                .findFirst().map(cell -> cell.state()).orElse(Blocks.AIR.defaultBlockState());
     }
 
     static void build(ServerLevel level, Identifier template, BlockPos origin, int height) {
@@ -561,12 +671,18 @@ final class RoadInns extends SavedData {
         return survey(level, west, north, width, depth, true);
     }
 
-    /**
-     * 同上；structures 为假时不查原版结构起点。分刻选址的几处（客栈 Scout、藏货处 CacheLay、开案补藏货处）
-     * 已先用 {@link FreshGround#structuresNow} 非阻塞查过：这里再查，原版会当场把引用到的起点区块生成出来
-     * （12-06 实测藏货处量地一步 80–130 ms CPU）。
-     */
+    /** 灰模的地面层和高度（藏货处也用它）；structures 见下。 */
     static OptionalInt survey(ServerLevel level, int west, int north, int width, int depth, boolean structures) {
+        return survey(level, west, north, width, depth, GROUND, INN_HEIGHT, structures);
+    }
+
+    /**
+     * 同上；groundLayer、height 给模板的地面层和高度，查方块实体和原版结构的范围跟着变。structures 为假时不查原版结构起点：
+     * 分刻选址的几处（客栈 Scout、藏货处 CacheLay、开案补藏货处）已先用 {@link FreshGround#structuresNow} 非阻塞查过，
+     * 这里再查，原版会当场把引用到的起点区块生成出来（12-06 实测藏货处量地一步 80–130 ms CPU）。
+     */
+    static OptionalInt survey(ServerLevel level, int west, int north, int width, int depth, int groundLayer,
+                              int height, boolean structures) {
         var border = level.getWorldBorder();
         if (!border.isWithinBounds(west, north) || !border.isWithinBounds(west + width, north + depth)) {
             return OptionalInt.empty();
@@ -594,7 +710,8 @@ final class RoadInns extends SavedData {
         if (Arrays.stream(ground).anyMatch(y -> Math.abs(y - floor) > LEVEL_LIMIT)) {
             return OptionalInt.empty();
         }
-        var box = new BoundingBox(west, floor - GROUND, north, west + width - 1, floor + INN_HEIGHT, north + depth - 1);
+        var box = new BoundingBox(west, floor - groundLayer, north, west + width - 1, floor + height,
+                north + depth - 1);
         for (int x = SectionPos.blockToSectionCoord(west); x <= SectionPos.blockToSectionCoord(west + width); x++) {
             for (int z = SectionPos.blockToSectionCoord(north); z <= SectionPos.blockToSectionCoord(north + depth); z++) {
                 var chunk = level.getChunk(x, z);

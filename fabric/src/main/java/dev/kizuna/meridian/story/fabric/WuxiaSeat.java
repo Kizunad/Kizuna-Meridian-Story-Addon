@@ -59,7 +59,6 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     /** 离开岗位这么远、又不在场次里，送回岗位。 */
     private static final double STRAY = 4;
     static final int SECOND = 20;
-    private static final int LIFETIME = 600;
     static final int NEVER = Integer.MIN_VALUE / 2;
 
     /**
@@ -232,7 +231,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     }
 
     /** 一张邀请：对着谁、列了哪些选项。 */
-    private record Offer(String nonce, UUID actor, List<String> options, long expires) { }
+    private record Offer(UUID actor, List<String> options) { }
 
     /** 一场比试的公共部分：谁约谁、场地中心、第几刻、落了几着、收场和逐刻经过。 */
     static class Bout {
@@ -297,7 +296,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     final String part;
     final WuxiaRecord records;
     final Map<UUID, M> matches = new HashMap<>();
-    private final Map<UUID, Offer> offers = new HashMap<>();
+    private final PendingChoices<Offer> offers = new PendingChoices<Offer>().followSpeakers();
     private final Map<UUID, String> trails = new HashMap<>();
     // 这一趟被打死的席主：人都走开（场地 ARRIVE 内没人）再回来才重新到场。
     private final Set<UUID> fallen = new HashSet<>();
@@ -420,7 +419,12 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     }
 
     void leave(ServerPlayer player) {
-        offers.remove(player.getUUID());
+        offers.leave(player);
+        fell(player);
+    }
+
+    /** 倒下了：正打着的这一场作罢，列过的选项留着。 */
+    void fell(ServerPlayer player) {
         var match = matches.get(player.getUUID());
         if (match != null) {
             settle(match, player, match.outcome == null ? Outcome.LEFT : match.outcome);
@@ -536,16 +540,15 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     }
 
     private void show(ServerPlayer player, Mob actor, List<String> options) {
-        var offer = new Offer(UUID.randomUUID().toString(), actor.getUUID(), List.copyOf(options),
-                player.level().getGameTime() + LIFETIME);
-        offers.put(player.getUUID(), offer);
+        String nonce = offers.put(player, actor.getStringUUID(), actor.getDisplayName(),
+                new Offer(actor.getUUID(), List.copyOf(options)));
         var line = Component.empty();
         for (int i = 0; i < options.size(); i++) {
-            var pick = new StoryChat.Selection(offer.nonce(), 0, i);
+            var pick = new StoryChat.Selection(nonce, 0, i);
             line.append(StoryChat.button(WuxiaRoad.PREFIX + options.get(i), WuxiaRoad.text("hint." + options.get(i)),
                     ChatFormatting.AQUA, pick, WuxiaRoad.ACTION)).append("  ");
         }
-        var later = new StoryChat.Selection(offer.nonce(), 0, StoryChat.LATER);
+        var later = new StoryChat.Selection(nonce, 0, StoryChat.LATER);
         player.sendSystemMessage(line.append(StoryChat.button(WuxiaRoad.PREFIX + "later",
                 WuxiaRoad.text("hint.later"), ChatFormatting.GRAY, later, WuxiaRoad.ACTION)));
     }
@@ -568,17 +571,13 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         return Optional.empty();
     }
 
-    /** 点了邀请里的一项：只认本人最近一张、未过期、人还在他跟前。约战由服务端重核席次与日子后开场。 */
+    /** 点了邀请里的一项：只认他最近给本人的一轮、人还在他跟前；没成的不用掉这一轮。约战由服务端重核席次与日子后开场。 */
     Optional<Component> choose(ServerPlayer player, StoryChat.Selection click) {
-        var offer = offers.get(player.getUUID());
-        if (offer == null || !offer.nonce().equals(click.nonce())) {
+        var round = offers.find(player, click).orElse(null);
+        if (round == null) {
             return Optional.empty();
         }
-        offers.remove(player.getUUID());
-        var level = player.level();
-        if (level.getGameTime() >= offer.expires()) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
-        }
+        var offer = round.offer();
         if (click.option() == StoryChat.LATER) {
             return Optional.of(StoryChat.accepted(player, click, WuxiaRoad.text("later"),
                     WuxiaRoad.text("reply.later")));
@@ -587,20 +586,29 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             return Optional.of(Component.translatable("screen.meridian_story.choice_creative"));
         }
         if (click.option() < 0 || click.option() >= offer.options().size()
-                || !(level.getEntity(offer.actor()) instanceof Mob actor)) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+                || !player.isAlive() || player.isSpectator()) {
+            return Optional.of(StoryChat.unavailable());
+        }
+        // 真没了的人，名下的选项已经收走；找不到的只是离得太远没载入。
+        if (!(player.level().getEntity(offer.actor()) instanceof Mob actor)) {
+            return Optional.of(StoryChat.tooFar(round.name()));
+        }
+        if (!actor.isAlive()) {
+            return Optional.of(StoryChat.gone(round.name()));
         }
         if (!near(player, actor)) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
-                    actor.getDisplayName()));
+            return Optional.of(StoryChat.tooFar(round.name()));
         }
         String option = offer.options().get(click.option());
         Component label = Component.translatable(WuxiaRoad.PREFIX + option);
         if (option.equals(WuxiaGifts.ASK)) {
             // 老档补给：服务端重核坐着这一席、还没拿过；先回显所选，再由他给卷。
             var journey = records.read(player);
-            if (journey.isEmpty() || !WuxiaGifts.owed(player, journey.get(), ground.master)) {
-                return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+            if (journey.isEmpty()) {
+                return Optional.of(StoryChat.unavailable());
+            }
+            if (!WuxiaGifts.owed(player, journey.get(), ground.master)) {
+                return Optional.of(StoryChat.changed());
             }
             var echoed = StoryChat.accepted(player, click, label, Component.empty());
             WuxiaGifts.bestow(records, player, actor, ground.master);

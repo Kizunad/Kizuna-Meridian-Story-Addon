@@ -40,6 +40,8 @@ final class RoadVenue extends SavedData {
     /** 要平整、留净空的地：车身 9×16 连车尾外劫匪站的那片，共 9×23（模板 x 0–8、z 0–22）。 */
     private static final int CART_TAIL = 22;
     private static final String TURN = "@turn";
+    /** 12-24 换模板以前的木擂，只用来认老档里已经搭好的那些，不再新搭。 */
+    static final String RING_V1 = "village_ring_v1";
     private static final int RING_X = 9;
     private static final int RING_Z = 8;
     private static final int CLEARANCE = 3;
@@ -176,10 +178,9 @@ final class RoadVenue extends SavedData {
             return (owner == null || owner.isEmpty()) && arena.get().usable(level);
         }
         if (owner != null) {
-            return owner.isEmpty() && kind.equals(VillageRing.KIND) && cells(level, kind).stream().allMatch(cell -> {
-                var pos = world(center, kind, rotation, cell.pos());
-                return level.isLoaded(pos) && level.getBlockState(pos).equals(cell.state());
-            });
+            // 老档里空着的木擂是按旧模板搭的：和新旧哪一份逐格对得上都能接着用。
+            return owner.isEmpty() && kind.equals(VillageRing.KIND)
+                    && (stands(level, center, kind) || stands(level, center, RING_V1));
         }
         for (var floor : ground(center, kind, rotation)) {
             if (!level.isLoaded(floor) || !level.getBlockState(floor.below()).isSolid()) {
@@ -199,6 +200,14 @@ final class RoadVenue extends SavedData {
             return level.isLoaded(pos) && state.canBeReplaced() && state.getFluidState().isEmpty()
                     && level.getBlockEntity(pos) == null
                     && level.isUnobstructed(cell.state().rotate(rotation), pos, CollisionContext.empty());
+        });
+    }
+
+    /** 这里的木擂和 template 这一份模板逐格一样。 */
+    private static boolean stands(ServerLevel level, BlockPos center, String template) {
+        return cells(level, template).stream().allMatch(cell -> {
+            var pos = world(center, VillageRing.KIND, Rotation.NONE, cell.pos());
+            return level.isLoaded(pos) && level.getBlockState(pos).equals(cell.state());
         });
     }
 

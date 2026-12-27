@@ -309,24 +309,26 @@ public final class BuildgenRecording implements FabricClientGameTest {
         for (int attempt = 0; attempt < TRIES && out.stream().filter(site -> site.kind().equals("road_inn")).count() < WANT; attempt++) {
             BlockPos at = spot(spawn, 5, attempt);
             // 量地是摸底自己找地（会当场生成区块，不算铺设）；落成走引擎：排进铺设队、按时间限分刻铺，藏货处随后分刻找地落成。
+            var layout = RoadInns.VARIANTS.get(attempt % RoadInns.VARIANTS.size());
             var origin = host.computeOnServer(server -> {
                 var level = server.overworld();
-                int west = at.getX() - RoadInns.INN_WIDTH / 2;
-                int north = at.getZ() - RoadInns.INN_DEPTH / 2;
-                var floor = RoadInns.survey(level, west, north, RoadInns.INN_WIDTH, RoadInns.INN_DEPTH);
+                int west = at.getX() - layout.width() / 2;
+                int north = at.getZ() - layout.depth() / 2;
+                var floor = RoadInns.survey(level, west, north, layout.width(), layout.depth(), layout.ground(),
+                        layout.height(), true);
                 if (floor.isEmpty()) {
                     return Optional.<BlockPos>empty();
                 }
-                var corner = new BlockPos(west, floor.getAsInt() - RoadInns.GROUND, north);
+                var corner = new BlockPos(west, floor.getAsInt() - layout.ground(), north);
                 Paving.resetStats();
-                RoadInns.get(level).raise(level, corner);
+                RoadInns.get(level).raise(level, corner, layout);
                 return Optional.of(corner);
             });
             if (origin.isEmpty()) {
                 context.waitTick();
                 continue;
             }
-            double cold = host.computeOnServer(server -> coldRead(server.overworld(), RoadInns.INN, coldInn));
+            double cold = host.computeOnServer(server -> coldRead(server.overworld(), layout.template(), coldInn));
             int waited = 0;
             while (waited++ < ENGINE_TIMEOUT && host.computeOnServer(server -> {
                 var level = server.overworld();
@@ -341,9 +343,9 @@ public final class BuildgenRecording implements FabricClientGameTest {
             var corner = origin.get();
             paving("road_inn " + corner.toShortString(), stats);
             out.add(host.computeOnServer(server -> new Placed("road_inn",
-                    corner.offset(RoadInns.INN_WIDTH / 2, RoadInns.GROUND, RoadInns.INN_DEPTH / 2),
-                    SiteAudit.Building.of(cellsAt(server.overworld(), RoadInns.INN, corner), RoadInns.GROUND, corner),
-                    timing, RoadInns.INN_WIDTH + 24, "引擎分刻（含藏货处）")));
+                    corner.offset(layout.width() / 2, layout.ground(), layout.depth() / 2),
+                    SiteAudit.Building.of(cellsAt(server.overworld(), layout.template(), corner), layout.ground(), corner),
+                    timing, layout.width() + 24, "引擎分刻（含藏货处）")));
             var cache = host.computeOnServer(server -> RoadInns.get(server.overworld()).cacheNear(corner));
             cache.ifPresent(cacheOrigin -> out.add(host.computeOnServer(server -> new Placed("road_cache",
                     cacheOrigin.offset(RoadInns.CACHE_SIZE / 2, 0, RoadInns.CACHE_SIZE / 2),

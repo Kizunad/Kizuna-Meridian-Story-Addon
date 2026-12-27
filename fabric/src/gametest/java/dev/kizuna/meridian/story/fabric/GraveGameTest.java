@@ -587,7 +587,7 @@ public final class GraveGameTest {
         inventory.setSelectedSlot(0);
         inventory.setItem(0, broken);
         inventory.setItem(1, new ItemStack(GraveItems.FRAGMENT, 2));
-        forge(test, owner, stone);
+        forgeFromAfar(test, owner, stone);
         var reforged = inventory.getItem(0);
         test.assertTrue(GraveItems.bound(reforged, GraveItems.SWORD, serial), "断剑重铸后不是同号旧剑");
         test.assertTrue(reforged.getDamageValue() == 0, "重铸出来的剑带着旧损耗");
@@ -616,6 +616,29 @@ public final class GraveGameTest {
         var click = (net.minecraft.network.chat.ClickEvent.Custom) event;
         new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(click.id(), click.payload())
                 .handle(player.connection);
+    }
+
+    private static void forgeFromAfar(GameTestHelper test, StoryPlayer owner, BlockPos stone) {
+        // 走远了点一次只说太远；材料照旧，走回碑前再点同一个按钮就成。
+        var player = owner.player();
+        var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(stone), net.minecraft.core.Direction.UP,
+                stone, false /* inside */);
+        player.setShiftKeyDown(true /* sneaking */);
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker()
+                .interact(player, player.level(), InteractionHand.MAIN_HAND, hit);
+        player.setShiftKeyDown(false /* sneaking */);
+        var offered = owner.chat().getLast().getStyle().getClickEvent();
+        var click = (net.minecraft.network.chat.ClickEvent.Custom) offered;
+        var before = player.position();
+        player.setPos(before.add(0, 20, 0));
+        new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(click.id(), click.payload())
+                .handle(player.connection);
+        test.assertTrue(owner.heard("screen.meridian_story.choice_too_far"), "走远了点碑前选项没说太远");
+        test.assertTrue(player.getInventory().countItem(GraveItems.FRAGMENT) == 2, "隔着老远就收了碎片");
+        player.setPos(before);
+        new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(click.id(), click.payload())
+                .handle(player.connection);
+        test.assertTrue(player.getInventory().countItem(GraveItems.FRAGMENT) == 1, "走近再点碑前选项没有成立");
     }
 
     private static StoryPlayer keeper(GameTestHelper test) {

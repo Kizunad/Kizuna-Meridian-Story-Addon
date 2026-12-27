@@ -83,6 +83,7 @@ public final class StoryFabric implements ModInitializer {
         store = new StoryStore();
         StoryKillings.store = store;
         StoryKillings.register();
+        StoryTimeline.register(store);
         StoryChat.wuxia = new WuxiaRoad(store);
         StoryChat.wuxia.register();
         rival = new RivalVisit(store);
@@ -142,7 +143,7 @@ public final class StoryFabric implements ModInitializer {
                         view.facts().ticks()));
             }
             if (entity instanceof ServerPlayer player) {
-                StoryChat.wuxia.leave(player);
+                StoryChat.wuxia.fell(player);
                 rival.leave(player);
                 graves.leave(player);
                 road.leave(player);
@@ -169,6 +170,7 @@ public final class StoryFabric implements ModInitializer {
             GraveScabbard.leave(player);
             store.leave(player);
             dialogue.leave(player);
+            StoryChat.leave(player);
         });
         var roadPhase = Identifier.parse("meridian_story:after_encounters");
         ServerTickEvents.END_SERVER_TICK.addPhaseOrdering(Event.DEFAULT_PHASE, roadPhase);
@@ -224,7 +226,7 @@ public final class StoryFabric implements ModInitializer {
         lines = StoryDefinitions.load(server);
         LeitaiSites.configure(LeitaiSettings.load(server));
         GroundSettings.configure(GroundSettings.load(server));
-        dialogue.clear();
+        dialogue.reset();
         fate.definitions(lines.get(FateRoad.LINE));
         server.getPlayerList().getPlayers().forEach(this::tick);
     }

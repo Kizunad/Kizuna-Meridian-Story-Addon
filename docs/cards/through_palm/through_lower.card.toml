@@ -6,8 +6,8 @@ tier = "快兵"
 family = "拳掌"
 prerequisite = "through_upper"
 sources = [
-  { kind = "drop", entity = "minecraft:evoker", chance = 0.03, note = "学过此卷的唤魔者死后少见掉落" },
-  { kind = "drop", entity = "minecraft:illusioner", chance = 0.03, note = "幻术师身上偶见" },
+  { kind = "drop", entity = "minecraft:evoker", chance = 0.25, note = "学过此卷的唤魔者死后常能得到；这一卷没有别的来路，真炁篇又要先读它" },
+  { kind = "drop", entity = "minecraft:illusioner", chance = 0.25, note = "幻术师身上偶见" },
 ]
 
 [[forms]]

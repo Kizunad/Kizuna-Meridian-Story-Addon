@@ -257,11 +257,11 @@ final class VillageEncounters {
         }
         var c = found.get();
         var actor = actor(player, c.getActor());
+        String actorKey = c.getKind().equals(ManualSeller.KIND) ? ManualSeller.KEY : FranticCultivator.KEY;
         if (actor.isEmpty()) {
-            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+            return Optional.of(StoryChat.gone(Component.translatable(actorKey + "actor")));
         }
         if (!near(player, actor.get())) {
-            String actorKey = c.getKind().equals(ManualSeller.KIND) ? ManualSeller.KEY : FranticCultivator.KEY;
             return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
                     Component.translatable(actorKey + "actor")));
         }

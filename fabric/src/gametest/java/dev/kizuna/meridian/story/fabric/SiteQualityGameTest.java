@@ -7,6 +7,7 @@ import java.util.Map;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -21,7 +22,10 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class SiteQualityGameTest {
     /** 离出生点和别的夹具都远：PavingStall 用 9000/9100 两行区块。 */
     private static final int CHUNK = 9300;
+    /** 几栋客栈的夹具之间隔这么多区块。 */
+    private static final int INN_GAP = 12;
     private static final int LEDGE_CHUNK = 9400;
+    private static final int RING_CHUNK = 9450;
     /** 夹具四周比客栈占地多铺这么多格，盖住清树、门前整地和铺设备区块的范围。 */
     private static final int AROUND = 16;
     private static final int BASE = 99;
@@ -31,7 +35,7 @@ public final class SiteQualityGameTest {
     private static final int CLEAR_TO = 140;
     private static final int TIMEOUT = 2400;
     /**
-     * 客栈单占一批、上限放宽：铺设额度全服共用、按每刻主线程时间给，和别的用例挤在一批、机器又忙时，
+     * 客栈四栋单占一批、上限放宽：铺设额度全服共用、按每刻主线程时间给，和别的用例挤在一批、机器又忙时，
      * 分到手的刻数远超平时（12-23 两趟整仓第 2402 刻还在铺）。用例本来就是铺完即核，上限只拦卡死。
      */
     private static final int INN_TIMEOUT = 8000;
@@ -49,11 +53,31 @@ public final class SiteQualityGameTest {
 
     @GameTest(maxTicks = INN_TIMEOUT, environment = "meridian_story_test:site_inn")
     public void innOnWoodedSlopeLandsClean(GameTestHelper test) {
+        innLandsClean(test, RoadInns.GREY, 0);
+    }
+
+    @GameTest(maxTicks = INN_TIMEOUT, environment = "meridian_story_test:site_inn")
+    public void innAOnWoodedSlopeLandsClean(GameTestHelper test) {
+        innLandsClean(test, RoadInns.Layout.of("a"), 1);
+    }
+
+    @GameTest(maxTicks = INN_TIMEOUT, environment = "meridian_story_test:site_inn")
+    public void innBOnWoodedSlopeLandsClean(GameTestHelper test) {
+        innLandsClean(test, RoadInns.Layout.of("b"), 2);
+    }
+
+    @GameTest(maxTicks = INN_TIMEOUT, environment = "meridian_story_test:site_inn")
+    public void innCOnWoodedSlopeLandsClean(GameTestHelper test) {
+        innLandsClean(test, RoadInns.Layout.of("c"), 3);
+    }
+
+    /** 各栋沿东西向错开 {@link #INN_GAP} 个区块，互不相干。 */
+    private static void innLandsClean(GameTestHelper test, RoadInns.Layout layout, int lane) {
         var level = level(test);
-        int west = CHUNK * 16 + AROUND;
+        int west = (CHUNK + lane * INN_GAP) * 16 + AROUND;
         int north = CHUNK * 16 + AROUND;
-        int east = west + RoadInns.INN_WIDTH - 1;
-        int south = north + RoadInns.INN_DEPTH - 1;
+        int east = west + layout.width() - 1;
+        int south = north + layout.depth() - 1;
         var pos = new BlockPos.MutableBlockPos();
         for (int x = west - AROUND; x <= east + AROUND; x++) {
             for (int z = north - AROUND; z <= south + AROUND; z++) {
@@ -81,21 +105,23 @@ public final class SiteQualityGameTest {
                 planted += 2;
             }
         }
-        var floor = RoadInns.survey(level, west, north, RoadInns.INN_WIDTH, RoadInns.INN_DEPTH);
+        var floor = RoadInns.survey(level, west, north, layout.width(), layout.depth(), layout.ground(),
+                layout.height(), true);
         test.assertTrue(floor.isPresent(), "夹具的缓坡量地不合格（测试前提不成立）");
-        var corner = new BlockPos(west, floor.getAsInt() - RoadInns.GROUND, north);
+        var corner = new BlockPos(west, floor.getAsInt() - layout.ground(), north);
         String claim = RoadInns.INN_CLAIM + "/" + corner.asLong();
-        RoadInns.get(level).raise(level, corner);
+        RoadInns.get(level).raise(level, corner, layout);
+        test.assertTrue(RoadInns.get(level).reloaded().paving(corner) == layout, "铺到一半重开世界，认不出在铺哪一栋");
         int trees = planted;
         test.succeedWhen(() -> {
             test.assertTrue(!Paving.busy(level, claim), "客栈还在铺");
-            var cells = cells(level, corner);
-            var report = SiteAudit.audit(level, SiteAudit.Building.of(cells, RoadInns.GROUND, corner));
+            var cells = cells(level, corner, layout);
+            var report = SiteAudit.audit(level, SiteAudit.Building.of(cells, layout.ground(), corner));
             test.assertTrue(report.hollowColumns() == 0, "地基悬空 " + report.hollowColumns() + " 列：" + report.detail());
             test.assertTrue(report.buriedDoors() == 0, "门埋了 " + report.buriedDoors() + "/" + report.doors());
             test.assertTrue(report.cutTrees() == 0, "种了 " + trees + " 棵，留下半截树 " + report.cutTrees() + " 处（浮叶 "
                     + report.floatingLeaves() + "、浮木 " + report.floatingLogs() + "）：" + report.detail());
-            doorsWalkable(test, level, cells, corner);
+            doorsWalkable(test, level, cells, corner, layout);
             boolean pending = FreshGround.get(level).building().stream().anyMatch(entry -> entry.getKey().equals(claim));
             test.assertTrue(!pending, "落完了登记还是施工中：重开世界会再铺一遍");
         });
@@ -173,8 +199,9 @@ public final class SiteQualityGameTest {
         }
     }
 
-    private static List<Map.Entry<BlockPos, BlockState>> cells(ServerLevel level, BlockPos corner) {
-        var template = level.getStructureManager().get(RoadInns.INN).orElseThrow();
+    private static List<Map.Entry<BlockPos, BlockState>> cells(ServerLevel level, BlockPos corner,
+                                                                RoadInns.Layout layout) {
+        var template = level.getStructureManager().get(layout.template()).orElseThrow();
         var out = new ArrayList<Map.Entry<BlockPos, BlockState>>();
         for (var info : ((GraveTemplateAccessor) template).meridianStory$palettes().getFirst().blocks()) {
             out.add(Map.entry(corner.offset(info.pos()), info.state()));
@@ -182,29 +209,69 @@ public final class SiteQualityGameTest {
         return out;
     }
 
-    /** 每扇门外 apron_depth 格：脚下站得住，脚和头两格走得过去（模板自己的台阶、门廊不查）。 */
+    /**
+     * 每扇门外 apron_depth 格一步步走出去：脚和头两格过得去，脚下站得住；门槛比院子高的（a 栋门外一级台阶）
+     * 每步最多下一格。脚下或脚边是模板自己的台阶、门廊的那几步不查。
+     */
     private static void doorsWalkable(GameTestHelper test, ServerLevel level, List<Map.Entry<BlockPos, BlockState>> cells,
-                                      BlockPos corner) {
+                                      BlockPos corner, RoadInns.Layout layout) {
         var own = new java.util.HashSet<BlockPos>();
         for (var cell : cells) {
             if (!cell.getValue().isAir()) {
                 own.add(cell.getKey());
             }
         }
-        var doors = Groundwork.doors(cells, corner.offset(RoadInns.INN_WIDTH / 2, 0, RoadInns.INN_DEPTH / 2));
+        var doors = Groundwork.doors(cells, corner.offset(layout.width() / 2, 0, layout.depth() / 2));
         test.assertTrue(!doors.isEmpty(), "客栈模板里没认出门");
         for (var door : doors) {
+            int down = 0;
             for (int along = 1; along <= GroundSettings.current().apronDepth(); along++) {
-                var feet = door.feet().relative(door.out(), along);
+                var feet = door.feet().relative(door.out(), along).below(down);
                 if (own.contains(feet) || own.contains(feet.below())) {
                     continue;
                 }
-                test.assertTrue(level.getBlockState(feet).getCollisionShape(level, feet).isEmpty()
-                                && level.getBlockState(feet.above()).getCollisionShape(level, feet.above()).isEmpty(),
+                test.assertTrue(open(level, feet) && open(level, feet.above()),
                         "门 " + door.feet().toShortString() + " 外第 " + along + " 格走不过去：" + level.getBlockState(feet));
-                test.assertTrue(!level.getBlockState(feet.below()).getCollisionShape(level, feet.below()).isEmpty(),
-                        "门 " + door.feet().toShortString() + " 外第 " + along + " 格脚下是空的");
+                if (open(level, feet.below())) {
+                    down++;
+                    feet = feet.below();
+                }
+                test.assertTrue(!open(level, feet.below()),
+                        "门 " + door.feet().toShortString() + " 外第 " + along + " 格往下一格还是空的");
             }
         }
+    }
+
+    private static boolean open(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
+    /** 老档里按旧模板搭好、已经散场的木擂，换了模板以后还认得、还能开；少一格就不认。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void oldVillageRingIsStillReusable(GameTestHelper test) {
+        var level = level(test);
+        var center = new BlockPos(RING_CHUNK * 16, BASE + 1, RING_CHUNK * 16);
+        for (var pos : BlockPos.betweenClosed(center.offset(-AROUND, -2, -AROUND), center.offset(AROUND, -1, AROUND))) {
+            level.setBlock(pos, Blocks.DIRT.defaultBlockState(), QUIET);
+        }
+        var venue = RoadVenue.get(level);
+        test.assertTrue(venue.place(level, center, VillageRing.KIND, "test"), "新木擂没搭起来（测试前提不成立）");
+        test.assertTrue(!venue.available(level, center, VillageRing.KIND), "还没散场就能再开");
+        venue.release(level, center, VillageRing.KIND, "test");
+        test.assertTrue(venue.available(level, center, VillageRing.KIND), "新木擂散场后认不回来");
+        var corner = center.offset(-9, 0, -8);
+        for (var cell : PropCells.cells(level, Identifier.parse("meridian_story:" + VillageRing.KIND))) {
+            level.setBlock(corner.offset(cell.pos()), Blocks.AIR.defaultBlockState(), QUIET);
+        }
+        test.assertTrue(!venue.available(level, center, VillageRing.KIND), "擂台拆光了还认");
+        BlockPos last = null;
+        for (var cell : PropCells.cells(level, Identifier.parse("meridian_story:" + RoadVenue.RING_V1))) {
+            last = corner.offset(cell.pos());
+            PropCells.put(level, last, cell.state(), cell.nbt());
+        }
+        test.assertTrue(venue.available(level, center, VillageRing.KIND), "老档的旧木擂认不回来");
+        level.setBlock(last, Blocks.AIR.defaultBlockState(), QUIET);
+        test.assertTrue(!venue.available(level, center, VillageRing.KIND), "旧木擂缺了一格还认");
+        test.succeed();
     }
 }

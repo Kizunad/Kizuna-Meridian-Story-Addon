@@ -1,8 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -19,10 +17,10 @@ import net.minecraft.world.level.Level;
 
 final class GraveForge {
     static final Identifier ACTION = Identifier.parse("meridian_story:grave_forge");
-    private static final int LIFETIME = 600;
     private static final int RADIUS = 5;
     private static final String PREFIX = "story.meridian_story.tomb.";
-    private final Map<UUID, Offer> offers = new HashMap<>();
+    private static final String STONE = "stone";
+    private final PendingChoices<Offer> offers = new PendingChoices<>();
     private final StoryStore store;
 
     /**
@@ -39,7 +37,7 @@ final class GraveForge {
         }
     }
 
-    private record Offer(String nonce, Work work, String serial, long until) { }
+    private record Offer(Work work, String serial) { }
 
     GraveForge(StoryStore store) {
         this.store = store;
@@ -53,7 +51,7 @@ final class GraveForge {
     }
 
     void leave(ServerPlayer player) {
-        offers.remove(player.getUUID());
+        offers.leave(player);
     }
 
     private boolean offer(ServerPlayer player, BlockPos target) {
@@ -69,9 +67,8 @@ final class GraveForge {
         if (!materials(player, grave, work)) {
             return false;
         }
-        String nonce = UUID.randomUUID().toString();
-        long until = player.level().getGameTime() + LIFETIME;
-        offers.put(player.getUUID(), new Offer(nonce, work, grave.getSwordSerial(), until));
+        String nonce = offers.put(player, STONE, Component.translatable(PREFIX + STONE),
+                new Offer(work, grave.getSwordSerial()));
         var cost = Component.translatable(PREFIX + work.offer + "_cost");
         var selection = new StoryChat.Selection(nonce, 1, 0);
         player.sendSystemMessage(StoryChat.button(PREFIX + work.offer, cost, ChatFormatting.GOLD, selection, ACTION));
@@ -88,17 +85,23 @@ final class GraveForge {
     }
 
     Optional<Component> choose(ServerPlayer player, StoryChat.Selection selection) {
-        var offer = offers.get(player.getUUID());
-        if (offer == null || !offer.nonce().equals(selection.nonce())) {
+        var round = offers.find(player, selection).orElse(null);
+        if (round == null) {
             return Optional.empty();
         }
-        leave(player);
+        var offer = round.offer();
         var anchor = GraveSite.get(player.level()).anchor();
-        if (selection.option() != 0 || selection.revision() != 1 || player.level().getGameTime() >= offer.until()
-                || anchor.isEmpty() || !near(player, anchor.get())) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        if (selection.option() != 0 || selection.revision() != 1
+                || !player.isAlive() || player.isSpectator()) {
+            return Optional.of(StoryChat.unavailable());
+        }
+        if (anchor.isEmpty() || !near(player, anchor.get())) {
+            return Optional.of(StoryChat.tooFar(round.name()));
         }
         var view = store.read(player);
+        if (view.isPresent() && !view.get().progress().getGrave().getSwordSerial().equals(offer.serial())) {
+            return Optional.of(StoryChat.changed());
+        }
         if (view.isEmpty() || !valid(player, view.get(), offer)) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }

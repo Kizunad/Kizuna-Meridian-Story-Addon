@@ -54,6 +54,7 @@
       "dev.kizuna.meridian.story.fabric.RebornGameTest",
       "dev.kizuna.meridian.story.fabric.PhysiqueGameTest",
       "dev.kizuna.meridian.story.fabric.FameVisitsGameTest",
+      "dev.kizuna.meridian.story.fabric.StoryTimelineGameTest",
       "dev.kizuna.meridian.story.fabric.StoryEncountersGameTest",
       "dev.kizuna.meridian.story.fabric.ConvoyRecordGameTest",
       "dev.kizuna.meridian.story.fabric.FamePackGameTest",
@@ -112,7 +113,8 @@
       "dev.kizuna.meridian.story.fabric.BrowStaffCardGameTest",
       "dev.kizuna.meridian.story.fabric.FlowerStaffCardGameTest",
       "dev.kizuna.meridian.story.fabric.GateStaffCardGameTest",
-      "dev.kizuna.meridian.story.fabric.TipStaffCardGameTest"
+      "dev.kizuna.meridian.story.fabric.TipStaffCardGameTest",
+      "dev.kizuna.meridian.story.fabric.ZhenqiSourceGameTest"
     ]
   }
 }

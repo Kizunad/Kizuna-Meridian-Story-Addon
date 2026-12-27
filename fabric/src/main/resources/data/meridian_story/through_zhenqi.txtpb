@@ -14,9 +14,9 @@ volumes {
   techniques { id: "meridian_story:through_zhenqi_chain" version: 1 }
   prerequisite_volume_ids: "meridian_story:through_upper"
   prerequisite_volume_ids: "meridian_story:through_lower"
-  # 和入腑卷同一批来源，掉率减半。
-  scroll_drops { entity_type: "minecraft:evoker" chance: 0.015 }
-  scroll_drops { entity_type: "minecraft:illusioner" chance: 0.015 }
+  # 掉率和破门刀下卷这类稀有卷一样；会的人有多少写在学卷表里。
+  scroll_drops { entity_type: "minecraft:evoker" chance: 0.25 }
+  scroll_drops { entity_type: "minecraft:illusioner" chance: 0.25 }
 }
 
 definitions {

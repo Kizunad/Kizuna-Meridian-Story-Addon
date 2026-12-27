@@ -72,6 +72,29 @@ public final class RoadInnClientTest implements ClientModInitializer {
     private int ticks;
     private int wait;
     private boolean capturing;
+    /** -PstoryInn=a|b|c 指定哪一栋；不给就是旧灰模。-PstoryInnFrames=N 开场时按间隔抓 N 张帧，拼开场 GIF 用。 */
+    private static final String INN = System.getProperty("meridian.story.inn", "");
+    private static final int FRAMES = Integer.getInteger("meridian.story.inn.frames", 0);
+    private static final int FRAME_GAP = 5;
+    private int frame;
+    private int gap;
+    /** -PstoryInnFilm=true：不走验收，只拍三座的看样片（{@link InnFilm}），帧写到 -PstoryFramesDir。 */
+    private static final boolean FILM = Boolean.getBoolean("meridian.story.inn.film");
+    /** -PstoryInnFilm=captive：掀桌放人那一支，拍柴房旅人捆着坐、挣开、走出去。 */
+    private static final boolean CAPTIVE_FILM = "captive".equals(System.getProperty("meridian.story.inn.film"));
+    /** -PstoryInnFilm=props：村外木擂（七个人在场）和后院车辙外的藏货处。 */
+    private static final boolean PROPS_FILM = "props".equals(System.getProperty("meridian.story.inn.film"));
+    private static final int PROPS = 2;
+    private VenueScene ring;
+    private static final int BOUND_FRAMES = 40;
+    private static final int LOOSE_FRAMES = 90;
+    private static final int FILM_LIMIT = 40_000;
+    private static final int FILM_SPACING = 512;
+    /** 换一座、换昼夜后等这么久，等区块画出来。 */
+    private static final int FILM_SETTLE = 100;
+    private static final int FILM_GAP = 2;
+    private java.util.List<InnFilm.Shot> film = java.util.List.of();
+    private int inn = -1;
 
     @Override
     public void onInitializeClient() {
@@ -93,7 +116,7 @@ public final class RoadInnClientTest implements ClientModInitializer {
             return;
         }
         try {
-            if (++ticks > LIMIT) {
+            if (++ticks > (FILM || PROPS_FILM ? FILM_LIMIT : LIMIT)) {
                 throw new IllegalStateException("黑店取景超时 " + stage);
             }
             var server = client.getSingleplayerServer();
@@ -102,11 +125,25 @@ public final class RoadInnClientTest implements ClientModInitializer {
             }
             client.gui.toastManager().clear();
             var id = client.player.getUUID();
+            if (FILM || PROPS_FILM) {
+                film(client, server, id);
+                return;
+            }
+            if (CAPTIVE_FILM && stage != Stage.START && stage != Stage.ENTER) {
+                captive(client, server, id);
+                return;
+            }
             switch (stage) {
                 case START -> stage = server.submit(() -> start(server.getPlayerList().getPlayer(id))).join();
                 case ENTER -> stage = server.submit(() -> enter(server.getPlayerList().getPlayer(id))).join();
                 case BARE -> {
-                    if (offers > seen) {
+                    if (frame < FRAMES) {
+                        if (gap++ >= FRAME_GAP) {
+                            gap = 0;
+                            capture(client, String.format("road-inn-open-%s-%02d", INN.isEmpty() ? "grey" : INN, frame++),
+                                    Stage.BARE);
+                        }
+                    } else if (offers > seen) {
                         seen = offers;
                         if (hasDrink(offer)) {
                             throw new IllegalStateException("只有穿戴和信物时仍报了喝酒");
@@ -188,6 +225,147 @@ public final class RoadInnClientTest implements ClientModInitializer {
         }
     }
 
+    /** 看样片：一刻一步，摆好机位隔两刻截一帧；一座拍完换下一座。 */
+    private void film(Minecraft client, net.minecraft.server.MinecraftServer server, java.util.UUID id) {
+        if (!client.gui.hud.isHidden()) {
+            client.gui.hud.toggle();
+        }
+        if (client.gui.screen() != null) {
+            if (!(client.gui.screen() instanceof LevelLoadingScreen)) {
+                client.gui.setScreen(null);
+            }
+            return;
+        }
+        if (wait > 0) {
+            wait--;
+            if (wait == 0 && frame < film.size()) {
+                capture(client, String.format("road-inn-film-%s-%04d", film.get(frame).set(), frame),
+                        Stage.START);
+                frame++;
+            }
+            return;
+        }
+        if (frame >= film.size()) {
+            if (++inn >= (PROPS_FILM ? PROPS : RoadInns.VARIANTS.size())) {
+                finish(client, null);
+                return;
+            }
+            film = server.submit(() -> {
+                var player = server.getPlayerList().getPlayer(id);
+                if (CrisisEncounters.current(player).isEmpty()) {
+                    return null;
+                }
+                if (PROPS_FILM) {
+                    return props(player);
+                }
+                return InnFilm.shots(InnFilm.place(player, COLUMN.east(inn * FILM_SPACING), RoadInns.VARIANTS.get(inn)));
+            }).join();
+            frame = 0;
+            if (film == null) {
+                film = java.util.List.of();
+                inn--;
+                return;
+            }
+        }
+        var shot = film.get(frame);
+        boolean fresh = frame == 0 || film.get(frame - 1).time() != shot.time();
+        server.submit(() -> {
+            if (fresh) {
+                var commands = server.getCommands();
+                var source = server.createCommandSourceStack().withSuppressedOutput();
+                commands.performPrefixedCommand(source, "weather clear");
+                commands.performPrefixedCommand(source, "time set " + shot.time());
+            }
+            look(server.getPlayerList().getPlayer(id), InnFilm.feet(shot.eye()), shot.look());
+        }).join();
+        wait = fresh ? FILM_SETTLE : FILM_GAP;
+    }
+
+    /** 木擂照正式开场摆好人再拍；还没备好回空，下一刻再来。 */
+    private java.util.List<InnFilm.Shot> props(ServerPlayer player) {
+        if (inn > 0) {
+            var site = InnFilm.place(player, COLUMN.east(FILM_SPACING), RoadInns.VARIANTS.getLast());
+            return InnFilm.cache(RoadInns.get(player.level()).cacheNear(site.origin())
+                    .orElseThrow(() -> new IllegalStateException("客栈外没有落下藏货处")));
+        }
+        if (ring == null) {
+            player.setGameMode(GameType.SURVIVAL);
+            ring = new VenueScene(player, COLUMN, VenueScene.GOOD);
+            return null;
+        }
+        var level = player.level();
+        if (VillageRing.CAST.stream().anyMatch(role -> !level.isPositionEntityTicking(ring.center.offset(role.offset())))) {
+            return null;
+        }
+        ring.open(VillageRing.KIND);
+        player.setGameMode(GameType.SPECTATOR);
+        return InnFilm.ring(ring.center);
+    }
+
+    /** 先掀桌进「放人」那一支，站到柴房门口拍循环，再搭话松绑，接着拍挣开和走掉。 */
+    private void captive(Minecraft client, net.minecraft.server.MinecraftServer server, java.util.UUID id) {
+        if (!client.gui.hud.isHidden()) {
+            client.gui.hud.toggle();
+        }
+        // 选完出身会弹抽签界面，不关掉就整段挡在镜头前。
+        if (client.gui.screen() != null) {
+            if (!(client.gui.screen() instanceof LevelLoadingScreen)) {
+                client.gui.setScreen(null);
+            }
+            return;
+        }
+        if (inn < 0) {
+            if (server.submit(() -> freeCaptive(server.getPlayerList().getPlayer(id))).join()) {
+                inn = 0;
+                wait = FILM_SETTLE;
+            }
+            return;
+        }
+        if (wait > 0) {
+            wait--;
+            return;
+        }
+        if (frame == BOUND_FRAMES && inn == 0) {
+            server.submit(() -> {
+                var player = server.getPlayerList().getPlayer(id);
+                scene.talk(scene.actor(scene.current().getCastOrThrow(BlackInn.TRAVELER)).orElseThrow());
+                // 松绑后镜头不动，只是不再算场上的人。
+                player.setGameMode(GameType.SPECTATOR);
+            }).join();
+            inn = 1;
+        }
+        if (frame >= BOUND_FRAMES + LOOSE_FRAMES) {
+            finish(client, null);
+            return;
+        }
+        // 截一张要好几刻，快慢不匀：帧名带上游戏时刻，合成时照真实时长排，不然放出来是快的。
+        capture(client, String.format("road-inn-captive-%04d-t%d", frame++, client.level.getGameTime()), Stage.BARE);
+    }
+
+    private boolean freeCaptive(ServerPlayer player) {
+        var c = scene.current();
+        if (scene.actor(c.getActor()).filter(dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors::ready).isEmpty()
+                || scene.actor(c.getCastOrThrow(BlackInn.TRAVELER))
+                        .filter(dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors::ready).isEmpty()) {
+            return false;
+        }
+        scene.roll(GOOD);
+        scene.attack(scene.keeper());
+        if (!scene.current().getStage().equals(BlackInn.CAPTIVE)) {
+            throw new IllegalStateException("掀桌后没进放人那一支：" + scene.current().getStage());
+        }
+        var server = player.level().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                "time set 6000");
+        player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, NIGHT_VISION, 0, false /* ambient */,
+                false /* visible */));
+        // 站在柴房东南角（按 a 座的屋子定的）：旅人和柴房门都在画面里，看得到他走出去，又不挡他的路。
+        var door = Vec3.atBottomCenterOf(scene.site.at(RoadInns.SHED_DOOR));
+        var captive = Vec3.atBottomCenterOf(scene.site.at(RoadInns.CAPTIVE));
+        look(player, captive.add(1.8, 0, 2.2), captive.lerp(door, 0.45).add(0, 0.7, 0));
+        return true;
+    }
+
     // ---- 服务端各步 ----
 
     private Stage start(ServerPlayer player) {
@@ -203,7 +381,7 @@ public final class RoadInnClientTest implements ClientModInitializer {
         commands.performPrefixedCommand(source, "meridian debug origin set " + player.getScoreboardName()
                 + " meridian_story:ordinary");
         player.setGameMode(GameType.SURVIVAL);
-        scene = new InnScene(player, COLUMN);
+        scene = new InnScene(player, COLUMN, RoadInns.Layout.of(INN));
         return Stage.ENTER;
     }
 
@@ -215,6 +393,10 @@ public final class RoadInnClientTest implements ClientModInitializer {
         carry(player, new ItemStack(Items.IRON_SWORD), new ItemStack(Items.LEATHER_HELMET), token());
         if (!scene.meet()) {
             throw new IllegalStateException("黄昏进前厅没有开场");
+        }
+        if (FRAMES > 0) {
+            // 开场 GIF：从座位朝掌柜看。
+            look(player, player.position(), Vec3.atCenterOf(scene.site.at(RoadInns.KEEPER)).add(0, 0.5, 0));
         }
         return Stage.BARE;
     }
@@ -359,7 +541,9 @@ public final class RoadInnClientTest implements ClientModInitializer {
         capturing = true;
         Screenshot.takeScreenshot(client.gameRenderer.mainRenderTarget(), image -> {
             try (image) {
-                image.writeToFile(Path.of("../" + name + ".png"));
+                // 远端机器上帧目录是空的，还没人建过。
+                var frames = Files.createDirectories(Path.of(System.getProperty("meridian.story.frames", "..")));
+                image.writeToFile(frames.resolve(name + ".png"));
                 client.execute(() -> {
                     stage = next;
                     capturing = false;

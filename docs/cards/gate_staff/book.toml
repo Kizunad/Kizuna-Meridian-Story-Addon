@@ -16,6 +16,12 @@ humanoid = [
   { species = "minecraft:vindicator", tier = "wandering_qi", volume = "gate_upper", chance = 0.08 },
   { species = "minecraft:vindicator", tier = "true_qi", volume = "gate_upper", chance = 0.10 },
   { species = "minecraft:vindicator", tier = "true_qi", volume = "gate_lower", chance = 0.05 },
+  # 真炁篇：抽中的人整本都会，几率只看这一卷（和破门下卷一样的稀有卷；高于 0.25 就不算稀有卷了）。
+  { species = "minecraft:vindicator", tier = "true_qi", volume = "gate_zhenqi", chance = 0.10, with_prerequisites = true },
+  # 唤魔者的藏书里也有守院棍。前两卷要列出来，真炁篇才能写进这一档。
+  { species = "minecraft:evoker", tier = "true_qi", volume = "gate_upper", chance = 0.06 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "gate_lower", chance = 0.04 },
+  { species = "minecraft:evoker", tier = "true_qi", volume = "gate_zhenqi", chance = 0.10, with_prerequisites = true },
 ]
 
 [gametest]

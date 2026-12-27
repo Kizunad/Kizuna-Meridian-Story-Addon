@@ -14,6 +14,9 @@ humanoid = [
   { species = "minecraft:evoker", tier = "true_qi", volume = "through_lower", chance = 0.06 },
   { species = "minecraft:illusioner", tier = "true_qi", volume = "through_upper", chance = 0.10 },
   { species = "minecraft:illusioner", tier = "true_qi", volume = "through_lower", chance = 0.06 },
+  # 真炁篇：抽中的人整本都会，几率只看这一卷（和破门下卷一样的稀有卷；高于 0.25 就不算稀有卷了）。
+  { species = "minecraft:evoker", tier = "true_qi", volume = "through_zhenqi", chance = 0.10, with_prerequisites = true },
+  { species = "minecraft:illusioner", tier = "true_qi", volume = "through_zhenqi", chance = 0.10, with_prerequisites = true },
 ]
 
 [gametest]

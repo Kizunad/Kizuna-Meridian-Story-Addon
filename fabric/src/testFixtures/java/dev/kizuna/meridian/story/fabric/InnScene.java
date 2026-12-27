@@ -27,12 +27,17 @@ final class InnScene {
     final RoadInns.Site site;
 
     InnScene(ServerPlayer player, BlockPos column) {
+        this(player, column, RoadInns.GREY);
+    }
+
+    /** 放指定的那一栋（灰模，或 {@link RoadInns#VARIANTS} 里的一栋）。 */
+    InnScene(ServerPlayer player, BlockPos column, RoadInns.Layout layout) {
         this.player = player;
         player.setGameMode(GameType.SURVIVAL);
         store.ready(player, "");
         new RoadScene(player).ground(column);
         var level = player.level();
-        site = RoadInns.get(level).placeAt(level, player.blockPosition())
+        site = RoadInns.get(level).placeAt(level, player.blockPosition(), layout)
                 .orElseThrow(() -> new IllegalStateException("超平坦上放不下客栈"));
         clock(LastRequest.DUSK);
         move(site.at(RoadInns.SEAT));
@@ -68,6 +73,15 @@ final class InnScene {
         var server = player.level().getServer();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
                 "time set " + time);
+    }
+
+    /** 开不了场时说清楚：玩家脚下、是否在前厅、最近的客栈、人位是否在跑。 */
+    String why() {
+        var feet = player.blockPosition();
+        var near = RoadInns.get(player.level()).nearby(feet);
+        return "脚 " + feet.toShortString() + " 原点 " + site.origin().toShortString() + " 变体 " + site.variant()
+                + " 最近 " + near.map(n -> n.origin().toShortString()).orElse("无") + " 在前厅 " + site.inFrontRoom(feet)
+                + " 活着 " + player.isAlive() + " " + posts();
     }
 
     boolean meet() {

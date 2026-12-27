@@ -25,6 +25,8 @@ public final class StoryChat {
     private static final String ECHO_KEY = "screen.meridian_story.choice_echo";
     private static final String REPEATED_KEY = "screen.meridian_story.choice_repeated";
     private static final Map<UUID, Map<String, Component>> recentSelections = new HashMap<>();
+    /** 收走的旧按钮和收走的缘由：再点到时照实回话。 */
+    private static final Map<UUID, Map<String, Component>> retired = new HashMap<>();
     private static StoryDialogue dialogue;
     private static GraveForge forge;
     private static FallenCultivator roadside;
@@ -92,8 +94,8 @@ public final class StoryChat {
                                 .or(() -> fame.choose(player, selection))
                                 .or(() -> StoryEncounterDesk.choose(player, selection));
                     }
-                    return result.orElseGet(() -> repeated(player, selection)
-                            .orElseGet(() -> Component.translatable("screen.meridian_story.expired")));
+                    return result.or(() -> repeated(player, selection)).or(() -> retired(player, selection))
+                            .orElseGet(() -> Component.translatable("screen.meridian_story.expired"));
                 })
                 .orElseGet(() -> Component.translatable("screen.meridian_story.expired"));
         // 后果要等追兵到场才说话时，accepted 已经先发送了动作回显。
@@ -104,6 +106,7 @@ public final class StoryChat {
     }
 
     static Component accepted(ServerPlayer player, Selection selection, Component label, Component consequence) {
+        PendingChoices.taken(player, selection.nonce());
         remember(player, selection, label);
         player.sendSystemMessage(Component.translatable(ECHO_KEY, label)
                 .withStyle(ChatFormatting.GOLD));
@@ -123,9 +126,46 @@ public final class StoryChat {
     }
 
     private static void remember(ServerPlayer player, Selection selection, Component label) {
-        var choices = recentSelections.computeIfAbsent(player.getUUID(), ignored ->
-                new LinkedHashMap<>(RECENT_SELECTION_LIMIT));
-        choices.put(selection.nonce(), label.copy());
+        keep(recentSelections, player.getUUID(), selection.nonce(), label.copy());
+    }
+
+    /** 记下这张票据为什么不能点了。 */
+    static void retire(UUID player, String nonce, Component reason) {
+        keep(retired, player, nonce, reason);
+    }
+
+    private static Optional<Component> retired(ServerPlayer player, Selection selection) {
+        return Optional.ofNullable(retired.getOrDefault(player.getUUID(), Map.of()).get(selection.nonce()));
+    }
+
+    static void leave(ServerPlayer player) {
+        recentSelections.remove(player.getUUID());
+        retired.remove(player.getUUID());
+    }
+
+    static Component unavailable() {
+        return Component.translatable("screen.meridian_story.choice_unavailable");
+    }
+
+    static Component tooFar(Component name) {
+        return Component.translatable("screen.meridian_story.choice_too_far", name);
+    }
+
+    static Component gone(Component name) {
+        return Component.translatable("screen.meridian_story.choice_gone", name);
+    }
+
+    static Component changed() {
+        return Component.translatable("screen.meridian_story.choice_changed");
+    }
+
+    static Component replaced() {
+        return Component.translatable("screen.meridian_story.choice_replaced");
+    }
+
+    private static void keep(Map<UUID, Map<String, Component>> notes, UUID player, String nonce, Component note) {
+        var choices = notes.computeIfAbsent(player, ignored -> new LinkedHashMap<>(RECENT_SELECTION_LIMIT));
+        choices.put(nonce, note);
         while (choices.size() > RECENT_SELECTION_LIMIT) {
             choices.remove(choices.keySet().iterator().next());
         }

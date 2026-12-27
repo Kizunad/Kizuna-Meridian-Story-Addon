@@ -6,6 +6,7 @@ import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.server.TechniqueService;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric;
+import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -33,6 +34,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 
 public final class BlackInnGameTest {
     private static final int TIMEOUT = 900;
@@ -134,13 +136,17 @@ public final class BlackInnGameTest {
 
     @GameTest(maxTicks = TIMEOUT, environment = ENV)
     public void drinkGoodPresetCacheIsOwnersOnlyAndBarrelPaysNothing(GameTestHelper test) {
+        drinkGood(test, 1, RoadInns.GREY);
+    }
+
+    private static void drinkGood(GameTestHelper test, int lane, RoadInns.Layout layout) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var other = StoryPlayer.join(test, UUID.randomUUID());
         var scene = new InnScene[1];
-        ready(test, owner, 1, scene, other).thenExecute(() -> guard(test, () -> {
+        ready(test, owner, lane, layout, scene, other).thenExecute(() -> guard(test, () -> {
             var s = scene[0];
             carry(s.player, coins(COINS), new ItemStack(Items.BREAD, BREAD));
-            test.assertTrue(s.meet(), "没有开场");
+            test.assertTrue(s.meet(), "没有开场：" + s.why());
             s.roll(GOOD);
             test.assertTrue(s.choose(BlackInn.DRINK), "喝酒没受理");
             var c = s.current();
@@ -172,7 +178,7 @@ public final class BlackInnGameTest {
         var scene = new InnScene[1];
         ready(test, owner, 2, scene).thenExecute(() -> guard(test, () -> {
             var s = scene[0];
-            test.assertTrue(s.meet(), "没有开场");
+            test.assertTrue(s.meet(), "没有开场：" + s.why());
             test.assertTrue(s.choose(BlackInn.PRETEND), "装醉没受理");
             s.tick();
             test.assertTrue(s.current().getStage().equals(BlackInn.SLUMPED), "黄昏就来了持刀人");
@@ -195,10 +201,14 @@ public final class BlackInnGameTest {
 
     @GameTest(maxTicks = TIMEOUT, environment = ENV)
     public void fightBackGoodOpensCellarPacksOnce(GameTestHelper test) {
+        fightBackGood(test, 3, RoadInns.GREY);
+    }
+
+    private static void fightBackGood(GameTestHelper test, int lane, RoadInns.Layout layout) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var other = StoryPlayer.join(test, UUID.randomUUID());
         var scene = new InnScene[1];
-        ready(test, owner, 3, scene, other).thenExecute(() -> guard(test, () -> {
+        ready(test, owner, lane, layout, scene, other).thenExecute(() -> guard(test, () -> {
             var s = scene[0];
             night(test, s, GOOD);
             s.attack(s.keeper());
@@ -306,14 +316,20 @@ public final class BlackInnGameTest {
 
     @GameTest(maxTicks = TIMEOUT, environment = ENV)
     public void overturnGoodFreesCaptiveWhoPaysFromHisPurse(GameTestHelper test) {
+        overturnGood(test, 6, RoadInns.GREY);
+    }
+
+    private static void overturnGood(GameTestHelper test, int lane, RoadInns.Layout layout) {
         var owner = StoryPlayer.join(test, UUID.randomUUID());
         var other = StoryPlayer.join(test, UUID.randomUUID());
         var scene = new InnScene[1];
         int[] thanks = new int[1];
-        ready(test, owner, 6, scene, other).thenExecute(() -> guard(test, () -> {
+        var freed = new Mob[1];
+        var outdoors = new boolean[1];
+        ready(test, owner, lane, layout, scene, other).thenExecute(() -> guard(test, () -> {
             var s = scene[0];
             carry(s.player);
-            test.assertTrue(s.meet(), "没有开场");
+            test.assertTrue(s.meet(), "没有开场：" + s.why());
             s.roll(GOOD);
         })).thenWaitUntil(() -> {
             scene[0].tick();
@@ -345,9 +361,100 @@ public final class BlackInnGameTest {
             test.assertTrue(s.closed(c.getActor()).filter(done -> done.getInn().getRescued()).isPresent(),
                     "放出旅人后没有收场");
             test.assertTrue(copper(s.player) == thanks[0], "谢钱不是旅人预留的那些：" + copper(s.player));
+            freed[0] = traveler;
+            boolean clips = MobAnimationServer.hasAnimation(BoundTraveler.EXIT);
+            test.assertTrue(BoundTraveler.loosing(traveler) == clips, "收场后没有先挣开绳子");
+            test.assertTrue(BoundTraveler.roped(traveler) == clips, "刚松绑时手上的绳子不对");
+            test.assertTrue(HumanoidVisitors.withdrawing(traveler) != clips, "还没站起来就走了，或没有剪辑时没走");
+        })).thenWaitUntil(() -> test.assertTrue(HumanoidVisitors.withdrawing(freed[0]),
+                "旅人挣开后一直没走")).thenExecute(() -> guard(test, () ->
+            test.assertTrue(!BoundTraveler.roped(freed[0]) && freed[0].getPose() != Pose.SITTING,
+                    "旅人走的时候还捆着、坐着"))).thenWaitUntil(() -> {
+            // 玩家就站在他跟前：他得自己从柴房门走出去，不许在屋里就没了。三座新客栈的柴房等换模板时一并验。
+            if (layout == RoadInns.GREY && !outdoors[0]) {
+                outdoors[0] = freed[0].getX() < scene[0].site.at(RoadInns.SHED_DOOR).getX();
+                if (!outdoors[0] && freed[0].isRemoved()) {
+                    test.fail("旅人没出柴房门就没了，最后在 " + freed[0].position());
+                }
+                test.assertTrue(outdoors[0], "旅人还没走出柴房门，在 " + freed[0].position());
+            }
+        }).thenExecute(() -> guard(test, () -> {
             owner.close();
             other.close();
         })).thenSucceed();
+    }
+
+    /** 平和待机隔一阵就给商人播一段站姿：不能和坐姿同时在播，不然客户端上他是站着的。 */
+    @GameTest(maxTicks = IDLE_WATCH + 300, environment = ENV)
+    public void boundTravelerStaysSeatedUnderIdlePoses(GameTestHelper test) {
+        if (!MobAnimationServer.hasAnimation(BoundTraveler.LOOP)) {
+            test.succeed();
+            return;
+        }
+        for (var x = 0; x < 3; x++) {
+            for (var z = 0; z < 3; z++) {
+                test.setBlock(new BlockPos(x, 1, z), net.minecraft.world.level.block.Blocks.STONE);
+            }
+        }
+        var mob = test.spawn(EntityTypes.WANDERING_TRADER, new BlockPos(1, 2, 1));
+        mob.addTag(VISITOR);
+        mob.setNoAi(true /* noAi */);
+        // 头几刻平和待机可能还抢一下；之后每刻都得只有坐姿那一段。走进来的先播坐下去，再接循环。
+        test.startSequence().thenIdle(10).thenExecute(() ->
+                test.assertTrue(idlePoses(mob) > 0, "平和待机没管他，这条没测到东西")).thenExecuteFor(BoundTraveler.ENTER_TICKS * 2, () -> BoundTraveler.keep(mob, true /* walkedIn */))
+                .thenExecuteFor(IDLE_WATCH, () -> {
+                    BoundTraveler.keep(mob, true /* walkedIn */);
+                    test.assertTrue(idlePoses(mob) == 0, "站姿和坐姿同时在播");
+                    test.assertTrue(MobAnimationServer.snapshot(mob).stream().anyMatch(request ->
+                            request.getPlay().getAnimationId().equals(BoundTraveler.LOOP)), "没在播捆着坐的循环");
+                }).thenExecute(mob::discard).thenSucceed();
+    }
+
+    /** 平和姿态最长摆 50 秒换一次，看够这么久。 */
+    private static final int IDLE_WATCH = 1100;
+
+    private static long idlePoses(Mob mob) {
+        return MobAnimationServer.snapshot(mob).stream()
+                .filter(request -> request.getPlay().getAnimationId().startsWith("calm_")).count();
+    }
+
+    /** 存档、卸载落在挣绳那两秒里：重新载入后接着走，绳子和记号都不留。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void travelerReloadedWhileLooseningStillLeaves(GameTestHelper test) {
+        if (!MobAnimationServer.hasAnimation(BoundTraveler.EXIT)) {
+            // 动作库里还没有这几段：没有挣绳这两秒，当场就走。
+            test.succeed();
+            return;
+        }
+        var level = test.getLevel();
+        var before = test.spawn(EntityTypes.WANDERING_TRADER, new BlockPos(1, 2, 1));
+        // 真旅人是访客走进来的：没有这个记号，生人仓不会替他撤。
+        before.addTag(VISITOR);
+        before.addTag(BoundTraveler.BOUND);
+        before.setPose(Pose.SITTING);
+        BoundTraveler.rope(before);
+        BoundTraveler.leave(before, UUID.randomUUID());
+        test.assertTrue(BoundTraveler.loosing(before) && BoundTraveler.roped(before), "没有先挣绳子");
+        var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+                net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+        before.saveWithoutId(output);
+        before.discard();
+        var back = new Mob[1];
+        test.startSequence().thenIdle(2).thenExecute(() -> {
+            test.assertTrue(!BoundTraveler.loosing(before), "卸载以后还记着他");
+            var input = net.minecraft.world.level.storage.TagValueInput.create(
+                    net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult());
+            back[0] = (Mob) net.minecraft.world.entity.EntityType.create(before.getType(), input, level,
+                    EntitySpawnReason.LOAD).orElseThrow();
+            test.assertTrue(BoundTraveler.roped(back[0]), "绳子没进存档，这条没测到东西");
+            level.addFreshEntity(back[0]);
+        }).thenWaitUntil(() -> test.assertTrue(HumanoidVisitors.withdrawing(back[0]), "重新载入后没有接着走"))
+                .thenExecute(() -> {
+                    test.assertTrue(!BoundTraveler.roped(back[0]) && back[0].getPose() != Pose.SITTING
+                            && back[0].entityTags().stream().noneMatch(tag -> tag.equals(BoundTraveler.BOUND)
+                                    || tag.startsWith(BoundTraveler.LOOSED)), "走的时候还捆着，或记号没清");
+                    back[0].discard();
+                }).thenSucceed();
     }
 
     @GameTest(maxTicks = TIMEOUT, environment = ENV)
@@ -365,7 +472,7 @@ public final class BlackInnGameTest {
             outside.setPos(Vec3.atBottomCenterOf(s.site.at(RoadInns.CAPTIVE).east()));
             outside.setNoAi(true /* noAi */);
             level.addFreshEntity(outside);
-            test.assertTrue(s.meet(), "没有开场");
+            test.assertTrue(s.meet(), "没有开场：" + s.why());
             s.roll(BAD);
             var c = s.current();
             s.attack(s.keeper());
@@ -394,7 +501,7 @@ public final class BlackInnGameTest {
         var scene = new InnScene[1];
         ready(test, owner, 8, scene, other).thenExecute(() -> guard(test, () -> {
             var s = scene[0];
-            test.assertTrue(s.meet(), "没有开场");
+            test.assertTrue(s.meet(), "没有开场：" + s.why());
             var c = s.current();
             var guest = new InnScene(other.player(), s);
             test.assertTrue(!guest.meet(), "同一家店开了第二桌");
@@ -567,10 +674,101 @@ public final class BlackInnGameTest {
         }
     }
 
+    // ---- Gemini 搭的三栋：各走一遍好签的三条主线结局（车辙藏货处、地窖包袱、掀桌放人） ----
+
+    /** 三栋各占三条道，和主线、逐人用例的道错开。 */
+    private static final int VARIANT_LANES = 20;
+
+    private static RoadInns.Layout variant(String name) {
+        return RoadInns.VARIANTS.stream().filter(layout -> layout.variant().equals(name)).findFirst().orElseThrow();
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innADrinkGoodFindsCache(GameTestHelper test) {
+        drinkGood(test, VARIANT_LANES, variant("a"));
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innAFightBackGoodEmptiesCellar(GameTestHelper test) {
+        fightBackGood(test, VARIANT_LANES + 1, variant("a"));
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innAOverturnGoodFreesCaptive(GameTestHelper test) {
+        overturnGood(test, VARIANT_LANES + 2, variant("a"));
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innBDrinkGoodFindsCache(GameTestHelper test) {
+        drinkGood(test, VARIANT_LANES + 3, variant("b"));
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innBFightBackGoodEmptiesCellar(GameTestHelper test) {
+        fightBackGood(test, VARIANT_LANES + 4, variant("b"));
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innBOverturnGoodFreesCaptive(GameTestHelper test) {
+        overturnGood(test, VARIANT_LANES + 5, variant("b"));
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innCDrinkGoodFindsCache(GameTestHelper test) {
+        drinkGood(test, VARIANT_LANES + 6, variant("c"));
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innCFightBackGoodEmptiesCellar(GameTestHelper test) {
+        fightBackGood(test, VARIANT_LANES + 7, variant("c"));
+    }
+
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void innCOverturnGoodFreesCaptive(GameTestHelper test) {
+        overturnGood(test, VARIANT_LANES + 8, variant("c"));
+    }
+
+    /** 老档：存档里的店没有 variant 字段，读出来按旧灰模走；新放的店记着自己是哪一栋，存读一遍不丢。 */
+    @GameTest(maxTicks = TIMEOUT, environment = ENV)
+    public void siteRemembersVariantAndOldSavesAreGrey(GameTestHelper test) {
+        var old = new CompoundTag();
+        old.putIntArray("origin", new int[] {0, 0, 0});
+        old.putInt("template_version", RoadInns.VERSION);
+        old.putString("case", "");
+        var codec = RoadInns.Site.CODEC;
+        var ops = net.minecraft.nbt.NbtOps.INSTANCE;
+        var oldSite = codec.parse(ops, old).getOrThrow();
+        test.assertTrue(oldSite.variant().isEmpty() && oldSite.layout() == RoadInns.GREY
+                && oldSite.at(RoadInns.TABLE).equals(RoadInns.TABLE), "老档的店没有按旧灰模走：" + oldSite);
+        // 整份老存档：只有 inns，没有 caches、paving，店上也没有 variant；读得进，占案、再存再读后仍是灰模。
+        var list = new net.minecraft.nbt.ListTag();
+        list.add(old);
+        var file = new CompoundTag();
+        file.put("inns", list);
+        var inns = RoadInns.CODEC.parse(ops, file).getOrThrow();
+        inns.assign(inns.inn(BlockPos.ZERO.asLong()).orElseThrow(), "case");
+        var kept = inns.reloaded().inn(BlockPos.ZERO.asLong()).orElseThrow();
+        test.assertTrue(kept.layout() == RoadInns.GREY && kept.caseId().equals("case"), "老档占案再存后变了样：" + kept);
+        test.assertTrue(inns.paving(new BlockPos(1, 2, 3)) == RoadInns.GREY, "老档没铺完的店没有按灰模接着铺");
+        for (var layout : RoadInns.VARIANTS) {
+            var site = new RoadInns.Site(BlockPos.ZERO, RoadInns.VERSION, "", layout.variant());
+            var back = codec.parse(ops, codec.encodeStart(ops, site).getOrThrow()).getOrThrow();
+            test.assertTrue(back.equals(site) && back.layout() == layout, "变体 " + layout.variant() + " 存读后丢了：" + back);
+            test.assertTrue(test.getLevel().getStructureManager().get(layout.template()).isPresent(),
+                    "变体 " + layout.variant() + " 的模板没打进包");
+        }
+        test.succeed();
+    }
+
     // ---- 小工具 ----
 
     private static GameTestSequence ready(GameTestHelper test, StoryPlayer owner, int lane, InnScene[] scene,
                                           StoryPlayer... others) {
+        return ready(test, owner, lane, RoadInns.GREY, scene, others);
+    }
+
+    private static GameTestSequence ready(GameTestHelper test, StoryPlayer owner, int lane, RoadInns.Layout layout,
+                                          InnScene[] scene, StoryPlayer... others) {
         // 外人也要等身体就绪：身体没好时人体宿主会直接拦下出手和取物，测不到本仓的归属判断。
         return test.startSequence()
                 .thenWaitUntil(() -> {
@@ -580,7 +778,7 @@ public final class BlackInnGameTest {
                     }
                 })
                 .thenExecute(() -> guard(test, () -> {
-                    scene[0] = new InnScene(owner.player(), REGION.east(lane * SPACING));
+                    scene[0] = new InnScene(owner.player(), REGION.east(lane * SPACING), layout);
                     scene[0].holdSite();
                 }))
                 // 人位区块跑起实体之前正式逻辑不开场；远传进来的同一刻还没跑，等几刻再进门。
@@ -596,7 +794,7 @@ public final class BlackInnGameTest {
     }
 
     private static void night(GameTestHelper test, InnScene s, int roll) {
-        test.assertTrue(s.meet(), "没有开场");
+        test.assertTrue(s.meet(), "没有开场：" + s.why());
         s.roll(roll);
         test.assertTrue(s.choose(BlackInn.PRETEND), "装醉没受理");
         s.clock(BlackInn.LATE);

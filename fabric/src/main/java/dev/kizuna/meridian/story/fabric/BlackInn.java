@@ -2,7 +2,6 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.currency.TradeRejected;
-import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadInn;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
@@ -30,7 +29,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -98,6 +96,7 @@ final class BlackInn {
     }
 
     void register() {
+        BoundTraveler.register();
         ServerEntityEvents.ENTITY_LOAD.register((actor, level) -> {
             if (actor instanceof Mob mob && mob.entityTags().contains(TAG)) {
                 level.getServer().execute(() -> reconcile(mob));
@@ -198,7 +197,7 @@ final class BlackInn {
             return false;
         }
         if (HumanoidVisitors.ready(traveler.get())) {
-            HumanoidVisitors.restrain(traveler.get());
+            BoundTraveler.keep(traveler.get(), false /* walkedIn */);
         }
         RoadInns.get(level).assign(site, c.getActor());
         // 店里三人：掌柜看店会动手，柴房旅人被绑着只求饶，角落的客人先求饶再跑（用户定类前按推荐）。
@@ -383,7 +382,9 @@ final class BlackInn {
         var level = player.level();
         var site = RoadInns.get(level).inn(c.getInn().getInn());
         var inn = c.getInn().toBuilder().setRoute("overturn").setAttacker(player.getStringUUID());
-        if (site.isPresent() && level.getBlockState(site.get().at(RoadInns.TABLE)).is(Blocks.SPRUCE_SLAB)) {
+        // 灰模的桌是云杉台阶，Gemini 搭的三栋各不相同：桌那格有东西就掀，收场时照模板放回去。
+        if (site.isPresent() && !level.getBlockState(site.get().at(RoadInns.TABLE)).isAir()
+                && !c.getInn().getTableTipped()) {
             var tipped = Blocks.SPRUCE_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.OPEN, true /* open */);
             level.setBlock(site.get().at(RoadInns.TABLE), tipped, Block.UPDATE_CLIENTS);
             level.setBlock(site.get().at(RoadInns.BOWL), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
@@ -456,13 +457,13 @@ final class BlackInn {
 
     private void talk(ServerPlayer player, RoadsideCase c, Mob mob) {
         if (c.getStage().equals(CAPTIVE) && mob.getStringUUID().equals(c.getCastOrDefault(TRAVELER, ""))) {
-            rescue(player, c, mob);
+            rescue(player, c);
         } else if (mob.getStringUUID().equals(c.getActor())) {
             offer(player, c);
         }
     }
 
-    private void rescue(ServerPlayer player, RoadsideCase c, Mob traveler) {
+    private void rescue(ServerPlayer player, RoadsideCase c) {
         // 谢钱是旅人背囊里预留的实钱；预留不到就只放人，不补造钱。
         var purse = new ScenePurse(player, c);
         int thanks = c.getInn().getThanks();
@@ -472,7 +473,7 @@ final class BlackInn {
             return;
         }
         var inn = c.getInn().toBuilder().setRescued(true).build();
-        HumanoidVisitors.withdraw(traveler, player.getUUID());
+        // 收场时先挣开绳子、站起来，再走（BoundTraveler.leave）。
         events.end(player, c.toBuilder().setInn(inn).build(), "rescued", "", 0);
     }
 
@@ -548,16 +549,14 @@ final class BlackInn {
         if (level.dimension() != Level.OVERWORLD) {
             return true;
         }
+        // 柴房旅人是走进柴房的：到了再绑着坐下。
+        MountainEncounters.actor(player, c.getCastOrDefault(TRAVELER, ""))
+                .ifPresent(mob -> BoundTraveler.keep(mob, true /* walkedIn */));
         switch (c.getStage()) {
             case MountainEncounters.OPEN, SLUMPED, KNIFE -> {
                 if (!inFrontRoom(player, c) || !player.isAlive()) {
                     events.end(player, c, "left", "", 0);
                 } else if (c.getStage().equals(MountainEncounters.OPEN)) {
-                    // 柴房旅人是走进柴房的：到了再绑着坐下。
-                    MountainEncounters.actor(player, c.getCastOrDefault(TRAVELER, ""))
-                            .filter(mob -> HumanoidVisitors.ready(mob) && mob.getPose() != Pose.SITTING
-                                    && !HumanoidReactions.busy(mob))
-                            .ifPresent(HumanoidVisitors::restrain);
                     if (awaiting.contains(player.getUUID()) && MountainEncounters.actor(player, c.getActor())
                             .filter(HumanoidVisitors::ready).isPresent()) {
                         awaiting.remove(player.getUUID());
@@ -740,15 +739,16 @@ final class BlackInn {
                     // 收手时是坐倒的，站起来再逃。
                     mob.setPose(net.minecraft.world.entity.Pose.STANDING);
                     HumanoidVisitors.flee(mob, player.getUUID());
+                } else if (id.equals(c.getCastOrDefault(TRAVELER, ""))) {
+                    BoundTraveler.leave(mob, player.getUUID());
                 } else {
                     HumanoidVisitors.withdraw(mob, player.getUUID());
                 }
             });
         }
         if (site.isPresent() && c.getInn().getTableTipped()) {
-            level.setBlock(site.get().at(RoadInns.TABLE), Blocks.SPRUCE_SLAB.defaultBlockState()
-                    .setValue(net.minecraft.world.level.block.SlabBlock.TYPE,
-                            net.minecraft.world.level.block.state.properties.SlabType.TOP), Block.UPDATE_CLIENTS);
+            level.setBlock(site.get().at(RoadInns.TABLE), RoadInns.original(level, site.get(), RoadInns.TABLE),
+                    Block.UPDATE_CLIENTS);
         }
         inns.release(c.getInn().getInn(), c.getActor());
         if (c.getInn().getCache() != 0) {
@@ -778,7 +778,7 @@ final class BlackInn {
         owner(mob).filter(player -> events.current(player).filter(c -> c.hasInn() && owns(c, mob)).isEmpty())
                 .ifPresent(player -> {
                     mob.removeTag(TAG);
-                    HumanoidVisitors.withdraw(mob, player.getUUID());
+                    BoundTraveler.leave(mob, player.getUUID());
                 });
     }
 

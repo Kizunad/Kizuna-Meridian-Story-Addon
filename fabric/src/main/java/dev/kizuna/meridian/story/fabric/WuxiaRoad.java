@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
@@ -35,18 +36,18 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
 /**
  * 村外一擂、一名证人：在村钟选取向与资质，钟边三位当事人按取向先后接待，贺灯草的擂约和渡口旧案的那笔证钱。
  * 渡口旧案往下查：向船娘问渡、由她引见贺灯草、同去清江渡认船钉、补认抄件，第五席可在清江渡石阶约她第四席。
- * 选项都走原版聊天；点击只认本人最近一张邀请，服务端重核距离、期限和本人进度后才入档。
+ * 选项都走原版聊天；每个当事人给的各留一轮，服务端重核距离和本人进度后才入档。
  */
 final class WuxiaRoad {
     static final Identifier ACTION = Identifier.parse("meridian_story:wuxia");
     static final String PREFIX = "story.meridian_story.wuxia.";
     static final String NODE = "jianghu";
-    private static final int LIFETIME = 600;
     private static final String CHALLENGE = "challenge";
     private static final String FERRY_CHALLENGE = "ferry_challenge";
     private static final String ASK = "ask_ferry";
@@ -55,7 +56,7 @@ final class WuxiaRoad {
     private static final String RECLAIM = "reclaim";
     /** 离开岗位这么远、又不在任何场次里，下次点钟时送回岗位：重启后丢了场次的人不会一直站在旧渡。 */
     private static final double STRAY = 8;
-    private final Map<UUID, Offer> offers = new HashMap<>();
+    private final PendingChoices<Offer> offers = new PendingChoices<>();
     // 选完出身卡、等身体和剧情进度读得到再问取向的人。
     /** 等着问取向的人和开场那一句旁白的键：选出身时是 ask.path.origin，守墓人首次祭扫后离冢时是 ask.path.grave。 */
     private final Map<UUID, String> pendingPath = new HashMap<>();
@@ -74,10 +75,18 @@ final class WuxiaRoad {
 
     /**
      * 一张邀请：在哪口钟或对着谁、列了哪些选项；钟前的资质页还带着刚选的取向。
-     * 选完出身卡后给的那一张不在钟前，village 为空，只核期限和本人进度。
+     * 选完出身卡后给的那一张不在钟前，village 为空，只核本人进度。
      */
-    private record Offer(String nonce, Page page, WuxiaVillage village, Contact contact, Path path,
-                         List<String> options, long expires) { }
+    private record Offer(Page page, WuxiaVillage village, Contact contact, Path path, List<String> options) {
+        /** 同一件事只留一轮：当事人各算各的，取向和资质不管在哪问都是同一问。 */
+        String speaker() {
+            return page == Page.TALK ? village.identity(contact).toString() : "path";
+        }
+
+        Component name() {
+            return Component.translatable(PREFIX + "name." + (page == Page.TALK ? contact.key : "bell"));
+        }
+    }
 
     WuxiaRoad(StoryStore store) {
         records = new WuxiaRecord(store);
@@ -162,13 +171,25 @@ final class WuxiaRoad {
     void leave(ServerPlayer player) {
         pendingPath.remove(player.getUUID());
         calling.remove(player.getUUID());
-        offers.remove(player.getUUID());
+        offers.leave(player);
         bouts.leave(player);
         ferryBouts.leave(player);
         visits.leave(player);
         hall.leave(player);
         terrace.leave(player);
         river.leave(player);
+    }
+
+    /** 倒下了：正办着的、正打着的都作罢；列过的选项留着，人没下线就还能点。 */
+    void fell(ServerPlayer player) {
+        pendingPath.remove(player.getUUID());
+        calling.remove(player.getUUID());
+        bouts.leave(player);
+        ferryBouts.leave(player);
+        visits.leave(player);
+        hall.fell(player);
+        terrace.fell(player);
+        river.fell(player);
     }
 
     private static boolean available(ServerPlayer player) {
@@ -213,7 +234,7 @@ final class WuxiaRoad {
         var journey = snapshot.get().journey();
         if (journey.getPath().isEmpty()) {
             narrate(player, "ask.path");
-            show(player, new Offer(nonce(), Page.PATH, village, null, null, pathKeys(), expiry(player)));
+            show(player, new Offer(Page.PATH, village, null, null, pathKeys()));
             return true;
         }
         report(player, player, journey);
@@ -394,7 +415,7 @@ final class WuxiaRoad {
             }
         }
         if (!options.isEmpty()) {
-            show(player, new Offer(nonce(), Page.TALK, seat.village(), contact, null, options, expiry(player)));
+            show(player, new Offer(Page.TALK, seat.village(), contact, null, options));
         } else if (!spoke) {
             speak(actor, player, Component.translatable(PREFIX + "idle." + contact.key));
         }
@@ -485,7 +506,7 @@ final class WuxiaRoad {
             return;
         }
         narrate(player, prompt);
-        show(player, new Offer(nonce(), Page.PATH, null, null, null, pathKeys(), expiry(player)));
+        show(player, new Offer(Page.PATH, null, null, null, pathKeys()));
     }
 
     private static List<String> pathKeys() {
@@ -497,16 +518,16 @@ final class WuxiaRoad {
     }
 
     private void show(ServerPlayer player, Offer offer) {
-        offers.put(player.getUUID(), offer);
+        String nonce = offers.put(player, offer.speaker(), offer.name(), offer);
         var row = Component.empty();
         var options = offer.options();
         for (int index = 0; index < options.size(); index++) {
-            var selection = new StoryChat.Selection(offer.nonce(), 0, index);
+            var selection = new StoryChat.Selection(nonce, 0, index);
             String option = options.get(index);
             row.append(StoryChat.button(label(offer, option), hint(offer, option), color(offer, option), selection,
                     ACTION)).append("  ");
         }
-        var later = new StoryChat.Selection(offer.nonce(), 0, StoryChat.LATER);
+        var later = new StoryChat.Selection(nonce, 0, StoryChat.LATER);
         var deferred = Component.translatable(PREFIX + "hint.later");
         player.sendSystemMessage(row.append(StoryChat.button(PREFIX + "later", deferred, ChatFormatting.GRAY, later,
                 ACTION)));
@@ -545,37 +566,49 @@ final class WuxiaRoad {
     }
 
     Optional<Component> choose(ServerPlayer player, StoryChat.Selection click) {
-        // 只认最近一张邀请；过期、换了维度、走远或进度已变的点击一律作废。
-        var offer = offers.get(player.getUUID());
-        if (offer == null || !offer.nonce().equals(click.nonce())) {
+        // 每个当事人只认最近的一轮；走远、一时做不了的不用掉这一轮，进度已变的说清楚。
+        var round = offers.find(player, click).orElse(null);
+        if (round == null) {
             // 白苇馆关泊声、石坪姜照砚给的邀请各有一张。
             return hall.choose(player, click).or(() -> terrace.choose(player, click))
                     .or(() -> river.choose(player, click));
         }
-        offers.remove(player.getUUID());
+        var offer = round.offer();
         var level = player.level();
         boolean atBell = offer.village() != null;
-        if (level.getGameTime() >= offer.expires() || atBell && !offer.village().present(level)) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
-        }
         int option = click.option();
         if (option != StoryChat.LATER && (option < 0 || option >= offer.options().size())) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+            return Optional.of(StoryChat.unavailable());
+        }
+        if (atBell && player.isCreative()) {
+            return Optional.of(Component.translatable("screen.meridian_story.choice_creative"));
+        }
+        if (atBell && !available(player)) {
+            return Optional.of(StoryChat.unavailable());
         }
         if (offer.page() == Page.TALK) {
             var actor = offer.village().actor(level, offer.contact());
             if (actor.isEmpty()) {
-                return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+                // 走到钟边还不见人，才说他不在；下回敲钟把他叫来，这一轮照样能点。
+                boolean here = level.dimension() == Level.OVERWORLD && near(player, offer.village().bell());
+                return Optional.of(here ? StoryChat.gone(round.name()) : StoryChat.tooFar(round.name()));
             }
             if (!near(player, actor.get().blockPosition())) {
-                return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
-                        Component.translatable(PREFIX + "name." + offer.contact().key)));
+                return Optional.of(StoryChat.tooFar(round.name()));
+            }
+            if (!offer.village().present(level)) {
+                return Optional.of(StoryChat.unavailable());
             }
             return answer(player, actor.get(), offer, option, click);
         }
-        if (atBell && !near(player, offer.village().bell())) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_too_far",
-                    Component.translatable(PREFIX + "name." + offer.contact().key)));
+        if (records.read(player).filter(journey -> !journey.getPath().isEmpty()).isPresent()) {
+            return Optional.of(StoryChat.changed());
+        }
+        if (atBell && (level.dimension() != Level.OVERWORLD || !near(player, offer.village().bell()))) {
+            return Optional.of(StoryChat.tooFar(round.name()));
+        }
+        if (atBell && !offer.village().present(level)) {
+            return Optional.of(StoryChat.unavailable());
         }
         if (option == StoryChat.LATER) {
             return Optional.of(StoryChat.accepted(player, click, text("later"), text("reply.later")));
@@ -586,7 +619,7 @@ final class WuxiaRoad {
             var path = Path.of(picked).orElseThrow();
             narrate(player, "ask.aptitude", text("path." + path.key));
             var aptitudes = WuxiaRules.APTITUDES.stream().map(String::valueOf).toList();
-            show(player, new Offer(nonce(), Page.APTITUDE, offer.village(), null, path, aptitudes, expiry(player)));
+            show(player, new Offer(Page.APTITUDE, offer.village(), null, path, aptitudes));
             return Optional.of(StoryChat.accepted(player, click, label, Component.empty()));
         }
         int aptitude = Integer.parseInt(picked);
@@ -653,9 +686,11 @@ final class WuxiaRoad {
             case WuxiaGifts.ASK -> {
                 // 老档补给：早已坐上第四席、她那一卷还没拿过。先回显所选，再由她给卷。
                 var journey = records.read(player);
-                if (journey.isEmpty()
-                        || !WuxiaGifts.owed(player, journey.get(), WuxiaRules.Master.YE_TINGJIANG)) {
-                    return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+                if (journey.isEmpty()) {
+                    return Optional.of(StoryChat.unavailable());
+                }
+                if (!WuxiaGifts.owed(player, journey.get(), WuxiaRules.Master.YE_TINGJIANG)) {
+                    return Optional.of(StoryChat.changed());
                 }
                 var echoed = StoryChat.accepted(player, selection, label, Component.empty());
                 WuxiaGifts.bestow(records, player, actor, WuxiaRules.Master.YE_TINGJIANG);
@@ -667,11 +702,16 @@ final class WuxiaRoad {
         }
     }
 
+    /** 没记成的缘由：这件事已经办过了，还是一时办不了。 */
+    private Component refused(ServerPlayer player, Predicate<WuxiaJourney> done) {
+        return records.read(player).filter(done).isPresent() ? StoryChat.changed() : StoryChat.unavailable();
+    }
+
     /** 问渡：只问一次；她讲清江渡和那条沉船，交出当年摊赔时发给船户的口供抄件，并说清江渡在哪。 */
     private Optional<Component> ask(ServerPlayer player, Mob actor, WuxiaVillage village,
                                     StoryChat.Selection selection, Component label) {
         if (!records.change(player, (journey, day) -> WuxiaRules.askFerry(journey).flatMap(WuxiaRules::issueCopy))) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+            return Optional.of(refused(player, journey -> journey.getFerry().getAsked()));
         }
         speak(actor, player, Component.translatable(PREFIX + "ferry.asked"));
         handCopy(player);
@@ -700,7 +740,7 @@ final class WuxiaRoad {
         }
         var before = records.read(player);
         if (before.isEmpty() || !records.change(player, (journey, day) -> WuxiaRules.introduceFighter(journey))) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+            return Optional.of(refused(player, journey -> WuxiaRules.introductionsLeft(journey) == 0));
         }
         var after = records.read(player).orElseThrow();
         boolean fresh = !WuxiaRules.knows(before.get(), Fact.SIGNER_HAND);
@@ -786,7 +826,7 @@ final class WuxiaRoad {
         }
         var chosen = fare;
         if (!records.change(player, (journey, day) -> WuxiaRules.settle(journey, chosen))) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+            return Optional.of(refused(player, journey -> WuxiaRules.decided(journey, WuxiaRules.FERRY_FARE)));
         }
         // 这一笔只入一次账（上面的 change 把关）。当着贺灯草或叶停桨的面退的，那一位记这名玩家一分好；
         // 当着账房的面收下的，账房当这名玩家是拿了银子的人，也记一分。
@@ -921,14 +961,6 @@ final class WuxiaRoad {
 
     private static void narrate(ServerPlayer player, String key, Object... args) {
         player.sendSystemMessage(text(key, args).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
-    }
-
-    private static long expiry(ServerPlayer player) {
-        return player.level().getGameTime() + LIFETIME;
-    }
-
-    private static String nonce() {
-        return UUID.randomUUID().toString();
     }
 
     static MutableComponent text(String key, Object... args) {

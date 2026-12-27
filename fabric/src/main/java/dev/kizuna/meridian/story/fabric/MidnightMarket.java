@@ -461,14 +461,15 @@ final class MidnightMarket {
     private Optional<Component> trade(ServerPlayer player, StoryChat.Selection choice, MarketVisit visit,
                                       StoryStore.View view) {
         var level = player.level();
+        var market = Component.translatable("screen.meridian_story.choice_market");
         if (visit.getClosed()) {
-            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+            return Optional.of(StoryChat.gone(market));
         }
         if (level.dimension() != Level.OVERWORLD || !free(view)) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (!trading(level.getOverworldClockTime(), visit.getDawn())) {
-            return Optional.of(Component.translatable("screen.meridian_story.choice_wrong_time", "鬼市"));
+            return Optional.of(Component.translatable("screen.meridian_story.choice_wrong_time", market));
         }
         var site = TempleMarkets.get(level).site(BlockPos.of(visit.getAltar()));
         if (site == null || site.phase() != Phase.OPEN || site.dawn() != visit.getDawn()
@@ -482,7 +483,7 @@ final class MidnightMarket {
         var stall = TempleMarkets.Stall.values()[index];
         var actor = site.actor(level, stall);
         if (actor == null || !site.stalls().contains(stall)) {
-            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+            return Optional.of(StoryChat.gone(Component.translatable(KEY + stall.role)));
         }
         if (!HumanoidVisitors.ready(actor) || HumanoidReactions.busy(actor)) {
             // 摊主不在摊后（走在路上、挨打在反应）：这一下不成，摊上的东西照旧。

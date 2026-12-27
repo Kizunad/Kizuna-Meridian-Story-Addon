@@ -58,6 +58,9 @@ dependencies {
     // 入册的七位人物在江湖人物附属登记档案，到场时走它的落身体入口；传闻、近况和见面话读它账本里的事和关系（协议在 shared）。
     compileOnly files(kizunaWorkspace.artifact('notables', 'fabric', false),
             kizunaWorkspace.artifact('notables', 'server', false), kizunaWorkspace.artifact('notables', 'shared', false))
+    // 有分的事抄一笔进时间线的事迹账，在线刻也由剧情接给它。
+    compileOnly files(kizunaWorkspace.artifact('timeline', 'fabric', false),
+            kizunaWorkspace.artifact('timeline', 'server', false), kizunaWorkspace.artifact('timeline', 'shared', false))
     // 陈恪的玩家骨架经 PA 的字节入口登记，只编译它的公开入口与实体动画协议。
     compileOnly files(kizunaWorkspace.artifact('players-animation', '', false))
     // 杀货郎记品德：认货郎走千里腿的公开入口。
@@ -333,6 +336,11 @@ loom {
             }
             // 示范巡检（-PstoryScene=codex-gallery）只放一部分时用：命名空间、完整的式 ID 或 books，逗号隔开。
             vmArg "-Dmeridian.story.gallery=${providers.gradleProperty('storyGallery').getOrElse('')}"
+            // 黑店取景用哪一栋（a/b/c，缺省灰模）和开场抓多少帧：-PstoryInn=a -PstoryInnFrames=16
+            vmArg "-Dmeridian.story.inn=${providers.gradleProperty('storyInn').getOrElse('')}"
+            vmArg "-Dmeridian.story.inn.frames=${providers.gradleProperty('storyInnFrames').getOrElse('0')}"
+            // 三座客栈的看样片：-PstoryInnFilm=true -PstoryFramesDir=<目录>；柴房旅人松绑：-PstoryInnFilm=captive -PstoryInn=a；木擂和藏货处：-PstoryInnFilm=props
+            vmArg "-Dmeridian.story.inn.film=${providers.gradleProperty('storyInnFilm').getOrElse('false')}"
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
             // 功法书逐式实拍（BookFormsRecording）：拍摄单由 scripts/book_forms.py 出，-PstoryForms=<绝对路径>
             vmArg "-Dmeridian.story.forms=${providers.gradleProperty('storyForms').getOrElse('')}"

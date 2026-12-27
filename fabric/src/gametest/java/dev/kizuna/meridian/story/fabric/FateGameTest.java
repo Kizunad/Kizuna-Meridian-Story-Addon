@@ -245,6 +245,10 @@ public final class FateGameTest {
         sequence.thenExecute(() -> {
             run.talk(0);
             run.at("reading");
+            // 付不起不用掉这一轮：同一行再点还是说付不起，不是「选过了」。
+            run.choose(0);
+            test.assertTrue(run.owner.heard(FateScenes.PREFIX + "poor")
+                    && !run.owner.heard("screen.meridian_story.choice_repeated"), "付不起一次，那一行就作废了");
             run.talk(1);
         });
         run.joinEscort(sequence);

@@ -1,0 +1,7 @@
+{
+  "kind": "kill",
+  "weight": 3,
+  "tell": "timeline.meridian_story.deed.friend.slain",
+  "spreads": [1, 3],
+  "within": 1024
+}

@@ -197,7 +197,7 @@ final class GhostCounter {
         int action = choice.option() % STALL_BASE;
         if (talk == null || talk.step != choice.revision() || !talk.visitKey.equals(choice.nonce())
                 || stallIndex >= Stall.values().length || talk.stall != Stall.values()[stallIndex]) {
-            return Optional.of(Component.translatable("screen.meridian_story.expired"));
+            return Optional.of(talk == null ? StoryChat.changed() : StoryChat.replaced());
         }
         if (visit.getShunned()) {
             release(player.getUUID());

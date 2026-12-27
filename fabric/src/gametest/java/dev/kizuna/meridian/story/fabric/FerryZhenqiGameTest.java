@@ -32,7 +32,7 @@ public final class FerryZhenqiGameTest {
     private static final String PREFIX = "meridian_story:";
     private static final String CHAIN = PREFIX + "ferry_zhenqi_chain";
     private static final String METAL = PREFIX + "zhenqi_metal";
-    private static final String PLAIN_FINALE = PREFIX + "ferry_mast_finale_main_hand";
+    private static final String CHAIN_FINALE = PREFIX + "ferry_zhenqi_sweep_main_hand";
     private static final List<String> VOLUMES = List.of("ferry_upper", "ferry_lower", "ferry_zhenqi");
     private static final int TIMEOUT = 160;
     /** 整套 4.3 秒，多给几刻收势。 */
@@ -47,6 +47,10 @@ public final class FerryZhenqiGameTest {
     private static final int FRONT_HITS_PLAIN = 4;
     /** 拧胯回刺第 51 刻到位、绕劈第 70 刻到位，中间这一刻身后只挨过回刺。 */
     private static final int AFTER_RETURN = 55;
+    /** 绕劈到位前一刻：回刺推开的那一滑早就停了。 */
+    private static final int BEFORE_SWEEP = 69;
+    /** 站着没被推动的余量。 */
+    private static final double STILL = 0.02;
     /** 推开至少要比原地多出这么些，才算站位真结算了。 */
     private static final double PUSHED = 0.1;
     /** 第三段沉身蓄力的起势 [1500, 1850) 毫秒里。 */
@@ -114,21 +118,25 @@ public final class FerryZhenqiGameTest {
 
     @GameTest(maxTicks = TIMEOUT)
     public void ferryReturnThrustAndSweepReachBehind(GameTestHelper test) {
-        // 身上只有无属性真元，身后正中站一人：先挨拧胯回刺，再被绕劈扫到，不带金行。
+        // 身上只有无属性真元，身后正中站一人：先挨拧胯回刺，再被绕劈扫到，不带金行；绕劈不推人。
         var actor = adept(test);
         var player = actor.player();
         var rear = enemy(test, player, -REAR);
+        Vec3[] standing = new Vec3[1];
         accepted(test, player);
         test.startSequence()
                 .thenExecuteAfter(AFTER_RETURN, () -> {
                     TechniqueFabric.service().tick();
                     test.assertTrue(rear.hits == 1, "绕劈之前身后应只中回刺一枪，实际 " + rear.hits);
                 })
-                .thenExecuteAfter(RUN_TICKS - AFTER_RETURN, () -> {
+                .thenExecuteAfter(BEFORE_SWEEP - AFTER_RETURN, () -> standing[0] = rear.position())
+                .thenExecuteAfter(RUN_TICKS - BEFORE_SWEEP, () -> {
                     try (actor) {
                         TechniqueFabric.service().tick();
+                        double moved = flat(rear.position(), standing[0]);
+                        test.assertTrue(moved < STILL, "绕劈把人推开了 " + moved);
                         test.assertTrue(rear.hits == 2, "身后应中回刺和绕劈两枪，实际 " + rear.hits);
-                        test.assertTrue(PLAIN_FINALE.equals(rear.damageType), "绕劈伤害类型不对 " + rear.damageType);
+                        test.assertTrue(CHAIN_FINALE.equals(rear.damageType), "绕劈伤害类型不对 " + rear.damageType);
                         test.assertTrue(ending(player) == CastPhase.FINISHED, "整套没有正常收势 " + ending(player));
                     }
                 }).thenSucceed();
