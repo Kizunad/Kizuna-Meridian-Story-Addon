@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.human.server.HumanCultivation;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import dev.kizuna.meridian.humanoid.server.CrisisRules;
@@ -84,6 +85,27 @@ public final class FallenGameTest {
             actor.die(road.player().damageSources().playerAttack(road.player()));
         }).thenIdle(2).thenExecute(() -> {
             test.assertTrue(road.originals() == 1, "救获之后伤者死亡又掉出一份原卷：" + road.originals());
+            road.owner.close();
+        }).thenSucceed();
+    }
+
+    /** 八脉全开、没读过中焦残卷的人（进真炁就差这一卷）：下一个倒下的修士怀里必是它，到手或读过以后不再是。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void eightOpenMeridiansGetTheMiddleJiaoScroll(GameTestHelper test) {
+        var road = new Road(test, 21, true);
+        road.eightOpen = true;
+        road.open().thenExecute(() -> {
+            var scroll = MiddleJiaoGift.item();
+            test.assertTrue(road.current().getScroll().equals(MiddleJiaoGift.SCROLL.toString()),
+                    "八脉全开的人遇上的修士，怀里揣的是 " + road.current().getScroll());
+            road.owner.choose(road.owner.offers().getLast(), FallenCultivator.RESCUE);
+            test.assertTrue(road.player().getInventory().countItem(scroll) == 1 && road.originals() == 1,
+                    "救下他却没拿到中焦残卷");
+            test.assertFalse(road.due(), "卷已经在身上，还要再给一卷");
+            road.player().getInventory().clearContent();
+            test.assertTrue(road.due(), "没读就弄丢了，应当还能再遇上");
+            road.command("progression unlock");
+            test.assertFalse(road.due(), "读过中焦残卷的人还会再遇上它");
             road.owner.close();
         }).thenSucceed();
     }
@@ -276,6 +298,8 @@ public final class FallenGameTest {
         private RoadScene scene;
         RoadsideCase case0;
         private int walks;
+        /** 上路之前先把周天八脉都开了。 */
+        private boolean eightOpen;
 
         Road(GameTestHelper test, int index, boolean good) {
             this.test = test;
@@ -317,6 +341,9 @@ public final class FallenGameTest {
                     test.assertTrue(CrisisEncounters.current(player()).isPresent(), "等待来犯记录")).thenExecute(() -> {
                 scene = new RoadScene(player());
                 prepare();
+                if (eightOpen) {
+                    openEight();
+                }
                 var start = column();
                 scene.ground(start);
                 pave();
@@ -407,6 +434,25 @@ public final class FallenGameTest {
             player.setPos(player.position().add(sign * RoadScene.WALK, 0, 0));
             player.awardStat(Stats.WALK_ONE_CM, RoadScene.WALK * LoneStarRoad.CM);
             player.setOnGround(true /* onGround */);
+        }
+
+        private void openEight() {
+            // 逐条照管理命令完成开拓；差最后一条时还不算数。
+            for (String meridian : HumanCultivation.MERIDIANS) {
+                test.assertFalse(due(), "八脉还没开全就算差中焦残卷了，正要开 " + meridian);
+                command("opening complete " + meridian);
+            }
+            test.assertTrue(due(), "八脉全开、没读过，却不算差中焦残卷");
+        }
+
+        boolean due() {
+            return MiddleJiaoGift.due(player());
+        }
+
+        void command(String text) {
+            var server = player().level().getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),
+                    "execute as " + player().getScoreboardName() + " run meridian " + text);
         }
 
         void strike() {

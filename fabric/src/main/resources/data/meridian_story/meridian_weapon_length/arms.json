@@ -1,0 +1,32 @@
+{
+  "entries": [
+    {
+      "item": "meridian_story:grave_sword",
+      "length": 1.0
+    },
+    {
+      "item": "meridian_story:notched_blood_saber",
+      "length": 1.0
+    },
+    {
+      "item": "meridian_story:wooden_training_saber",
+      "length": 1.0
+    },
+    {
+      "item": "meridian_story:broad_tipped_steel_saber",
+      "length": 1.0
+    },
+    {
+      "item": "meridian_story:executioners_hammer",
+      "length": 0.88
+    },
+    {
+      "item": "meridian_story:ownerless_mountain_axe",
+      "length": 0.88
+    },
+    {
+      "item": "meridian_story:white_wax_staff",
+      "length": 1.61
+    }
+  ]
+}

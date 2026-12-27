@@ -1,13 +1,14 @@
 schema = 1
 volume = "swift_one"
-draw_pool = true
+# 眼下不给玩家：三式都要开着肝、胆经，化元才开得了，而化元现在到不了（12-26 从镖师、路边伤者两份名单和签池撤下）。
+# 化元通了再把 kind 改回 "tag"、写上 tag，并加回 draw_pool = true。
 order = 1
 realm = "游炁"
 tier = "快兵"
 family = "内功"
 sources = [
-  { kind = "tag", tag = "meridian_story:scrolls/escort_guard", note = "劫镖护车得胜，站着的镖师另递一卷" },
-  { kind = "tag", tag = "meridian_story:roadside_scrolls", note = "路边伤者给的卷轴" },
+  { kind = "held", note = "眼下没有来路：原由站着的镖师递出，肝、胆经开得了以后放回" },
+  { kind = "held", note = "眼下没有来路：原由路边伤者给出，肝、胆经开得了以后放回" },
 ]
 
 [[forms]]

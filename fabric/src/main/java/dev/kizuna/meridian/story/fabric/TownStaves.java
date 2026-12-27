@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.technique.fabric.world.TechniqueWeaponReach;
 import java.util.List;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.minecraft.core.Registry;
@@ -25,6 +26,9 @@ final class TownStaves {
             ToolMaterial.STONE.durability(), ToolMaterial.WOOD.speed(), ToolMaterial.STONE.attackDamageBonus(),
             ToolMaterial.WOOD.enchantmentValue(), ItemTags.WOODEN_TOOL_MATERIALS);
 
+    /** 全长两米、握在中段，出手时把往后滑，从离尾两成处算到棍梢；和 meridian_weapon_length 里的一致。 */
+    private static final double LENGTH = 1.61;
+
     static final Item WHITE_WAX_STAFF = register("white_wax_staff", WHITE_WAX);
     static final List<Item> ALL = List.of(WHITE_WAX_STAFF);
 
@@ -40,6 +44,7 @@ final class TownStaves {
         var lore = new ItemLore(List.of(Component.translatable("item.meridian_story." + name + ".lore")));
         var properties = new Item.Properties().setId(key).component(DataComponents.LORE, lore);
         return Registry.register(BuiltInRegistries.ITEM, key,
-                new Item(properties.sword(material, TownSabers.DAMAGE, TownSabers.SPEED)));
+                new Item(properties.sword(material, TownSabers.DAMAGE, TownSabers.SPEED)
+                        .component(DataComponents.ATTACK_RANGE, TechniqueWeaponReach.swing(LENGTH))));
     }
 }

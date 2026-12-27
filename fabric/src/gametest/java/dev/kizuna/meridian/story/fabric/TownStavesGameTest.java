@@ -1,8 +1,12 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.technique.fabric.world.TechniqueWeaponLengths;
+import dev.kizuna.meridian.technique.fabric.world.TechniqueWeaponReach;
+import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -30,6 +34,22 @@ public final class TownStavesGameTest {
         // 货单木石档：伤害 5、耐久 131，同石剑。
         stats(test, TownStaves.WHITE_WAX_STAFF, 5.0, 131);
         test.assertTrue(new ItemStack(TownStaves.WHITE_WAX_STAFF).isValidRepairItem(new ItemStack(Items.OAK_PLANKS)), "木板修不了白蜡棍");
+        test.succeed();
+    }
+
+    @GameTest
+    public void clicksReachAsFarAsTheFormsAssume(GameTestHelper test) {
+        // 平砍的距离在登记物品时定，招式的长度在数据包里；两处写的是同一个长度。
+        var arms = new ArrayList<>(TownStaves.ALL);
+        arms.addAll(TownSabers.ALL);
+        arms.addAll(List.of(GhostRelics.SABER, GhostRelics.HAMMER, GhostRelics.AXE, GraveItems.SWORD));
+        for (var arm : arms) {
+            var stack = new ItemStack(arm);
+            double length = TechniqueWeaponLengths.of(stack);
+            test.assertTrue(length > 0, arm + " 没登记长度，招式按空手算");
+            var range = stack.get(DataComponents.ATTACK_RANGE);
+            test.assertTrue(range != null && range.equals(TechniqueWeaponReach.swing(length)), arm + " 平砍的距离和长度 " + length + " 对不上：" + range);
+        }
         test.succeed();
     }
 

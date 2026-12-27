@@ -21,6 +21,7 @@ import dev.kizuna.meridian.story.server.FameRules.Visitor;
 import dev.kizuna.meridian.story.server.MerchantStanding.Leaning;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.meridian.technique.fabric.TechniqueScrollItem;
 import dev.kizuna.meridian.technique.fabric.TechniqueScrollItems;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
@@ -29,11 +30,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -66,10 +65,10 @@ public final class FameVisits {
     static final String BOUNTY_PARTY = "meridian_story:bounty_hunter";
     static final Identifier ACTION = Identifier.parse("meridian_story:fame");
     private static final int STEP = 20;
-    /** 到了以后这么久没人理，算不理。 */
-    static final int IGNORED_TICKS = 90 * 20;
-    /** 赏金客喊完话等这么久，不给钱就动手。 */
-    static final int HUNTER_PATIENCE = 10 * 20;
+    /** 到了以后这么久没人理，算不理：至少等三分钟，给人读完再点的工夫；走前说一句告辞。 */
+    static final int IGNORED_TICKS = 180 * 20;
+    /** 赏金客喊完话等这么久，不给钱就动手；等到一半催一句。 */
+    static final int HUNTER_PATIENCE = 60 * 20;
     /** 被找的人走开这么远、这么久，访客告辞。 */
     private static final double AWAY = 48;
     private static final int AWAY_TICKS = 60 * 20;
@@ -113,6 +112,7 @@ public final class FameVisits {
         private long revision;
         private long ticket;
         private int awaySince = -1;
+        private boolean pressed;
 
         private Visit(Visitor visitor, UUID guest, int wave, int since) {
             this.visitor = visitor;
@@ -325,6 +325,7 @@ public final class FameVisits {
     private void advance(ServerPlayer player, Visit visit, int now) {
         Mob guest = player.level().getEntity(visit.guest) instanceof Mob mob && mob.isAlive() ? mob : null;
         if (guest == null && visit.stage != Stage.FIGHTING) {
+            retire(player, visit, StoryChat.gone(name(visit)));
             visits.remove(player.getUUID());
             return;
         }
@@ -371,10 +372,15 @@ public final class FameVisits {
 
     private void waiting(ServerPlayer player, Visit visit, Mob guest, int now) {
         FameActs.look(guest, player.position());
-        if (visit.visitor == Visitor.BOUNTY_HUNTER && visit.stage == Stage.WAITING
-                && now - visit.since >= HUNTER_PATIENCE) {
-            fight(player, visit, guest);
-            return;
+        if (visit.visitor == Visitor.BOUNTY_HUNTER && visit.stage == Stage.WAITING) {
+            if (now - visit.since >= HUNTER_PATIENCE) {
+                fight(player, visit, guest);
+                return;
+            }
+            if (!visit.pressed && now - visit.since >= HUNTER_PATIENCE / 2) {
+                visit.pressed = true;
+                speak(guest, player, "bounty_hunter.press");
+            }
         }
         boolean away = player.level() != guest.level() || player.distanceTo(guest) > AWAY;
         if (away && visit.awaySince < 0) {
@@ -435,8 +441,21 @@ public final class FameVisits {
         };
     }
 
+    /** 这一行没点就过去了：记下缘由，再点时说得清。点过的那行票据已经清空，不会走到这里。 */
+    private static void retire(ServerPlayer player, Visit visit, Component reason) {
+        if (!visit.nonce.isEmpty()) {
+            StoryChat.retire(player.getUUID(), visit.nonce, reason);
+            visit.nonce = "";
+        }
+    }
+
+    private static Component name(Visit visit) {
+        return Component.translatable(PREFIX + visit.visitor.key + ".name");
+    }
+
     private void depart(ServerPlayer player, Visit visit, Mob guest) {
         // 告辞：前面排着的手势和告辞那一下做完，再背离玩家走远，没人看见才消失。
+        retire(player, visit, StoryChat.gone(name(visit)));
         visits.remove(player.getUUID());
         UUID owner = player.getUUID();
         FameActs.leave(guest, visit.visitor, false /* yielded */, mob -> HumanoidVisitors.withdraw(mob, owner));
@@ -546,16 +565,11 @@ public final class FameVisits {
     }
 
     private static void stockScroll(ServerPlayer player, Mob guest) {
-        // 带一卷本人没学过、有卷轴的卷：同一位访客只备一次货。
+        // 带一卷本人没学过、学得了的卷：同一位访客只备一次货。
         if (!wares(guest).isEmpty()) {
             return;
         }
-        Set<?> known = TechniqueFabric.service().known(player.getUUID()).stream()
-                .map(entry -> entry.technique()).collect(Collectors.toSet());
-        var unknown = TechniqueScrollItems.scrolls().values().stream()
-                .filter(item -> !known.containsAll(item.scroll().volume().getTechniquesList()))
-                .sorted(Comparator.comparing(item -> item.scroll().volume().getId()))
-                .toList();
+        var unknown = stockable(player);
         if (unknown.isEmpty()) {
             return;
         }
@@ -563,10 +577,22 @@ public final class FameVisits {
         MobInventories.open(guest).insert(new ItemStack(item));
     }
 
+    /** 拿得出手的卷：没学全、这具身体学得了的（只差前一卷的也算）；经脉没开、开不了的不算，到手是废纸。慕名行商和路过的江湖人都照它挑。 */
+    public static List<TechniqueScrollItem> stockable(ServerPlayer player) {
+        var service = TechniqueFabric.service();
+        return TechniqueScrollItems.scrolls().values().stream()
+                .filter(item -> switch (service.volumeAccess(player.getUUID(), item.scroll().volume().getId())) {
+                    case LEARNABLE, PREREQUISITE -> true;
+                    case KNOWN, BODY, UNAVAILABLE -> false;
+                })
+                .sorted(Comparator.comparing(item -> item.scroll().volume().getId()))
+                .toList();
+    }
+
     private static List<ItemStack> wares(Mob guest) {
         var money = CurrencyService.get(guest.level().getServer());
         return money.merchant(guest).contents().stream()
-                .filter(stack -> stack.getItem() instanceof dev.kizuna.meridian.technique.fabric.TechniqueScrollItem)
+                .filter(stack -> stack.getItem() instanceof TechniqueScrollItem)
                 .toList();
     }
 
@@ -586,7 +612,7 @@ public final class FameVisits {
                             admirerPrice(player), goods.get()));
                 }
             } catch (TradeRejected rejected) {
-                visit.nonce = UUID.randomUUID().toString();
+                StoryChat.retire(player.getUUID(), selection.nonce(), StoryChat.replaced());
                 offer(player, guest, visit);
                 return Optional.of(Component.translatable(key + "unaffordable"));
             }
@@ -634,7 +660,7 @@ public final class FameVisits {
                             ScenePurse.copper(FameRules.bountyCopper(record))));
                 }
             } catch (TradeRejected rejected) {
-                visit.nonce = UUID.randomUUID().toString();
+                StoryChat.retire(player.getUUID(), selection.nonce(), StoryChat.replaced());
                 offer(player, guest, visit);
                 return Optional.of(Component.translatable(key + "unaffordable"));
             }
@@ -652,7 +678,7 @@ public final class FameVisits {
 
     private void fight(ServerPlayer player, Visit visit, Mob guest) {
         // 接进来犯的轻场：只盯这名玩家，胜逃负、撤走都照来犯的规矩。接不进去（已有来犯）就照不理告辞。
-        visit.nonce = "";
+        retire(player, visit, StoryChat.changed());
         speak(guest, player, "bounty_hunter.strike");
         FameActs.unsettle(guest, visit.visitor);
         if (!CrisisEncounters.challenge(player, BOUNTY_PARTY, guest)) {

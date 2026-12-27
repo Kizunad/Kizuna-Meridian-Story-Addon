@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.technique.fabric.world.TechniqueWeaponReach;
 import java.util.List;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.minecraft.core.Registry;
@@ -24,6 +25,8 @@ final class TownSabers {
     /** 刀在材质加成之外的伤害、攻速，同原版剑。 */
     static final float DAMAGE = 3.0F;
     static final float SPEED = -2.4F;
+    /** 握点到刀尖，米；和 meridian_weapon_length 里的一致。 */
+    static final double LENGTH = 1.0;
 
     /** 木背练刀的修补料：木板或原版石器那一组。 */
     private static final TagKey<Item> WOODEN_REPAIR = TagKey.create(Registries.ITEM,
@@ -51,6 +54,7 @@ final class TownSabers {
         var key = ResourceKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("meridian_story", name));
         var lore = new ItemLore(List.of(Component.translatable("item.meridian_story." + name + ".lore")));
         var properties = new Item.Properties().setId(key).component(DataComponents.LORE, lore);
-        return Registry.register(BuiltInRegistries.ITEM, key, new Item(properties.sword(material, DAMAGE, SPEED)));
+        return Registry.register(BuiltInRegistries.ITEM, key, new Item(properties.sword(material, DAMAGE, SPEED)
+                .component(DataComponents.ATTACK_RANGE, TechniqueWeaponReach.swing(LENGTH))));
     }
 }

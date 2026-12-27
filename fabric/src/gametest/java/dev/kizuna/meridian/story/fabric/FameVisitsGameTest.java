@@ -111,6 +111,72 @@ public final class FameVisitsGameTest {
                 }).thenSucceed();
     }
 
+    @GameTest(maxTicks = LIMIT + FameVisits.IGNORED_TICKS + 400)
+    public void anUnansweredVisitorWaitsThreeMinutesThenSaysGoodbye(GameTestHelper test) {
+        // 玩家在跟前没答话：头三分钟他一直等着，到点说一句告辞才走。
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        test.onEachTick(person::tickConnection);
+        ready(test, person, 9)
+                .thenExecute(() -> test.assertTrue(deeds(person.player(), 30, 10, 10, 8), "账没写进去"))
+                .thenWaitUntil(() -> test.assertTrue(fame().record(person.player())
+                        .map(record -> record.getNextAt() > 0).orElse(false), "有名气却没排期"))
+                .thenExecute(() -> fame().dueNow(person.player()))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "到期了没人走来"))
+                .thenIdle(3_500)
+                .thenExecute(() -> test.assertTrue(waiting(person.player()).get(), "不到三分钟就走了"))
+                .thenWaitUntil(() -> test.assertTrue(fame().guest(person.player()).isEmpty(), "过了三分钟还没走"))
+                .thenExecute(() -> {
+                    test.assertTrue(said(person, ".ignored") == 1, "走前没说告辞的话");
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT + FameVisits.HUNTER_PATIENCE + 400)
+    public void bountyHunterWaitsAMinuteAndPressesOnceBeforeStriking(GameTestHelper test) {
+        // 赏金客喊完话：半分钟催一句，催完按钮照样能点；满一分钟才动手，动手以后点旧按钮说得清缘由。
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var pay = new java.util.concurrent.atomic.AtomicReference<StoryChat.Selection>();
+        test.onEachTick(person::tickConnection);
+        ready(test, person, 13)
+                .thenExecute(() -> fame().force(person.player(), Visitor.BOUNTY_HUNTER))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "赏金客没走到"))
+                .thenExecute(() -> {
+                    person.player().addEffect(new MobEffectInstance(MobEffects.RESISTANCE, -1, 4));
+                    pay.set(fame().selection(person.player(), FameVisits.ACCEPT).orElseThrow());
+                })
+                .thenIdle(500)
+                .thenExecute(() -> test.assertTrue(waiting(person.player()).get() && said(person, ".press") == 0,
+                        "不到半分钟就催了或动手了"))
+                .thenIdle(200)
+                .thenExecute(() -> test.assertTrue(waiting(person.player()).get() && said(person, ".press") == 1,
+                        "过了半分钟该恰好催一句：" + said(person, ".press")))
+                .thenIdle(400)
+                .thenExecute(() -> test.assertTrue(waiting(person.player()).get() && said(person, ".press") == 1
+                        && fame().selection(person.player(), FameVisits.ACCEPT).equals(Optional.of(pay.get())),
+                        "不到一分钟就动手了、又催了或换了按钮"))
+                .thenWaitUntil(() -> test.assertTrue(fame().stage(person.player())
+                        .filter(FameVisits.Stage.FIGHTING::equals).isPresent(), "满一分钟没动手"))
+                .thenExecute(() -> {
+                    var old = new net.minecraft.nbt.CompoundTag();
+                    old.putString("session", pay.get().nonce());
+                    old.putLong("revision", pay.get().revision());
+                    old.putInt("option", pay.get().option());
+                    new net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket(StoryChat.ACTION,
+                            Optional.of(old)).handle(person.player().connection);
+                    test.assertTrue(person.heard("screen.meridian_story.choice_changed"), "动手后点付钱，没说事情有变化");
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    /** 他说过几回以这个尾巴结尾的台词。 */
+    private static long said(StoryPlayer person, String suffix) {
+        return person.packets().filter(dev.kizuna.meridian.taunts.fabric.BubblePayload.class::isInstance)
+                .map(dev.kizuna.meridian.taunts.fabric.BubblePayload.class::cast)
+                .filter(bubble -> bubble.line().getContents()
+                        instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                        && text.getKey().endsWith(suffix)).count();
+    }
+
     @GameTest(maxTicks = LIMIT)
     public void renownSchedulesAVisitorWhoWalksUpWhenDue(GameTestHelper test) {
         var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));

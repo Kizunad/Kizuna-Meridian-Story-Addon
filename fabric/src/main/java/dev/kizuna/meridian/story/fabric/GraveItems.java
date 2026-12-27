@@ -3,6 +3,7 @@ package dev.kizuna.meridian.story.fabric;
 import dev.kizuna.meridian.human.fabric.HumanWhetstone;
 import dev.kizuna.meridian.story.server.GraveScabbardRules;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
+import dev.kizuna.meridian.technique.fabric.world.TechniqueWeaponReach;
 import java.util.List;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
@@ -32,11 +33,14 @@ final class GraveItems {
     // 和原版铁剑同伤（用户 12-04 勾定，走查 W11）：原版铁剑是 sword(IRON, 3, -2.4)。
     private static final float SWORD_DAMAGE = 3;
     private static final float SWORD_SPEED = -2.4F;
+    /** 握点到剑尖，米；和 meridian_weapon_length 里的一致。 */
+    private static final double SWORD_LENGTH = 1.0;
     private static final int DURABILITY_NUMERATOR = 3;
     private static final int DURABILITY_DENOMINATOR = 4;
     static final Item MARKER = register("grave_marker", Item::new);
     static final Item SWORD = register("grave_sword", properties -> new Item(properties
             .sword(ToolMaterial.IRON, SWORD_DAMAGE, SWORD_SPEED)
+            .component(DataComponents.ATTACK_RANGE, TechniqueWeaponReach.swing(SWORD_LENGTH))
             .durability(ToolMaterial.IRON.durability() * DURABILITY_NUMERATOR / DURABILITY_DENOMINATOR)));
     static final Item NOTES = register("yunxi_notes", properties -> {
         Component page = Component.translatable("book.meridian_story.yunxi_notes.page");

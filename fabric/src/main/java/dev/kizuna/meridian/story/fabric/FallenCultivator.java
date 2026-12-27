@@ -271,22 +271,26 @@ final class FallenCultivator {
                 if (behind.isEmpty()) {
                     return;
                 }
-                openFallen(player, roadside, drawn, behind.get(), seed);
+                openFallen(player, view, drawn, behind.get(), seed);
             } else {
                 save(player, roadside, drawn.build());
             }
         }
     }
 
-    private void openFallen(ServerPlayer player, Roadside roadside, Roadside.Builder drawn, BlockPos site, long seed) {
+    private void openFallen(ServerPlayer player, StoryStore.View view, Roadside.Builder drawn, BlockPos site,
+                            long seed) {
+        var roadside = view.progress().getRoadside();
         long number = roadside.getCases() + 1;
+        // 八脉全开、就差中焦残卷的人，他怀里揣的必是那一卷；别人照旧从通用卷里挑。
+        var carried = MiddleJiaoGift.due(player, view.body()) ? MiddleJiaoGift.item() : scroll(seed, number);
         var current = RoadsideCase.newBuilder()
                 .setNumber(number)
                 .setActor(UUID.randomUUID().toString())
                 .setSite(site.asLong())
                 .setRoll(RoadsideRules.roll(seed, number))
                 .setStage(OPEN)
-                .setScroll(BuiltInRegistries.ITEM.getKey(scroll(seed, number)).toString())
+                .setScroll(BuiltInRegistries.ITEM.getKey(carried).toString())
                 .setHeld(true)
                 .setArrivedAt(player.level().getGameTime())
                 .build();

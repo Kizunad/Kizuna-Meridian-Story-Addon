@@ -67,7 +67,7 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
     private static final int SPAR_GAP = 30;
     /** 认栽：挨打后 60 刻算打斗，再 60 刻放拳，然后才是 80 刻的认栽。 */
     private static final int AFTER_PAUSE = 240;
-    /** 赏金客喊完话只等十秒：看完到场那一下（94 刻）就应对。 */
+    /** 赏金客喊完话半分钟就催、一分钟动手：看完到场那一下（94 刻）就应对。 */
     private static final int HUNTER_LOOK = 175;
     /** 活计进入段加亮榜（约 31 + 88 刻）做完。 */
     private static final int HUNTER_SHOWN = 125;
@@ -119,7 +119,7 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
                         FameActs.CARRY, "idle_fame_admirer", "gesture_fame_admirer_arrive",
                         "gesture_fame_admirer_talk", "gesture_fame_admirer_present", "gesture_fame_admirer_farewell");
                 new Take(context, host, "hunter-pay", shot, slot++, Visitor.BOUNTY_HUNTER).film(this::hunterPays,
-                        // 他只等十秒，付钱这段搭话后立刻给钱，站等的那口气只在动手那段里稳稳露出来。
+                        // 他等不久，付钱这段搭话后立刻给钱，站等的那口气只在动手那段里稳稳露出来。
                         "gesture_fame_bounty_hunter_arrive", "gesture_fame_bounty_hunter_talk",
                         "gesture_fame_bounty_hunter_pocket",
                         "gesture_fame_bounty_hunter_farewell");
@@ -251,7 +251,7 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
                 player.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.getValue(COPPER), 64));
             }
         });
-        // 他只等十秒就动手：亮完榜搭一句话（隔空点人），就给钱。
+        // 他等不久就动手：亮完榜搭一句话（隔空点人），就给钱。
         take.idle(HUNTER_SHOWN);
         take.server(server -> guest(server).ifPresent(guest -> FameActs.talk(guest, Visitor.BOUNTY_HUNTER)));
         take.idle(HUNTER_LOOK - HUNTER_SHOWN);

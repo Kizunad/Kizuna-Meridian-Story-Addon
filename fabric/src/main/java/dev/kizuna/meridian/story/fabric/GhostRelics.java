@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.technique.fabric.world.TechniqueWeaponReach;
 import java.util.List;
 import java.util.function.Function;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
@@ -38,11 +39,14 @@ final class GhostRelics {
     /** 锤：比铁斧重一档、更慢，满伤 9、攻速 0.8；附魔按原版锤（mace）的标签走。 */
     static final double HAMMER_DAMAGE = 8.0;
     static final double HAMMER_SPEED = -3.2;
+    /** 斧和锤握点到头，米；和 meridian_weapon_length 里的一致。 */
+    private static final double HEAVY_LENGTH = 0.88;
     /** 弓：原版弓的耐久。 */
     static final int BOW_DURABILITY = 384;
 
     static final Item SABER = register("notched_blood_saber",
-            properties -> new Item(properties.sword(ToolMaterial.IRON, SABER_DAMAGE, SABER_SPEED)));
+            properties -> new Item(properties.sword(ToolMaterial.IRON, SABER_DAMAGE, SABER_SPEED)
+                    .component(DataComponents.ATTACK_RANGE, TechniqueWeaponReach.swing(TownSabers.LENGTH))));
     /** 矛：原版铁矛的全套参数。 */
     static final Item SPEAR = register("rusted_broken_spear", properties -> new Item(properties.spear(
             ToolMaterial.IRON, 0.95F, 0.95F, 0.6F, 2.5F, 11.0F, 6.75F, 5.1F, 11.25F, 4.6F)));
@@ -51,9 +55,11 @@ final class GhostRelics {
             .repairable(ToolMaterial.IRON.repairItems())
             .enchantable(ToolMaterial.IRON.enchantmentValue())
             .attributes(hammerAttributes())
-            .component(DataComponents.WEAPON, new Weapon(1))));
+            .component(DataComponents.WEAPON, new Weapon(1))
+            .component(DataComponents.ATTACK_RANGE, TechniqueWeaponReach.swing(HEAVY_LENGTH))));
     static final Item AXE = register("ownerless_mountain_axe",
-            properties -> new AxeItem(ToolMaterial.IRON, AXE_DAMAGE, AXE_SPEED, properties));
+            properties -> new AxeItem(ToolMaterial.IRON, AXE_DAMAGE, AXE_SPEED,
+                    properties.component(DataComponents.ATTACK_RANGE, TechniqueWeaponReach.swing(HEAVY_LENGTH))));
     static final Item BOW = register("broken_string_bow",
             properties -> new BowItem(properties.durability(BOW_DURABILITY).enchantable(1)));
     static final List<Item> WEAPONS = List.of(SABER, SPEAR, HAMMER, AXE, BOW);
