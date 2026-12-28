@@ -17,7 +17,7 @@ import net.minecraft.world.entity.Mob;
 /**
  * 挑战者的切磋：点到为止。双方谁先亲手打中对方三下谁赢；切磋中谁也死不了（致命一击被拦下）。
  * 不借擂台，就地比：开打时以挑战者站的地方为圈心、半径 {@link #RING} 画圈，挑战者设活动范围不往圈外退。
- * 挑战者自己出了圈算他认输（玩家赢）；玩家自己出了圈、走开 16 格以上、有第三方伤到任一方、任一方不在了，都算没比完。
+ * 挑战者自己出了圈算他认输（玩家赢）；玩家自己出了圈、走开 16 格以上、有第三方伤到任一方、任一方不在了、玩家躲在他够不着的地方，都算没比完。
  */
 final class FameSpar implements LethalHitVeto {
     /** 打中几下分胜负。 */
@@ -100,6 +100,9 @@ final class FameSpar implements LethalHitVeto {
         }
         if (bout.result == null && (!challenger.isAlive() || !player.isAlive()
                 || bout.outside(player) || player.distanceTo(challenger) > WALK_OFF)) {
+            bout.result = Result.LEFT;
+        }
+        if (bout.result == null && BoutEvasion.spoiled(challenger, player, !bout.outside(challenger))) {
             bout.result = Result.LEFT;
         }
         if (bout.result == null && bout.outside(challenger)) {

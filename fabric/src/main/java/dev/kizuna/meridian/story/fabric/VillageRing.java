@@ -2,6 +2,7 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.currency.CurrencyMod;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
@@ -353,6 +354,11 @@ final class VillageRing extends RoadShow implements LethalHitVeto {
     private void duelTick(ServerPlayer player, RoadsideCase c) {
         var opponent = actor(player, c, opponent(c));
         if (opponent.isEmpty() || !onStage(player, c)) {
+            defeat(player, c, "left");
+        } else if (BoutEvasion.spoiled(opponent.get(), player, onStage(opponent.get(), c))) {
+            HumanoidVisitors.restrain(opponent.get());
+            HumanoidSpeech.SPOKE.invoker().spoke(opponent.get(), player,
+                    Component.translatable("story.meridian_story.village_ring.evaded"));
             defeat(player, c, "left");
         } else if (!onStage(opponent.get(), c)) {
             victory(player, c, opponent.get());

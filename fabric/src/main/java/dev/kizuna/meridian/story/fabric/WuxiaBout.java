@@ -65,6 +65,8 @@ final class WuxiaBout implements LethalHitVeto {
         private final BlockPos ring;
         private boolean parried;
         private Outcome outcome;
+        /** 应约人躲在他够不着的地方，这一场作罢。 */
+        private boolean evaded;
         /** 搅了这一场的场外玩家；不是玩家搅的为空。 */
         private Optional<UUID> meddler = Optional.empty();
         /** 两拳之间隔多久：首测留一拍半，格住以后有工夫还手；他成长以后这一档会短一些，开场时定下。 */
@@ -243,6 +245,11 @@ final class WuxiaBout implements LethalHitVeto {
             settle(match, player, Outcome.LEFT);
             return;
         }
+        if (fighter != null && BoutEvasion.spoiled(fighter, player, match.onStage(fighter))) {
+            match.evaded = true;
+            settle(match, player, Outcome.INTERRUPTED);
+            return;
+        }
         if (fighter == null || !match.onStage(fighter)) {
             settle(match, player, Outcome.INTERRUPTED);
             return;
@@ -283,7 +290,8 @@ final class WuxiaBout implements LethalHitVeto {
             fighter.setPose(Pose.STANDING);
             match.village.post(level, Contact.FIGHTER).ifPresent(feet -> place(fighter, feet));
             if (player != null && player.isAlive()) {
-                var line = Component.translatable(WuxiaRoad.PREFIX + "bout." + outcome.key);
+                var line = Component.translatable(WuxiaRoad.PREFIX + "bout."
+                        + (match.evaded ? "evaded" : outcome.key));
                 HumanoidSpeech.SPOKE.invoker().spoke(fighter, player, line);
             }
         }

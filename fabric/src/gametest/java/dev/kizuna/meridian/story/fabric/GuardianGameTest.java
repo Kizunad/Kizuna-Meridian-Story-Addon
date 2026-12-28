@@ -4,6 +4,7 @@ import static dev.kizuna.meridian.story.fabric.WuxiaWagerGameTest.gestures;
 
 import dev.kizuna.meridian.forge.divine.DivineArm;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidBrain;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidReach;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.api.StoryGuardians;
@@ -37,6 +38,12 @@ import net.minecraft.world.level.block.Blocks;
 public final class GuardianGameTest {
     private static final int LIMIT = 2400;
     private static final BlockPos POST = new BlockPos(3, 2, 3);
+    /** 场子边长（格子模板就这么大，最外一圈是墙）、墙高到第几层、本人站在他旁边多远。 */
+    private static final int SIDE = 8;
+    private static final int WALL = 5;
+    private static final double BESIDE = 1.5;
+    /** 本人躲上高处以后，这么久他早该退开守着了。 */
+    private static final int GAVE_UP = 140;
 
     private static final String ACCEPT = "gesture_fort_chief_accept";
     private static final String YIELD = "gesture_fort_chief_yield";
@@ -68,9 +75,15 @@ public final class GuardianGameTest {
         /** 铺一块平地，放人，等身体认领好，人站到他跟前。 */
         GameTestSequence place(String id, boolean ember) {
             return PhysiqueGameTest.choose(test, person, PhysiqueScene.ORDINARY).thenExecute(() -> {
-                for (int x = 0; x < 7; x++) {
-                    for (int z = 0; z < 7; z++) {
+                // 铺到场子的边，贴着外圈的屏障：留一格空的话，他冲过头会从边上掉到地板底下。
+                for (int x = 0; x < SIDE; x++) {
+                    for (int z = 0; z < SIDE; z++) {
                         test.setBlock(new BlockPos(x, 1, z), Blocks.STONE);
+                        for (int y = 1; y <= WALL; y++) {
+                            if (x == 0 || z == 0 || x == SIDE - 1 || z == SIDE - 1) {
+                                test.setBlock(new BlockPos(x, y, z), Blocks.BARRIER);
+                            }
+                        }
                     }
                 }
                 // 创造模式的人不受理单挑，也打不伤。
@@ -91,7 +104,9 @@ public final class GuardianGameTest {
         }
 
         void beside() {
-            var at = mob.position().add(1.5, 0, 0);
+            // 他贴着东墙时站到西边，不站进墙里。
+            boolean east = test.relativeVec(mob.position()).x + BESIDE < SIDE - 1.5;
+            var at = mob.position().add(east ? BESIDE : -BESIDE, 0, 0);
             player().teleportTo(at.x, at.y, at.z);
         }
 
@@ -292,6 +307,36 @@ public final class GuardianGameTest {
     }
 
     @GameTest(maxTicks = LIMIT)
+    public void perchingOutOfReachVoidsTheDuel(GameTestHelper test) {
+        // 开打以后站到两格高的柱子上不下来：他不对空出招，退开守着，柱子不拆，过了十来秒这一场不算；下来还能再约。
+        var s = new Scene(test);
+        var perch = new BlockPos(5, 2, 5);
+        int[] seen = new int[2];
+        s.close(s.place("fort_chief", false /* ember */).thenExecute(() -> {
+            test.setBlock(perch, Blocks.STONE);
+            test.setBlock(perch.above(), Blocks.STONE);
+            test.assertTrue(StoryChat.guardians.challenge(s.player(), s.mob), "约单挑没开打");
+            var top = net.minecraft.world.phys.Vec3.atBottomCenterOf(test.absolutePos(perch.above(2)));
+            s.player().teleportTo(top.x, top.y, top.z);
+        }).thenWaitUntil(() -> {
+            seen[0]++;
+            // 头几秒他在找路、运气备战；退开以后就不该再有出招。
+            seen[1] += seen[0] > GAVE_UP && casting(s.mob) ? 1 : 0;
+            test.assertTrue(!StoryGuardians.dueling(s.mob), "躲在柱子上，这一场一直不收 " + seen[0] + " " + state(s));
+        }).thenExecute(() -> {
+            System.out.println("[守兵器] 躲在高处，第 " + seen[0] + " 刻作罢，其间出招 " + seen[1] + " 刻，本人血 "
+                    + s.player().getHealth());
+            test.assertTrue(seen[0] >= HumanoidReach.EVADED_TICKS, "没躲满就收了 " + seen[0]);
+            test.assertTrue(seen[1] == 0, "够不着还对空出招 " + seen[1] + " 刻");
+            test.assertTrue(StoryGuardians.winner(test.getLevel(), s.site).isEmpty() && s.player().isAlive(), "躲着也算赢了");
+            test.assertTrue(test.getBlockState(perch).is(Blocks.STONE) && test.getBlockState(perch.above()).is(Blocks.STONE),
+                    "把本人脚下的柱子拆了");
+            s.beside();
+            test.assertTrue(StoryChat.guardians.challenge(s.player(), s.mob), "下来以后不能再约");
+        }));
+    }
+
+    @GameTest(maxTicks = LIMIT)
     public void aBrokenHandoverFinishesOnTheSpot(GameTestHelper test) {
         // 交到一半看的人走远、他挨了别人一下：都当场交完、收手势、配回兵器，不停在半截上。
         var s = new Scene(test);
@@ -381,6 +426,29 @@ public final class GuardianGameTest {
             }
             test.assertTrue(HumanoidReactions.busy(s.mob), "坐着挨了打没反应");
         }).thenExecuteAfter(SPARE, () -> test.assertFalse(playing(s.mob, SIT), "挨了打还坐着打")));
+    }
+
+    @GameTest(maxTicks = 2 * LIMIT)
+    public void hermitGoesBackToSittingWhenYouPerch(GameTestHelper test) {
+        // 打他一下就爬到两格高的柱子上：他够不着，过了十来秒不理了，走回原处接着打坐。
+        var s = new Scene(test);
+        var perch = new BlockPos(5, 2, 5);
+        s.close(s.place("ice_sitter", false /* ember */).thenWaitUntil(() -> test.assertTrue(playing(s.mob, SIT),
+                "没在打坐")).thenWaitUntil(() -> {
+            if (!HumanoidReactions.busy(s.mob)) {
+                s.strike();
+            }
+            test.assertTrue(HumanoidReactions.busy(s.mob), "坐着挨了打没反应");
+        }).thenExecuteAfter(SPARE, () -> {
+            test.assertFalse(playing(s.mob, SIT), "挨了打还坐着打");
+            test.setBlock(perch, Blocks.STONE);
+            test.setBlock(perch.above(), Blocks.STONE);
+            var top = net.minecraft.world.phys.Vec3.atBottomCenterOf(test.absolutePos(perch.above(2)));
+            s.player().teleportTo(top.x, top.y, top.z);
+        }).thenWaitUntil(() -> test.assertTrue(playing(s.mob, SIT), "没回去坐下 " + state(s))).thenExecute(() -> {
+            test.assertTrue(s.mob.blockPosition().equals(test.absolutePos(POST)), "没坐回原处 " + state(s));
+            test.assertTrue(StoryGuardians.winner(test.getLevel(), s.site).isEmpty(), "躲着也算赢了");
+        }));
     }
 
     /** 他至少要打中这么多下。 */

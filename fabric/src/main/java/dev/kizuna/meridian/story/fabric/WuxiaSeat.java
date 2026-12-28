@@ -244,6 +244,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         int ticks;
         int touches;
         Outcome outcome;
+        /** 本人躲在他够不着的地方，这一场作罢。 */
+        boolean evaded;
         /** 搅了这一场的场外玩家；不是玩家搅的为空。 */
         Optional<UUID> meddler = Optional.empty();
         /** 这一场用哪一档首胜规则：开场时按席主的成长等级定下，打到收场不变。 */
@@ -391,6 +393,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     /** 这一场怎么写进本人的席次；默认胜了占他这一席。 */
     WuxiaJourney recorded(M match, WuxiaJourney journey, Outcome outcome, long day) {
         return WuxiaRules.finish(journey, ground.master, outcome, day);
+    }
+
+    /** 本人爬到够不着的地方躲着、这一场作罢时他说的那一句。 */
+    String evading(M match) {
+        return part + ".bout.evaded";
     }
 
     /** 收场时他说的那一句。 */
@@ -836,7 +843,14 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             return;
         }
         if (player == null || !player.isAlive() || player.isSpectator() || !match.inside(player)) {
+            match.note(player == null ? "本人不在了" : "本人出了场子 " + player.blockPosition());
             settle(match, player, Outcome.LEFT);
+            return;
+        }
+        if (master.isPresent() && BoutEvasion.spoiled(master.get(), player, match.inside(master.get()))) {
+            match.note("本人躲在够不着的地方");
+            match.evaded = true;
+            settle(match, player, Outcome.INTERRUPTED);
             return;
         }
         if (master.isEmpty() || !match.inside(master.get())) {
@@ -881,7 +895,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         if (player == null || !player.isAlive() || master.isEmpty()) {
             return;
         }
-        speak(master.get(), player, closing(match, outcome));
+        speak(master.get(), player, match.evaded ? evading(match) : closing(match, outcome));
         if (outcome == Outcome.WON) {
             rewarded(match, player, master.get());
         }

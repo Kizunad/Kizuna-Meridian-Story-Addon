@@ -173,8 +173,12 @@ public final class WuxiaWagerGameTest {
 
     /** 每刻贴上去砍他，自己的血随时补满，到分出胜负。 */
     private static GameTestSequence fight(GameTestSequence sequence, Visit v) {
-        return sequence.thenExecute(() -> v.person.player().setItemInHand(InteractionHand.MAIN_HAND,
-                new ItemStack(Items.NETHERITE_SWORD))).thenWaitUntil(() -> {
+        return sequence.thenExecute(() -> {
+            v.person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+            // 这里要的是本人赢下来以后的事。他偶尔一剑正中要害，血还满着也算本人输（云端 676、733 各一回），所以不让他伤到。
+            v.person.player().addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.RESISTANCE, -1, 4));
+        }).thenWaitUntil(() -> {
                     var player = v.person.player();
                     if (StoryChat.wuxia.river.active(v.id)) {
                         // 光补血救不回打残的手，砍到后来没了力气：伤全养好。
@@ -200,6 +204,8 @@ public final class WuxiaWagerGameTest {
     private static final double SWORD_REACH = 2.6;
     /** 会躲的人退开这么远。 */
     private static final int BACK_OFF = 5;
+    /** 报错里留多少字的「数到」。 */
+    private static final int SEEN_KEPT = 600;
 
     /** 无甲、拿钻石剑的人，伤不补。 */
     private static void bare(Visit v) {
@@ -219,7 +225,8 @@ public final class WuxiaWagerGameTest {
     /** 冷却一满就砍，他走开就跟上去。 */
     private static void press(Visit v) {
         var player = v.person.player();
-        if (player.distanceTo(fei(v)) > SWORD_REACH) {
+        // 假玩家没有客户端替他落地：两人差出一格高低也重新站过，不然他悬在半空，算成躲在高处。
+        if (player.distanceTo(fei(v)) > SWORD_REACH || Math.abs(player.getY() - fei(v).getY()) >= 1) {
             v.scene.move(inward(v, 1));
         }
         player.doTick();
@@ -228,6 +235,29 @@ public final class WuxiaWagerGameTest {
             player.setOnGround(false /* onGround */);
             WuxiaRiverGameTest.hit(v);
         }
+    }
+
+    /** 被数成「躲着」的那几刻，两人各站在哪、路寻到哪：没分胜负时照这个查。 */
+    private static void watch(Visit v, StringBuilder seen) {
+        var mob = fei(v);
+        var player = v.person.player();
+        int hiding = dev.kizuna.meridian.humanoid.fabric.HumanoidReach.evaded(mob, player);
+        if (hiding == 1 || hiding > 0 && hiding % 60 == 0) {
+            var path = mob.getNavigation().createPath(player, 0);
+            seen.append("数到").append(hiding).append(" 他").append(mob.position()).append(mob.onGround() ? "着地" : "悬空")
+                    .append(" 本人").append(player.position()).append(" 看得见").append(mob.hasLineOfSight(player))
+                    .append(" 路").append(path == null || path.getEndNode() == null ? "无"
+                            : path.getEndNode().asBlockPos().toShortString() + path.canReach()).append("；");
+        }
+    }
+
+    /** 收场前的最后几句：报错只留得下一千字，写在前头才看得到为什么收的。 */
+    private static String ending(String trail) {
+        return ending(trail, 200);
+    }
+
+    private static String ending(String text, int kept) {
+        return text.substring(Math.max(0, text.length() - kept));
     }
 
     private static int count(String trail, String what) {
@@ -263,10 +293,12 @@ public final class WuxiaWagerGameTest {
         });
         for (int bout = 1; bout <= BOUTS; bout++) {
             int nth = bout;
+            var seen = new StringBuilder();
             sequence = (bout == 1 ? sequence : sequence.thenExecuteAfter(ATTENDED * 2, () -> rematch(v)))
                     .thenWaitUntil(() -> {
                         if (StoryChat.wuxia.river.active(v.id)) {
                             press(v);
+                            watch(v, seen);
                         }
                         v.expect(!StoryChat.wuxia.river.active(v.id), "没分出胜负：血 " + fei(v).getHealth() + "，"
                                 + trail(v));
@@ -276,8 +308,8 @@ public final class WuxiaWagerGameTest {
                         // 剑赢走过一回，出世就记在他名下了，别的用例不再查。
                         emerged |= trail.contains("他认输");
                         if (ends.getLast().equals("没分胜负")) {
-                            faults.add("第" + nth + "场没分胜负，最后打本人的是 "
-                                    + v.person.player().getLastHurtByMob() + "：" + trail);
+                            faults.add("第" + nth + "场没分胜负，" + ending(seen.toString(), SEEN_KEPT) + "收场："
+                                    + ending(trail) + "：" + trail);
                         }
                         System.out.println("[赌剑] 本人剩 " + v.person.player().getHealth());
                         System.out.println("[赌剑] 第" + nth + "场 " + ends.getLast() + "，他打实 " + count(trail, "他打实")
@@ -487,5 +519,35 @@ public final class WuxiaWagerGameTest {
                     v.expect(StoryChat.wuxia.river.wager(v.person.player(), fei(v))
                             .equals(Optional.of("river.wager.closed")), "作废当天又能赌");
                 }), v);
+    }
+
+    @GameTest(maxTicks = LIMIT, environment = ENVIRONMENT + "perch")
+    public void perchingOutOfReachVoidsTheWager(GameTestHelper test) {
+        // 垒两格柱子站上去不下来：过了十来秒他不等了。作废，席位、剑都不动。
+        var v = new Visit(test);
+        var foot = new net.minecraft.core.BlockPos[1];
+        int[] ticks = new int[1];
+        close(accepted(v, 8).thenExecute(() -> {
+            var level = v.person.player().level();
+            foot[0] = inward(v, 3);
+            level.setBlockAndUpdate(foot[0], net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            level.setBlockAndUpdate(foot[0].above(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+            v.scene.move(foot[0].above(2));
+        }).thenWaitUntil(() -> {
+            ticks[0]++;
+            v.expect(!StoryChat.wuxia.river.active(v.id), "躲在柱子上，赌局一直不收 " + trail(v));
+        }).thenExecute(() -> {
+            var level = v.person.player().level();
+            boolean whole = !level.getBlockState(foot[0]).isAir() && !level.getBlockState(foot[0].above()).isAir();
+            level.removeBlock(foot[0].above(), false);
+            level.removeBlock(foot[0], false);
+            System.out.println("[赌剑] 躲在高处，第 " + ticks[0] + " 刻作罢：" + trail(v));
+            v.expect(ticks[0] >= dev.kizuna.meridian.humanoid.fabric.HumanoidReach.EVADED_TICKS && whole,
+                    "没躲满就收了，或者拆了本人脚下的柱子 " + ticks[0] + "，柱子在 " + whole + "，收场：" + ending(trail(v)));
+            v.expect(trail(v).contains("够不着的地方")
+                    && WuxiaHallGameTest.spoke(v, fei(v), "river.wager.evaded").isPresent(), "没说为什么不比了 " + trail(v));
+            v.expect(v.journey().getSeat() == WuxiaRules.FIRST_SEAT && fei(v).getMainHandItem().is(star()),
+                    "作废也动了席位或剑");
+        }), v);
     }
 }

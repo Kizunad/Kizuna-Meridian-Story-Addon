@@ -17,6 +17,7 @@ import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueRefe
 import dev.kizuna.meridian.technique.server.TechniquePractice;
 import dev.kizuna.meridian.technique.server.TechniqueService;
 import dev.kizuna.meridian.technique.server.TechniqueState;
+import dev.kizuna.meridian.technique.server.TechniqueTempo;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric.DamageEvent;
 import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import java.util.HashMap;
@@ -460,6 +461,11 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     }
 
     @Override
+    String evading(Match match) {
+        return match.wager ? "river.wager.evaded" : super.evading(match);
+    }
+
+    @Override
     String closing(Match match, Outcome outcome) {
         return match.wager ? "river.wager." + outcome.key : super.closing(match, outcome);
     }
@@ -524,7 +530,8 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
 
     /** 错步让开：横跨一步，接着从侧面还一式。腿脚慢了，跨得久、追得久，动作也跟着慢。 */
     private static void slip(Match match, Mob mob) {
-        double tempo = StoryPractice.tempo(mob, STEP_FORM);
+        // 剪辑播得比原速快会被动作库拒收，这里封顶在原速。
+        double tempo = Math.min(TechniqueTempo.UNHINDERED, StoryPractice.tempo(mob, STEP_FORM));
         match.side = -match.side;
         match.pressed = 0;
         match.landedAt = NEVER;
@@ -648,7 +655,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
             case ADVANCE -> {
                 RivalDuel.face(mob, player);
                 if (horizontal(mob.position(), player.position()) > REACH + SLACK) {
-                    stride(mob, player, STRIDE, REACH);
+                    approach(match, mob, player, STRIDE, REACH);
                     return;
                 }
                 // 冷却没过就下一刻再出；出了式记下第几场第几式。
@@ -778,7 +785,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
             match.followAt = NEVER;
             return false;
         }
-        stride(mob, player, pace, CUT_REACH);
+        approach(match, mob, player, pace, CUT_REACH);
         return true;
     }
 
@@ -929,15 +936,20 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         RivalDuel.face(mob, player);
     }
 
-    /** 上前一步：朝本人走 pace 格，不越过够得着的地方。 */
-    private static void stride(Mob mob, ServerPlayer player, double pace, double reach) {
+    /** 上前一步：朝本人走 pace 格，不越过够得着的地方。正前方有东西挡着就横走绕开，不往墙里、柱子里挤。 */
+    private static void approach(Match match, Mob mob, ServerPlayer player, double pace, double reach) {
         var toward = player.position().subtract(mob.position()).multiply(1, 0, 1);
         double gap = toward.length();
         double step = Math.min(pace, gap - reach);
         if (step <= 0) {
             return;
         }
-        var at = mob.position().add(toward.normalize().scale(step));
+        var forward = toward.normalize().scale(step);
+        if (!mob.level().noCollision(mob, mob.getBoundingBox().move(forward))) {
+            circle(match, mob, player, gap, step);
+            return;
+        }
+        var at = mob.position().add(forward);
         mob.teleportTo(at.x, mob.getY(), at.z);
         RivalDuel.face(mob, player);
     }
@@ -953,7 +965,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         if (horizontal(mob.position(), player.position()) <= reach + SLACK) {
             return false;
         }
-        stride(mob, player, pace, reach);
+        approach(match, mob, player, pace, reach);
         return true;
     }
 

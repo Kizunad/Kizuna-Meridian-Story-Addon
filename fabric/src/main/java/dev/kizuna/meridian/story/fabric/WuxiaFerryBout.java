@@ -58,6 +58,8 @@ final class WuxiaFerryBout implements LethalHitVeto {
         private int lastWhiff = NEVER;
         private boolean whiffed;
         private Outcome outcome;
+        /** 应约人躲在她够不着的地方，这一场作罢。 */
+        private boolean evaded;
         /** 搅了这一场的场外玩家；不是玩家搅的为空。 */
         private Optional<UUID> meddler = Optional.empty();
         private int ticks;
@@ -265,6 +267,11 @@ final class WuxiaFerryBout implements LethalHitVeto {
             settle(match, player, Outcome.LEFT);
             return;
         }
+        if (witness != null && BoutEvasion.spoiled(witness, player, match.ferry.onStair(witness))) {
+            match.evaded = true;
+            settle(match, player, Outcome.INTERRUPTED);
+            return;
+        }
         if (witness == null || !match.ferry.onStair(witness)) {
             settle(match, player, Outcome.INTERRUPTED);
             return;
@@ -365,7 +372,7 @@ final class WuxiaFerryBout implements LethalHitVeto {
         }
         hold(witness, match.feet());
         if (player != null && player.isAlive()) {
-            speak(witness, player, "ferry.bout." + outcome.key);
+            speak(witness, player, "ferry.bout." + (match.evaded ? "evaded" : outcome.key));
             if (outcome == Outcome.WON) {
                 speak(witness, player, learned ? "ferry.account" : "ferry.account.again");
                 WuxiaGifts.bestow(records, player, witness, WuxiaRules.Master.YE_TINGJIANG);

@@ -57,7 +57,7 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 /**
  * 占着地方的两位：山寨大头目（刀是流火的只有一座寨子）、寒玉洞里练功的人。放在哪由管建筑的仓定，这里管他们是谁、
  * 怎么打、怎么算输。玩家把他打到 {@link #YIELD}、或者打出要命的一下，他就认输，不会被这一下打死；头目认输时把流火交出来。
- * 头目可以约单挑：一对一，本人先掉到同一条线算输，也不会死。练功的人听得见凿冰，响够了才起身。
+ * 头目可以约单挑：一对一，本人先掉到同一条线算输，也不会死；躲在他够不着的地方不下来，这一场不算。练功的人听得见凿冰，响够了才起身。
  * 旁人（野兽、喽啰）打死了他，不算有人赢；下次放人来的是新的一位，流火还在世上没人拿。
  */
 public final class DivineGuardians implements LethalHitVeto {
@@ -81,6 +81,8 @@ public final class DivineGuardians implements LethalHitVeto {
     static final int WAKE = 3;
     static final int QUIET = 1200;
     private static final String TAG = "meridian_story.guardian";
+    /** 练功的人原来坐在哪、朝哪：后面接格子和朝向，中间一道斜线。 */
+    private static final String SEAT = TAG + ".seat.";
     /** 他手里是流火（记在人身上，随存档）。 */
     private static final String EMBER = TAG + ".ember";
     private static final String TEXT = "story.meridian_story.guardian.";
@@ -168,7 +170,7 @@ public final class DivineGuardians implements LethalHitVeto {
         instance = new DivineGuardians();
         LethalHitVeto.register(instance);
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
-                !instance.grazes(source, amount) && !instance.parries(entity, source));
+                !instance.grazes(entity, source, amount) && !instance.parries(entity, source));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) ->
                 instance.hurt(entity, source.getEntity()));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
@@ -179,6 +181,11 @@ public final class DivineGuardians implements LethalHitVeto {
         });
         ServerTickEvents.END_SERVER_TICK.register(instance::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> instance.reset());
+        HumanoidReactions.CHANGED.register((mob, phase, attacker) -> {
+            if (phase == HumanoidReactions.Phase.RETURNED) {
+                instance.returned(mob);
+            }
+        });
         HumanoidReactions.STRUCK.register((mob, attacker, source) -> instance.yielding.contains(mob.getUUID())
                 || instance.dueling(mob, attacker));
         UseEntityCallback.EVENT.register((user, level, hand, entity, hit) -> {
@@ -253,6 +260,8 @@ public final class DivineGuardians implements LethalHitVeto {
         arrived.filter(mob -> kind == Kind.FORT_CHIEF && winner(level, site).isPresent() && !StoryHandover.busy(mob)
                 && !mob.getMainHandItem().is(TownSabers.STEEL_SABER))
                 .ifPresent(mob -> wield(mob, StoryDivine.spare(StoryDivine.FLOWING_EMBER)));
+        arrived.filter(mob -> kind == Kind.ICE_SITTER && seatTag(mob).isEmpty())
+                .ifPresent(mob -> mob.addTag(SEAT + feet.asLong() + "/" + yaw));
         // 守着地方的人不掂量打不打得过：一比兵器吃亏就想撤，撤的时候连手都不还。输过以后才随他走开。
         arrived.ifPresent(mob -> HumanoidDuties.standGround(mob, winner(level, site).isEmpty()));
         return arrived.map(mob -> mob);
@@ -366,6 +375,25 @@ public final class DivineGuardians implements LethalHitVeto {
                 && player.distanceToSqr(mob) <= REACH * REACH;
     }
 
+    /** 他原来坐的那一格；老存档里放下的人等下次巡到才补上，没有为空。 */
+    private static Optional<BlockPos> seat(Mob mob) {
+        return seatTag(mob).map(tag -> BlockPos.of(Long.parseLong(tag[0])));
+    }
+
+    private static Optional<String[]> seatTag(Mob mob) {
+        return mob.entityTags().stream().filter(tag -> tag.startsWith(SEAT)).findFirst()
+                .map(tag -> tag.substring(SEAT.length()).split("/"));
+    }
+
+    /** 没分出胜负、自己走回来的练功人，照原来的朝向坐下接着练。 */
+    private void returned(Mob mob) {
+        if (is(mob, Kind.ICE_SITTER) && mob.level() instanceof ServerLevel level && winner(level, site(mob)).isEmpty()
+                && seat(mob).filter(seat -> seat.closerToCenterThan(mob.position(), 1.5)).isPresent()) {
+            face(mob, Float.parseFloat(seatTag(mob).orElseThrow()[1]));
+            StoryPoses.ground(mob, SITTING);
+        }
+    }
+
     private static String site(Mob mob) {
         String prefix = TAG + ".site.";
         return mob.entityTags().stream().filter(tag -> tag.startsWith(prefix)).findFirst()
@@ -467,12 +495,18 @@ public final class DivineGuardians implements LethalHitVeto {
 
     /**
      * 人形反应隔几刻就替来客碰对手一下，轻得几乎不掉血，却占着对手的受击间隔，他们自己照兵器出的那一下总也落不下去。
-     * 单挑时、练功的人还手时由 {@link #close} 一下一下出，公用的那一下不算。
+     * 单挑时、练功的人还手时由 {@link #close} 一下一下出，公用的那一下不算；打在旁人身上的照算。
      */
-    private boolean grazes(DamageSource source, float amount) {
+    private boolean grazes(LivingEntity target, DamageSource source, float amount) {
         return amount <= GRAZE && source.is(DamageTypes.MOB_ATTACK) && source.getEntity() instanceof Mob mob
                 && source.getDirectEntity() == mob && !landing
-                && (duels.containsKey(mob.getUUID()) || pressing.containsKey(mob.getUUID()));
+                && (dueling(mob, target) || presses(mob, target));
+    }
+
+    /** 练功的人正冲着这个人还手；打别人的不归这里管。 */
+    private boolean presses(Mob mob, LivingEntity target) {
+        var fight = pressing.get(mob.getUUID());
+        return fight != null && fight.player().equals(target.getUUID());
     }
 
     private void owe(Mob mob) {
@@ -616,6 +650,12 @@ public final class DivineGuardians implements LethalHitVeto {
         long fought = mob.level().getGameTime() - fight.from();
         boolean over = player == null || !player.isAlive() || player.level() != mob.level()
                 || player.distanceTo(mob) > WALK_OFF || !mob.isAlive();
+        if (!over && BoutEvasion.spoiled(mob, player, true /* inside */)) {
+            standDown(mob);
+            say(mob, player, "ice_sitter.evaded");
+            seat(mob).ifPresent(seat -> HumanoidReactions.walkHome(mob, seat));
+            return;
+        }
         // 头一下打上来时反应还没立起来，隔一回再看他还打不打。
         if (over || (fought >= ENGAGE && !HumanoidReactions.busy(mob))) {
             pressing.remove(mob.getUUID());
@@ -628,18 +668,27 @@ public final class DivineGuardians implements LethalHitVeto {
         close(mob, player);
     }
 
+    /** 不打了：账清掉，手收住。 */
+    private void standDown(Mob mob) {
+        duels.remove(mob.getUUID());
+        pressing.remove(mob.getUUID());
+        calm(mob);
+        HumanoidReactions.forget(mob);
+        HumanoidVisitors.restrain(mob);
+        mob.setPose(Pose.STANDING);
+    }
+
     private void step(MinecraftServer server, Mob chief, Duel duel) {
         var player = server.getPlayerList().getPlayer(duel.player());
         boolean gone = player == null || !player.isAlive() || player.level() != chief.level()
                 || player.distanceTo(chief) > WALK_OFF;
-        if (gone || !chief.isAlive() || low(player)) {
-            duels.remove(chief.getUUID());
-            calm(chief);
+        boolean evaded = !gone && chief.isAlive() && !low(player)
+                && BoutEvasion.spoiled(chief, player, true /* inside */);
+        if (gone || !chief.isAlive() || low(player) || evaded) {
             StoryHandover.cut(chief);
-            HumanoidVisitors.restrain(chief);
-            chief.setPose(Pose.STANDING);
+            standDown(chief);
             if (player != null && chief.isAlive()) {
-                say(chief, player, gone ? "fort_chief.left" : "fort_chief.won");
+                say(chief, player, gone ? "fort_chief.left" : evaded ? "fort_chief.evaded" : "fort_chief.won");
             }
             return;
         }
