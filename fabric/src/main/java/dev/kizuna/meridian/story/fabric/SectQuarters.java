@@ -309,21 +309,35 @@ final class SectQuarters extends SavedData implements SectPlates.Roster {
         return true;
     }
 
-    /** 有没有人看得见这一片：近处一律算；远处脸朝着这边、到八个角或中心有一条线没挡住也算。 */
-    private static boolean seen(ServerLevel level, AABB box, double near) {
+    /**
+     * 有没有人看得见这一片：近处一律算；远处脸朝着这边、到八个角或中心有一条线没挡住也算。
+     * 超出服务器视距的人看不见，不量；量视线要读沿途的方块，没载入的区块会被当场同步载入，有没载入的也算望不到。
+     */
+    static boolean seen(ServerLevel level, AABB box, double near) {
+        return seen(level, box, near, level.getServer().getPlayerList().getViewDistance() * 16.0);
+    }
+
+    /** 同上，最远看多远由调用方给；测试服务器的视距是零，用例自己给一个。 */
+    static boolean seen(ServerLevel level, AABB box, double near, double far) {
         for (var player : level.players()) {
             if (player.isSpectator()) {
                 continue;
             }
             var eye = player.getEyePosition();
-            if (box.distanceToSqr(eye) < near * near) {
+            double distance = box.distanceToSqr(eye);
+            if (distance < near * near) {
                 return true;
+            }
+            if (distance > far * far) {
+                continue;
             }
             var look = player.getLookAngle();
             for (int i = 0; i <= 8; i++) {
                 var point = i == 8 ? box.getCenter() : new Vec3((i & 1) == 0 ? box.minX : box.maxX,
                         (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ);
-                if (look.dot(point.subtract(eye)) > 0 && level.clip(new ClipContext(eye, point,
+                if (look.dot(point.subtract(eye)) > 0
+                        && loaded(level, BoundingBox.fromCorners(BlockPos.containing(eye), BlockPos.containing(point)))
+                        && level.clip(new ClipContext(eye, point,
                         ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, CollisionContext.empty()))
                         .getType() == HitResult.Type.MISS) {
                     return true;

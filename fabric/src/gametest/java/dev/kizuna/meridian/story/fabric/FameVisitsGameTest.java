@@ -476,7 +476,104 @@ public final class FameVisitsGameTest {
                 }).thenSucceed();
     }
 
+    /** 执事问着话，玩家进了下界：他不留在原地，账改日再问。 */
+    @GameTest(maxTicks = LIMIT)
+    public void stewardDoesNotStayBehindWhenYouChangeDimension(GameTestHelper test) {
+        stewardGoes(test, STEWARD_LANE + 1, FameVisitsGameTest::toNether);
+    }
+
+    /** 执事问着话，玩家一下到了很远的地方（死后在远处重生）：他也不留在原地。 */
+    @GameTest(maxTicks = LIMIT)
+    public void stewardDoesNotStayBehindWhenYouRespawnFarAway(GameTestHelper test) {
+        stewardGoes(test, STEWARD_LANE + 2, player -> {
+            // 他那一片不再有人撑着，和真重生以后一样可能正在卸载。
+            release(test, player);
+            player.setNoGravity(true /* noGravity */);
+            player.teleportTo(player.getX(), 200, player.getZ() - 1000);
+        });
+    }
+
+    private static void stewardGoes(GameTestHelper test, int lane, java.util.function.Consumer<ServerPlayer> away) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var steward = new java.util.concurrent.atomic.AtomicReference<Mob>();
+        ready(test, person, lane)
+                .thenExecute(() -> test.assertTrue(StoryChat.wuxia.sect.change(person.player(), (record, now) ->
+                        Optional.of(record.toBuilder().setSect(SectRules.BAIWEI).setStewardAt(1).build())), "没排上执事"))
+                .thenWaitUntil(() -> test.assertTrue(StoryChat.wuxia.steward.waiting(person.player().getUUID())
+                        .isPresent(), "执事没走到"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    steward.set((Mob) player.level().getEntity(StoryChat.wuxia.steward.waiting(player.getUUID())
+                            .orElseThrow()));
+                    away.accept(player);
+                })
+                .thenWaitUntil(() -> test.assertTrue(StoryChat.wuxia.steward.waiting(person.player().getUUID())
+                        .isEmpty(), "人走了，这趟还没作罢"))
+                .thenExecute(() -> {
+                    test.assertTrue(steward.get().getRemovalReason() == Entity.RemovalReason.DISCARDED,
+                            "执事还留在原地：" + steward.get().getRemovalReason());
+                    var now = StoryChat.wuxia.sect.read(person.player()).orElseThrow();
+                    test.assertTrue(now.record().getStewardAt() > now.ticks() && now.record().getLeaks() == 0,
+                            "没改日再来：" + now.record());
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
     private static final int STEWARD_LANE = 40;
+
+    /** 挑战者等着回话，玩家进了下界：他不留在原地。 */
+    @GameTest(maxTicks = LIMIT)
+    public void visitorDoesNotStayBehindWhenYouChangeDimension(GameTestHelper test) {
+        guestGoes(test, STEWARD_LANE + 3, false /* sparring */, FameVisitsGameTest::toNether);
+    }
+
+    /** 比试比到一半，玩家进了下界：没比完，挑战者也不留在原地。 */
+    @GameTest(maxTicks = LIMIT)
+    public void sparringPartnerDoesNotStayBehindWhenYouChangeDimension(GameTestHelper test) {
+        guestGoes(test, STEWARD_LANE + 4, true /* sparring */, FameVisitsGameTest::toNether);
+    }
+
+    /** 挑战者等着回话，玩家死后在远处重生：他身边那一片没人撑着了，也不留在原地。 */
+    @GameTest(maxTicks = LIMIT)
+    public void visitorDoesNotStayBehindWhenYouRespawnFarAway(GameTestHelper test) {
+        guestGoes(test, STEWARD_LANE + 5, false /* sparring */, player -> {
+            release(test, player);
+            player.setNoGravity(true /* noGravity */);
+            player.teleportTo(player.getX(), 200, player.getZ() - 1000);
+        });
+    }
+
+    private static void toNether(ServerPlayer player) {
+        var nether = player.level().getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        player.setNoGravity(true /* noGravity */);
+        player.teleportTo(nether, player.getX(), 100, player.getZ(), java.util.Set.of(), 0, 0, true /* resetCamera */);
+    }
+
+    private static void guestGoes(GameTestHelper test, int lane, boolean sparring,
+                                  java.util.function.Consumer<ServerPlayer> away) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var challenger = new java.util.concurrent.atomic.AtomicReference<Mob>();
+        ready(test, person, lane)
+                .thenExecute(() -> fame().force(person.player(), Visitor.CHALLENGER))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "挑战者没走到"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    challenger.set(guest(test, player));
+                    if (sparring) {
+                        click(test, player, FameVisits.ACCEPT);
+                    }
+                    away.accept(player);
+                })
+                .thenWaitUntil(() -> test.assertTrue(fame().guest(person.player()).isEmpty(), "人走了，这趟还没作罢"))
+                .thenExecute(() -> {
+                    test.assertTrue(challenger.get().getRemovalReason() == Entity.RemovalReason.DISCARDED,
+                            "访客还留在原地：" + challenger.get().getRemovalReason());
+                    var ledger = StoryChat.wuxia.records.read(person.player()).orElseThrow().getLedgerMap();
+                    test.assertTrue(ledger.keySet().stream().noneMatch(key -> key.endsWith("/spar_won")),
+                            "没比完却判了输赢");
+                    leave(test, person);
+                }).thenSucceed();
+    }
 
     private static int scrolls(ServerPlayer player) {
         int count = 0;
@@ -771,11 +868,15 @@ public final class FameVisitsGameTest {
 
     static void leave(GameTestHelper test, StoryPlayer person) {
         // 放掉本用例加的强制加载票，再让玩家下线。
-        for (long[] chunk : FORCED.getOrDefault(person.player().getUUID(), java.util.List.of())) {
+        release(test, person.player());
+        person.close();
+    }
+
+    private static void release(GameTestHelper test, ServerPlayer player) {
+        for (long[] chunk : FORCED.getOrDefault(player.getUUID(), java.util.List.of())) {
             test.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false /* forced */);
         }
-        FORCED.remove(person.player().getUUID());
-        person.close();
+        FORCED.remove(player.getUUID());
     }
 
     private static void stand(GameTestHelper test, ServerPlayer player, int lane) {

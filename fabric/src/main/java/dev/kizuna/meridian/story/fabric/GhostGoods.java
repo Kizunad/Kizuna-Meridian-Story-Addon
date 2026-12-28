@@ -188,7 +188,7 @@ final class GhostGoods {
         }
     }
 
-    // bs3d 收纳装备与 Gear 穿搭：可选依赖，没装就不进货单。
+    // 背包仓的收纳、穿搭仓的衣甲和酿造仓的药材，按物品 ID 取；三仓都是硬依赖。
     private static final List<String> BAGS = List.of("bs3d:gu_jia_bei_lou", "bs3d:xiu_kuang_bei_jia",
             "bs3d:za_pi_xing_nang", "bs3d:pi_nang_xiong_gua", "bs3d:herb_pouch", "bs3d:ore_sack", "bs3d:water_skin",
             "bs3d:moisture_guard", "bs3d:coin_box", "bs3d:ku_teng_yao_dai");

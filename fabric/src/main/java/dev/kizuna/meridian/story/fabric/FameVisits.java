@@ -46,13 +46,16 @@ import net.minecraft.commands.Commands;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 /**
  * 名声招来的访客（访客调度）：名气到档、到了日子、玩家在合适的地方又不忙，就从远处走来一位访客。
@@ -75,6 +78,8 @@ public final class FameVisits {
     /** 被找的人走开这么远、这么久，访客告辞。 */
     private static final double AWAY = 48;
     private static final int AWAY_TICKS = 60 * 20;
+    /** 一下到了这么远（死后在远处重生、被传走）：访客身边那一片说卸载就卸载，当场送走，不等那一分钟。 */
+    private static final double STRAYED = 128;
     /** 战斗中：16 格内有生物盯着玩家，或 10 秒内被生物打过。 */
     private static final double COMBAT_RADIUS = 16;
     private static final int HURT_RECENT = 10 * 20;
@@ -121,6 +126,8 @@ public final class FameVisits {
     private static final class Visit {
         private final Visitor visitor;
         private final UUID guest;
+        /** 他是在哪个世界走来的：玩家之后可能去了别的世界，找他、送他都照这个。 */
+        private final ResourceKey<Level> home;
         private final int wave;
         private Stage stage = Stage.WALKING;
         private int since;
@@ -132,7 +139,8 @@ public final class FameVisits {
         /** 为哪一案来的：苦主是案号，私下请来的赏金客是待来名单里的上下文，其余为空。 */
         private final String cause;
 
-        private Visit(Call call, UUID guest, int wave, int since) {
+        private Visit(Call call, UUID guest, ResourceKey<Level> home, int wave, int since) {
+            this.home = home;
             this.visitor = call.visitor();
             this.cause = call.cause();
             this.guest = guest;
@@ -224,7 +232,8 @@ public final class FameVisits {
             // 走来的也每刻看：到了当刻就接上到场那一下，隔一会儿才接，中间会垂手站着、扁担歪倒。
             for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
                 var visit = visits.get(player.getUUID());
-                if (visit != null && (visit.stage == Stage.FIGHTING || visit.stage == Stage.WALKING)) {
+                if (visit != null && (visit.stage == Stage.FIGHTING || visit.stage == Stage.WALKING
+                        || gone(player, visit))) {
                     advance(player, visit, server.getTickCount());
                 }
             }
@@ -294,7 +303,8 @@ public final class FameVisits {
             case CHALLENGER, BOUNTY_HUNTER -> StoryReactions.FIGHTER;
         }, "fame:" + guestId);
         forced.remove(player.getUUID());
-        visits.put(player.getUUID(), new Visit(call, guestId, settled.getWave() + 1, now));
+        visits.put(player.getUUID(), new Visit(call, guestId, player.level().dimension(),
+                settled.getWave() + 1, now));
         store.change(player, current -> fame(current.progress(), present -> {
             if (visitor == Visitor.AGGRIEVED) {
                 return GrievanceRules.sent(present, online);
@@ -395,12 +405,13 @@ public final class FameVisits {
     // ---- 一位访客从到场到告辞 ----
 
     private void advance(ServerPlayer player, Visit visit, int now) {
-        Mob guest = player.level().getEntity(visit.guest) instanceof Mob mob && mob.isAlive() ? mob : null;
-        if (guest == null && visit.stage != Stage.FIGHTING) {
+        if (visit.stage != Stage.FIGHTING && gone(player, visit)) {
             retire(player, visit, StoryChat.gone(name(visit)));
             visits.remove(player.getUUID());
+            dismiss(player, visit);
             return;
         }
+        Mob guest = find(player, visit).filter(Mob::isAlive).orElse(null);
         if (visit.visitor == Visitor.AGGRIEVED && visit.stage != Stage.FLED && guest.getLastHurtByMob() == player) {
             struck(player, visit, guest, now);
             return;
@@ -413,7 +424,15 @@ public final class FameVisits {
         switch (visit.stage) {
             case WALKING -> walking(player, visit, guest, now);
             case WAITING -> waiting(player, visit, guest, now);
-            case SPARRING -> spar.step(player, guest);
+            case SPARRING -> {
+                if (spar.active(player.getUUID())) {
+                    spar.step(player, guest);
+                } else {
+                    // 比到一半玩家死了：没比完，他告辞，不一直站着等。
+                    speak(guest, player, "challenger.unfinished");
+                    depart(player, visit, guest);
+                }
+            }
             case FIGHTING -> fighting(player, visit, guest);
             case AFTER -> waiting(player, visit, guest, now);
             case FLED -> {
@@ -425,6 +444,35 @@ public final class FameVisits {
                     }
                 }
             }
+        }
+    }
+
+    private static ServerLevel home(ServerPlayer player, Visit visit) {
+        return player.level().getServer().getLevel(visit.home);
+    }
+
+    private static Optional<Mob> find(ServerPlayer player, Visit visit) {
+        return home(player, visit).getEntity(visit.guest) instanceof Mob guest ? Optional.of(guest) : Optional.empty();
+    }
+
+    /** 这一趟走不下去了：他不在了、死了，或者玩家去了别的世界、一下到了很远的地方。 */
+    private static boolean gone(ServerPlayer player, Visit visit) {
+        return find(player, visit).filter(guest -> guest.isAlive() && !strayed(player, guest)).isEmpty();
+    }
+
+    static boolean strayed(ServerPlayer player, Mob guest) {
+        return player.level() != guest.level() || player.distanceTo(guest) > STRAYED;
+    }
+
+    /** 不告辞就送走：没人看见就当场离开，别的玩家看得见就走远。查不到人时他那一片可能正在卸载，也要送。 */
+    private void dismiss(ServerPlayer player, Visit visit) {
+        spar.abort(player);
+        FameActs.drop(visit.guest);
+        HumanoidApproaches.release(visit.guest);
+        var guest = find(player, visit);
+        guest.ifPresent(Mob::clearHome);
+        if (guest.filter(mob -> !mob.isAlive() || HumanoidVisitors.withdrawing(mob)).isEmpty()) {
+            HumanoidVisitors.depart(home(player, visit), visit.guest);
         }
     }
 
@@ -481,7 +529,7 @@ public final class FameVisits {
                 speak(guest, player, visit.voice() + ".press");
             }
         }
-        boolean away = player.level() != guest.level() || player.distanceTo(guest) > AWAY;
+        boolean away = player.distanceTo(guest) > AWAY;
         if (away && visit.awaySince < 0) {
             visit.awaySince = now;
         } else if (!away) {
@@ -571,14 +619,10 @@ public final class FameVisits {
         spar.abort(player);
         forced.remove(player.getUUID());
         var visit = visits.remove(player.getUUID());
-        if (visit != null && visit.stage == Stage.FIGHTING
-                && player.level().getEntity(visit.guest) instanceof Mob hunter) {
-            hunter.clearHome();
-        }
-        if (visit != null && visit.stage != Stage.FIGHTING) {
-            FameActs.drop(visit.guest);
-            HumanoidApproaches.release(visit.guest);
-            HumanoidVisitors.depart(player.level(), visit.guest);
+        if (visit != null && visit.stage == Stage.FIGHTING) {
+            find(player, visit).ifPresent(Mob::clearHome);
+        } else if (visit != null) {
+            dismiss(player, visit);
         }
     }
 

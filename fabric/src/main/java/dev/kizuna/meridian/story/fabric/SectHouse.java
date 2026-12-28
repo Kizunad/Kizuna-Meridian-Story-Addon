@@ -9,10 +9,7 @@ import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.fabric.TechniqueScrollItem;
 import dev.kizuna.meridian.technique.fabric.world.TechniqueStrikeScope;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastOutcome;
-import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.Hand;
-import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.HandSide;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueReference;
-import dev.kizuna.meridian.technique.server.TechniqueBinder;
 import dev.kizuna.meridian.technique.server.TechniqueCastEndReason;
 import dev.kizuna.meridian.technique.server.TechniqueCastEnded;
 import dev.kizuna.meridian.technique.server.TechniqueService;
@@ -36,7 +33,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
@@ -436,8 +432,8 @@ final class SectHouse {
         var lack = lacking(player, form);
         if (lack.isPresent()) {
             speak(master, player, "sect.not_ready");
-            player.sendSystemMessage(net.minecraft.network.chat.Component.literal(lack.get())
-                    .withStyle(net.minecraft.ChatFormatting.GRAY));
+            lack.get().forEach(line -> player.sendSystemMessage(
+                    line.copy().withStyle(net.minecraft.ChatFormatting.GRAY)));
             return;
         }
         // 先记下在学哪一式，再学会：中途断了，下回接着这一式时补学，不会当成他自己早就会的。
@@ -492,17 +488,14 @@ final class SectHouse {
                 .anyMatch(entry -> entry.technique().getId().equals(form));
     }
 
-    /** 这具身体眼下使不出这一式的缘由（差境界还是差经脉）；使得出为空。 */
-    static Optional<String> lacking(ServerPlayer player, String form) {
-        var service = TechniqueFabric.service();
-        var observed = service.observe(player.getUUID());
-        var definition = service.registry().findLatest(form);
-        if (observed.isEmpty() || definition.isEmpty()) {
-            return Optional.of("");
+    /** 这一式要用的经脉还没通在哪几处；没有要拦的为空。身体这一刻读不到时也先不教，只是说不出缘由。 */
+    static Optional<List<net.minecraft.network.chat.Component>> lacking(ServerPlayer player, String form) {
+        var body = new StoryBodies().read(player);
+        var definition = TechniqueFabric.service().registry().findLatest(form);
+        if (body.isEmpty() || definition.isEmpty()) {
+            return Optional.of(List.of());
         }
-        var side = player.getMainArm() == HumanoidArm.LEFT ? HandSide.LEFT : HandSide.RIGHT;
-        var bound = TechniqueBinder.bind(observed.get().body(), definition.get(), Hand.MAIN_HAND, side);
-        return bound.hasBinding() ? Optional.empty() : Optional.of(bound.getReason());
+        return Optional.of(SectChannels.closed(body.get(), definition.get())).filter(lines -> !lines.isEmpty());
     }
 
     private static String path(String id) {

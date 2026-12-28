@@ -16,6 +16,7 @@ import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.fabric.TechniqueScrollItem;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastRequest;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueReference;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -192,6 +193,55 @@ public final class SectGameTest {
         v.expect(StoryChat.wuxia.sect.passedOn(player, FIRST) && record(v).getStewardAt() > 0, "教给别人没排执事");
     }
 
+    @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:sect_channel")
+    public void onlyTheChannelsAFormUsesHoldItBack(GameTestHelper test) {
+        // 凡人学不用经脉的式不拦；用经脉的式说清哪里没通，通了一条就点出那一条，全是语言键、没有写死的字和数字；
+        // 手臂、腿部都通了就教，境界不拦。
+        var v = new Visit(test);
+        String cleave = "meridian_story:reed_cleave";
+        inYard(v, 5).thenExecute(() -> {
+            var player = v.person.player();
+            morality(v, SectRules.MORALITY);
+            for (String form : SectHouse.forms().subList(0, 6)) {
+                v.expect(SectHouse.lacking(player, form).isEmpty(), "不用经脉的式也拦 " + form);
+            }
+            v.expect(SectHouse.lacking(player, SectHouse.GUARD).isEmpty(), "守式不用经脉也拦");
+            v.expect(keys(player, cleave).equals(List.of("closed", "closed")), "手臂腿部都没通没说全 " + keys(player, cleave));
+            enter(v, SectRecord.newBuilder().addAllPassed(SectHouse.forms().subList(0,
+                    SectHouse.forms().indexOf(cleave))).addAllCopies(SectHouse.VOLUMES));
+            pick(v, SectHouse.LEARN);
+            v.expect(spoke(v, guan(v), "sect.not_ready").isPresent() && record(v).getLesson().isEmpty(),
+                    "经脉没通也教了");
+            open(player, "left_lung_meridian");
+            v.expect(keys(player, cleave).equals(List.of("partial", "closed")), "通了一条没点出来 " + keys(player, cleave));
+            open(player, "left_large_intestine_meridian");
+            v.expect(keys(player, cleave).equals(List.of("closed")), "手臂够用了还在说 " + keys(player, cleave));
+            open(player, "left_stomach_meridian");
+            v.expect(SectHouse.lacking(player, cleave).isEmpty(), "要用的都通了还拦");
+            pick(v, SectHouse.LEARN);
+            v.expect(record(v).getLesson().equals(cleave), "经脉通了没教：" + record(v));
+            StoryChat.wuxia.hall.house.dismiss(test.getLevel().getServer());
+            v.person.close();
+        }).thenSucceed();
+    }
+
+    private static void open(net.minecraft.server.level.ServerPlayer player, String meridian) {
+        player.level().getServer().getCommands().performPrefixedCommand(
+                player.level().getServer().createCommandSourceStack().withSuppressedOutput(),
+                "meridian opening complete " + player.getScoreboardName() + " " + meridian);
+    }
+
+    /** 拦下这一式的每句话用的是哪个语言键；不是语言键、或中文里写了数字就直接报错。 */
+    private static List<String> keys(net.minecraft.server.level.ServerPlayer player, String form) {
+        return SectHouse.lacking(player, form).orElse(List.of()).stream().map(line -> {
+            if (!(line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents said)
+                    || line.getString().matches(".*\\d.*")) {
+                throw new IllegalStateException("写死的字或露了数字：" + line.getString());
+            }
+            return said.getKey().substring(said.getKey().lastIndexOf('.') + 1);
+        }).toList();
+    }
+
     @GameTest(maxTicks = LIMIT, environment = "meridian_story_test:sect_guard")
     public void theGuardIsLearnedByStoppingHisPalm(GameTestHelper test) {
         // 守式：头一掌没架，停在身前不伤人、不算；第二掌等他收掌再起架，算一遍；同一课里第三掌再算一遍。
@@ -347,6 +397,38 @@ public final class SectGameTest {
             level.getServer().getPlayerList().remove(player[0]);
             sleeper[0].discard();
         }).thenSucceed();
+    }
+
+    /** 十个区块的视距。 */
+    private static final double SIGHT = 160;
+
+    @GameTest(environment = "meridian_story_test:sect_rooms")
+    public void lookingForWatchersNeverLoadsChunks(GameTestHelper test) {
+        // 看弟子房有没有人看得见：近处面朝着的算，背对着的不算；远处的人、中间有没载入的区块，都不许为此去载入。
+        var level = test.getLevel();
+        var player = test.makeMockServerPlayerInLevel();
+        var near = net.minecraft.world.phys.Vec3.atBottomCenterOf(test.absolutePos(new BlockPos(1, 2, 4)));
+        player.snapTo(near.x, near.y, near.z, -90, 0);
+        var box = new net.minecraft.world.phys.AABB(test.absolutePos(new BlockPos(6, 3, 4)));
+        test.assertTrue(SectQuarters.seen(level, box, 1, SIGHT), "面朝着、中间没东西挡，却说看不见");
+        player.snapTo(near.x, near.y, near.z, 90, 0);
+        test.assertTrue(!SectQuarters.seen(level, box, 1, SIGHT), "背对着也算看得见");
+        // 一片从没去过的地方，高过地形，朝东看过去一路是空的。
+        var eye = new BlockPos(-52_000, 250, 52_000);
+        player.snapTo(eye.getX() + 0.5, eye.getY(), eye.getZ() + 0.5, -90, 0);
+        for (int away : new int[] {80, 1000}) {
+            var middle = eye.east(away / 2);
+            test.assertTrue(!chunk(level, middle), "前提不成立：中间已经载入了 " + away);
+            test.assertTrue(!SectQuarters.seen(level, new net.minecraft.world.phys.AABB(eye.east(away)), 24, SIGHT),
+                    "没载入的地方也说看得见 " + away);
+            test.assertTrue(!chunk(level, middle), "为了看一眼把区块载入了 " + away);
+        }
+        level.getServer().getPlayerList().remove(player);
+        test.succeed();
+    }
+
+    private static boolean chunk(net.minecraft.server.level.ServerLevel level, BlockPos at) {
+        return level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4) != null;
     }
 
     @GameTest(environment = "meridian_story_test:sect_rooms")

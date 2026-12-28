@@ -1,9 +1,6 @@
 {
   "replace": false,
   "values": [
-    {
-      "id": "bs3d_gear:wei_mao",
-      "required": false
-    }
+    "bs3d_gear:wei_mao"
   ]
 }

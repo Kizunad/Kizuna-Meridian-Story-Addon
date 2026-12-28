@@ -1,85 +1,25 @@
 {
   "replace": false,
   "values": [
-    {
-      "id": "meridian_forge:guanzao_sword",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_saber",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_spear",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_staff",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_dagger",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_mace",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_bow",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_axe",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_club",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_halberd",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_hook",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_twin",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:guanzao_whip",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:crescent_hook",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:mandarin_crescents",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:iron_fan",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:rope_dart",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:nine_section_whip",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:three_section_staff",
-      "required": false
-    },
-    {
-      "id": "meridian_forge:short_crutch",
-      "required": false
-    }
+    "meridian_forge:guanzao_sword",
+    "meridian_forge:guanzao_saber",
+    "meridian_forge:guanzao_spear",
+    "meridian_forge:guanzao_staff",
+    "meridian_forge:guanzao_dagger",
+    "meridian_forge:guanzao_mace",
+    "meridian_forge:guanzao_bow",
+    "meridian_forge:guanzao_axe",
+    "meridian_forge:guanzao_club",
+    "meridian_forge:guanzao_halberd",
+    "meridian_forge:guanzao_hook",
+    "meridian_forge:guanzao_twin",
+    "meridian_forge:guanzao_whip",
+    "meridian_forge:crescent_hook",
+    "meridian_forge:mandarin_crescents",
+    "meridian_forge:iron_fan",
+    "meridian_forge:rope_dart",
+    "meridian_forge:nine_section_whip",
+    "meridian_forge:three_section_staff",
+    "meridian_forge:short_crutch"
   ]
 }

@@ -309,16 +309,25 @@ public final class MidnightGameTest {
         test.succeed();
     }
 
-    /** 别的附属的货：标签和货单里写了名字的，不管这次有没有装那个附属，中英文都要有自己的一句，且彼此不同。 */
+    /** 别的附属的货：标签和货单里写了名字的，中英文都要有自己的一句，且彼此不同。 */
     @GameTest
     public void everyBorrowedWareHasItsOwnLine(GameTestHelper test) {
         var mod = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("meridian_story").orElseThrow();
         var ids = new java.util.ArrayList<>(GhostGoods.ARMORS);
         for (var tag : java.util.List.of("temple_arms", "temple_relics")) {
             read(mod, "data/meridian_story/tags/item/ghost_market/" + tag + ".json").getAsJsonArray("values")
-                    .forEach(value -> ids.add(value.getAsJsonObject().get("id").getAsString()));
+                    .forEach(value -> ids.add(value.getAsString()));
         }
         test.assertTrue(ids.size() == GhostGoods.ARMORS.size() + 20 + 12, "应有兵器 20 件、古物 12 件，现有货单：" + ids);
+        // 货出自哪个附属，剧情仓就硬依赖哪个附属，名字也都登记着。
+        var needs = mod.getMetadata().getDependencies().stream()
+                .filter(need -> need.getKind() == net.fabricmc.loader.api.metadata.ModDependency.Kind.DEPENDS)
+                .map(net.fabricmc.loader.api.metadata.ModDependency::getModId).collect(java.util.stream.Collectors.toSet());
+        for (var id : ids) {
+            var name = net.minecraft.resources.Identifier.parse(id);
+            test.assertTrue(needs.contains(name.getNamespace()), "没硬依赖 " + name.getNamespace() + "：" + id);
+            test.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(name), "没有这件东西：" + id);
+        }
         for (var name : java.util.List.of("zh_cn", "en_us")) {
             var lang = read(mod, "assets/meridian_story/lang/" + name + ".json");
             var said = new java.util.HashSet<String>();

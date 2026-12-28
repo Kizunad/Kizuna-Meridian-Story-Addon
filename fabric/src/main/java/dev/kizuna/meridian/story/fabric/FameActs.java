@@ -347,6 +347,10 @@ final class FameActs {
             Mob guest = find(server, entry.getKey());
             if (guest == null || !guest.isAlive()) {
                 ACTS.remove(entry.getKey());
+                if (guest == null && entry.getValue().then != null) {
+                    // 告辞的手势没做完，看他的人就走了、那一片正在卸载：不留他在那儿。
+                    server.getAllLevels().forEach(level -> HumanoidVisitors.depart(level, entry.getKey()));
+                }
                 continue;
             }
             if (step(guest, entry.getValue())) {

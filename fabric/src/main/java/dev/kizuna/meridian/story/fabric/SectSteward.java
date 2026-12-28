@@ -89,11 +89,13 @@ final class SectSteward {
     }
 
     private void tick(MinecraftServer server) {
-        if (server.getTickCount() % STEP != 0) {
-            return;
-        }
         partings.entrySet().removeIf(parting -> {
-            if (!(server.overworld().getEntity(parting.getKey()) instanceof Mob steward) || !steward.isAlive()) {
+            if (!(server.overworld().getEntity(parting.getKey()) instanceof Mob steward)) {
+                // 查不到：那一片正在卸载的话人还在，送走。
+                HumanoidVisitors.depart(server.overworld(), parting.getKey());
+                return true;
+            }
+            if (!steward.isAlive()) {
                 return true;
             }
             if (HumanoidReactions.busy(steward)) {
@@ -107,8 +109,17 @@ final class SectSteward {
             HumanoidVisitors.withdraw(steward, parting.getValue());
             return true;
         });
+        boolean due = server.getTickCount() % STEP == 0;
         for (var player : List.copyOf(server.getPlayerList().getPlayers())) {
             var visit = visits.get(player.getUUID());
+            if (!due) {
+                // 人一下走远了要当刻送他走：隔一秒再看，他那一片可能已经卸载了。
+                if (visit != null && (!(server.overworld().getEntity(visit.guest) instanceof Mob steward)
+                        || FameVisits.strayed(player, steward))) {
+                    advance(player, visit);
+                }
+                continue;
+            }
             if (visit == null) {
                 invite(player);
             } else {
@@ -143,9 +154,24 @@ final class SectSteward {
     }
 
     private void advance(ServerPlayer player, Visit visit) {
-        if (!(player.level().getEntity(visit.guest) instanceof Mob steward) || !steward.isAlive()) {
-            // 人不在了（被打死、打跑、换了维度）：改日再来。
+        // 他只在主世界来：玩家可能已经进了下界，不能按玩家此刻的世界找他。
+        var overworld = player.level().getServer().overworld();
+        if (!(overworld.getEntity(visit.guest) instanceof Mob steward)) {
+            // 查不到：打跑了，或者那一片正在卸载。后一种人还在，送走。
             HumanoidApproaches.release(visit.guest);
+            HumanoidVisitors.depart(overworld, visit.guest);
+            postpone(player);
+            return;
+        }
+        if (!steward.isAlive()) {
+            HumanoidApproaches.release(visit.guest);
+            postpone(player);
+            return;
+        }
+        if (FameVisits.strayed(player, steward)) {
+            // 玩家换了维度，或一下到了很远的地方（死后在远处重生）：他不留在原地，改日再来。
+            HumanoidApproaches.release(visit.guest);
+            HumanoidVisitors.depart(overworld, visit.guest);
             postpone(player);
             return;
         }
@@ -168,7 +194,12 @@ final class SectSteward {
             return;
         }
         visit.since += STEP;
-        if (visit.since >= IGNORED || player.distanceTo(steward) > AWAY) {
+        if (player.distanceTo(steward) > AWAY) {
+            // 走开了，或死后在远处重生：那一片说卸载就卸载，慢慢走会留在那儿，没人看见就当场离开。
+            WuxiaSeat.speak(steward, player, "sect.steward.ignored");
+            HumanoidVisitors.depart(overworld, visit.guest);
+            postpone(player);
+        } else if (visit.since >= IGNORED) {
             WuxiaSeat.speak(steward, player, "sect.steward.ignored");
             HumanoidVisitors.withdraw(steward, player.getUUID());
             postpone(player);
@@ -235,7 +266,7 @@ final class SectSteward {
         var visit = visits.remove(player.getUUID());
         if (visit != null) {
             HumanoidApproaches.release(visit.guest);
-            HumanoidVisitors.depart(player.level(), visit.guest);
+            HumanoidVisitors.depart(player.level().getServer().overworld(), visit.guest);
         }
         partings.entrySet().removeIf(parting -> {
             if (!parting.getValue().equals(player.getUUID())) {
