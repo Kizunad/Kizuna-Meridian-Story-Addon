@@ -366,7 +366,7 @@ loom {
                             'npc-outfits', 'fame-aggrieved',
                             'grave-friend-slain', 'ghost-market-successor', 'npc-acts-baiwei', 'npc-acts-renown', 'npc-acts-baiwei2',
                             'npc-acts-arena', 'first-hour', 'chenke-intro', 'sect', 'sect-hands', 'goods-models',
-                            'wuxia-wager']
+                            'wuxia-wager', 'river-tread']
             if (providers.gradleProperty('storyScene').getOrElse('') in recorded) {
                 // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'

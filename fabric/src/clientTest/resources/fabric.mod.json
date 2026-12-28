@@ -35,6 +35,7 @@
       "dev.kizuna.meridian.story.fabric.client.NpcSwingRecording",
       "dev.kizuna.meridian.story.fabric.client.NpcWornRecording",
       "dev.kizuna.meridian.story.fabric.client.ZhenqiChainRecording",
+      "dev.kizuna.meridian.story.fabric.RiverTreadRecording",
       "dev.kizuna.meridian.story.fabric.MarketSignsRecording",
       "dev.kizuna.meridian.story.fabric.GhostMarketRecording",
       "dev.kizuna.meridian.story.fabric.GhostGoodsRecording",

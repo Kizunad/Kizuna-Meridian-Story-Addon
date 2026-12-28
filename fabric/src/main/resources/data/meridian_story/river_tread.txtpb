@@ -1,0 +1,178 @@
+# 踏江残页（opus-pp-pages 0.1.2）：一门踏水绝学散成的四页，这里是头两页，各是一式残招。
+# 两页互不为前置，捡到哪页学哪页；残招不要真元、不看经脉。数值都是初值。
+# 玩法：水里才有浪。脚边没有水，只剩实打实的一脚。浪由剧情仓的 RiverWaves 认领 block_work 去推。
+schema_version: 1
+namespace: "meridian_story"
+binding_template_groups: "human:humanoid"
+
+books {
+  id: "meridian_story:river_tread"
+  display_name: "踏江残页"
+  leg_rules {
+    ignore_held_items: true
+    # 框架的「着地」不算站在水里的人，写真的话这两式一进水就起不了手。脚踩没踩实由 RiverWaves 在起浪时看。
+    require_grounded: false
+    base_damage { value: 3 unit: DAMAGE_POINT }
+    armor_damage { value: 0.5 unit: DAMAGE_POINT }
+    durability_cost: 1
+  }
+}
+
+volumes {
+  id: "meridian_story:river_page_one"
+  book_id: "meridian_story:river_tread"
+  display_name: "圈浪页"
+  techniques { id: "meridian_story:river_stomp_ring" version: 1 }
+}
+
+volumes {
+  id: "meridian_story:river_page_two"
+  book_id: "meridian_story:river_tread"
+  display_name: "推浪页"
+  techniques { id: "meridian_story:river_push_wave" version: 1 }
+}
+
+definitions {
+  id: "meridian_story:river_stomp_ring"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.2 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { surrounded_weight { value: 3 unit: RATIO } target_airborne_weight { value: 0 unit: RATIO } }
+  }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  # 浪有多大全看腿：练得壮滚得远，腿伤了、跑累了就只剩脚边一小圈。
+  body_scaling {
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.6 unit: RATIO }
+    maximum { value: 1.5 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 90 unit: WATT } duration { value: 0.35 unit: SECOND } }
+  }
+  phases { warmup_millis: 750 active_millis: 0 recovery_millis: 750 interruptible_by_damage: true }
+  cooldown_millis: 5000
+  movement_speed_multiplier: 0.2
+  effects { at_millis: 0 presentation { id: "meridian_story:river_stomp_ring" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 750
+    sound {
+      sound_id: "minecraft:entity.player.big_fall" anchor: CASTER
+      volume { value: 0.7 unit: RATIO } pitch { value: 0.8 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 750
+    limb_strike {
+      shape: SINGLE_TARGET
+      facing: STRIKE_FORWARD
+      distance { value: 1.8 unit: METER }
+      angle { value: 60 unit: DEGREE }
+      multiplier { value: 1 unit: RATIO }
+      maximum_targets: 1
+      cast_target_limit: 1
+      leg: REAR_LEG
+      damage_type_id: "meridian_story:river_stomp_ring"
+      knockback_kind: NONE
+      knockback { value: 0 unit: RATIO }
+      knockback_when_blocked: false
+      last_strike: true
+      dedup_group: "river_stomp_ring"
+      placement { main: "legs" }
+    }
+  }
+  effects {
+    at_millis: 750
+    block_work {
+      processor_id: "meridian_story:river_ring"
+      block_tags: "meridian_story:river_wave"
+      maximum_distance { value: 4.5 unit: METER }
+      interval_millis: 50
+      duration_millis: 50
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:river_stomp_ring"
+    display_name: "顿足生澜"
+    description: "提膝过腰，照着水面直跺下去，浪从脚边一圈圈滚开。同在水里的人先晃一晃，腿上带伤、蹲着没站稳的，会一屁股坐进水里。泊在近处的小船也跟着摇。脚边没有水，它就只是重重一脚。\n\n纸上留着半行字：「水不是踩开的，是它自己让的。先学这一圈，学会了，再问它往哪边让……」后面撕掉了。"
+  }
+}
+
+definitions {
+  id: "meridian_story:river_push_wave"
+  version: 1
+  category: ATTACK
+  minimum_realm: WANDERING_QI
+  ai_hints {
+    minimum_distance { value: 0 unit: METER }
+    maximum_distance { value: 2.8 unit: METER }
+    maximum_hp_ratio { value: 1 unit: RATIO }
+    minimum_qi_ratio { value: 0 unit: RATIO }
+    category_weight { value: 1 unit: RATIO }
+    combat { target_airborne_weight { value: 0 unit: RATIO } }
+  }
+  slots { id: "leg_muscles" module: TISSUE tags: "human:leg_muscle" minimum_count: 6 maximum_count: 6 }
+  body_scaling {
+    slot_ids: "leg_muscles"
+    ability: STRENGTH
+    minimum { value: 0.6 unit: RATIO }
+    maximum { value: 1.5 unit: RATIO }
+  }
+  cost {
+    work { slot_id: "leg_muscles" force { value: 0 unit: NEWTON }
+      power { value: 110 unit: WATT } duration { value: 0.5 unit: SECOND } }
+  }
+  phases { warmup_millis: 1000 active_millis: 0 recovery_millis: 900 interruptible_by_damage: true }
+  cooldown_millis: 7000
+  movement_speed_multiplier: 0.2
+  effects { at_millis: 0 presentation { id: "meridian_story:river_push_wave" duration: UNTIL_RECOVERY_END start_millis: 0 } }
+  effects {
+    at_millis: 1000
+    sound {
+      sound_id: "minecraft:entity.player.attack.sweep" anchor: CASTER
+      volume { value: 0.6 unit: RATIO } pitch { value: 0.7 unit: RATIO } pitch_jitter { value: 0.05 unit: RATIO }
+    }
+  }
+  effects {
+    at_millis: 1000
+    limb_strike {
+      shape: SECTOR
+      facing: STRIKE_FORWARD
+      distance { value: 2.6 unit: METER }
+      angle { value: 70 unit: DEGREE }
+      multiplier { value: 1.1 unit: RATIO }
+      maximum_targets: 2
+      cast_target_limit: 2
+      leg: REAR_LEG
+      damage_type_id: "meridian_story:river_push_wave"
+      knockback_kind: PUSH
+      knockback { value: 0.4 unit: RATIO }
+      knockback_when_blocked: true
+      last_strike: true
+      dedup_group: "river_push_wave"
+      placement { main: "legs" high: "torso" }
+    }
+  }
+  effects {
+    at_millis: 1000
+    block_work {
+      processor_id: "meridian_story:river_push"
+      block_tags: "meridian_story:river_wave"
+      maximum_distance { value: 9 unit: METER }
+      interval_millis: 50
+      duration_millis: 50
+    }
+  }
+  presentation {
+    icon_id: "meridian_story:river_push_wave"
+    display_name: "推浪送舟"
+    description: "脚往后兜半圈，把水拢在脚背上，拧腰往正前方送出去。浪排成一道，贴着水面直走：近处的人被掀翻，远些的被推着退，小船顺着浪漂出老远，船上坐着人也一样。腿上越有力，浪走得越远。脚边没有水，只能把人蹬开两步。\n\n纸边有一行小字：「送完这一脚别急着收，看它走。哪天它走出去，不再合拢……」墨在这里洇开了。"
+  }
+}

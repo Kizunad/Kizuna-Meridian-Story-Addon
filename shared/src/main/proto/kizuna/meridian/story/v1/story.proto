@@ -20,6 +20,8 @@ message Progress {
   int64 market_rumor_at = 12;
   // 名声招来的访客：排期、冷却、赏格、人情、待来名单。
   FameRecord fame = 20;
+  // 踏江残页：见没见过渡口那位老人，哪几页给出去过。
+  RiverTread river = 21;
   // 师门：同时只在一家门下。老档为默认值，就是没有师门。
   SectRecord sect = 23;
 }
@@ -55,6 +57,14 @@ message SectRecord {
   bool excused = 15;
   // 不认账，要自己回馆里和师父说清。
   bool must_answer = 16;
+}
+
+// 残页凑绝学。学没学会看功法库，这里只记给没给过，免得同一页反复出。
+message RiverTread {
+  // 见过老人踏水过江，以后不再演。
+  bool elder_seen = 1;
+  // 卷 ID → 上回给出那一页时的本人在线刻（facts.ticks）。
+  map<string, int64> pages_given = 2;
 }
 
 // 出身长线：开局不久由人或物透露的一桩悬着的事。透露以前「江湖」窗的目标一节只显示出身卡上那句来历；

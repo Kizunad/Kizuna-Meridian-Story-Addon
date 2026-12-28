@@ -81,6 +81,8 @@ public final class StoryFabric implements ModInitializer {
                 .resolve(GraveScabbardRules.FILE_NAME));
         GrittedCounter.initialize();
         YunxiCombo.register();
+        RiverWaves.register();
+        RiverElder.register();
         RivalSwordsman.register();
         StoryReactions.register();
         StoryEntrances.register();
@@ -138,6 +140,7 @@ public final class StoryFabric implements ModInitializer {
         FameVisits.bountyNotice(boards::wanted);
         StoryChat.fame.register();
         StoryEncounterDesk.register(store);
+        RiverPageDesk.register(store);
         ConvoyRecordDesk.register(store);
         registerResources();
         PeddlerGreetings.register();
@@ -350,6 +353,7 @@ public final class StoryFabric implements ModInitializer {
         market.tick(player, view);
         fate.tick(player, view);
         roadScrolls.tick(player, view);
+        RiverElder.tick(player, view, store);
         StoryLetters.deliverPending(player, store, view.progress());
         showChapters(player, view);
         if (lines.entrySet().stream().anyMatch(entry -> entry.getValue().eligible(view.facts().origin())

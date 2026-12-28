@@ -38,7 +38,9 @@ public final class StorySkins {
             // 白苇馆来问话的执事
             "baiwei_steward",
             // 占着地方的两位：山寨大头目、寒玉洞练功的人
-            "fort_chief", "ice_sitter");
+            "fort_chief", "ice_sitter",
+            // 清江渡踏水过江的老人
+            "river_elder");
     /** 各门各派的人物：分档的一档一张，有名有姓的一人一张。只画了第一层，外层留给行头。 */
     public static final List<String> SECTS = List.of(
             // 各派分档：弟子、长老、掌门，教众到教主，别派，联军，白棚大夫

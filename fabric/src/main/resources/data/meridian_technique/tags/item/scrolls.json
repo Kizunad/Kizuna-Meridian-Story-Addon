@@ -56,6 +56,8 @@
     "meridian_story:flower_lower_scroll",
     "meridian_story:gate_upper_scroll",
     "meridian_story:gate_lower_scroll",
-    "meridian_story:tip_one_scroll"
+    "meridian_story:tip_one_scroll",
+    "meridian_story:river_page_one_scroll",
+    "meridian_story:river_page_two_scroll"
   ]
 }
