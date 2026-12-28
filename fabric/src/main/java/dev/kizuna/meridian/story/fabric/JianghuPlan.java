@@ -69,6 +69,9 @@ final class JianghuPlan {
     private static final int VILLAGE_REACH = 4;
     /** 离别的附属占下的地至少空这么多格：据点四周垫土接坡要用。 */
     private static final int TAKEN_GAP = 48;
+    /** 兜底往外找时每圈多远、最多几圈。 */
+    private static final int OUTWARD_STEP = 200;
+    private static final int OUTWARD_RINGS = 40;
     private static final int STEEP = 48;
     private static final int PAVILION_RANGE = 3;
     private static final int SHRINE_RANGE = 4;
@@ -290,9 +293,7 @@ final class JianghuPlan {
 
         /** 半径 reach 格以内，再往外留 {@link #TAKEN_GAP} 格（垫土坡的宽），有没有别的附属占下的地（{@link JianghuSites#keepClear}）。 */
         boolean taken(int x, int z, int reach) {
-            int wide = reach + TAKEN_GAP;
-            return taken.get().stream().anyMatch(box -> box.minX() <= x + wide && box.maxX() >= x - wide
-                    && box.minZ() <= z + wide && box.maxZ() >= z - wide);
+            return JianghuPlan.taken(taken.get(), x, z, reach);
         }
 
         /** 以 (x, z) 为中心、半径 reach 格以内，再往外留 {@link #VILLAGE_REACH} 个区块，有没有可能出村的区块（不核群系，从严）。 */
@@ -380,6 +381,13 @@ final class JianghuPlan {
                     terrain.generator().getBiomeSource(), terrain.random(), templates, seed, chunk, terrain.heights(),
                     structure.biomes()::contains)).isPresent();
         }
+    }
+
+    /** 半径 reach 格以内，再往外留 {@link #TAKEN_GAP} 格，压不压着 boxes 里的哪一片；高低不论。 */
+    static boolean taken(List<BoundingBox> boxes, int x, int z, int reach) {
+        int wide = reach + TAKEN_GAP;
+        return boxes.stream().anyMatch(box -> box.minX() <= x + wide && box.maxX() >= x - wide
+                && box.minZ() <= z + wide && box.maxZ() >= z - wide);
     }
 
     /** 定布局。ferry 是已经定下的清江渡（第四段先放的），有就沿用，不再另找。 */
@@ -631,8 +639,25 @@ final class JianghuPlan {
             }
             return settle(terrain, unverified, half);
         }
-        return fallback != null ? fallback : new Pick(at(terrain, nodes.getFirst().anchor().getX() + SPACING,
-                nodes.getFirst().anchor().getZ()), 0, 0);
+        return fallback != null ? fallback : outward(terrain, nodes, half);
+    }
+
+    /** 各处四周都放不下时的兜底：不挑地形，从起点一圈圈往外，取头一处不挤别的据点、不压别人占地的。 */
+    private static Pick outward(Terrain terrain, List<Node> nodes, int half) {
+        var from = nodes.getFirst().anchor();
+        for (int ring = 0; ring < OUTWARD_RINGS; ring++) {
+            int radius = SPACING + ring * OUTWARD_STEP;
+            for (int i = 0; i < ANGLES; i++) {
+                double angle = Math.TAU * i / ANGLES;
+                int x = from.getX() + (int) Math.round(Math.cos(angle) * radius);
+                int z = from.getZ() + (int) Math.round(Math.sin(angle) * radius);
+                if (!crowded(nodes, x, z) && !terrain.taken(x, z, half)) {
+                    return new Pick(at(terrain, x, z), 0, 0);
+                }
+            }
+        }
+        LOGGER.warn("江湖布局：起点四周 {} 格内都有主，照旧落在起点东边", SPACING + OUTWARD_RINGS * OUTWARD_STEP);
+        return new Pick(at(terrain, from.getX() + SPACING, from.getZ()), 0, 0);
     }
 
     private static Pick settle(Terrain terrain, Pick pick, int half) {

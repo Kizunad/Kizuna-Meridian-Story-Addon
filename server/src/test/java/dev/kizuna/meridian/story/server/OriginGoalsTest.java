@@ -4,12 +4,18 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.GraveKeeper;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.LineState;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.OriginQuest;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Progress;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class OriginGoalsTest {
+    private static final Path RESOURCES = Path.of("../fabric/src/main/resources");
     private static final Progress BLANK = Progress.getDefaultInstance();
     private static final OriginQuest REVEALED = OriginQuest.newBuilder().setRevealed(true).setRevealedAt(1).build();
 
@@ -98,11 +104,32 @@ public final class OriginGoalsTest {
     }
 
     @Test
-    public void ordinaryAndLoneStarStartAtTheFistTeacher() {
+    public void everyOriginHasAnOpeningWithItsOwnWords() throws IOException {
+        // 新出身漏写起步、漏写文字，或根本没登进长线，都在这里报。
+        Set<String> origins = new TreeSet<>(OriginGoals.origins());
+        try (var shipped = Files.list(RESOURCES.resolve("data/meridian_story/meridian_origin/origin"))) {
+            shipped.map(file -> "meridian_story:" + file.getFileName().toString().replace(".json", ""))
+                    .forEach(origins::add);
+        }
+        for (String lang : List.of("zh_cn", "en_us")) {
+            String words = Files.readString(RESOURCES.resolve("assets/meridian_story/lang/" + lang + ".json"));
+            for (String origin : origins) {
+                assertTrue(origin + " 没有长线", OriginGoals.of(origin).isPresent());
+                assertFalse(origin + " 没有起步", OriginGoals.openings(origin).isEmpty());
+                for (String step : OriginGoals.openings(origin)) {
+                    String key = OriginGoals.openingKey(origin, step);
+                    assertTrue(lang + " 少了 " + key, words.contains("\"" + key + "\": \""));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void openingsSuitTheOrigin() {
         assertEquals(List.of(OriginGoals.FIST), OriginGoals.openings(OriginGoals.ORDINARY));
         assertEquals(List.of(OriginGoals.FIST), OriginGoals.openings(OriginGoals.LONE_STAR));
-        assertEquals("守墓人开局有剑法", List.of(), OriginGoals.openings(OriginGoals.GRAVE_KEEPER));
-        assertEquals("重生开局有吐纳法", List.of(), OriginGoals.openings(OriginGoals.REBORN));
+        assertEquals("守墓人先去祭扫", List.of(OriginGoals.SWEEP), OriginGoals.openings(OriginGoals.GRAVE_KEEPER));
+        assertEquals("重生先吐纳", List.of(OriginGoals.BREATHE), OriginGoals.openings(OriginGoals.REBORN));
         assertEquals("opening.meridian_story.lone_star.fist",
                 OriginGoals.openingKey(OriginGoals.LONE_STAR, OriginGoals.FIST));
     }

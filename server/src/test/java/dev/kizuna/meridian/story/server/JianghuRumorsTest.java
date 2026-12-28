@@ -19,6 +19,16 @@ public class JianghuRumorsTest {
     private static final String HE = "meridian_story:he_dengcao";
 
     @Test
+    public void onlyTheWinnerIsNamed() {
+        for (Kind kind : Kind.values()) {
+            var rumor = JianghuRumors.pick(List.of(new Item(FEI, kind, 100, "someone")), SEED, 100).getFirst();
+            org.junit.Assert.assertEquals(kind == Kind.DEFEATED, rumor.names());
+        }
+        org.junit.Assert.assertFalse(
+                JianghuRumors.pick(List.of(new Item(FEI, Kind.DEFEATED, 100)), SEED, 100).getFirst().names());
+    }
+
+    @Test
     public void nothingHappenedMeansNothingIsSaid() {
         assertEquals(List.of(), JianghuRumors.pick(List.of(), SEED, 100));
     }

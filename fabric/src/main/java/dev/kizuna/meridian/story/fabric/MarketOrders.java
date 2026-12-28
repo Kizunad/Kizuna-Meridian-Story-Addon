@@ -68,7 +68,7 @@ final class MarketOrders {
         return false;
     }
 
-    /** 身上带着本夜买下的脏货。老档一夜一件时的旧货按旧签和货名认。 */
+    /** 身上带着鬼市买下的脏货。老档一夜一件时的旧货按旧签和货名认。 */
     boolean carriesRelic() {
         var tag = TempleMarkets.id(record.getAltar() + "/" + record.getDawn());
         if (!record.getRelicItem().isEmpty()) {
@@ -79,7 +79,7 @@ final class MarketOrders {
         for (int slot = 0; slot < bag.getContainerSize(); slot++) {
             carried.add(bag.getItem(slot));
         }
-        return GhostGoods.haunting(carried, tag.toString()).isPresent();
+        return GhostGoods.haunting(carried, tag.toString());
     }
 
     boolean carriesParcel() {

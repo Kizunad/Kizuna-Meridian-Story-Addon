@@ -86,6 +86,12 @@ public final class JianghuModule implements ClientModule {
         return OPEN.stream().findFirst().flatMap(open -> open.panel().wheel());
     }
 
+    /** 开着的江湖窗里点得动的那一行在屏幕上的位置（取字的开头，{x, y}）；没有时为空。验收用。 */
+    public static Optional<int[]> pressable() {
+        return OPEN.stream().findFirst().flatMap(open -> open.panel().pressable())
+                .map(label -> new int[] {label.x() + 4, label.y() + label.height() / 2});
+    }
+
     /** 收小以后那一行：排在最上、眼下有话可说的那一节的摘要。 */
     static Optional<Component> summary() {
         return JianghuSections.ordered().stream().map(JianghuSections.Section::summary)

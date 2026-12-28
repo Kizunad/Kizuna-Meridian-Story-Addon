@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.server;
 
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.FameFollowup;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.FameRecord;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
@@ -35,6 +36,13 @@ public final class FameRules {
     private static final int UPRIGHT_CHALLENGER_WEIGHT = 2;
     /** 后续来人的权重倍数。 */
     private static final int FOLLOWUP_WEIGHT = 3;
+    /** 待来名单里这样开头的上下文：别人私下出钱请来的，不看榜文、名气和品德段，后面跟着是哪一案。 */
+    public static final String HIRED = "hired/";
+    /** 私下请来的那位开的价：几档赏格。 */
+    public static final int HIRED_LEVEL = 2;
+    /** 苦主请的人几个在线日以后到：最少、最多。 */
+    private static final int HIRED_MIN_DAYS = 2;
+    private static final int HIRED_MAX_DAYS = 3;
     private static final String OPENING_CASE = WuxiaRules.OPENING + "/";
 
     /** 名气档：下限和两拨之间的在线日（最少、最多）。 */
@@ -86,9 +94,12 @@ public final class FameRules {
         /** 侠·慕名的行商：给好价、带稀罕货。 */
         ADMIRER("admirer", Kind.TRADE, false, Tier.HEARD, 15, 0,
                 EnumSet.of(Band.CHIVALROUS, Band.UPRIGHT, Band.NEUTRAL), EnumSet.allOf(Venue.class), 3, true),
-        /** 恶·赏金客：照悬赏拿人，先喊话再动手，可给钱了结。 */
+        /** 恶·赏金客：只在榜上贴的是悬赏（邪极）时来，照悬赏拿人，先喊话再动手，可给钱了结。 */
         BOUNTY_HUNTER("bounty_hunter", Kind.HOSTILE, true, Tier.FAMED, 0, 30,
-                EnumSet.of(Band.CROOKED, Band.RUTHLESS), EnumSet.of(Venue.ROAD), 3, false);
+                EnumSet.of(Band.RUTHLESS), EnumSet.of(Venue.ROAD), 3, false),
+        /** 恶·苦主：被你害过的人家里来讨说法。冲着那一案来，不进抽签，见 {@link GrievanceRules}。 */
+        AGGRIEVED("aggrieved", Kind.HOSTILE, false, Tier.UNKNOWN, 0, 0,
+                EnumSet.allOf(Band.class), EnumSet.of(Venue.HOME, Venue.TOWN), 0, true);
 
         public final String key;
         public final Kind kind;
@@ -116,6 +127,16 @@ public final class FameRules {
             this.venues = venues;
             this.gap = gap;
             this.daytime = daytime;
+        }
+
+        /** 只为某一案上门的，平时抽不到、别的仓也请不来。 */
+        public boolean personal() {
+            return this == AGGRIEVED;
+        }
+
+        /** 这个场合、这个时辰能不能露面。 */
+        public boolean suits(Moment moment) {
+            return moment.venue().filter(venues::contains).isPresent() && (!daytime || moment.daytime());
         }
 
         public static Optional<Visitor> of(String key) {
@@ -165,11 +186,11 @@ public final class FameRules {
 
     /** 这位访客此刻够不够格来：名气档、好坏门槛、品德段、场合、时辰、冷却、拿命来的间隔、悬赏。 */
     public static boolean eligible(Visitor visitor, Reading reading, FameRecord record, Moment moment) {
-        if (reading.tier().compareTo(visitor.minTier) < 0 || reading.good() < visitor.minGood
+        if (visitor.personal() || reading.tier().compareTo(visitor.minTier) < 0 || reading.good() < visitor.minGood
                 || reading.evil() < visitor.minEvil || !visitor.bands.contains(reading.band())) {
             return false;
         }
-        if (moment.venue().filter(visitor.venues::contains).isEmpty() || visitor.daytime && !moment.daytime()) {
+        if (!visitor.suits(moment)) {
             return false;
         }
         int wave = record.getWave() + 1;
@@ -196,7 +217,8 @@ public final class FameRules {
             if (visitor == Visitor.CHALLENGER && reading.good() > reading.evil()) {
                 weight *= UPRIGHT_CHALLENGER_WEIGHT;
             }
-            if (record.getFollowupsList().stream().anyMatch(next -> next.getVisitor().equals(visitor.key))) {
+            if (record.getFollowupsList().stream().anyMatch(next -> next.getVisitor().equals(visitor.key)
+                    && !hired(next))) {
                 weight *= FOLLOWUP_WEIGHT;
             }
             if (visitor.kind.name().equals(record.getLastKind())) {
@@ -263,7 +285,8 @@ public final class FameRules {
             next.setLastLethalWave(wave);
         }
         next.clearFollowups();
-        record.getFollowupsList().stream().filter(followup -> !followup.getVisitor().equals(visitor.key))
+        record.getFollowupsList().stream()
+                .filter(followup -> hired(followup) || !followup.getVisitor().equals(visitor.key))
                 .forEach(next::addFollowups);
         return next.build();
     }
@@ -302,6 +325,49 @@ public final class FameRules {
         return record.toBuilder().setBounty(Math.max(1, record.getBounty()) + raise).build();
     }
 
+    // ---- 私下请来的赏金客 ----
+
+    /** 待来名单里的这一条是不是别人私下请的。 */
+    public static boolean hired(FameFollowup followup) {
+        return followup.getContext().startsWith(HIRED);
+    }
+
+    /** 为这一案请一位赏金客，两三个在线日后到；同一案只请一次。 */
+    public static FameRecord hire(FameRecord record, String caseId, long now, long seed) {
+        String context = HIRED + caseId;
+        if (record.getFollowupsList().stream().anyMatch(next -> next.getContext().equals(context))) {
+            return record;
+        }
+        int days = HIRED_MIN_DAYS + random(seed, caseId.hashCode()).nextInt(HIRED_MAX_DAYS - HIRED_MIN_DAYS + 1);
+        return record.toBuilder().addFollowups(FameFollowup.newBuilder()
+                .setVisitor(Visitor.BOUNTY_HUNTER.key).setEarliest(now + days * DAY).setContext(context)).build();
+    }
+
+    /** 私下请来的人里头一位到了日子的，给出他的上下文。 */
+    public static Optional<String> hiredDue(FameRecord record, long now) {
+        return record.getFollowupsList().stream().filter(next -> hired(next) && next.getEarliest() <= now)
+                .map(FameFollowup::getContext).findFirst();
+    }
+
+    /** 他动身了：半路没来成的话隔一个在线日再来。 */
+    public static FameRecord hiredSent(FameRecord record, String context, long now) {
+        var next = record.toBuilder().clearFollowups();
+        for (var followup : record.getFollowupsList()) {
+            next.addFollowups(followup.getContext().equals(context)
+                    ? followup.toBuilder().setEarliest(now + DAY).build() : followup);
+        }
+        return next.build();
+    }
+
+    /** 他到了跟前：从名单里划掉；和照榜来的那位一样算拿命来的，两拨之间照样隔开。 */
+    public static FameRecord hiredCame(FameRecord record, String context) {
+        var next = record.toBuilder().clearFollowups().setLastLethalWave(
+                Math.max(record.getLastLethalWave(), record.getWave()));
+        record.getFollowupsList().stream().filter(followup -> !followup.getContext().equals(context))
+                .forEach(next::addFollowups);
+        return next.build();
+    }
+
     /** 记一份人情：谁欠你一份。 */
     public static FameRecord owed(FameRecord record, String by) {
         return record.toBuilder().putFavors(by, record.getFavorsOrDefault(by, 0) + 1).build();
@@ -312,7 +378,7 @@ public final class FameRules {
         return record.toBuilder().setChallengerRank(record.getChallengerRank() + 1).build();
     }
 
-    private static RandomGenerator random(long seed, int wave) {
+    static RandomGenerator random(long seed, int wave) {
         return RandomGeneratorFactory.of("L64X128MixRandom").create(seed * 31 + wave);
     }
 }

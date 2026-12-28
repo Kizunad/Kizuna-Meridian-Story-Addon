@@ -178,14 +178,14 @@ final class HerbLedge extends SavedData {
         if (current != null && !current.isEmpty() || site.isEmpty() || !intact(level, site.get())) {
             return false;
         }
-        level.setBlock(flower, Blocks.WITHER_ROSE.defaultBlockState(), Block.UPDATE_ALL);
+        level.setBlock(flower, CliffFlower.state(), Block.UPDATE_ALL);
         owners.put(key(flower), owner);
         setDirty();
         return true;
     }
 
     boolean harvest(ServerLevel level, BlockPos flower, String owner) {
-        if (!owner.equals(owner(flower)) || !level.getBlockState(flower).is(Blocks.WITHER_ROSE)) {
+        if (!owner.equals(owner(flower)) || !CliffFlower.is(level.getBlockState(flower))) {
             return false;
         }
         level.setBlock(flower, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);

@@ -78,6 +78,7 @@ final class FateSeer {
     private static final int SPAWN_STEP = 2;
     private static final int SPAWN_ANGLES = 16;
     private static final int SURFACE = 3;
+    private static final int TREE = 3;
     private static final double FIELD_OF_VIEW = 75;
     private static final float FULL_TURN = 360;
     private static final float HALF_TURN = 180;
@@ -247,11 +248,12 @@ final class FateSeer {
                 .ifPresent(pos -> level.setBlockAndUpdate(pos, Blocks.AIR.defaultBlockState()));
     }
 
-    /** 火堆：玩家前方 5–9 格、视线两侧 90° 以内的一格空地，脚下是实地（不是水、不是火），旁边有一格坐得下。 */
+    /** 火堆：玩家前方 5–9 格、视线两侧 90° 以内的一格空地，先挑挨着树的，脚下是实地（不是水、不是火），旁边有一格坐得下。 */
     static Optional<BlockPos> hearth(ServerPlayer player) {
         var level = player.level();
         var origin = player.blockPosition();
         float facing = player.getYRot();
+        Optional<BlockPos> open = Optional.empty();
         for (int angle : HEARTH_ANGLES) {
             for (int distance : HEARTH_DISTANCES) {
                 double radians = Math.toRadians(facing + angle);
@@ -259,12 +261,20 @@ final class FateSeer {
                 int z = origin.getZ() + (int) Math.round(Mth.cos((float) radians) * distance);
                 var found = surface(level, new BlockPos(x, origin.getY(), z))
                         .filter(pos -> fireable(level, pos) && seat(level, pos, player.position()).isPresent());
-                if (found.isPresent()) {
+                if (found.isPresent() && underTree(level, found.get())) {
                     return found;
                 }
+                open = open.isPresent() ? open : found;
             }
         }
-        return Optional.empty();
+        return open;
+    }
+
+    /** 离树干三格以内。开场旁白说他在树底下烤火，有树就挨着树；没有树的地方照旧用空地。 */
+    private static boolean underTree(ServerLevel level, BlockPos pos) {
+        return BlockPos.betweenClosedStream(pos.offset(-TREE, 0, -TREE), pos.offset(TREE, 1, TREE))
+                .anyMatch(near -> level.isLoaded(near) && level.getBlockState(near).is(BlockTags.LOGS)
+                        && level.getBlockState(near.above()).is(BlockTags.LOGS));
     }
 
     private static Optional<BlockPos> surface(ServerLevel level, BlockPos column) {

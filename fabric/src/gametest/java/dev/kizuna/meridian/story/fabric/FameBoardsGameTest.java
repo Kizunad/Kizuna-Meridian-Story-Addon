@@ -206,8 +206,8 @@ public final class FameBoardsGameTest {
             var page = (TranslatableContents) TownNewsData.page(level, board).orElseThrow().getContents();
             test.assertTrue(page.getKey().equals(TownNewsData.KEY + "heard"), "第二页 " + page.getKey());
             var dir = (TranslatableContents) ((Component) page.getArgs()[0]).getContents();
-            test.assertTrue(dir.getKey().equals(TownNewsData.KEY + "dir.east") && page.getArgs()[1].equals("东测镇"),
-                    "最近的那座该在东边 " + dir.getKey() + " " + page.getArgs()[1]);
+            test.assertTrue(dir.getKey().equals(TownNewsData.KEY + "dir.east") && ((Component) page.getArgs()[1]).getString().equals("东测镇"),
+                    "最近的那座该在东边 " + dir.getKey() + " " + ((Component) page.getArgs()[1]).getString());
             // 同一编号改报到西北：最近的还是它，方向跟着变。
             dev.kizuna.meridian.story.api.TownNews.announce(level, east, "东测镇", board.offset(-2000, 0, -2000));
             dir = (TranslatableContents) ((Component) ((TranslatableContents) TownNewsData.page(level, board).orElseThrow()

@@ -3,16 +3,10 @@ package dev.kizuna.meridian.story.fabric;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.ProblemReporter;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.TagValueInput;
-import net.minecraft.world.level.storage.TagValueOutput;
 
 /**
  * 断手刷物品（12-14 用户实测：陈恪脚边一圈铁剑）：治伤附属每刻让断手里的东西脱手，剧情这边要是每刻再发一把就成了刷。
@@ -53,7 +47,7 @@ public final class HandbreakDupeGameTest {
                     test.assertTrue(HandBreaks.dropped(rival, Items.IRON_SWORD) + carried(owner) == 1,
                             "掉过一次以后又多出了剑");
                     // 存档重进：发剑的记号跟着实体存档走，读回来的他手里空着、记号还在，不会再发。
-                    var copy = reload(test.getLevel(), rival);
+                    var copy = HandBreaks.saved(test.getLevel(), rival);
                     test.assertTrue(copy.entityTags().contains(RivalVisit.ARMED), "存档读回来发剑记号丢了，重进会再发一把");
                     test.assertTrue(copy.getMainHandItem().isEmpty(), "存档读回来手里又有了：" + copy.getMainHandItem());
                     HandBreaks.clearDrops(rival);
@@ -89,13 +83,6 @@ public final class HandbreakDupeGameTest {
                     test.assertTrue(ground == 0, who + "断手 " + WATCH + " 刻脚边掉了 " + ground + " 件");
                 })
                 .thenSucceed();
-    }
-
-    private static Mob reload(ServerLevel level, Mob mob) {
-        var output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
-        mob.saveWithoutId(output);
-        var input = TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), output.buildResult());
-        return (Mob) EntityType.create(mob.getType(), input, level, EntitySpawnReason.LOAD).orElseThrow();
     }
 
     private static long carried(StoryPlayer owner) {

@@ -63,7 +63,8 @@ public final class TownNewsData extends SavedData {
         return get(level).towns.stream()
                 .min(java.util.Comparator.comparingDouble(town -> town.at().distSqr(board)))
                 .map(town -> Component.translatable(KEY + "heard",
-                        Component.translatable(KEY + "dir." + direction(board, town.at())), town.name()));
+                        Component.translatable(KEY + "dir." + direction(board, town.at())),
+                        Component.translatableWithFallback(KEY + "name." + town.name(), town.name())));
     }
 
     /** 八方位：北是 -Z，东是 +X。 */

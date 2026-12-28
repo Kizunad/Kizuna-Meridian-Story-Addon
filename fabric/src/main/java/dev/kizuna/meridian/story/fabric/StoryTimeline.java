@@ -3,6 +3,7 @@ package dev.kizuna.meridian.story.fabric;
 import dev.kizuna.meridian.story.api.StoryEncounters;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
+import dev.kizuna.meridian.story.server.HearsayRules;
 import dev.kizuna.meridian.timeline.fabric.Timeline;
 import dev.kizuna.meridian.timeline.protocol.pb.TimelineMessages.Place;
 import dev.kizuna.meridian.timeline.server.Report;
@@ -37,8 +38,12 @@ final class StoryTimeline {
         });
     }
 
-    /** 写档成功以后调：新入账的几笔抄过去。头一笔之前先把老账抄了，免得老账被当成新事。 */
+    /** 写档成功以后调：新入账的几笔抄过去，早先瞒着的传开了也说一声。头一笔之前先把老账抄了，免得老账被当成新事。 */
     static void booked(ServerPlayer player, WuxiaJourney before, WuxiaJourney after) {
+        if (before == after) {
+            return;
+        }
+        told(player, before, after);
         if (after.getLedgerCount() <= before.getLedgerCount()) {
             return;
         }
@@ -53,7 +58,19 @@ final class StoryTimeline {
                 // 首段旧档这时才迁进正式账，也算老账。不能看时刻是不是 0：刚进服头一刻做的事也是 0。
                 Timeline.remember(server, report(player, key, entry, Place.getDefaultInstance()));
             } else {
-                Timeline.record(server, report(player, key, entry, here).beside(Timeline.companions(player)));
+                // 没人看见的、遮着脸做的、还没传开的，外人先不知道。
+                var report = report(player, key, entry, here).beside(Timeline.companions(player));
+                Timeline.record(server, HearsayRules.out(entry) ? report : report.unseen());
+            }
+        });
+    }
+
+    /** 早先记下时外人不知道、这回传开了的几笔。 */
+    private static void told(ServerPlayer player, WuxiaJourney before, WuxiaJourney after) {
+        before.getLedgerMap().forEach((key, entry) -> {
+            var now = after.getLedgerMap().get(key);
+            if (!HearsayRules.out(entry) && now != null && HearsayRules.out(now)) {
+                Timeline.told(player.level().getServer(), deedKey(player, key));
             }
         });
     }

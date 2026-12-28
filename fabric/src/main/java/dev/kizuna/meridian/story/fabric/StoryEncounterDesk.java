@@ -4,6 +4,8 @@ import dev.kizuna.meridian.story.api.StoryEncounters.Deed;
 import dev.kizuna.meridian.story.api.StoryEncounters.Option;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.FameRecord;
 import dev.kizuna.meridian.story.server.FameRules;
+import dev.kizuna.meridian.story.server.HearsayRules;
+import dev.kizuna.meridian.story.server.RumorRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import java.util.HashMap;
 import java.util.List;
@@ -46,16 +48,34 @@ public final class StoryEncounterDesk {
                 || view.get().progress().getRoadside().hasCurrent() || StoryChat.fame.guest(player).isPresent();
     }
 
+    public static boolean asking(ServerPlayer player) {
+        return StoryChat.wuxia.asking(player);
+    }
+
     public static OptionalLong online(ServerPlayer player) {
         return read(player).map(view -> OptionalLong.of(view.facts().ticks())).orElse(OptionalLong.empty());
     }
 
     public static int morality(ServerPlayer player) {
-        return read(player).map(view -> view.progress().getWuxia().getMorality()).orElse(0);
+        return stranger(player) ? 0 : read(player).map(view -> Hearsay.known(view).getMorality()).orElse(0);
+    }
+
+    public static Optional<String> talkedOf(ServerPlayer player) {
+        return stranger(player) ? Optional.empty()
+                : read(player).flatMap(view -> RumorRules.deed(Hearsay.known(view)));
     }
 
     public static int renown(ServerPlayer player) {
-        return read(player).map(view -> FameRules.reading(view.progress().getWuxia()).renown()).orElse(0);
+        return stranger(player) ? 0
+                : read(player).map(view -> FameRules.reading(Hearsay.known(view)).renown()).orElse(0);
+    }
+
+    public static boolean stranger(ServerPlayer player) {
+        return Faces.hidden(player);
+    }
+
+    public static Optional<String> maskedTale(ServerPlayer player) {
+        return read(player).flatMap(view -> HearsayRules.maskedTale(view.progress().getWuxia(), view.facts().ticks()));
     }
 
     public static void occupying(Predicate<ServerPlayer> taken) {

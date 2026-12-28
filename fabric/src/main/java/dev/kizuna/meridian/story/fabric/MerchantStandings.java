@@ -12,19 +12,19 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * 声望价码的公开入口：卖东西的 NPC（城镇商人、鬼市各摊、路过的医者、行商）都从这里问「给不给做、几成价、说哪档话」。
- * 品德读本人的江湖进度（人物页上那个数）；还没开局、身体一时读不到的，按中立的 0 算，不因为读不到就拒客。
+ * 品德读本人的江湖进度，没传开的坏事不算，所以可能比人物页上那个数好看；还没开局、身体一时读不到的，按中立的 0 算，不因为读不到就拒客。
  * 规则本身在 {@link MerchantStanding}，这里只负责把世界里的声望读出来。
  */
 public final class MerchantStandings {
     private MerchantStandings() { }
 
-    /** 本人此刻的品德，−100 到 +100；读不到时为 0。 */
+    /** 外人眼里他此刻的品德，−100 到 +100：没传开的坏事不算（G-026）；遮着脸的当生人（G-059），和读不到时一样为 0。 */
     public static int morality(ServerPlayer player) {
         var road = StoryChat.wuxia;
-        if (road == null) {
+        if (road == null || Faces.hidden(player)) {
             return 0;
         }
-        return road.records.read(player).map(journey -> journey.getMorality()).orElse(0);
+        return road.records.known(player).map(journey -> journey.getMorality()).orElse(0);
     }
 
     /** 只看品德：城镇里不在村子范围、对方也不是重要人物时用这个。 */

@@ -1,6 +1,33 @@
 {
-  "model": {
+ "model": {
+  "type": "minecraft:select",
+  "property": "minecraft:display_context",
+  "cases": [
+   {
+    "when": "gui",
+    "model": {
+     "type": "minecraft:model",
+     "model": "meridian_story:item/cliff_flower"
+    }
+   }
+  ],
+  "fallback": {
+   "type": "minecraft:range_dispatch",
+   "property": "minecraft:count",
+   "normalize": false,
+   "entries": [
+    {
+     "threshold": 2,
+     "model": {
+      "type": "minecraft:model",
+      "model": "meridian_story:item/cliff_flower_pair"
+     }
+    }
+   ],
+   "fallback": {
     "type": "minecraft:model",
-    "model": "meridian_story:item/cliff_flower"
+    "model": "meridian_story:item/cliff_flower_held"
+   }
   }
+ }
 }

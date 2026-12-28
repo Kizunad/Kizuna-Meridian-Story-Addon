@@ -148,7 +148,7 @@ public final class JianghuWindowClient implements ClientModInitializer {
                 steady = 0;
                 stage = Stage.UNSET_SHOT;
             }
-            case UNSET_SHOT -> window(client, "01-unset", List.of(PREFIX + "sheet.unset"), Stage.PATH);
+            case UNSET_SHOT -> window(client, "01-unset", List.of(PREFIX + "sheet.choose"), Stage.PATH);
             case PATH, APTITUDE -> {
                 // 背包还开着就先合上；江湖窗留在工作区里不关，后面账一变它要自己重摆。
                 if (client.gui.screen() instanceof InventoryScreen) {

@@ -36,7 +36,7 @@ public final class JianghuSites {
 
     /**
      * 登记已经有主的地：江湖布局定位置、挪据点时让开（四周另留出垫土坡的宽）。模组初始化时登记。
-     * 定布局的后台线程上会调，要线程安全，可以现算；一份布局只问一遍。这时 {@link #snapshot} 还是空的，
+     * 定布局的后台线程上会调，要线程安全，可以现算；定一回布局、清江渡对一回岸线各问一遍，每回要给一样的答案，抛异常就当没占。这时 {@link #snapshot} 还是空的，
      * 自己选址又避让剧情场地的一方要在这里把地方定下来，之后不再改，两边才不会撞上。
      */
     public static void keepClear(Function<ServerLevel, List<BoundingBox>> boxes) {

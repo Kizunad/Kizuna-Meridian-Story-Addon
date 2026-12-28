@@ -655,7 +655,7 @@ final class FreshGround extends SavedData {
 
     /**
      * 一件选址活（只在内存里）：每刻推一步。候选先预查（不生成区块），过了才记剧情生成、申请加载票，等区块在后台备好再量。
-     * 量过的取 {@code pick} 块里分数最低的一块；pick 为 1 时量到就定。
+     * 量过的取 {@code pick} 块里分数最低的一块；pick 为 1 时量到就定。看过 {@code patience} 块候选以后，手里有一块就定。
      */
     static final class Scout<T> {
         /** 一刻最多预查几块候选。 */
@@ -668,6 +668,7 @@ final class FreshGround extends SavedData {
         private final Function<BlockPos, Optional<T>> survey;
         private final ToIntFunction<T> score;
         private final int pick;
+        private final int patience;
         private int sequence;
         private BlockPos waiting;
         private int waited;
@@ -677,12 +678,18 @@ final class FreshGround extends SavedData {
 
         Scout(Rings rings, long seed, Function<BlockPos, BoundingBox> footprint, Function<BlockPos, Optional<T>> survey,
               ToIntFunction<T> score, int pick) {
+            this(rings, seed, footprint, survey, score, pick, Integer.MAX_VALUE);
+        }
+
+        Scout(Rings rings, long seed, Function<BlockPos, BoundingBox> footprint, Function<BlockPos, Optional<T>> survey,
+              ToIntFunction<T> score, int pick, int patience) {
             this.rings = rings;
             this.seed = seed;
             this.footprint = footprint;
             this.survey = survey;
             this.score = score;
             this.pick = pick;
+            this.patience = patience;
         }
 
         /** 最后一块不宜的原因（日志用）。 */
@@ -732,7 +739,7 @@ final class FreshGround extends SavedData {
                         best = found.get();
                     }
                 }
-                if (best != null && (fits >= pick || score.applyAsInt(best) <= 0)) {
+                if (best != null && (fits >= pick || sequence >= patience || score.applyAsInt(best) <= 0)) {
                     return Optional.of(best);
                 }
                 return Optional.empty();

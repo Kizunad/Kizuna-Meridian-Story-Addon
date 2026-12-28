@@ -8,6 +8,7 @@ import io.wispforest.owo.ui.component.UIComponents;
 import io.wispforest.owo.ui.container.FlowLayout;
 import io.wispforest.owo.ui.container.UIContainers;
 import io.wispforest.owo.ui.core.Color;
+import io.wispforest.owo.ui.core.CursorStyle;
 import io.wispforest.owo.ui.core.Insets;
 import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.Surface;
@@ -32,6 +33,7 @@ final class JianghuPanel {
     private final FlowLayout root;
     private List<Component> shown = List.of();
     private RumorWheelComponent wheel;
+    private LabelComponent pressable;
     private String laidTheme;
     private Language laidLanguage;
     private int laidWidth;
@@ -56,6 +58,11 @@ final class JianghuPanel {
         return Optional.ofNullable(wheel);
     }
 
+    /** 点得动的那一行；没有时为空。验收用。 */
+    Optional<LabelComponent> pressable() {
+        return Optional.ofNullable(pressable);
+    }
+
     /** 标签的颜色和折行在摆的时候就定下了：摆完以后换过主题、界面语言或窗口宽度，就得重摆。 */
     boolean stale() {
         return !runtime.theme().equals(laidTheme) || Language.getInstance() != laidLanguage
@@ -74,6 +81,7 @@ final class JianghuPanel {
         laidTheme = runtime.theme();
         laidLanguage = Language.getInstance();
         wheel = null;
+        pressable = null;
         laidWidth = textWidth();
         var texts = new ArrayList<Component>();
         var font = Minecraft.getInstance().font;
@@ -118,6 +126,14 @@ final class JianghuPanel {
         label.shadow(false /* shadow */);
         label.lineSpacing(LINE_SPACING);
         label.maxWidth(width);
+        row.press().ifPresent(press -> {
+            pressable = label;
+            label.cursorStyle(CursorStyle.HAND);
+            label.mouseDown().subscribe((click, doubled) -> {
+                press.run();
+                return true;
+            });
+        });
         return label;
     }
 

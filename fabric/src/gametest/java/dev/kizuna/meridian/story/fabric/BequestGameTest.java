@@ -49,6 +49,7 @@ public final class BequestGameTest {
     private static final int MARKET_LANE = 13;
     private static final int WATCHED_LANE = 14;
     private static final int HOLD_LANE = 15;
+    private static final int TRIBUTE_LANE = 16;
     /** 走进洞的步速（格/刻），比走路略快。 */
     private static final double WALK_SPEED = 0.25;
     private static final int GOOD = 10;
@@ -248,6 +249,57 @@ public final class BequestGameTest {
                                 "重登以后卷数不对");
                     }
                 }).thenSucceed();
+    }
+
+    /** G-041：玉佩送到以后，石榻上立着灵牌，弟子在榻边等人来了才上香，香插进炉里，说一句就走，八天后再来。 */
+    @GameTest(maxTicks = RECEIPT_TIMEOUT, environment = ENV)
+    public void discipleOffersIncenseBeforeTheTablet(GameTestHelper test) {
+        var owner = StoryPlayer.join(test, UUID.randomUUID());
+        var player = owner.player();
+        var scene = new BequestScene[1];
+        var actor = UUID.randomUUID().toString();
+        var due = new long[1];
+        test.startSequence().thenWaitUntil(() -> test.assertTrue(CrisisEncounters.current(player).isPresent(), "等身体"))
+                .thenExecute(() -> {
+                    var s = scene[0] = new BequestScene(player, REGION.east(TRIBUTE_LANE * SPACING));
+                    test.assertTrue(s.place(), "山洞没放好");
+                    s.turnAway();
+                    due[0] = s.view().facts().ticks() + 1;
+                    s.store.change(player, view -> {
+                        var past = RoadsideCase.newBuilder().setActor(actor).setKind(LastRequest.KIND)
+                                .setSite(s.site.mouth().asLong()).setDisciple(UUID.randomUUID().toString())
+                                .setEnding("accepted").setBequest(dev.kizuna.meridian.story.protocol.pb.StoryMessages
+                                        .Bequest.newBuilder().setGate(s.bell.asLong()).setSerial(1).setDue(1)
+                                        .setDelivered(true).setTributeAt(due[0])).build();
+                        return view.progress().toBuilder().setRoadside(view.progress().getRoadside().toBuilder()
+                                .putMountainHistory(actor, past)).build();
+                    });
+                })
+                .thenWaitUntil(() -> test.assertTrue(CaveTribute.shown(player.level(), scene[0].site,
+                        CaveTribute.TABLET_TAG).size() == 1, "榻上没有灵牌"))
+                .thenWaitUntil(() -> test.assertTrue(mourner(scene[0]).isPresent(), "弟子没来"))
+                .thenExecute(() -> {
+                    test.assertTrue(mourner(scene[0]).orElseThrow().getMainHandItem().is(CaveTribute.INCENSE),
+                            "弟子手里没有香");
+                    scene[0].faceBed();
+                })
+                .thenWaitUntil(() -> test.assertTrue(CaveTribute.shown(player.level(), scene[0].site,
+                        CaveTribute.INCENSE_TAG).size() == 1, "香没插进炉里"))
+                .thenExecute(() -> test.assertTrue(mourner(scene[0]).orElseThrow().getMainHandItem().isEmpty(),
+                        "香插好了手里还有"))
+                .thenWaitUntil(() -> test.assertTrue(scene[0].history(actor).getBequest().getTributeAt()
+                        >= due[0] + CaveTribute.EVERY, "没定下回来上香的日子"))
+                .thenExecute(() -> {
+                    test.assertTrue(CaveTribute.shown(player.level(), scene[0].site, CaveTribute.TABLET_TAG).size() == 1,
+                            "灵牌多摆了一块");
+                    owner.close();
+                }).thenSucceed();
+    }
+
+    private static java.util.Optional<net.minecraft.world.entity.Mob> mourner(BequestScene s) {
+        return s.player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,
+                new net.minecraft.world.phys.AABB(s.site.bedside()).inflate(2),
+                mob -> mob.entityTags().contains(CaveTribute.MOURNER_TAG)).stream().findFirst();
     }
 
     /** 用户 12-03：老人托付的东西拿去鬼市卖了，这一案按背约收场：交佩走不通，弟子不再等，弟子和同伴找上门。 */

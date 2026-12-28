@@ -104,6 +104,34 @@ public final class JianghuGameTest {
         test.succeed();
     }
 
+    /** 起点四周整片都有主：哪处候选都放不下，兜底的那一处也要落到圈外去。 */
+    @GameTest(maxTicks = LIMIT)
+    public void layoutLeavesGroundTakenAllAroundStart(GameTestHelper test) {
+        var level = test.getLevel();
+        long seed = SEEDS[0];
+        var taken = List.of(new BoundingBox(-1500, -64, -1500, 1500, 319, 1500));
+        var result = JianghuPlan.plan(JianghuPlan.Terrain.overworld(level, seed, taken), BlockPos.ZERO, seed, Optional.empty());
+        var hit = new ArrayList<String>();
+        result.ferry().map(QingjiangFerry.Site::bounds).filter(taken.getFirst()::intersects).ifPresent(box -> hit.add("清江渡 " + box));
+        result.pieces().stream().filter(piece -> piece.kind().equals(JianghuPlan.Piece.SITE))
+                .filter(piece -> new JianghuLayout.Piece(piece, List.of(), false /* swept */, 0).reach().intersects(taken.getFirst()))
+                .forEach(piece -> hit.add(piece.variant() + " " + piece.origin()));
+        expect(test, hit.isEmpty(), "压着别人的地：" + hit);
+        expect(test, result.nodes().size() == JianghuPlan.SITES.size() + 1, "少了据点：" + result.nodes());
+        test.succeed();
+    }
+
+    /** 一方登记的占地抛异常或给空：当它没占，别家的照样算数。 */
+    @GameTest
+    public void brokenClaimDoesNotHideOthers(GameTestHelper test) {
+        var box = new BoundingBox(0, 0, 0, 9, 9, 9);
+        List<java.util.function.Function<ServerLevel, List<BoundingBox>>> sources = List.of(level -> {
+            throw new IllegalStateException("测试：登记方出错");
+        }, level -> null, level -> List.of(box));
+        expect(test, JianghuSitesReader.taken(test.getLevel(), sources).equals(List.of(box)), "出错的一方连累了别家");
+        test.succeed();
+    }
+
     private static BoundingBox box(JianghuPlan.Result result, String variant) {
         return result.pieces().stream().filter(piece -> piece.variant().equals(variant)).findFirst()
                 .map(piece -> new JianghuLayout.Piece(piece, List.of(), false /* swept */, 0).box()).orElseThrow();

@@ -87,10 +87,13 @@ public final class FameRulesTest {
         assertFalse(FameRules.eligible(Visitor.BOUNTY_HUNTER, wicked, record, TOWN_DAY));
         assertFalse(FameRules.eligible(Visitor.BOUNTY_HUNTER, wicked, record,
                 new Moment(Optional.of(Venue.ROAD), true, false)));
+        // 偏邪那一档村里贴的只是告诫：不来。
+        Reading crooked = FameRules.reading(journey(-40, 0, -10, -10, -10, -10, -10, -10, -10, -10));
+        assertFalse(FameRules.eligible(Visitor.BOUNTY_HUNTER, crooked, record, ROAD_DAY));
         Reading upright = FameRules.reading(journey(70, 0, 10, 10, 10, 10, 10, 10, 10, 10));
         assertFalse(FameRules.eligible(Visitor.BOUNTY_HUNTER, upright, record, ROAD_DAY));
         // 恶名还不够旺（未到声名在外）不来。
-        Reading petty = FameRules.reading(journey(-30, 0, -10, -10, -10));
+        Reading petty = FameRules.reading(journey(-70, 0, -10, -10, -10));
         assertFalse(FameRules.eligible(Visitor.BOUNTY_HUNTER, petty, record, ROAD_DAY));
     }
 

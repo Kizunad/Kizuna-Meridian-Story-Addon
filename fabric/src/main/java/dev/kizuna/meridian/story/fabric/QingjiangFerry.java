@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -231,6 +232,11 @@ final class QingjiangFerry extends SavedData {
     /** 已经定下的位置，不论铺没铺完；江湖布局接管时先读这里，已有的就沿用。 */
     Optional<Site> planned() {
         return origin.map(pos -> new Site(pos, rotation));
+    }
+
+    /** 新地查完、已经动土。 */
+    boolean began() {
+        return began;
     }
 
     /** 有人在线时每刻推进一步：没定位置就问一次选位，定了就铺一块已载入的。 */
@@ -657,9 +663,9 @@ final class QingjiangFerry extends SavedData {
 
     /**
      * 落地前对准载入世界里的岸线：预定处本身合适就不动；否则从石阶入水那一行四周 reach 格以内每隔几格出发，
-     * 照 {@link #search} 再找，取离预定处最近的一处；都找不到为空。区块要先载入（见 {@link #loadedAround}）。
+     * 照 {@link #search} 再找，取离预定处最近、free 也认的一处；都找不到为空。区块要先载入（见 {@link #loadedAround}）。
      */
-    static Optional<Site> settle(ServerLevel level, Site planned, int reach) {
+    static Optional<Site> settle(ServerLevel level, Site planned, int reach, Predicate<Site> free) {
         var surface = loaded(level);
         if (shore(surface, planned)) {
             return Optional.of(planned);
@@ -669,7 +675,7 @@ final class QingjiangFerry extends SavedData {
         for (int dx = -reach; dx <= reach; dx += SETTLE_STEP) {
             for (int dz = -reach; dz <= reach; dz += SETTLE_STEP) {
                 var found = search(surface, line.offset(dx, 0, dz), true /* shoreOnly */);
-                if (found.isPresent() && (best == null || found.get().origin().distSqr(planned.origin())
+                if (found.filter(free).isPresent() && (best == null || found.get().origin().distSqr(planned.origin())
                         < best.origin().distSqr(planned.origin()))) {
                     best = found.get();
                 }

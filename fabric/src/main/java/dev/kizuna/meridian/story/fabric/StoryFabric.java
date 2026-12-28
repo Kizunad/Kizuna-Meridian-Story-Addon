@@ -4,10 +4,12 @@ import dev.kizuna.meridian.human.fabric.HumanRevivalLines;
 import dev.kizuna.meridian.story.server.GraveScabbardRules;
 import dev.kizuna.meridian.origin.fabric.Origins;
 import dev.kizuna.meridian.peddler.PeddlerVisits;
+import dev.kizuna.meridian.story.server.OriginGoals;
 import dev.kizuna.meridian.story.server.StoryLine;
 import dev.kizuna.meridian.story.server.StoryLine.Kind;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.technique.server.TechniqueService;
+import dev.kizuna.meridian.vanilla.fabric.HitReports;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +31,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.villager.Villager;
 import org.slf4j.LoggerFactory;
 
 public final class StoryFabric implements ModInitializer {
@@ -51,16 +54,22 @@ public final class StoryFabric implements ModInitializer {
     /** 城镇地上的传言纸；验收从这里拿。 */
     static RumorPapers papers;
     static FameBoards boards;
+    static Nicknames nicknames;
     static TownWhispers whispers;
 
     @Override
     public void onInitialize() {
+        // 打中描述里称他还是称她，只有这里知道。
+        HitReports.registerWoman(StorySkins::woman);
         GraveSite.registerCommand();
         LeitaiSites.registerCommand();
         GraveItems.initialize();
+        SectItems.initialize();
+        CaveTribute.initialize();
         GhostRelics.initialize();
         RumorPapers.initialize();
         TownBoard.initialize();
+        CliffFlower.initialize();
         TownSabers.initialize();
         TownStaves.initialize();
         GhostItems.initialize();
@@ -80,10 +89,15 @@ public final class StoryFabric implements ModInitializer {
         StoryNotables.register();
         StorySeats.load();
         OriginGoalNotices.initialize();
+        JianghuBearings.initialize();
+        LeftBelongings.register();
         store = new StoryStore();
         StoryKillings.store = store;
         StoryKillings.register();
         StoryTimeline.register(store);
+        StoryDivine.register();
+        StoryHandover.register();
+        StoryChat.guardians = DivineGuardians.register();
         StoryChat.wuxia = new WuxiaRoad(store);
         StoryChat.wuxia.register();
         rival = new RivalVisit(store);
@@ -109,6 +123,11 @@ public final class StoryFabric implements ModInitializer {
         market.register();
         papers = new RumorPapers(store);
         papers.register();
+        nicknames = new Nicknames(store);
+        nicknames.register();
+        Hearsay.register(store);
+        Faces.register(store);
+        Breakthroughs.register(store);
         boards = new FameBoards(store);
         boards.register();
         whispers = new TownWhispers(store);
@@ -116,6 +135,7 @@ public final class StoryFabric implements ModInitializer {
         StoryChat.market = market;
         StoryChat.register(dialogue, forge, roadside, fate, rival);
         StoryChat.fame = new FameVisits(store);
+        FameVisits.bountyNotice(boards::wanted);
         StoryChat.fame.register();
         StoryEncounterDesk.register(store);
         ConvoyRecordDesk.register(store);
@@ -124,14 +144,22 @@ public final class StoryFabric implements ModInitializer {
         // 复活虚弱提示里守墓人、孤星各自的三句，和人体的通用句混着抽（用户 12-04 定）。
         for (String origin : List.of("grave_keeper", "lone_star")) {
             var id = Identifier.fromNamespaceAndPath("meridian_story", origin);
-            HumanRevivalLines.register(player -> Origins.chosen(player).filter(o -> o.id().equals(id)).isPresent(),
-                    List.of(1, 2, 3).stream().map(n -> "story.meridian_story.revival.weak." + origin + "." + n).toList());
+            for (int line = 1; line <= 3; line++) {
+                // 守墓人头一句说的是腰间那口旧剑，剑不在身上就不说。
+                boolean blade = origin.equals("grave_keeper") && line == 1;
+                HumanRevivalLines.register(player -> Origins.chosen(player).filter(o -> o.id().equals(id)).isPresent()
+                                && (!blade || GraveScabbard.carriesSword(player)),
+                        List.of("story.meridian_story.revival.weak." + origin + "." + line));
+            }
         }
         Origins.CHOSEN.register((player, origin) -> {
             ready(player, origin.id().toString());
             // 守墓人先去冢前祭扫，首次祭扫过离冢时才问取向（GraveVisits）。
             if (!origin.id().toString().equals(GraveVisits.ORIGIN)) {
                 StoryChat.wuxia.chosen(player);
+            }
+            if (origin.id().toString().equals(OriginGoals.ORDINARY)) {
+                HomeVillage.settle(player);
             }
         });
         Origins.READY.register((player, origin) ->
@@ -155,7 +183,9 @@ public final class StoryFabric implements ModInitializer {
         ServerPlayerEvents.LEAVE.addPhaseOrdering(departure, Event.DEFAULT_PHASE);
         ServerPlayerEvents.LEAVE.register(departure, player -> {
             StoryChat.wuxia.leave(player);
+            StoryChat.guardians.leave(player);
             boards.leave(player);
+            nicknames.save(player);
             shown.remove(player.getUUID());
             hostFaults.remove(player.getUUID());
             market.leave(player);
@@ -167,6 +197,8 @@ public final class StoryFabric implements ModInitializer {
             rival.leave(player);
             graves.leave(player);
             goals.leave(player);
+            JianghuBearings.leave(player);
+            HomeVillage.leave(player);
             GraveScabbard.leave(player);
             store.leave(player);
             dialogue.leave(player);
@@ -177,10 +209,15 @@ public final class StoryFabric implements ModInitializer {
         ServerTickEvents.END_SERVER_TICK.register(roadPhase, server -> {
             server.getPlayerList().getPlayers().forEach(graves::trackPosition);
             server.getPlayerList().getPlayers().forEach(GraveScabbard::watch);
+            server.getPlayerList().getPlayers().forEach(HomeVillage::tick);
             LeitaiSites.get(server.overworld()).tick(server.overworld());
+            if (server.getTickCount() % VillageFistMaster.STEP == 0) {
+                VillageFistMaster.tickHome(server.overworld());
+            }
             if (server.getTickCount() % INTERVAL == 0) {
                 TempleMarkets.get(server.overworld()).tick(server.overworld());
                 server.getPlayerList().getPlayers().forEach(this::guardedTick);
+                server.getPlayerList().getPlayers().forEach(JianghuBearings::tick);
             }
         });
         registerInteractions();
@@ -218,6 +255,10 @@ public final class StoryFabric implements ModInitializer {
             dialogue.clear();
             store.clear();
             goals.clear();
+            graves.clear();
+            JianghuBearings.clear();
+            HomeVillage.clear();
+            VillageFistMaster.clear();
             shown.clear();
         });
     }
@@ -229,6 +270,11 @@ public final class StoryFabric implements ModInitializer {
         dialogue.reset();
         fate.definitions(lines.get(FateRoad.LINE));
         server.getPlayerList().getPlayers().forEach(this::tick);
+    }
+
+    /** 借村民身子的剧情人物：不做原版的绿宝石买卖（{@code VisitorTradeMixin}）。 */
+    public static boolean borrowed(Villager villager) {
+        return MarketSigns.cast(villager);
     }
 
     private void registerInteractions() {
@@ -259,7 +305,7 @@ public final class StoryFabric implements ModInitializer {
             }
             var history = shown.computeIfAbsent(player.getUUID(), ignored -> new HashMap<>());
             if (!state.getChapter().equals(history.put(id, state.getChapter()))) {
-                StoryChat.narrate(player, chapter.notice());
+                StoryChat.narrate(player, chapter.notice(), FeudWait.of(player, chapter, view.crisis()));
             }
         });
     }

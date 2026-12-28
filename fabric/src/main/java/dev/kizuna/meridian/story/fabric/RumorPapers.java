@@ -79,6 +79,7 @@ final class RumorPapers {
     private static final String WORDS = "words";
     private static final String TWIST = "twist";
     private static final String EMBELLISHMENT = "embellishment";
+    private static final String DEED = "deed";
     private static final String NOTICED = "noticed";
     static final Item ITEM = GraveItems.register(NAME, properties -> new WrittenBookItem(properties.stacksTo(1)));
     private final StoryStore store;
@@ -112,7 +113,7 @@ final class RumorPapers {
         if (level.dimension() != Level.OVERWORLD || player.isSpectator() || !level.isVillage(player.blockPosition())) {
             return Optional.empty();
         }
-        var journey = store.read(player).map(view -> view.progress().getWuxia());
+        var journey = store.read(player).map(Hearsay::known);
         if (journey.isEmpty()) {
             return Optional.empty();
         }
@@ -124,7 +125,7 @@ final class RumorPapers {
             return Optional.empty();
         }
         var words = RumorRules.words(renown, seed(player.getUUID()));
-        var paper = RumorRules.compose(words, random);
+        var paper = RumorRules.compose(words, journey.get(), random);
         var spot = spot(player, random);
         if (paper.isEmpty() || spot.isEmpty()) {
             return Optional.empty();
@@ -213,6 +214,7 @@ final class RumorPapers {
         rumor.put(WORDS, words);
         rumor.putString(TWIST, paper.twist().key);
         rumor.putInt(EMBELLISHMENT, paper.embellishment());
+        rumor.putString(DEED, paper.deed());
         rumor.put(NOTICED, new ListTag());
         data.put(DATA, rumor);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
@@ -225,7 +227,7 @@ final class RumorPapers {
         lines.addAll(stack.getOrDefault(DataComponents.LORE, ItemLore.EMPTY).lines());
         stack.set(DataComponents.LORE, new ItemLore(lines));
         stack.set(DataComponents.WRITTEN_BOOK_CONTENT, new WrittenBookContent(Filterable.passThrough(""), "",
-                0, List.of(Filterable.passThrough(page(subject.getName(), paper))), true /* resolved */));
+                0, List.of(Filterable.passThrough(page(StoryFabric.nicknames.styled(subject), paper))), true /* resolved */));
         return stack;
     }
 
@@ -233,6 +235,9 @@ final class RumorPapers {
     static Component page(Component subject, Paper paper) {
         String voice = paper.voice().key;
         var page = Component.translatable(KEY + "paper.opener." + voice + "." + paper.opener(), subject);
+        if (!paper.deed().isEmpty()) {
+            return page.append("\n\n").append(Component.translatable(KEY + "paper.deed." + paper.deed()));
+        }
         var words = paper.words().stream().map(RumorPapers::word).toArray();
         String claim = paper.twist() == Twist.INFLATED ? "paper.claim.inflated." : "paper.claim.";
         page.append("\n\n").append(Component.translatable(KEY + claim + paper.words().size(), words));
@@ -262,7 +267,7 @@ final class RumorPapers {
             return Optional.empty();
         }
         return Optional.of(new Paper(voice.get(), tag.getIntOr(OPENER, 1), words, twist.get(),
-                tag.getIntOr(EMBELLISHMENT, 0)));
+                tag.getIntOr(EMBELLISHMENT, 0), tag.getStringOr(DEED, "")));
     }
 
     /** 这张纸写的是谁。 */

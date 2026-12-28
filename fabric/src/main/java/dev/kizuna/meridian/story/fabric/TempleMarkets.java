@@ -546,6 +546,9 @@ final class TempleMarkets extends SavedData {
                 arrival = "nothing stocked";
                 return false;
             }
+            if (stall == Stall.BUYER) {
+                GhostCounter.fund(actor);
+            }
             actor.addTag(STOCKED + site.visit());
             return true;
         } catch (TradeRejected rejected) {

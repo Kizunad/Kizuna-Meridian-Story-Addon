@@ -81,24 +81,24 @@ public final class WuxiaHallGameTest {
                 });
     }
 
-    private static GameTestSequence arrive(Visit v, int lane) {
+    static GameTestSequence arrive(Visit v, int lane) {
         return v.arrive(LANE + lane).thenExecute(() -> WuxiaHall.assign(v.person.player().level(), center(v)));
     }
 
     /** 测试里的院子：钟西边，和老世界的退法同一处。 */
-    private static BlockPos center(Visit v) {
+    static BlockPos center(Visit v) {
         return v.scene.village.bell().relative(Direction.WEST, WuxiaHall.FALLBACK);
     }
 
-    private static Optional<Mob> master(Visit v) {
+    static Optional<Mob> master(Visit v) {
         return WuxiaHall.actor(v.person.player().level());
     }
 
-    private static Mob guan(Visit v) {
+    static Mob guan(Visit v) {
         return master(v).orElseThrow();
     }
 
-    private static void talk(Visit v) {
+    static void talk(Visit v) {
         var actor = guan(v);
         var player = v.person.player();
         v.scene.move(actor.blockPosition().east());
@@ -156,7 +156,7 @@ public final class WuxiaHallGameTest {
                     v.expect(spoke(v, guan(v), "hall.terms").isPresent() && replied(v.person, "terms.hall"),
                             "开场前没把收手规矩说定");
                     var offer = v.latest();
-                    v.expect(labels(offer).equals(List.of(P + "hall_challenge", P + "later")),
+                    v.expect(labels(offer).equals(List.of(P + "hall_challenge", P + SectHouse.ASK, P + "later")),
                             "第四席没拿到约第三席的选项 " + labels(offer));
                     v.person.choose(offer, 0);
                     v.expect(replied(v.person, "hall.agreed") && StoryChat.wuxia.hall.active(v.id), "点头以后没开场");
@@ -308,7 +308,7 @@ public final class WuxiaHallGameTest {
                     talk(v);
                     v.expect(spoke(v, guan(v), "hall.terms").isPresent(), "伤好以后来约，他没说规矩");
                     var offer = v.latest();
-                    v.expect(labels(offer).equals(List.of(P + "hall_challenge", P + "later")),
+                    v.expect(labels(offer).equals(List.of(P + "hall_challenge", P + SectHouse.ASK, P + "later")),
                             "伤好以后没拿到约第三席的选项 " + labels(offer));
                     v.person.choose(offer, 0);
                     v.expect(replied(v.person, "hall.agreed") && StoryChat.wuxia.hall.active(v.id), "伤好以后点头没开场");
@@ -377,7 +377,7 @@ public final class WuxiaHallGameTest {
                     talk(v);
                     v.expect(spoke(v, guan(v), "hall.seated").isPresent(), "胜过他再来没说不必再比");
                     var offer = v.latest();
-                    v.expect(labels(offer).equals(List.of(P + "show_copy", P + "later")), "没给出示抄件 " + labels(offer));
+                    v.expect(labels(offer).equals(List.of(P + "show_copy", P + SectHouse.ASK, P + "later")), "没给出示抄件 " + labels(offer));
                     v.person.choose(offer, 0);
                     v.expect(spoke(v, guan(v), "hall.copy.recognized").isPresent(), "他没认字");
                     v.expect(replied(v.person, "copy.recognized"), "认字后没旁白落定");
@@ -388,9 +388,8 @@ public final class WuxiaHallGameTest {
                     v.expect(WuxiaRules.knows(journey, WuxiaRules.Fact.ALTERED_BY)
                             && WuxiaRules.knows(journey, WuxiaRules.Fact.ALTERED_LINE), "认字没记下 " + journey.getFerry());
                     v.expect(journey.getFerry().getFactsCount() == before + 2, "认字记了几件 " + journey.getFerry());
-                    int chats = v.person.offers(WuxiaRoad.ACTION).size();
                     talk(v);
-                    v.expect(v.person.offers(WuxiaRoad.ACTION).size() == chats, "认过字再来又给出示抄件");
+                    v.expect(!labels(v.latest()).contains(P + "show_copy"), "认过字再来又给出示抄件");
                     v.expect(v.journey().getFerry().getFactsCount() == before + 2, "认过字又推进了");
                     v.person.close();
                 }).thenSucceed();
@@ -413,15 +412,14 @@ public final class WuxiaHallGameTest {
                     WuxiaFerryGameTest.seat(v, WuxiaRules.THIRD_SEAT);
                     talk(v);
                     var offer = v.latest();
-                    v.expect(labels(offer).equals(List.of(P + WuxiaGifts.ASK, P + "later")), "老档没给讨教 " + labels(offer));
+                    v.expect(labels(offer).equals(List.of(P + WuxiaGifts.ASK, P + SectHouse.ASK, P + "later")), "老档没给讨教 " + labels(offer));
                     v.person.choose(offer, 0);
                     v.expect(StoryScrollChecks.count(v.person.player(), StoryScrolls.GUAN_BOSHENG) == 1
                             && v.journey().getGiftsList().equals(List.of(Master.GUAN_BOSHENG.key))
                             && spoke(v, guan(v), "gift.guan_bosheng.say").isPresent(), "讨教没给卷");
                     v.person.choose(offer, 0);
-                    int chats = v.person.offers(WuxiaRoad.ACTION).size();
                     talk(v);
-                    v.expect(v.person.offers(WuxiaRoad.ACTION).size() == chats
+                    v.expect(!labels(v.latest()).contains(P + WuxiaGifts.ASK)
                             && StoryScrollChecks.count(v.person.player(), StoryScrolls.GUAN_BOSHENG) == 1,
                             "讨过了再来又给");
                     v.person.close();

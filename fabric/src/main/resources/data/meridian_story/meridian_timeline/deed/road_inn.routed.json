@@ -1,0 +1,10 @@
+{
+  "kind": "contest",
+  "weight": 2,
+  "tell": "timeline.meridian_story.deed.road_inn.routed",
+  "spreads": [
+    1,
+    3
+  ],
+  "within": 1024
+}

@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric.client;
 
+import dev.kizuna.backpack3d.client.WornLayers;
 import dev.kizuna.meridian.story.fabric.StorySkins;
 import java.util.Optional;
 import net.minecraft.client.model.HumanoidModel;
@@ -39,6 +40,8 @@ public final class SkinnedActorRenderer
         super(context, new HumanoidModel<>(context.bakeLayer(LAYER)), SHADOW_RADIUS);
         addLayer(new HumanoidArmorLayer<>(this, ArmorModelSet.bake(ModelLayers.PLAYER_ARMOR, context.getModelSet(),
                 HumanoidModel::new), context.getEquipmentRenderer()));
+        // 背包、挂件和 Gear 的甲（BS3D 的 NpcEquipment 穿上的）。
+        addLayer(WornLayers.npc(this));
     }
 
     static LayerDefinition layer() {

@@ -206,4 +206,34 @@ public final class RumorRulesTest {
         assertTrue(RumorRules.PRAISE.size() >= RumorRules.MAX_WORDS_PER_SIDE + RumorRules.CLAIM_MAX);
         assertEquals(RumorRules.PRAISE.size(), RumorRules.BLAME.size());
     }
+
+    @Test
+    public void aboutOnePaperInThreeTellsTheLatestTrueDeed() {
+        var journey = journey("sword", 0, 40, 40).toBuilder()
+                .putLedger("a/1", dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry.newBuilder()
+                        .setDelta(8).setReason("fallen.rescued").setAt(5).build())
+                .putLedger("a/2", dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry.newBuilder()
+                        .setDelta(10).setReason("escort_cart.returned").setAt(9).build())
+                // 更近的两件：一件没配说法，一件分值太小，都不提。
+                .putLedger("a/3", dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry.newBuilder()
+                        .setDelta(20).setReason("passerby.odd").setAt(11).build())
+                .putLedger("a/4", dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry.newBuilder()
+                        .setDelta(2).setReason("debt.spared").setAt(12).build()).build();
+        var words = RumorRules.words(RumorRules.renown(journey), 7);
+        var random = new SplittableRandom(3);
+        int told = 0;
+        for (int i = 0; i < 900; i++) {
+            var paper = RumorRules.compose(words, journey, random).orElseThrow();
+            if (!paper.deed().isEmpty()) {
+                told++;
+                assertTrue(paper.deed(), paper.deed().matches("escort_cart\\.returned\\.[12]"));
+                assertNotEquals("好事不会是对头写的", RumorRules.Voice.RIVAL, paper.voice());
+                assertEquals(RumorRules.Twist.NONE, paper.twist());
+            } else {
+                assertFalse(paper.words().isEmpty());
+            }
+        }
+        assertTrue("写真事的占 " + told + " / 900", told > 240 && told < 360);
+        assertTrue(RumorRules.deed(journey("sword", 0, 40, 40)).isEmpty());
+    }
 }

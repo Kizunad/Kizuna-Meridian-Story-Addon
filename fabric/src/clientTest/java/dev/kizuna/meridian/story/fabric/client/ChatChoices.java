@@ -13,6 +13,7 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.protocol.common.ServerboundCustomClickActionPacket;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 
@@ -103,6 +104,12 @@ public final class ChatChoices {
         var callback = GLFW.glfwSetCursorPosCallback(window, null);
         GLFW.glfwSetCursorPosCallback(window, callback);
         callback.invoke(window, x * scale, y * scale);
+    }
+
+    /** 界面收着拍片时不开聊天栏：直接发出左键点第一项会发的那个包。 */
+    public void send(Minecraft client) {
+        client.getConnection().send(new ServerboundCustomClickActionPacket(first.id(), first.payload()));
+        first = null;
     }
 
     public void click(Minecraft client) {

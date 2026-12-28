@@ -1,0 +1,43 @@
+{
+  "scope": "place",
+  "sets": "meridian_story:inn_taken",
+  "radius": 1024,
+  "tone": "plain",
+  "starts": [
+    {
+      "deed": "meridian_story:road_inn.slipped_away",
+      "after": [
+        3,
+        4
+      ]
+    }
+  ],
+  "changed_by": [
+    {
+      "deed": "meridian_story:road_inn.routed",
+      "same": "place",
+      "do": "cancel"
+    },
+    {
+      "deed": "meridian_story:road_inn.freed",
+      "same": "place",
+      "do": "cancel"
+    },
+    {
+      "deed": "meridian_story:road_inn.keeper_slain",
+      "same": "place",
+      "do": "cancel"
+    },
+    {
+      "deed": "meridian_story:road_inn.reported",
+      "same": "place",
+      "do": "cancel"
+    },
+    {
+      "deed": "meridian_story:road_inn.warned",
+      "same": "place",
+      "do": "cancel"
+    }
+  ],
+  "lasts": 8
+}

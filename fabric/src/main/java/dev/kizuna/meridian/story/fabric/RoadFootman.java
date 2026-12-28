@@ -33,6 +33,9 @@ final class RoadFootman {
     private static final Set<Villager> reloaded = new HashSet<>();
     // 脚夫在这一章、这一程被打死就不再补人；换了章或离开营地（没有落脚目标）后再来。
     private static final Map<UUID, String> fallen = new HashMap<>();
+    // 请了还没露面的这一趟（玩家 → 来访编号）。每秒再请都用同一个编号，「等了多久」才接得上，
+    // 等满 HumanoidVisitors.ENTER_HOLD 才会放宽范围找走来的地方；人来了、或这一趟不请了就放掉。
+    private static final Map<UUID, UUID> calls = new HashMap<>();
 
     static void register() {
         // 存档中的旧演员可能随远处区块稍后回来。加载回调结束后再让失约的演员退场。
@@ -59,6 +62,7 @@ final class RoadFootman {
             guests.clear();
             reloaded.clear();
             fallen.clear();
+            calls.clear();
         });
     }
 
@@ -76,6 +80,7 @@ final class RoadFootman {
     }
 
     static void leave(ServerPlayer player) {
+        calls.remove(player.getUUID());
         var guest = guests.remove(player.getUUID());
         if (guest != null && !guest.isRemoved()) {
             // 有人看得见时走远再消失，不当面不见（用户 12-15）。
@@ -115,6 +120,7 @@ final class RoadFootman {
             fallen.remove(player.getUUID());
         }
         if (target == null || !state.getEnding().isEmpty()) {
+            calls.remove(player.getUUID());
             if (guest != null) {
                 leave(player);
             }
@@ -144,7 +150,8 @@ final class RoadFootman {
                         && !level.getBlockState(pos.below()).is(BlockTags.CAMPFIRES)
                         && level.getBlockState(pos).isAir() && level.getBlockState(pos.above()).isAir());
         // 从玩家看不见的地方走到营火边（落脚处没人看得见就当场在）。
-        feet.flatMap(pos -> HumanoidVisitors.enter(player, UUID.randomUUID(),
+        var visit = calls.computeIfAbsent(player.getUUID(), ignored -> UUID.randomUUID());
+        feet.flatMap(pos -> HumanoidVisitors.enter(player, visit,
                 Component.translatable("story.meridian_story.road.footman"), pos)).ifPresent(actor -> {
             actor.addTag(GUEST);
             StorySkins.dress(actor, "road_footman");
@@ -154,6 +161,8 @@ final class RoadFootman {
                 sit(level, actor, target, player);
             }
             guests.put(player.getUUID(), actor);
+            // 下一趟（走不到、被打死、换了程）来的是另一个人，另起编号。
+            calls.remove(player.getUUID());
             if (pursuit(view)) {
                 // 走到跟前再开口引路，不隔着老远说话。
                 StoryEntrances.whenReady(actor, mob -> {

@@ -89,6 +89,7 @@ public final class RivalDuelTest {
                 .thenExecuteAfter(SETTLE, () -> {
                     LoggerFactory.getLogger("meridian_story_test").info("陈恪余力逐刻 {}", ledger);
                     won(test, holder[0]);
+                    RivalVisitTest.acting(test, holder[0].rival(), "破架后笑骂");
                 })
                 .thenWaitUntil(() -> test.assertTrue(record(holder[0]).getRivalWon(), "胜场未写入已赢待传"))
                 .thenExecuteAfter(SETTLE, () -> {
@@ -286,7 +287,11 @@ public final class RivalDuelTest {
                     var scene = holder[0];
                     test.assertTrue(results(scene, RivalDuel.Result.ABORTED) == 1, "离开空坪未散场");
                     test.assertFalse(RivalDuel.active(scene.player().getUUID()), "散场后比试仍在");
-                    test.assertTrue(scene.rival().isRemoved(), "散场后陈恪未离开");
+                    // 应约人还在几步外：他自己走开，不原地没了。
+                    test.assertTrue(!scene.rival().isRemoved()
+                            && dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.withdrawing(scene.rival()),
+                            "散场后陈恪没有自己走开");
+                    scene.rival().discard();
                 })
                 .thenWaitUntil(() -> test.assertTrue(record(holder[0]).hasRivalSetback(), "散场未记冷却"))
                 .thenExecute(() -> {

@@ -55,7 +55,7 @@ public final class FateGameTest {
     private static final int BEHIND_WALL = 3;
     private static final double WALKED_ON = 8;
     private static final int READING_OPTIONS = 2;
-    private static final int ESCORT_OPENING_ROW = 3;
+    private static final int ESCORT_OPENING_ROW = 2;
     private static final double LOW = 0.34;
     private static final int SAMPLE_TICKETS = 512;
 
@@ -103,6 +103,25 @@ public final class FateGameTest {
     }
 
     @GameTest(maxTicks = LIMIT)
+    public void anEarlyTempleDoesNotSkipTheStoryAhead(GameTestHelper test) {
+        // 听了村里的传闻，庙会比以前早立起来（走查 V5）：没走到庙那一章，进庙也不跳过前面的事。
+        var run = new Case(test, 14, PhysiqueScene.LONE);
+        run.start().thenWaitUntil(() -> run.at("reading")).thenExecute(() -> {
+            var player = run.owner.player();
+            var altar = MidnightScene.raiseTemple(player).orElseThrow();
+            player.setPos(Vec3.atBottomCenterOf(TempleMarkets.get(player.level()).site(altar).yard()));
+        }).thenExecuteAfter(SECOND * 3, () -> {
+            run.at("reading");
+            var progress = run.scene.progress();
+            test.assertTrue(progress.getLinesOrThrow(FateRoad.LINE).getOutcomesCount() == 0, "进庙就算走过了前面的章");
+            test.assertTrue(!progress.getFate().hasTemple(), "没拿到命帖就认了庙");
+            test.assertTrue(CrisisEncounters.current(run.owner.player()).orElseThrow().getPending().getParty()
+                    .isEmpty(), "没到庙那一章就来了人");
+            run.close();
+        }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
     public void ordinaryWalkerCanLodgeButCannotReceiveReading(GameTestHelper test) {
         var run = new Case(test, 0, PhysiqueScene.ORDINARY);
         var sequence = run.start();
@@ -142,7 +161,7 @@ public final class FateGameTest {
                 .thenExecute(run::close).thenSucceed();
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = LIMIT + FateScenes.RELIST)
     public void readingAndEscortOpenOnceWhenVisible(GameTestHelper test) {
         var run = new Case(test, 5, PhysiqueScene.LONE);
         var sequence = run.start();
@@ -182,6 +201,14 @@ public final class FateGameTest {
             String escort = run.scene.actor().getAttached(StorySkins.SKIN);
             test.assertTrue("young_escort".equals(escort) && !"escort_guard".equals(escort),
                     "年轻镖师穿的是 " + escort);
+        }).thenExecuteAfter(FateScenes.RELIST, () -> {
+            // 那一排早被聊天顶走了：再搭话重列一排，新旧两排是同一轮。
+            var before = run.owner.offers(FateScenes.ACTION);
+            run.owner.player().setPos(run.scene.actor().position());
+            StoryGameTest.use(run.owner, run.scene.actor());
+            var after = run.owner.offers(FateScenes.ACTION);
+            test.assertTrue(after.size() == before.size() + 1, "过了很久再搭话没有重列选项");
+            test.assertTrue(after.getLast().equals(before.getLast()), "重列的不是同一轮");
             run.close();
         }).thenSucceed();
     }
@@ -528,7 +555,16 @@ public final class FateGameTest {
             test.assertTrue(offers.getLast().buttons().size() == optionCount, key + " 开场按钮数量错误");
             StoryGameTest.use(owner, scene.actor());
             var repeatedOffers = owner.offers(FateScenes.ACTION);
-            test.assertTrue(repeatedOffers.size() == rowCount + 1, key + " 潜行重谈应补发一行按钮");
+            test.assertTrue(repeatedOffers.size() == rowCount, key + " 上一排还能点，重谈不该再发一排");
+            // 平常右键一样接住：剧情来客不开原版买卖（借的是村民身子）；换个不相干的人来点也不开。
+            var stranger = StoryPlayer.join(test, UUID.randomUUID());
+            for (var visitor : java.util.List.of(owner.player(), stranger.player())) {
+                VisitorTradeGameTest.rightClick(visitor, scene.actor());
+                test.assertTrue(!(visitor.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu),
+                        key + " 右键开出了原版买卖");
+            }
+            stranger.close();
+            test.assertTrue(owner.offers(FateScenes.ACTION).size() == rowCount, key + " 平常右键又发了一排");
             test.assertTrue(narrationCount(key) == 1, key + " 开场旁白应只发送一次");
         }
 

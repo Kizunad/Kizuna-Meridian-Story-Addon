@@ -7,6 +7,7 @@ binding_template_groups: "human:humanoid"
 books {
   id: "meridian_story:ring_fist"
   display_name: "擂台三手拳"
+  origin: "meridian_story:village"
   arm_rules {
     ignore_held_items: true
     require_grounded: false

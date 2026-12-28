@@ -10,8 +10,10 @@ import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Progress;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.server.TechniqueService;
+import dev.kizuna.playeranimation.mobs.MobIdlePoses;
 import java.nio.charset.StandardCharsets;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -50,11 +52,15 @@ final class RivalVisit {
     private static final long LESSON = 2;
     /** 认招后停这么多刻再问学不学，头顶那句认招先让人看完。 */
     private static final int ASK_DELAY = 60;
-    /** 首见一幕的节拍（刻）：行礼、转身认剑、问那两手、亮剑约定、告辞。 */
-    static final int INTRO_GREET = 60;
-    static final int INTRO_ASK = 140;
-    static final int INTRO_PROMISE = 220;
-    static final int INTRO_LEAVE = 290;
+    /**
+     * 首见一幕的节拍（刻）：行礼、转身、认剑、问那两手、亮剑约定、告辞。手势期间 PA-Mobs 锁着朝向，前一段播完才能转身；
+     * 剪辑长度依次是行礼 72、认剑 60、问 52、约定 58 刻，各留几刻起播和收尾。转身后隔 24 刻再做手势，让客户端的身子转到位。
+     */
+    static final int INTRO_TURN = 78;
+    static final int INTRO_GREET = 102;
+    static final int INTRO_ASK = 168;
+    static final int INTRO_PROMISE = 226;
+    static final int INTRO_LEAVE = 292;
     static final String TOMB_BOW = "chenke_tomb_bow";
     static final String PROMISE = "chenke_promise";
     /**
@@ -62,6 +68,8 @@ final class RivalVisit {
      * 抱剑等人的姿态，认出旧剑、问那两手、约剑、口授剑谱的手势。架子被拆时的笑骂在 {@link RivalDuel}。
      */
     static final String WAIT = "chenke_wait";
+    /** 首见、口授时垂手站着（PA-Mobs 的平和待机）；等人时抱剑，比试时两样都收起。 */
+    static final String HANDS_DOWN = MobIdlePoses.CALM_PREFIX + "hands_down";
     /** 已发过剑的陈恪带这个标签；带着的不再补剑。 */
     static final String ARMED = "meridian_story.rival_armed";
     static final String RECOGNIZE = "chenke_recognize";
@@ -82,6 +90,8 @@ final class RivalVisit {
      * 身子会留到下次载入，「已在场」就会把开场跳过去，人杵在冢前占着空坪（12-05 整仓 za）。
      */
     private final Set<UUID> greeted = new HashSet<>();
+    /** 刚口授过、等他把剑收回来再告辞的守墓人：当刻送走的话，那段动作来不及播。 */
+    private final Set<UUID> parting = new HashSet<>();
 
     private static final class Intro {
         final long start;
@@ -136,6 +146,10 @@ final class RivalVisit {
         }
         var level = (ServerLevel) player.level();
         UUID guest = guest(owner);
+        // 上一趟告辞的他还在往外走：不半路叫回来，等他走没影了再说。
+        if (level.getEntity(guest) instanceof Mob leaving && HumanoidVisitors.withdrawing(leaving)) {
+            return true;
+        }
         if (!site.receive(level, owner, guest)) {
             return false;
         }
@@ -158,6 +172,12 @@ final class RivalVisit {
         if (HumanoidReactions.busy(rival)) {
             return true;
         }
+        if (parting.contains(owner)) {
+            if (!StoryPoses.gesturing(rival)) {
+                send(player);
+            }
+            return true;
+        }
         boolean opening = greeted.add(owner);
         if (opening && introducing(view, player)) {
             begin(player, rival, site);
@@ -168,7 +188,9 @@ final class RivalVisit {
             return true;
         }
         // 等着应约时抱剑等人；比试开场时收起（见 RivalDuel），散场后回来接着等。
-        if (!RivalDuel.engaged(guest)) {
+        // 破架后那段笑骂先做完：这时摆上等人的姿态，挨打没过三秒会被当成还在打斗，手势就断了。
+        if (!RivalDuel.engaged(guest) && (opening || !StoryPoses.gesturing(rival))) {
+            rival.removeTag(HANDS_DOWN);
             StoryPoses.pose(rival, WAIT);
         }
         if (opening) {
@@ -193,6 +215,7 @@ final class RivalVisit {
             greeted.remove(owner);
             // 首见演到一半走出冢区的，这一幕就此作罢（见过已记下）。
             intros.remove(owner);
+            parting.remove(owner);
             arrival = new Arrival(enteredAt, due(player, view));
         }
         if (summoned.contains(owner)) {
@@ -244,6 +267,7 @@ final class RivalVisit {
         intros.put(player.getUUID(), new Intro(player.level().getGameTime()));
         site.anchor().ifPresent(stone -> StoryPoses.face(rival, Vec3.atBottomCenterOf(stone)));
         StoryChat.narrate(player, PREFIX + "first.scene");
+        handsDown(rival);
         StoryPoses.gesture(rival, TOMB_BOW);
     }
 
@@ -258,26 +282,35 @@ final class RivalVisit {
     private void perform(ServerPlayer player, Mob rival, GraveSite site, long now) {
         var intro = intros.get(player.getUUID());
         long elapsed = now - intro.start;
-        if (intro.beat == 0 && elapsed >= INTRO_GREET) {
+        if (intro.beat == 0 && elapsed >= INTRO_TURN) {
             intro.beat = 1;
+            RivalDuel.face(rival, player);
+        } else if (intro.beat == 1 && elapsed >= INTRO_GREET) {
+            intro.beat = 2;
             RivalDuel.face(rival, player);
             StoryPoses.gesture(rival, RECOGNIZE);
             speak(rival, player, "first.greeting");
-        } else if (intro.beat == 1 && elapsed >= INTRO_ASK) {
-            intro.beat = 2;
+        } else if (intro.beat == 2 && elapsed >= INTRO_ASK) {
+            intro.beat = 3;
             RivalDuel.face(rival, player);
             StoryPoses.gesture(rival, ASK);
             speak(rival, player, "first.ask");
-        } else if (intro.beat == 2 && elapsed >= INTRO_PROMISE) {
-            intro.beat = 3;
+        } else if (intro.beat == 3 && elapsed >= INTRO_PROMISE) {
+            intro.beat = 4;
             RivalDuel.face(rival, player);
             StoryPoses.gesture(rival, PROMISE);
             speak(rival, player, "first.promise");
-        } else if (intro.beat == 3 && elapsed >= INTRO_LEAVE) {
+        } else if (intro.beat == 4 && elapsed >= INTRO_LEAVE) {
             intros.remove(player.getUUID());
             StoryChat.narrate(player, PREFIX + "first.leave");
             send(player);
         }
+    }
+
+    /** 收起抱剑、垂手站着：他的手势首尾都在垂手站上，两段之间也不露拳架。 */
+    private static void handsDown(Mob rival) {
+        StoryPoses.drop(rival, WAIT);
+        rival.addTag(HANDS_DOWN);
     }
 
     static boolean ready(ServerPlayer player) {
@@ -285,6 +318,36 @@ final class RivalVisit {
                 .map(entry -> entry.technique().getId())
                 .toList();
         return known.contains(YunxiCombo.LIFT) && known.contains(YunxiCombo.TWIN);
+    }
+
+    /** 这么近（格）以内有玩家，陈恪告辞就得自己走远；和类人仓判「看得见」的范围一样。 */
+    private static final double COMPANY = 48;
+
+    /**
+     * 送冢边的来客走。陈恪跟前有玩家时，不管这一刻有没有人看着他，都自己走开，走远、没人看见了才消失：
+     * 玩家转个身再回头人就没了，也是凭空消失（用户 12-03，orch 12-27）。跟前没有玩家才当场清走。
+     */
+    static void dismiss(ServerLevel level, UUID visit) {
+        if (!(level.getEntity(visit) instanceof RivalSwordsman rival) || !rival.isAlive()
+                || !level.isPositionEntityTicking(rival.blockPosition())) {
+            HumanoidVisitors.depart(level, visit);
+            return;
+        }
+        if (HumanoidVisitors.withdrawing(rival)) {
+            return;
+        }
+        var company = level.players().stream()
+                .filter(player -> !player.isSpectator() && !player.hasDisconnected()
+                        && player.distanceTo(rival) <= COMPANY)
+                .min(Comparator.comparingDouble(player -> player.distanceToSqr(rival)));
+        if (company.isEmpty()) {
+            HumanoidVisitors.depart(level, visit);
+            return;
+        }
+        // 抱剑等人的姿态收起再走。
+        handsDown(rival);
+        HumanoidReactions.forget(rival);
+        HumanoidVisitors.withdraw(rival, company.get().getUUID());
     }
 
     /** 陈恪的身份按守墓人固定，重登后在场的同一人能重新绑定。 */
@@ -481,10 +544,17 @@ final class RivalVisit {
         // 先是跟着他走完一遍的旁白，再是他的告辞或交代。
         if (lesson.covered() != 0) {
             StoryChat.narrate(player, PREFIX + "taught");
+            handsDown(rival);
             StoryPoses.gesture(rival, TEACH);
         }
         speak(rival, player, lesson.finished() ? "teach_done" : "teach_pending");
-        send(player);
+        if (lesson.covered() != 0) {
+            // 邀请当刻作废，人等这段动作做完再走。
+            offers.remove(player.getUUID());
+            parting.add(player.getUUID());
+        } else {
+            send(player);
+        }
         return Optional.of(StoryChat.accepted(player, selection, label, Component.empty()));
     }
 
@@ -499,6 +569,7 @@ final class RivalVisit {
         UUID owner = player.getUUID();
         offers.remove(owner);
         greeted.remove(owner);
+        parting.remove(owner);
         var arrival = arrivals.get(owner);
         if (arrival != null) {
             arrivals.put(owner, new Arrival(arrival.enteredAt(), false /* due */));
@@ -516,6 +587,7 @@ final class RivalVisit {
         recognized.remove(player.getUUID());
         intros.remove(player.getUUID());
         greeted.remove(player.getUUID());
+        parting.remove(player.getUUID());
     }
 
     private void ended(RivalDuel.Ended ended) {
@@ -528,7 +600,7 @@ final class RivalVisit {
             ended.player().ifPresent(player -> recognized.put(player.getUUID(), player.level().getGameTime()));
             return;
         }
-        ended.guest().ifPresent(rival -> HumanoidVisitors.depart((ServerLevel) rival.level(), ended.rival()));
+        ended.guest().ifPresent(rival -> dismiss((ServerLevel) rival.level(), ended.rival()));
         ended.player().ifPresent(this::send);
     }
 

@@ -6,6 +6,7 @@ lore = "船家撑篙的手法化成的棍路，舞起花来如拨水行舟，江
 playstyle = "舞起来护身：花里截人、拍臂、挑颔、甩圆推开"
 namespace = "meridian_story"
 book = "flower_staff"
+origin = "meridian_story:river"
 weapon_tag = "meridian:staves"
 weapon_items = ["meridian_story:white_wax_staff"]
 refusal_key = "technique.meridian_story.staff_required"

@@ -51,6 +51,8 @@ final class BlackInn {
     static final int DRINK = 0;
     static final int PRETEND = 1;
     static final int SLIP = 2;
+    static final int HEARD = 3;
+    static final int KNEW = 4;
     static final long REST = 6 * MountainEncounters.DAY;
     static final String DRINKING = "drinking";
     static final String ASLEEP = "asleep";
@@ -61,6 +63,8 @@ final class BlackInn {
     static final String CELLAR = "cellar";
     static final String BRAWL = "brawl";
     static final String CAPTIVE = "captive";
+    /** 说了实话：柴房的人松了绑蹲下缓脚，过一阵才开口。 */
+    static final String ANSWERING = "answering";
     static final String KEEPER = "keeper";
     static final String TRAVELER = "traveler";
     static final String GUEST = "guest";
@@ -70,6 +74,9 @@ final class BlackInn {
     static final int OVERTURN_GOOD = 50;
     static final int LATE = 18000;
     static final int SLEEP = 200;
+    static final int SILENCE = 120;
+    private static final int KNOCK = 3;
+    private static final int KNOCK_AGAIN = 32;
     private static final String TAG = "meridian_story.road_inn_actor";
     private static final String OWNER = "meridian_story.road_inn_owner.";
     private static final long LOCK_MILLIS = 2000;
@@ -87,6 +94,9 @@ final class BlackInn {
     /** 掌柜还在走进店的路上、还没递酒的玩家：人到了柜台再报选项。只在内存里，断线后搭话照样报。 */
     private final java.util.Set<UUID> awaiting = new java.util.HashSet<>();
 
+    /** 拍过哪家关着的店的门：走远了再来才再拍一回。 */
+    private final java.util.Map<UUID, BlockPos> knocked = new java.util.HashMap<>();
+
     BlackInn(MountainEncounters events) {
         this.events = events;
     }
@@ -97,6 +107,7 @@ final class BlackInn {
 
     void register() {
         BoundTraveler.register();
+        InnTimeline.register();
         ServerEntityEvents.ENTITY_LOAD.register((actor, level) -> {
             if (actor instanceof Mob mob && mob.entityTags().contains(TAG)) {
                 level.getServer().execute(() -> reconcile(mob));
@@ -146,13 +157,23 @@ final class BlackInn {
         var level = player.level();
         long time = Math.floorMod(level.getOverworldClockTime(), MountainEncounters.DAY);
         var road = view.progress().getRoadside();
-        if (time < LastRequest.DUSK || time >= LastRequest.NIGHT
-                || view.facts().ticks() < road.getRestByKindOrDefault(KIND, 0L)) {
-            return false;
-        }
         var inns = RoadInns.get(level);
         var feet = player.blockPosition();
         var nearby = inns.nearby(feet);
+        var look = nearby.map(site -> InnTimeline.look(level, site)).orElse(InnTimeline.Look.USUAL);
+        if (look == InnTimeline.Look.SHUT || look == InnTimeline.Look.HONEST && !StoryInnsDesk.tended()) {
+            knock(player, nearby.get());
+            return false;
+        }
+        knocked.remove(player.getUUID());
+        if (look == InnTimeline.Look.HONEST) {
+            return false;
+        }
+        // 有人陷在里头的那几日不看歇期：路上听人说起，赶得回来。
+        if (time < LastRequest.DUSK || time >= LastRequest.NIGHT || look != InnTimeline.Look.TAKEN
+                && view.facts().ticks() < road.getRestByKindOrDefault(KIND, 0L)) {
+            return false;
+        }
         if (nearby.isEmpty()) {
             if (RoadsideRules.opens(FallenCultivator.seed(player), FallenCultivator.tile(feet))) {
                 inns.search(level, feet, PropSites.heading(player));
@@ -165,6 +186,18 @@ final class BlackInn {
             return false;
         }
         return open(player, view, site);
+    }
+
+    /** 关着的店：走到门口拍一回门，没人应。 */
+    private void knock(ServerPlayer player, RoadInns.Site site) {
+        var door = site.at(RoadInns.FRONT_DOOR);
+        var feet = player.blockPosition();
+        if (!door.closerThan(feet, KNOCK_AGAIN)) {
+            knocked.remove(player.getUUID());
+        } else if ((door.closerThan(feet, KNOCK) || site.inFrontRoom(feet))
+                && !site.origin().equals(knocked.put(player.getUUID(), site.origin()))) {
+            StoryChat.narrate(player, KEY + (InnTimeline.reportedShut(player, site) ? "shut.reported" : "shut.routed"));
+        }
     }
 
     /**
@@ -182,6 +215,7 @@ final class BlackInn {
         var inn = RoadInn.newBuilder()
                 .setInn(site.origin().asLong())
                 .addAllAtRisk(InnGoods.signatures(risks))
+                .setTaken(InnTimeline.look(player.level(), site) == InnTimeline.Look.TAKEN)
                 .build();
         var scene = MountainEncounters.scene(player, road, KIND, site.origin()).setInn(inn);
         var level = player.level();
@@ -199,6 +233,8 @@ final class BlackInn {
         if (HumanoidVisitors.ready(traveler.get())) {
             BoundTraveler.keep(traveler.get(), false /* walkedIn */);
         }
+        InnTimeline.keeper(keeper.get(), site.origin());
+        InnTimeline.traveler(traveler.get());
         RoadInns.get(level).assign(site, c.getActor());
         // 店里三人：掌柜看店会动手，柴房旅人被绑着只求饶，角落的客人先求饶再跑（用户定类前按推荐）。
         String side = KIND + ":" + c.getNumber();
@@ -215,14 +251,18 @@ final class BlackInn {
 
     private static Optional<Mob> arrive(ServerPlayer player, String id, BlockPos feet, String name, BlockPos face) {
         // 店里本来有人：站位没人看得见就当场在，看得见（玩家已在前厅）就从门外走进来。
-        var actor = HumanoidVisitors.enter(player, UUID.fromString(id), text(name), feet);
+        var actor = HumanoidVisitors.enter(player, UUID.fromString(id),
+                text(name.startsWith(STAFF) ? "staff" : name), feet);
         actor.ifPresent(mob -> {
             cast(player, mob);
             // 店家、柴房里的旅人、角落里的客人人物志里各有条目，各有专属皮肤。
             StorySkins.dress(mob, switch (name) {
                 case KEEPER -> "inn_keeper";
                 case TRAVELER -> "inn_traveler";
-                default -> "inn_guest";
+                case GUEST -> "inn_guest";
+                // 伙计是两张现成的劫道喽啰脸：角落里的客人以后要接这家店，不能同一张脸又冲进来打人。
+                case "staff_0" -> "bandit_3";
+                default -> "bandit_6";
             });
             mob.lookAt(EntityAnchorArgument.Anchor.EYES, Vec3.atCenterOf(face));
         });
@@ -280,6 +320,9 @@ final class BlackInn {
             return events.update(player, c, c.toBuilder().setStage(SLIPPING).build())
                     ? Optional.of(Component.empty()) : Optional.empty();
         }
+        if (c.getStage().equals(CAPTIVE) && c.getInn().getTaken() && (option == HEARD || option == KNEW)) {
+            return answer(player, c, option);
+        }
         var keeper = MountainEncounters.actor(player, c.getActor()).filter(mob -> MountainEncounters.near(player, mob));
         if (!c.getStage().equals(MountainEncounters.OPEN) || keeper.isEmpty()) {
             return Optional.empty();
@@ -310,7 +353,7 @@ final class BlackInn {
 
     private void drink(ServerPlayer player, RoadsideCase c) {
         // 坏签先把清单上的原栈存进托管匣，回执落盘后才睡；好签店家画路，藏点放好再告知。
-        if (c.getRoll() < DRINK_GOOD) {
+        if (c.getRoll() < DRINK_GOOD && !c.getInn().getTaken()) {
             if (trail(player, c, false)) {
                 StoryChat.narrate(player, KEY + "toasted");
             }
@@ -390,7 +433,7 @@ final class BlackInn {
             level.setBlock(site.get().at(RoadInns.BOWL), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
             inn.setTableTipped(true);
         }
-        if (c.getRoll() < OVERTURN_GOOD) {
+        if (c.getRoll() < OVERTURN_GOOD || c.getInn().getTaken()) {
             if (events.update(player, c, c.toBuilder().setStage(CAPTIVE).setInn(inn).build())) {
                 site.ifPresent(found -> openDoor(level, found.at(RoadInns.SHED_DOOR)));
                 StoryChat.narrate(player, KEY + "captive");
@@ -438,7 +481,7 @@ final class BlackInn {
         var arrived = new ArrayList<Mob>();
         for (int index = 0; index < spots.size(); index++) {
             String id = UUID.randomUUID().toString();
-            var staff = arrive(player, id, site.get().at(spots.get(index)), "staff", site.get().at(RoadInns.SEAT));
+            var staff = arrive(player, id, site.get().at(spots.get(index)), STAFF + index, site.get().at(RoadInns.SEAT));
             if (staff.isPresent()) {
                 staff.get().setItemSlot(EquipmentSlot.MAINHAND,
                         StolenGoods.foe(new ItemStack(Items.WOODEN_SWORD), "inn_staff"));
@@ -457,9 +500,58 @@ final class BlackInn {
 
     private void talk(ServerPlayer player, RoadsideCase c, Mob mob) {
         if (c.getStage().equals(CAPTIVE) && mob.getStringUUID().equals(c.getCastOrDefault(TRAVELER, ""))) {
-            rescue(player, c);
+            if (c.getInn().getTaken() && !c.getInn().getAsked()) {
+                ask(player, c);
+            } else {
+                rescue(player, c);
+            }
         } else if (mob.getStringUUID().equals(c.getActor())) {
             offer(player, c);
+        }
+    }
+
+    /** 陷了几日的人：先问一句，等玩家答。 */
+    private void ask(ServerPlayer player, RoadsideCase c) {
+        StoryChat.narrate(player, KEY + "missing.captive");
+        StoryChat.narrate(player, KEY + "missing.ask");
+        player.sendSystemMessage(Component.empty()
+                .append(MountainEncounters.button(c, KEY + "missing.option.heard", HEARD,
+                        text("missing.option.heard_hint"))).append("  ")
+                .append(MountainEncounters.button(c, KEY + "missing.option.knew", KNEW,
+                        text("missing.option.knew_hint"))));
+    }
+
+    private Optional<Component> answer(ServerPlayer player, RoadsideCase c, int option) {
+        var traveler = MountainEncounters.actor(player, c.getCastOrDefault(TRAVELER, ""))
+                .filter(mob -> MountainEncounters.near(player, mob));
+        if (traveler.isEmpty() || c.getInn().getAsked()) {
+            return Optional.empty();
+        }
+        var inn = c.getInn().toBuilder().setAsked(true).setNightAt(player.level().getGameTime()).build();
+        var next = c.toBuilder().setStage(option == KNEW ? ANSWERING : CAPTIVE).setInn(inn).build();
+        if (!events.update(player, c, next)) {
+            return Optional.empty();
+        }
+        if (option == KNEW) {
+            BoundTraveler.rest(traveler.get());
+            return Optional.of(Component.empty());
+        }
+        StoryChat.narrate(player, KEY + "missing.heard");
+        rescue(player, next);
+        return Optional.of(Component.empty());
+    }
+
+    /** 听了实话的人蹲着没作声；这阵过去才答一句，不翻脸，照样跟着出来。 */
+    private void silence(ServerPlayer player, RoadsideCase c) {
+        if (player.level().getGameTime() - c.getInn().getNightAt() < SILENCE
+                || MountainEncounters.actor(player, c.getCastOrDefault(TRAVELER, "")).isEmpty()) {
+            return;
+        }
+        var next = c.toBuilder().setStage(CAPTIVE).build();
+        if (events.update(player, c, next)) {
+            StoryChat.narrate(player, KEY + "missing.knew");
+            // 背包满了收不下谢钱：停在这里，腾出地方再搭话。
+            rescue(player, next);
         }
     }
 
@@ -551,7 +643,17 @@ final class BlackInn {
         }
         // 柴房旅人是走进柴房的：到了再绑着坐下。
         MountainEncounters.actor(player, c.getCastOrDefault(TRAVELER, ""))
-                .ifPresent(mob -> BoundTraveler.keep(mob, true /* walkedIn */));
+                .ifPresent(mob -> {
+                    if (c.getInn().getAsked()) {
+                        BoundTraveler.rest(mob);
+                    } else {
+                        BoundTraveler.keep(mob, true /* walkedIn */);
+                    }
+                });
+        if (c.getStage().equals(ANSWERING) && nearInn(player, c, FLEE * 2)) {
+            silence(player, c);
+            return true;
+        }
         switch (c.getStage()) {
             case MountainEncounters.OPEN, SLUMPED, KNIFE -> {
                 if (!inFrontRoom(player, c) || !player.isAlive()) {
@@ -578,7 +680,7 @@ final class BlackInn {
             case ASLEEP -> sleep(player, c);
             case SLIPPING -> slip(player, c);
             case BRAWL -> brawl(player, c);
-            case CELLAR, CAPTIVE -> {
+            case CELLAR, CAPTIVE, ANSWERING -> {
                 if (!nearInn(player, c, FLEE * 2)) {
                     events.end(player, c, c.getStage().equals(CELLAR) ? "cellar_left" : "left", "", 0);
                 }
@@ -645,6 +747,10 @@ final class BlackInn {
         service.releaseStagger(player.getUUID(), TechniqueService.StaggerKind.HOLD);
         if (player.level().getGameTime() % LoneStarRoad.SECOND == 0 && trail(player, c, true)) {
             StoryChat.narrate(player, KEY + "robbed");
+            // 那包东西找不找得回来另说，这家店是什么店已经知道了。
+            if (!c.getInn().getTaken()) {
+                InnTimeline.record(player, c, InnTimeline.SLIPPED);
+            }
         }
     }
 
@@ -698,7 +804,9 @@ final class BlackInn {
     }
 
     void fell(ServerPlayer player, RoadsideCase c, Mob mob) {
-        if (c.getStage().equals(BRAWL) && brawlers(c).contains(mob.getStringUUID())
+        boolean counts = c.getStage().equals(BRAWL) && brawlers(c).contains(mob.getStringUUID())
+                || mob.getStringUUID().equals(c.getActor());
+        if (counts
                 && !c.getInn().getFallenList().contains(mob.getStringUUID())) {
             var inn = c.getInn().toBuilder().addFallen(mob.getStringUUID()).build();
             events.update(player, c, c.toBuilder().setInn(inn).build());
@@ -730,6 +838,7 @@ final class BlackInn {
         var level = player.level().getServer().overworld();
         var inns = RoadInns.get(level);
         var site = inns.inn(c.getInn().getInn());
+        InnTimeline.closed(player, c);
         // 打赢了，店家和伙计是夺门逃去的；别的收场、别的人照常走开。
         var routed = c.getInn().getFight().equals("won") ? brawlers(c) : List.<String>of();
         for (var id : brawlersAndCast(c)) {
@@ -782,7 +891,12 @@ final class BlackInn {
                 });
     }
 
-    private static Optional<ServerPlayer> owner(Mob mob) {
+    /** 还在案子里、没收场。 */
+    static boolean playing(Mob mob) {
+        return mob.entityTags().contains(TAG);
+    }
+
+    static Optional<ServerPlayer> owner(Mob mob) {
         return mob.entityTags().stream().filter(tag -> tag.startsWith(OWNER)).findFirst()
                 .map(tag -> mob.level().getServer().getPlayerList()
                         .getPlayer(UUID.fromString(tag.substring(OWNER.length()))));

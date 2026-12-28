@@ -26,6 +26,7 @@
   "depends": {
     "meridian_story": "*",
     "kizuna_inventory_ui": "*",
+    "backpack_storage_3d_client": "*",
     "meridian_ui": "*"
   }
 }

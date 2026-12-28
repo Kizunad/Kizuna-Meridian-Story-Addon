@@ -62,7 +62,8 @@ record StoryPlayer(ServerPlayer player, RecordingConnection connection) implemen
         var channels = Stream.of("meridian:body_view", "meridian:gathering_response", "meridian:opening_response",
                 "meridian_human:control", "meridian_progression:event", "kizuna_players_animation:play",
                 "kizuna_players_animation:stop", "meridian_origin:offer",
-                "meridian_humanoid_taunts:bubble", "meridian_technique:hit_feel", "meridian_story:goals")
+                "meridian_humanoid_taunts:bubble", "meridian_technique:hit_feel", "meridian_story:goals", "meridian_story:bearings",
+                "meridian_story:open_choices", "meridian_story:close_choices")
                 .map(Identifier::parse).toList();
         var connection = new RecordingConnection(channels);
         TestPlayers.logIn(player, connection);

@@ -6,6 +6,7 @@ sound = { volume = 0.7, pitch = 1, jitter = 0.05 }
 lore = "守关直枪：关隘守卒相沿的一路直枪，式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实枪法名）。枪意：矛尖始终贴着中线，只求一枪贯通挤作一团的来敌；三式的区别在身子怎么送——滑把前倾到极限、上步整个人撞出去、先跳回再点一下。"
 namespace = "meridian_story"
 book = "line_spear"
+origin = "meridian_story:army"
 weapon_tag = "minecraft:spears"
 refusal_key = "technique.meridian_story.spear_required"
 handed_prefix = "meridian_story:changbing_"

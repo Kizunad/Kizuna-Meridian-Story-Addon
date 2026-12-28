@@ -31,6 +31,10 @@ final class BoundTraveler {
     static final int ENTER_TICKS = 38;
     static final int EXIT_TICKS = 40;
     static final int SNAP_TICKS = 9;
+    private static final String SQUAT_ENTER = "idle_squat_enter";
+    private static final String SQUAT = "idle_squat";
+    private static final int SQUAT_TICKS = 12;
+    static final String RESTING = "meridian_story.resting";
     /**
      * PA-Mobs 平和待机（MobIdlePoses）自己用的那条接力道。商人一律归它管，隔一阵就播一段站姿；各走各的道时两段同时在播，
      * 后播的站姿把坐姿整个盖住。同一条道上只有一段，被它接走了 {@link #keep} 看得出来，当刻补回。
@@ -46,6 +50,7 @@ final class BoundTraveler {
     private static final Map<UUID, Long> SITTING = new HashMap<>();
     private static final Map<UUID, Loosing> LOOSING = new HashMap<>();
 
+    /** owner 为空：松了绑先蹲下缓脚，等案子收场再走。 */
     private record Loosing(Mob mob, UUID owner, long since) { }
 
     private BoundTraveler() { }
@@ -120,9 +125,60 @@ final class BoundTraveler {
                 .anyMatch(request -> request.getPlay().getAnimationId().equals(clip));
     }
 
+    /** 松绑，站起来又蹲下去缓脚，人不走。每刻问也行；重载断了从断处接上。 */
+    static void rest(Mob mob) {
+        if (loosing(mob) || HumanoidReactions.busy(mob)) {
+            return;
+        }
+        if (mob.entityTags().contains(BOUND)) {
+            SITTING.remove(mob.getUUID());
+            if (MobAnimationServer.hasAnimation(EXIT)) {
+                HumanoidVisitors.halt(mob);
+                MobAnimationServer.playInLane(mob, EXIT, LANE);
+                LOOSING.put(mob.getUUID(), new Loosing(mob, null, mob.level().getGameTime()));
+            } else {
+                loosed(mob);
+            }
+            return;
+        }
+        if (!mob.entityTags().contains(RESTING) || !MobAnimationServer.hasAnimation(SQUAT)) {
+            return;
+        }
+        Long squatting = SITTING.get(mob.getUUID());
+        if (squatting != null && mob.level().getGameTime() < squatting) {
+            return;
+        }
+        SITTING.remove(mob.getUUID());
+        if (!playing(mob, SQUAT)) {
+            MobAnimationServer.playInLane(mob, SQUAT, LANE);
+        }
+    }
+
+    /** 绳子脱了、人站着：接着蹲下去。 */
+    private static void loosed(Mob mob) {
+        if (roped(mob)) {
+            mob.setItemSlot(hand(mob), ItemStack.EMPTY);
+        }
+        mob.removeTag(BOUND);
+        mob.addTag(RESTING);
+        if (mob.getPose() == Pose.SITTING) {
+            mob.setPose(Pose.STANDING);
+        }
+        if (MobAnimationServer.hasAnimation(SQUAT_ENTER)) {
+            MobAnimationServer.playInLane(mob, SQUAT_ENTER, LANE);
+            SITTING.put(mob.getUUID(), mob.level().getGameTime() + SQUAT_TICKS);
+        }
+    }
+
     /** 收场：捆着的先挣开再走，没捆着的当场走。 */
     static void leave(Mob mob, UUID owner) {
-        if (loosing(mob)) {
+        var under = LOOSING.get(mob.getUUID());
+        if (under != null) {
+            if (under.owner() == null) {
+                // 正在松绑、本来要蹲下：改成挣开就走。
+                mob.addTag(LOOSED + owner);
+                LOOSING.put(mob.getUUID(), new Loosing(mob, owner, under.since()));
+            }
             return;
         }
         SITTING.remove(mob.getUUID());
@@ -150,7 +206,11 @@ final class BoundTraveler {
             }
             if (spent >= EXIT_TICKS) {
                 LOOSING.remove(mob.getUUID());
-                depart(mob, loosing.owner());
+                if (loosing.owner() == null) {
+                    loosed(mob);
+                } else {
+                    depart(mob, loosing.owner());
+                }
             }
         }
     }
@@ -159,13 +219,14 @@ final class BoundTraveler {
         if (roped(mob)) {
             mob.setItemSlot(hand(mob), ItemStack.EMPTY);
         }
-        for (var clip : java.util.List.of(ENTER, LOOP, EXIT)) {
+        for (var clip : java.util.List.of(ENTER, LOOP, EXIT, SQUAT_ENTER, SQUAT)) {
             if (playing(mob, clip)) {
                 MobAnimationServer.stop(mob, clip);
             }
         }
         mob.removeTag(BOUND);
         mob.removeTag(STILL);
+        mob.removeTag(RESTING);
         mob.removeTag(LOOSED + owner);
         if (mob.getPose() == Pose.SITTING) {
             mob.setPose(Pose.STANDING);

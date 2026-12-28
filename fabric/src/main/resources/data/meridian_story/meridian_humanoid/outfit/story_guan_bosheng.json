@@ -1,6 +1,6 @@
 {
   "match": {},
-  "drop_chance": 0.085,
+  "drop_chance": 0,
   "wear": {"least": 1.0, "most": 1.0},
-  "looks": [{"weight": 1, "pieces": {"chest": ["minecraft:chainmail_chestplate"]}}]
+  "looks": [{"weight": 1, "worn": [["bs3d_gear:suo_zi_shan"]]}]
 }

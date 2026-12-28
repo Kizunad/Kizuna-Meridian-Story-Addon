@@ -41,13 +41,16 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
 /**
  * 鬼市的货单（orch 12-03 拟）：三座售货摊各卖一路货，每摊每夜从自己的货单里抽两到四件，多人共用余货。
- * 每件货在摊主背囊里是真实物品，自定义数据里记着本夜的签、摊、件号、种类、要价和是不是脏货；成交时连签一起交到玩家手上。
+ * 每件货在摊主背囊里是真实物品，自定义数据里记着本夜的签、摊、件号、种类、要价和是不是脏货；成交时全抹掉，
+ * 和别处来的同种东西能叠在一起。脏货只留一个来路不正的记号，各件都一样，彼此能叠。
  *
  * <p>不卖剧情钥匙：别人路线上要用的信物、书信、凭据一律不进货单。鬼市独有的兵器、杂物、书和残本走物品标签，没有自己那句摆货台词的不上架。
  */
 final class GhostGoods {
     static final String TICKET = "meridian_story_relic";
     static final String WARE = "meridian_story_ghost_ware";
+    /** 卖出去的脏货身上只有这一个记号。 */
+    static final String TAINTED = "meridian_story_tainted";
     private static final String STALL = "stall";
     private static final String LOT = "lot";
     private static final String KIND = "kind";
@@ -150,6 +153,10 @@ final class GhostGoods {
         JADE(Stall.WARES, Tier.RARE, 1, true),
         /** 鬼市独有的装备、兵器、凶物，按市里的物品标签上架。 */
         CURIO(Stall.WARES, Tier.RARE, 2, true),
+        /** 来路不正的官造兵器和少见的奇门兵器，按市里的物品标签上架，都是用旧了的。 */
+        ARMS(Stall.WARES, Tier.RARE, 2, true),
+        /** 墓里、古战场上起出来的旧物，按市里的物品标签上架。 */
+        RELIC(Stall.WARES, Tier.MIDDLE, 2, true),
         BREW(Stall.MEDICINE, Tier.COMMON, 5, false),
         HERB(Stall.MEDICINE, Tier.COMMON, 3, false),
         STEW(Stall.MEDICINE, Tier.COMMON, 2, false),
@@ -185,10 +192,12 @@ final class GhostGoods {
     private static final List<String> BAGS = List.of("bs3d:gu_jia_bei_lou", "bs3d:xiu_kuang_bei_jia",
             "bs3d:za_pi_xing_nang", "bs3d:pi_nang_xiong_gua", "bs3d:herb_pouch", "bs3d:ore_sack", "bs3d:water_skin",
             "bs3d:moisture_guard", "bs3d:coin_box", "bs3d:ku_teng_yao_dai");
-    private static final List<String> ARMORS = List.of("bs3d_gear:can_bu_tou_jin", "bs3d_gear:cu_bu_bang_tui",
+    static final List<String> ARMORS = List.of("bs3d_gear:can_bu_tou_jin", "bs3d_gear:cu_bu_bang_tui",
             "bs3d_gear:cu_bu_mian_jin", "bs3d_gear:cu_ma_dou_peng", "bs3d_gear:gu_pian_jian_jia",
             "bs3d_gear:ku_cao_guo_jiao", "bs3d_gear:pi_sheng_hu_wan", "bs3d_gear:shou_ya_xiang_lian",
-            "bs3d_gear:xiu_pian_hu_mu");
+            "bs3d_gear:xiu_pian_hu_mu", "bs3d_gear:mu_mian_ju", "bs3d_gear:hu_mian", "bs3d_gear:gui_mian",
+            "bs3d_gear:yin_ban_mian", "bs3d_gear:nuo_mian", "bs3d_gear:tie_mian", "bs3d_gear:meng_mian_jin",
+            "bs3d_gear:ye_xing_jin", "bs3d_gear:ye_xing_yi", "bs3d_gear:ye_xing_chan_wan", "bs3d_gear:ye_xing_xie");
     private static final List<String> WAR_ARMORS = List.of("bs3d_gear:war_helm", "bs3d_gear:war_chest",
             "bs3d_gear:war_legs", "bs3d_gear:war_cloak", "bs3d_gear:war_suit");
     private static final List<String> HERBS = List.of("meridian_brewing:dry_poppy",
@@ -319,7 +328,25 @@ final class GhostGoods {
         return lot > 0;
     }
 
-    private static void mark(ItemStack item, String ticket, Stall stall, int lot, Kind kind, int price, String dirty) {
+    /** 这件货成交后到客人手里的样子：买卖用的标记都抹掉，脏货留一个记号。 */
+    static ItemStack sold(Ware ware) {
+        var item = ware.stack().copy();
+        CustomData.update(DataComponents.CUSTOM_DATA, item, tag -> {
+            tag.remove(TICKET);
+            tag.remove(WARE);
+            if (ware.dirtyGoods()) {
+                tag.putBoolean(TAINTED, true);
+            }
+        });
+        return item;
+    }
+
+    static boolean tainted(ItemStack stack) {
+        var data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().getBooleanOr(TAINTED, false);
+    }
+
+    static void mark(ItemStack item, String ticket, Stall stall, int lot, Kind kind, int price, String dirty) {
         CustomData.update(DataComponents.CUSTOM_DATA, item, tag -> {
             tag.putString(TICKET, ticket);
             var ware = new CompoundTag();
@@ -378,6 +405,10 @@ final class GhostGoods {
     /** 庙会这一种鬼市独有货的标签；第三段多种鬼市各用各的标签，货不必每个市都全有。 */
     static final TagKey<Item> TEMPLE_WARES = TagKey.create(Registries.ITEM,
             Identifier.fromNamespaceAndPath("meridian_story", "ghost_market/temple_wares"));
+    static final TagKey<Item> TEMPLE_ARMS = TagKey.create(Registries.ITEM,
+            Identifier.fromNamespaceAndPath("meridian_story", "ghost_market/temple_arms"));
+    static final TagKey<Item> TEMPLE_RELICS = TagKey.create(Registries.ITEM,
+            Identifier.fromNamespaceAndPath("meridian_story", "ghost_market/temple_relics"));
     static final TagKey<Item> TEMPLE_BOOKS = TagKey.create(Registries.ITEM,
             Identifier.fromNamespaceAndPath("meridian_story", "ghost_market/temple_books"));
 
@@ -396,7 +427,7 @@ final class GhostGoods {
         String item = id.getNamespace() + "." + id.getPath();
         String goods = kind.stall.key() + ".goods.";
         return goods + switch (kind) {
-            case BAG, ARMOR, WEAPON, CURIO, WRITING -> item;
+            case BAG, ARMOR, WEAPON, CURIO, ARMS, RELIC, WRITING -> item;
             case SCROLL -> "scroll." + item;
             case RECIPE -> "recipe." + recipeKind(stack);
             case BREW -> "brew." + BrewItemStacks.kind(stack).path();
@@ -471,6 +502,8 @@ final class GhostGoods {
             case TOKEN -> Optional.of(new ItemStack(GhostItems.TOKEN));
             case JADE -> Optional.of(new ItemStack(GhostItems.CICADA));
             case CURIO -> exclusive(TEMPLE_WARES, random);
+            case ARMS -> exclusive(TEMPLE_ARMS, random).map(stack -> worn(stack, random));
+            case RELIC -> exclusive(TEMPLE_RELICS, random);
             case WRITING -> exclusive(TEMPLE_BOOKS, random);
             case BREW -> {
                 var quality = random.nextInt(100) < SUPERIOR_CHANCE ? BrewQuality.SUPERIOR : BrewQuality.COMMON;
@@ -509,11 +542,14 @@ final class GhostGoods {
         return Optional.of(map);
     }
 
+    /** 旧兵器带磨损：用掉两到六成。 */
+    private static ItemStack worn(ItemStack stack, RandomSource random) {
+        stack.setDamageValue(stack.getMaxDamage() * (2 + random.nextInt(5)) / 10);
+        return stack;
+    }
+
     private static ItemStack weapon(ServerLevel level, RandomSource random) {
-        var stack = new ItemStack(pick(WEAPONS, random));
-        int max = stack.getMaxDamage();
-        // 带磨损：用掉两到六成。
-        stack.setDamageValue(max * (2 + random.nextInt(5)) / 10);
+        var stack = worn(new ItemStack(pick(WEAPONS, random)), random);
         if (random.nextInt(100) < ENCHANT_CHANCE) {
             stack = EnchantmentHelper.enchantItem(random, stack, ENCHANT_LEVEL, level.registryAccess(),
                     Optional.empty());
@@ -531,22 +567,10 @@ final class GhostGoods {
         return stack;
     }
 
-    /** 背在身上的本夜脏货：有夜访签、记着脏的那几件。 */
-    static Optional<String> haunting(List<ItemStack> carried, String ticket) {
-        String found = "";
-        for (var stack : carried) {
-            if (!ticket.equals(ticketOf(stack))) {
-                continue;
-            }
-            var dirty = ware(stack).map(Ware::dirty).orElse("");
-            if (dirty.equals(DIRTY_GRAVE)) {
-                return Optional.of(DIRTY_GRAVE);
-            }
-            if (!dirty.isEmpty()) {
-                found = dirty;
-            }
-        }
-        return found.isEmpty() ? Optional.empty() : Optional.of(found);
+    /** 身上有没有脏货：带来路不正记号的；老档里成交时没抹标记的，认本夜的签。 */
+    static boolean haunting(List<ItemStack> carried, String ticket) {
+        return carried.stream().anyMatch(stack -> tainted(stack)
+                || ticket.equals(ticketOf(stack)) && ware(stack).filter(Ware::dirtyGoods).isPresent());
     }
 
     static UUID lotId(String visitKey, Stall stall, int lot) {

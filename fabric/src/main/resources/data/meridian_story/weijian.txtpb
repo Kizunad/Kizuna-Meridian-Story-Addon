@@ -5,6 +5,7 @@ binding_template_groups: "human:humanoid"
 books {
   id: "meridian_story:weijian"
   display_name: "苇间剑谱"
+  origin: "meridian_story:baiwei"
   held_item_rules {
     required_item_tags: "minecraft:swords"
     refusals { reason: "你得握住剑，才能出招。" translation_key: "technique.meridian_story.yunxi_sword_required" }
@@ -37,6 +38,7 @@ books {
 volumes {
   id: "meridian_story:weijian_upper"
   book_id: "meridian_story:weijian"
+  sect_taught: true
   display_name: "苇间剑谱·听风"
   techniques { id: "meridian_story:reed_thrust" version: 1 }
   techniques { id: "meridian_story:wave_lunge" version: 1 }
@@ -49,6 +51,7 @@ volumes {
 volumes {
   id: "meridian_story:weijian_middle"
   book_id: "meridian_story:weijian"
+  sect_taught: true
   display_name: "苇间剑谱·折苇"
   techniques { id: "meridian_story:reed_cleave" version: 1 }
   techniques { id: "meridian_story:leaf_lift" version: 1 }
@@ -61,6 +64,7 @@ volumes {
 volumes {
   id: "meridian_story:weijian_lower"
   book_id: "meridian_story:weijian"
+  sect_taught: true
   display_name: "苇间剑谱·还渡"
   techniques { id: "meridian_story:boat_guard" version: 1 }
   techniques { id: "meridian_story:wave_draw" version: 1 }

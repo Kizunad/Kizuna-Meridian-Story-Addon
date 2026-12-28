@@ -264,7 +264,7 @@ public final class GraveScabbardGameTest {
     }
 
     /** 剑收进鞘里，鞘走 BS3D 正式转移斜背到右肩后。 */
-    private static void wear(ServerPlayer player, ItemStack sword) {
+    static void wear(ServerPlayer player, ItemStack sword) {
         var scabbard = AccessoryItems.create(GraveScabbard.TYPE);
         AccessoryItems.setContents(scabbard, List.of(sword), player.registryAccess());
         player.getInventory().setItem(SOURCE_SLOT, scabbard);

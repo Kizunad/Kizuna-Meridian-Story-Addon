@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -54,9 +55,16 @@ public final class OriginGoals {
 
     /** 起步：跟村里拳师学会一卷拳。 */
     public static final String FIST = "fist";
+    /** 起步：带着路引去剑冢，头一回替养父祭扫。 */
+    public static final String SWEEP = "sweep";
+    /** 起步：照前世的法子吐纳，开出头一条经脉。 */
+    public static final String BREATHE = "breathe";
+    /** 每个出身都要有起步，漏写了 OriginGoalsTest 会报。 */
     private static final Map<String, List<String>> OPENINGS = Map.of(
             ORDINARY, List.of(FIST),
-            LONE_STAR, List.of(FIST));
+            LONE_STAR, List.of(FIST),
+            GRAVE_KEEPER, List.of(SWEEP),
+            REBORN, List.of(BREATHE));
 
     // 平常出身暂按「老汤淡了」、重生暂按「溯息经残方」，透露那一幕都要等新人物，阶段先空着；孤星按候选一「身世」暂定，
     // 头一段是新做的旧闻，后三段挂批命一线的已有节点；守墓人按候选一「死因」，头一段是新做的旧闻，后两段挂陈恪。
@@ -74,6 +82,11 @@ public final class OriginGoals {
                     new Stage("taught", progress -> progress.getGrave().getRivalTaught() == ALL_TAUGHT))));
 
     private OriginGoals() { }
+
+    /** 有长线的全部出身。 */
+    static Set<String> origins() {
+        return GOALS.keySet();
+    }
 
     public static Optional<Goal> of(String origin) {
         return Optional.ofNullable(GOALS.get(origin));
@@ -137,7 +150,7 @@ public final class OriginGoals {
 
     /**
      * 「起步」那几行，按先后：透露前后都显示，做成就收起，不弹横幅。它们是开局的去处，不算长线的阶段；
-     * 判定要读功法，放在 fabric 侧。平常出身和孤星开局不给功法，指向村里拳师（orch 12-04 定）。
+     * 判定放在 fabric 侧。平常出身和孤星开局不给功法，指向村里拳师（orch 12-04 定）；守墓人先去剑冢，重生先吐纳。
      */
     public static List<String> openings(String origin) {
         return OPENINGS.getOrDefault(origin, List.of());

@@ -25,6 +25,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -69,6 +70,10 @@ final class FateScenes {
     /** 列过选项又从东西掉落处走开的人：再走近时重列一遍，那里没有人可以搭话。 */
     private final Set<UUID> strayed = new HashSet<>();
     private final Map<UUID, UUID> opened = new HashMap<>();
+    /** 一排选项列出来这么久（刻）以后，再搭话就重列一排：选项不过期，可那一排多半已经被聊天顶走了。 */
+    static final int RELIST = 600;
+    /** 最近一次给他列选项的时刻。 */
+    private final Map<UUID, Long> listed = new HashMap<>();
     private StoryLine definition;
 
     record Offer(long revision, String actor, List<String> choices) { }
@@ -88,6 +93,7 @@ final class FateScenes {
         offers.leave(player);
         strayed.remove(player.getUUID());
         opened.remove(player.getUUID());
+        listed.remove(player.getUUID());
         fallen.remove(player.getUUID());
     }
 
@@ -125,7 +131,7 @@ final class FateScenes {
         });
         UseEntityCallback.EVENT.register((actor, world, hand, target, hit) -> {
             if (actor instanceof ServerPlayer owner && hand == InteractionHand.MAIN_HAND
-                    && owner.isShiftKeyDown() && interact(owner, target)) {
+                    && interact(owner, target)) {
                 return InteractionResult.SUCCESS;
             }
             return InteractionResult.PASS;
@@ -413,7 +419,12 @@ final class FateScenes {
         }
         var view = sample.get();
         String chapter = chapter(view);
-        if ((!chapter.equals("reading") && !chapter.equals("escort")) || opened(owner, mob)) {
+        if (sent(owner, view, speaker(chapter, mob.getStringUUID()), choices(chapter)) && justListed(owner)) {
+            // 上一排选项刚列不久、还能点：不再发一排一样的，打开聊天框让他点。
+            if (ServerPlayNetworking.canSend(owner, JianghuBearings.OPEN_CHOICES)) {
+                ServerPlayNetworking.send(owner, new JianghuBearings.OpenChoices());
+            }
+        } else if ((!chapter.equals("reading") && !chapter.equals("escort")) || opened(owner, mob)) {
             present(owner, view, mob.getStringUUID());
         }
         return true;
@@ -517,14 +528,23 @@ final class FateScenes {
         };
     }
 
+    private boolean justListed(ServerPlayer owner) {
+        Long since = listed.get(owner.getUUID());
+        return since != null && owner.level().getGameTime() - since < RELIST;
+    }
+
+    /** 当面问的几步记在那个人名下，其余的不记人。 */
+    private static String speaker(String chapter, String actor) {
+        return List.of("reading", "escort", "walking", "temple").contains(chapter) ? actor : "";
+    }
+
     private void present(ServerPlayer owner, StoryStore.View view, String actor) {
         String chapter = chapter(view);
         var choices = choices(chapter);
         if (choices.isEmpty()) {
             return;
         }
-        boolean faced = List.of("reading", "escort", "walking", "temple").contains(chapter);
-        String speaker = faced ? actor : "";
+        String speaker = speaker(chapter, actor);
         String prompt = "";
         if (!sent(owner, view, speaker, choices)) {
             prompt = switch (chapter) {
@@ -554,6 +574,7 @@ final class FateScenes {
                     selection, ACTION)).append("  ");
         }
         owner.sendSystemMessage(row);
+        listed.put(owner.getUUID(), owner.level().getGameTime());
     }
 
     Optional<Component> choose(ServerPlayer player, StoryChat.Selection selection) {

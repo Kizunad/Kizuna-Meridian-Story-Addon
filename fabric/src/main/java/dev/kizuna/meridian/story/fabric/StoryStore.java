@@ -73,12 +73,13 @@ final class StoryStore {
                 return false;
             }
             View view = current.get();
-            Progress next = compute.apply(view);
+            Progress next = Hearsay.judged(player, view, compute.apply(view));
             if (next.equals(view.progress())) {
                 return false;
             }
             if (bodies.write(player, view.body(), next)) {
                 StoryTimeline.booked(player, view.progress().getWuxia(), next.getWuxia());
+                Hearsay.tell(player, view.progress(), next);
                 return true;
             }
         }

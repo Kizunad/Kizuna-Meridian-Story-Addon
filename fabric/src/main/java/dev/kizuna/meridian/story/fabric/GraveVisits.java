@@ -15,6 +15,7 @@ import java.util.Set;
 import java.util.UUID;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -52,6 +53,9 @@ final class GraveVisits {
     private final Set<UUID> spoken = new HashSet<>();
     /** 这一趟回冢里刚首次祭扫过、离冢时要问江湖路取向的人（只记在内存里；崩服丢了照旧能在村钟补选）。 */
     private final Set<UUID> pathAfterVigil = new HashSet<>();
+    static final String LOCATED = "story.meridian_story.tomb.located";
+    /** 还没告诉他剑冢在哪边的人（只记在内存里；重进时冢址已定的看路引和「江湖」窗）。 */
+    private final Set<UUID> untold = new HashSet<>();
 
     GraveVisits(StoryStore store, RivalVisit rival) {
         this.store = store;
@@ -227,7 +231,7 @@ final class GraveVisits {
         }
         var level = player.level().getServer().overworld();
         var site = GraveSite.get(level);
-        site.advance(level);
+        site.want(level);
         StoryStore.View registered;
         if (progress.hasGrave()) {
             registered = view;
@@ -240,10 +244,27 @@ final class GraveVisits {
                 return;
             }
             registered = store.read(player).orElseThrow();
+            untold.add(player.getUUID());
         }
+        tell(player, site);
         var supplied = deliver(player, registered);
         site.anchor().ifPresentOrElse(stone -> keepVigil(player, supplied, site, stone),
                 () -> reconcileMood(player, supplied, GraveMood.Mood.AT_PEACE));
+    }
+
+    /** 刚选了这个出身、或来的时候冢址还没定的，冢址一定就告诉他一句在哪边。 */
+    private void tell(ServerPlayer player, GraveSite site) {
+        var stone = site.located();
+        if (stone.isEmpty()) {
+            untold.add(player.getUUID());
+        } else if (player.level().dimension() == Level.OVERWORLD && untold.remove(player.getUUID())) {
+            player.sendSystemMessage(Component.translatable(LOCATED,
+                    JianghuBearings.way(player.blockPosition(), stone.get())).withStyle(ChatFormatting.YELLOW));
+        }
+    }
+
+    void clear() {
+        untold.clear();
     }
 
     private void keepVigil(ServerPlayer player, StoryStore.View view, GraveSite site, BlockPos stone) {

@@ -162,7 +162,7 @@ public final class GhostMarketRecording implements FabricClientGameTest {
             player.onUpdateAbilities();
             Vec3 feet;
             if (stall == Stall.WARES && !scene.site.layout().legacy()) {
-                feet = waresSpot(stall);
+                feet = waresSpot(scene.site);
                 var eye = feet.add(0, EYE, 0);
                 isTrue(player.level().noCollision(player, player.getDimensions(player.getPose()).makeBoundingBox(feet))
                                 && seesPast(player, eye, keeper.position().add(0, HEAD, 0))
@@ -187,8 +187,8 @@ public final class GhostMarketRecording implements FabricClientGameTest {
      * 从正前方或越过铁砧都看不见他的脸和手，自动找机位三轮都落在铁砧后头。这里站在柜台西头、花盆外侧，
      * 摊主前方一格多、西边两格，眼睛和他上身齐平：视线从花盆上方、铁砧西侧过去，脸、身前捏指的手和柜台上的货都在。
      */
-    private Vec3 waresSpot(Stall stall) {
-        var site = scene.site;
+    static Vec3 waresSpot(TempleMarkets.Site site) {
+        var stall = Stall.WARES;
         var facing = Vec3.directionFromRotation(0, site.facing(stall));
         var side = new Vec3(-facing.z, 0, facing.x);
         return Vec3.atBottomCenterOf(site.stall(stall)).add(facing.scale(WARES_AHEAD)).add(side.scale(WARES_ASIDE));
@@ -286,7 +286,7 @@ public final class GhostMarketRecording implements FabricClientGameTest {
         }
     }
 
-    private static ServerPlayer player(MinecraftServer server) {
+    static ServerPlayer player(MinecraftServer server) {
         return server.getPlayerList().getPlayers().getFirst();
     }
 

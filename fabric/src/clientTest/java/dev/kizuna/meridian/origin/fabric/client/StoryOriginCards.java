@@ -102,4 +102,14 @@ public final class StoryOriginCards {
             throw new IllegalStateException("定下以后没有开始盖印");
         }
     }
+
+    /** 签都立稳、还没选。 */
+    public static boolean lotsIdle(Screen screen) {
+        return screen instanceof OriginLotsScreen lots && !lots.offer().getChosen()
+                && lots.stage().phase() == OriginStage.Phase.IDLE;
+    }
+
+    public static java.util.List<String> lotIds(Screen screen) {
+        return ((OriginLotsScreen) screen).offer().getCardsList().stream().map(card -> card.getId()).toList();
+    }
 }

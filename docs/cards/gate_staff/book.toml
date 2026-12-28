@@ -6,6 +6,7 @@ lore = "看门护院的硬朗棍法，横棍如门，杵地震敌，只守不追
 playstyle = "守门：每式把人往外推，硬直了封顶"
 namespace = "meridian_story"
 book = "gate_staff"
+origin = "meridian_story:village"
 weapon_tag = "meridian:staves"
 weapon_items = ["meridian_story:white_wax_staff"]
 refusal_key = "technique.meridian_story.staff_required"

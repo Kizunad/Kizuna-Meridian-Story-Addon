@@ -1,0 +1,13 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "meridian_story:item/baiwei_copy_upper"
+  },
+  "display": {
+    "thirdperson_lefthand": {
+      "rotation": [0, -90, 0],
+      "translation": [-2.6, 0, 0],
+      "scale": [0.55, 0.55, 0.55]
+    }
+  }
+}

@@ -4,6 +4,6 @@
   "package": "dev.kizuna.meridian.story.fabric.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": ["CampfirePlacedMixin", "ChunkMapAccessor", "CounterEffectMixin", "DialogueClickMixin", "FameDisplayInvoker", "FameItemDisplayInvoker", "GraveTemplateAccessor", "HeirloomAnvilMixin",
-    "HeirloomBreakMixin", "HeirloomEnchantableMixin", "HeirloomEnchantmentMixin", "PlayerSwingMixin", "TraderPotionMixin"],
+    "HeirloomBreakMixin", "HeirloomEnchantableMixin", "HeirloomEnchantmentMixin", "PlayerBelongingsMixin", "PlayerSwingMixin", "TraderPotionMixin", "VisitorTradeMixin"],
   "client": ["EntityRenderDispatcherSkinMixin", "EntityRenderersSkinMixin"]
 }

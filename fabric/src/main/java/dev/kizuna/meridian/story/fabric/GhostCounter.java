@@ -5,6 +5,8 @@ import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.currency.CurrencyMod;
 import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.currency.TradeRejected;
+import dev.kizuna.meridian.inventory.MobInventories;
+import dev.kizuna.meridian.inventory.MobInventory;
 import dev.kizuna.meridian.story.fabric.GhostGoods.Answer;
 import dev.kizuna.meridian.story.fabric.GhostGoods.Cut;
 import dev.kizuna.meridian.story.fabric.GhostGoods.Ware;
@@ -13,6 +15,7 @@ import dev.kizuna.meridian.story.fabric.TempleMarkets.Stall;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.MarketVisit;
 import dev.kizuna.meridian.story.server.RoadsideRules;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -23,6 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
@@ -65,9 +69,14 @@ final class GhostCounter {
     private static final int ONE_SILVER = 100;
     private static final int TEN = 10;
 
-    /** 收货人收什么、出几块碎银、给纸的几率（百分比）。越脏的货给纸的几率越高，剧情赃物开价最高。 */
+    /**
+     * 收货人收什么、出几块碎银、给纸的几率（百分比）。越脏的货给纸的几率越高。包里有几样都收时，写在前面的先收：
+     * 剧情赃物，再是猛兽身上的大件（来路清楚，给纸的几率低），再是珠宝金银；鳞片不够一份时单片收，排在最后。
+     */
     enum Want {
-        BEQUEST(6, 50), INN_LOOT(5, 65), FOE_WEAPON(4, 55), VALUABLE(3, 30), GOLD(2, 35), AMETHYST(2, 40);
+        BEQUEST(6, 50), SECT_COPY(5, 60), INN_LOOT(5, 65), FOE_WEAPON(4, 55), TIGER_PELT(9, 15), TIGER_SKULL(7, 15),
+        SERPENT_SCALES(6, 10), SERPENT_SPINE(3, 10), VALUABLE(3, 30), GOLD(2, 35), AMETHYST(2, 40),
+        SERPENT_SCALE(1, 10);
 
         final int silver;
         final int paper;
@@ -373,11 +382,14 @@ final class GhostCounter {
         }
         var money = CurrencyService.get(player.level().getServer());
         var operation = GhostGoods.lotId(talk.visitKey, talk.stall, talk.lot);
+        // 先在摊主背囊里抹掉买卖标记再结账，到手的就是干净的；没成交就把标记放回去。
+        var goods = GhostGoods.sold(ware.get());
+        int slot = swap(actor, ware.get().stack(), goods);
         try {
-            var quote = money.quote(money.player(player), money.merchant(actor), ScenePurse.copper(talk.offer),
-                    ware.get().stack());
+            var quote = money.quote(money.player(player), money.merchant(actor), ScenePurse.copper(talk.offer), goods);
             money.settle(operation, quote);
         } catch (TradeRejected rejected) {
+            MobInventories.open(actor).exchange(slot, ware.get().stack().copy());
             if (rejected.reason() == TradeRejected.Reason.FUNDS) {
                 say(player, talk.stall.key() + ".broke");
                 offer(player, talk, PAY, NEXT, LEAVE);
@@ -404,6 +416,18 @@ final class GhostCounter {
         offer(player, talk, NEXT, LEAVE);
     }
 
+    /** 把摊主背囊里的这一件换成另一个样子，返回它在第几格。 */
+    private static int swap(Mob actor, ItemStack from, ItemStack to) {
+        var bag = MobInventories.open(actor);
+        for (int slot = 0; slot < MobInventory.SIZE; slot++) {
+            if (ItemStack.matches(bag.peek(slot), from)) {
+                bag.exchange(slot, to.copy());
+                return slot;
+            }
+        }
+        throw new IllegalStateException("摊主背囊里没有正在卖的 " + from);
+    }
+
     // ---------- 收货人 ----------
 
     /** 看玩家包里有什么，挑一件：最好是剧情赃物。认不出来历的兵器不收。 */
@@ -419,6 +443,7 @@ final class GhostCounter {
             int count = switch (want.get()) {
                 case INN_LOOT -> stack.getCount();
                 case GOLD -> stack.is(Items.GOLD_NUGGET) ? NUGGETS : 1;
+                case SERPENT_SCALES -> SCALES;
                 default -> 1;
             };
             if (stack.getCount() >= count) {
@@ -429,6 +454,40 @@ final class GhostCounter {
     }
 
     private static final int NUGGETS = 9;
+    /** 玄蛇鳞一片一百二十文，封包里只装整块碎银：五片一份，正好六块。 */
+    static final int SCALES = 5;
+    private static final String BEASTS = "meridian_wild_beasts";
+
+    /** 猛兽身上的四样大件；鳞片够不够一份，价不同。 */
+    private static Optional<Want> beast(ItemStack stack) {
+        var id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        if (!id.getNamespace().equals(BEASTS)) {
+            return Optional.empty();
+        }
+        return switch (id.getPath()) {
+            case "white_brow_pelt" -> Optional.of(Want.TIGER_PELT);
+            case "white_brow_skull" -> Optional.of(Want.TIGER_SKULL);
+            case "dark_serpent_spine" -> Optional.of(Want.SERPENT_SPINE);
+            case "dark_serpent_scale" -> Optional.of(
+                    stack.getCount() >= SCALES ? Want.SERPENT_SCALES : Want.SERPENT_SCALE);
+            default -> Optional.empty();
+        };
+    }
+
+    /** 收货人开市时身上至少有这么多块碎银，最贵的一样也付得起。 */
+    static void fund(Mob buyer) {
+        int cash = CurrencyService.get(buyer.level().getServer()).merchant(buyer).contents().stream()
+                .filter(GhostCounter::fragment).mapToInt(ItemStack::getCount).sum();
+        int most = Arrays.stream(Want.values()).mapToInt(want -> want.silver).max().orElseThrow();
+        if (cash < most) {
+            MobInventories.open(buyer).insert(
+                    new ItemStack(BuiltInRegistries.ITEM.getValue(MarketOrders.FRAGMENT), most - cash));
+        }
+    }
+
+    private static boolean fragment(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(MarketOrders.FRAGMENT);
+    }
 
     static Optional<Want> want(ItemStack stack) {
         if (stack.isEmpty()) {
@@ -436,6 +495,9 @@ final class GhostCounter {
         }
         if (bequest(stack).isPresent()) {
             return Optional.of(Want.BEQUEST);
+        }
+        if (SectItems.pupil(stack).isPresent()) {
+            return Optional.of(Want.SECT_COPY);
         }
         if (StolenGoods.inn(stack)) {
             return Optional.of(Want.INN_LOOT);
@@ -446,6 +508,10 @@ final class GhostCounter {
         // 别的带剧情数据的东西（信物、绑定的卷、封包、鬼市自己的货）一律不收。
         if (stack.has(DataComponents.CUSTOM_DATA)) {
             return Optional.empty();
+        }
+        var beast = beast(stack);
+        if (beast.isPresent()) {
+            return beast;
         }
         if (stack.is(Items.DIAMOND) || stack.is(Items.EMERALD) || stack.is(Items.ENCHANTED_BOOK)) {
             return Optional.of(Want.VALUABLE);
@@ -483,8 +549,7 @@ final class GhostCounter {
         }
         var money = CurrencyService.get(player.level().getServer());
         int cash = money.merchant(actor).contents().stream()
-                .filter(stack -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())
-                        .equals(MarketOrders.FRAGMENT)).mapToInt(ItemStack::getCount).sum();
+                .filter(GhostCounter::fragment).mapToInt(ItemStack::getCount).sum();
         int silver = Math.min(pick.get().want().silver, cash);
         if (silver <= 0) {
             say(player, "buyer.poor");
@@ -525,6 +590,9 @@ final class GhostCounter {
         release(player.getUUID());
         say(player, "sold");
         bequest(talk.pick.goods()).ifPresent(owner -> market.betray(player, owner));
+        // 师门抄本流了出去：不管谁拿来卖的，账算在抄本写着的那名弟子头上。
+        SectItems.pupil(talk.pick.goods()).ifPresent(owner ->
+                StoryChat.wuxia.sect.copyLeaked(player.level().getServer(), owner));
     }
 
     // ---------- 文字与按钮 ----------

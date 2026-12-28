@@ -99,14 +99,17 @@
     "meridian_humanoid_taunts": "*",
     "meridian_notables": "*",
     "meridian_timeline": "*",
+    "meridian_forge": "*",
     "meridian_villager": "*",
     "meridian_door_breaker": "*",
     "meridian_wayfarer": "*",
+    "meridian_wild_beasts": "*",
     "meridian_peddler": "*",
     "meridian_progression": "*",
     "kizuna_players_animation": "*",
     "kizuna_players_animation_mobs": "*",
     "backpack_storage_3d": "*",
+    "bs3d_gear": "*",
     "meridian_sounds": "*"
   }
 }

@@ -851,6 +851,11 @@ public final class WuxiaFerryGameTest {
         test.startSequence()
                 .thenExecute(() -> ferry.advance(level, layout))
                 .thenExecuteFor(IDLE, () -> ferry.advance(level, layout))
+                // 动土前查新地要等后台读盘；没查完就让区块载入，会把这里当成有人来过的地，换到别处去。
+                .thenWaitUntil(BackgroundWait.until(test, () -> {
+                    ferry.advance(level, layout);
+                    test.assertTrue(ferry.began(), "区块没载入时新地一直没查完");
+                }))
                 .thenExecute(() -> {
                     test.assertTrue(ferry.planned().equals(Optional.of(far)), "选位给的位置没记下 " + ferry.planned());
                     test.assertTrue(asked[0] == 1, "定下位置以后还在问选位 " + asked[0]);
@@ -861,7 +866,7 @@ public final class WuxiaFerryGameTest {
                 })
                 .thenWaitUntil(BackgroundWait.until(test, () -> {
                     ferry.advance(level, layout);
-                    test.assertTrue(ferry.site().isPresent(), "区块载入以后没铺完");
+                    test.assertTrue(ferry.site().isPresent(), "区块载入以后没铺完，现在定在 " + ferry.planned());
                 }))
                 .thenExecute(() -> {
                     var site = ferry.site().orElseThrow();

@@ -6,6 +6,7 @@ lore = "鬼市旧书摊翻出来的半本脏谱，从无名死人包袱里摸来
 playstyle = "残本：只打下盘往上挑，打完收势长"
 namespace = "meridian_story"
 book = "ghost_saber"
+origin = "meridian_story:ghost_market"
 weapon_tag = "meridian:sabers"
 weapon_items = ["meridian_story:notched_blood_saber", "meridian_story:wooden_training_saber", "meridian_story:broad_tipped_steel_saber"]
 refusal_key = "technique.meridian_story.saber_required"

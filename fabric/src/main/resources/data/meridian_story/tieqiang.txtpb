@@ -7,6 +7,7 @@ binding_template_groups: "human:humanoid"
 books {
   id: "meridian_story:tieqiang"
   display_name: "行伍铁枪"
+  origin: "meridian_story:army"
   held_item_rules {
     required_item_tags: "minecraft:spears"
     refusals { reason: "你得握住兵器，才能出招。" translation_key: "technique.meridian_story.spear_required" }

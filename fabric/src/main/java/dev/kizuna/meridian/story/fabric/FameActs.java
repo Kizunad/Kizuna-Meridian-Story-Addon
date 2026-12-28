@@ -61,6 +61,11 @@ final class FameActs {
     /** 掂钱入怀、认栽退走的末帧比基准往后挪了这么多（格）；播完把实体挪过去，免得跳回原处。 */
     static final double POCKET_BACK = 1.4 / 16;
     static final double YIELD_BACK = 2.6 / 16;
+    /** 苦主接过东西：第几刻到他右手上、第几刻揣进怀里。 */
+    static final int TAKE_GRAB = 12;
+    static final int TAKE_STOW = 36;
+    /** 苦主被赶走，踉跄退开的末帧比基准往后挪了这么多（格）。 */
+    static final double DRIVEN_BACK = 4.4 / 16;
     /** PA-Mobs 挨打后按打斗算的时长（MobIdlePoses.HURT_COMBAT_TICKS）。 */
     private static final int HURT_COMBAT = 60;
     /** 到场那一下等活计摆好再做，最多等这么久（PA-Mobs 停步 20 刻起摆，进入段 11 刻）。 */
@@ -153,6 +158,7 @@ final class FameActs {
             case CHALLENGER -> List.of("arrive", "talk", "concede", "triumph", "farewell");
             case BOUNTY_HUNTER -> List.of("arrive", "talk", "pocket", "yield", "farewell");
             case ADMIRER -> List.of("arrive", "talk", "present", "farewell");
+            case AGGRIEVED -> List.of("arrive", "talk", "take", "relent", "driven");
         };
     }
 
@@ -183,6 +189,11 @@ final class FameActs {
      * 到了就点，第 38 tick 货担落地，播完直接掸货。赏金客亮榜那一下左手举着榜文。
      */
     static void arrive(Mob guest, Visitor visitor) {
+        arrive(guest, visitor, "arrive");
+    }
+
+    /** 同上，到场那一下换成他自己的另一段：私下请来的赏金客手里没有榜文，只隔空点人。 */
+    static void arrive(Mob guest, Visitor visitor, String opening) {
         var act = act(guest);
         if (visitor == Visitor.ADMIRER) {
             // 扶担走留到卸担盖满了再收，中间不垂手。
@@ -192,13 +203,13 @@ final class FameActs {
             act.work = "idle_" + work(visitor);
             act.workSince = guest.level().getGameTime();
         }
-        if (visitor == Visitor.BOUNTY_HUNTER) {
+        if (visitor == Visitor.BOUNTY_HUNTER && opening.equals("arrive")) {
             String clip = gestureClip(visitor, "arrive");
             show(guest, act, clip, POSTER_SHOW, FameArms::showPoster);
             cue(guest, act, clip, POSTER_STOW, FameArms::stow);
         }
         guest.addTag(IDLE + work(visitor));
-        act.gestures.add(work(visitor) + "_arrive");
+        act.gestures.add(work(visitor) + "_" + opening);
     }
 
     /** 玩家又来搭话（重给选项）：说话那一下。 */
@@ -223,7 +234,7 @@ final class FameActs {
         var act = ACTS.get(guest.getUUID());
         if (act != null && act.work != null) {
             // 没等活计摆好就动手：到场那一下不做了，免得打完才报名。
-            act.gestures.remove(work(visitor) + "_arrive");
+            act.gestures.clear();
             act.work = null;
         }
         if (visitor == Visitor.BOUNTY_HUNTER) {
@@ -249,6 +260,29 @@ final class FameActs {
         act.gestures.add(work(Visitor.ADMIRER) + "_present");
     }
 
+    /** 苦主接过还他的书、赔他的钱：双手接住看一眼，揣进怀里。 */
+    static void take(Mob guest, ItemStack given) {
+        var act = act(guest);
+        settleDown(guest, act);
+        String clip = gestureClip(Visitor.AGGRIEVED, "take");
+        var shown = given.copyWithCount(1);
+        show(guest, act, clip, TAKE_GRAB, mob -> {
+            mob.setItemSlot(EquipmentSlot.MAINHAND, shown.copy());
+            mob.setDropChance(EquipmentSlot.MAINHAND, 0F);
+        });
+        cue(guest, act, clip, TAKE_STOW, mob -> mob.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY));
+        act.gestures.add(work(Visitor.AGGRIEVED) + "_take");
+    }
+
+    /** 苦主被赶走：连退两步，回手指一下；播完把人挪到退到的地方。 */
+    static void driven(Mob guest) {
+        var act = act(guest);
+        settleDown(guest, act);
+        String clip = gestureClip(Visitor.AGGRIEVED, "driven");
+        show(guest, act, clip, length(clip), mob -> backOff(mob, DRIVEN_BACK));
+        act.gestures.add(work(Visitor.AGGRIEVED) + "_driven");
+    }
+
     /** 赏金客收钱：左手托着铜钱串掂两下、揣进怀里，最后退一步。 */
     static void pocket(Mob guest) {
         var act = act(guest);
@@ -270,7 +304,8 @@ final class FameActs {
             String clip = gestureClip(visitor, "yield");
             cue(guest, act, clip, length(clip), mob -> backOff(mob, YIELD_BACK));
             act.gestures.add(work(visitor) + "_yield");
-        } else {
+        } else if (visitor != Visitor.AGGRIEVED) {
+            // 苦主没有通用的告辞：接过东西、叹气作罢、踉跄退开，怎么收场由调用方先点好。
             if (visitor == Visitor.ADMIRER) {
                 cue(guest, act, gestureClip(visitor, "farewell"), FAREWELL_GRAB, FameActs::pickUp);
             }

@@ -5,6 +5,7 @@ lore = "不知何人从邪修处急忙偷抄的几页脏谱，字迹潦草，前
 playstyle = "残页：一式变招截人、一式刮腿、一式划了就跑"
 namespace = "meridian_story"
 book = "ghost_claw"
+origin = "meridian_story:ghost_market"
 arm_rules = { require_grounded = false, base_damage = 4 }
 backlash = { route = "INJURY_ROUTE_MERIDIAN" }
 humanoid = []

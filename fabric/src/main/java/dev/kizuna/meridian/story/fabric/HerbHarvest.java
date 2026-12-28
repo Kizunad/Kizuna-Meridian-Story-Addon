@@ -313,7 +313,7 @@ final class HerbHarvest {
                 .setCarriedFlowers(kept)
                 .build();
         if (!events.update(player, c, picked)) {
-            level.setBlockAndUpdate(pos, Blocks.WITHER_ROSE.defaultBlockState());
+            level.setBlockAndUpdate(pos, CliffFlower.state());
             return;
         }
         player.getInventory().placeItemBackInInventory(marked(c, Items.WITHER_ROSE, kept));
@@ -454,7 +454,7 @@ final class HerbHarvest {
             }
             MountainEncounters.actor(player, enemy).ifPresent(mob -> pursue(player, mob));
         } else if (c.getRemaining() > 0
-                && !player.level().getBlockState(BlockPos.of(c.getPlant())).is(Blocks.WITHER_ROSE)) {
+                && !CliffFlower.is(player.level().getBlockState(BlockPos.of(c.getPlant())))) {
             end(player, c, "gone", "");
         } else if (c.getRemaining() > 0 && !c.getStage().equals("shared")) {
             MountainEncounters.actor(player, c.getGuardian())

@@ -46,7 +46,12 @@ import static org.apache.commons.lang3.Validate.isTrue;
  */
 public final class FameVisitorsRecording implements FabricClientGameTest {
     private static final String SCENE = "fame-visitors";
-    private static final Path FRAMES = Path.of("../fame-visitor-frames");
+    /** 只拍苦主和他请来的赏金客（G-022）：还书、赔钱、认错、赶走、动手，再拍请来的那位。 */
+    private static final String GRIEVANCE_SCENE = "fame-aggrieved";
+    /** 案子的号从这里起，一段一案。 */
+    private static final int FIRST_CASE = 100;
+    private static final int SCROLL_COPPER_STACKS = 3;
+    private static final Path FRAMES = Path.of(System.getProperty("meridian.story.frames", "../fame-visitor-frames"));
     private static final int WIDTH = 960;
     private static final int HEIGHT = 540;
     private static final int CAMERA_FOV = 60;
@@ -99,7 +104,8 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        if (!SCENE.equals(System.getProperty("meridian.story.scene"))) {
+        String scene = System.getProperty("meridian.story.scene");
+        if (!SCENE.equals(scene) && !GRIEVANCE_SCENE.equals(scene)) {
             return;
         }
         try (var world = context.worldBuilder().create()) {
@@ -108,6 +114,10 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
             prepare(context, host);
             int slot = 0;
             for (Shot shot : Shot.values()) {
+                if (GRIEVANCE_SCENE.equals(scene)) {
+                    slot = grievances(context, host, shot, slot);
+                    continue;
+                }
                 new Take(context, host, "challenger", shot, slot++, Visitor.CHALLENGER).film(this::challenger,
                         "idle_fame_challenger", "gesture_fame_challenger_arrive", "gesture_fame_challenger_talk",
                         "gesture_fame_challenger_concede", "gesture_fame_challenger_farewell");
@@ -290,6 +300,77 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
         take.leave();
     }
 
+    // ---- 苦主五段、请来的赏金客一段 ----
+
+    private int grievances(ClientGameTestContext context, TestServerContext host, Shot shot, int first) {
+        int slot = first;
+        new Take(context, host, "aggrieved-return", shot, slot++, Visitor.AGGRIEVED).film(take -> {
+            take.linger();
+            take.talk();
+            take.click(FameVisits.GIVE_BACK);
+            take.leave();
+        }, "idle_fame_aggrieved_enter", "idle_fame_aggrieved", "gesture_fame_aggrieved_arrive",
+                "gesture_fame_aggrieved_talk", "gesture_fame_aggrieved_take");
+        new Take(context, host, "aggrieved-pay", shot, slot++, Visitor.AGGRIEVED).film(take -> {
+            take.server(server -> {
+                for (int stack = 0; stack < SCROLL_COPPER_STACKS; stack++) {
+                    player(server).getInventory().add(new ItemStack(BuiltInRegistries.ITEM.getValue(COPPER), 64));
+                }
+            });
+            take.linger();
+            take.click(FameVisits.ACCEPT);
+            take.leave();
+        }, "gesture_fame_aggrieved_arrive", "gesture_fame_aggrieved_take");
+        new Take(context, host, "aggrieved-admit", shot, slot++, Visitor.AGGRIEVED).film(take -> {
+            take.linger();
+            take.click(FameVisits.ADMIT);
+            take.leave();
+        }, "gesture_fame_aggrieved_arrive", "gesture_fame_aggrieved_relent");
+        new Take(context, host, "aggrieved-driven", shot, slot++, Visitor.AGGRIEVED).film(take -> {
+            take.linger();
+            take.click(FameVisits.DECLINE);
+            take.leave();
+        }, "gesture_fame_aggrieved_arrive", "gesture_fame_aggrieved_driven");
+        // 上一段赶走了人，他家里请的赏金客这就到：不亮榜文，只隔空点人。
+        new Take(context, host, "hired-hunter", shot, slot++, Visitor.BOUNTY_HUNTER).film(this::hunterPays,
+                "gesture_fame_bounty_hunter_talk", "gesture_fame_bounty_hunter_pocket",
+                "gesture_fame_bounty_hunter_farewell");
+        new Take(context, host, "aggrieved-struck", shot, slot++, Visitor.AGGRIEVED).film(take -> {
+            take.linger();
+            take.server(server -> {
+                var player = player(server);
+                player.swing(InteractionHand.MAIN_HAND, true /* updateSelf */);
+                guest(server).orElseThrow().hurtServer(server.overworld(),
+                        player.damageSources().playerAttack(player), 0.5F);
+            });
+            take.until("挨了打没跑", stage(FameVisits.Stage.FLED));
+            take.leave();
+        }, "gesture_fame_aggrieved_arrive");
+        return slot;
+    }
+
+    /** 账上添一案早就传开的抢书；还书那段把原卷放回他身上。 */
+    private static void robbed(MinecraftServer server, int number, boolean holding) {
+        var player = player(server);
+        // 头一遍写进去会按没有旁人判成没人知道，再写一遍盖掉（同 FameVisitsGameTest）。
+        for (int pass = 0; pass < 2; pass++) {
+            int nominal = -10 * pass;
+            StoryChat.wuxia.records.change(player, (journey, day) -> Optional.of(journey.toBuilder()
+                    .putLedger("roadside/" + number + "/wrested",
+                            dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry.newBuilder().setDelta(-10)
+                                    .setNominal(nominal).setReason("fallen.wrested").build()).build()));
+        }
+        if (holding) {
+            var stolen = dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase.newBuilder()
+                    .setNumber(number).build();
+            var scroll = new ItemStack(dev.kizuna.meridian.technique.fabric.TechniqueScrollItems.scrolls().values()
+                    .stream().findFirst().orElseThrow());
+            scroll.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    FallenCultivator.identity(player, stolen));
+            player.getInventory().add(scroll);
+        }
+    }
+
     // ---- 一段录像 ----
 
     private static final class Take {
@@ -302,6 +383,7 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
         private final List<String> rows = new ArrayList<>();
         private final java.util.Set<String> seen = new java.util.HashSet<>();
         private int astray;
+        private int covered;
         private float hitTaken = 1;
         private Path directory;
         private int camera = -1;
@@ -332,7 +414,16 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
                     }
                 }
                 place();
-                host.runOnServer(server -> fame().force(player(server), visitor));
+                host.runOnServer(server -> {
+                    if (visitor == Visitor.AGGRIEVED) {
+                        robbed(server, FIRST_CASE + slot, name.equals("aggrieved-return"));
+                    }
+                    if (name.equals("hired-hunter")) {
+                        isTrue(fame().followupsNow(player(server)), "没有排着的赏金客");
+                    } else {
+                        fame().force(player(server), visitor);
+                    }
+                });
                 until("访客没请出来", server -> fame().guest(player(server)).isPresent());
                 guestId = host.computeOnServer(server -> fame().guest(player(server)).orElseThrow());
                 guestNetId = host.computeOnServer(server -> server.overworld().getEntity(guestId).getId());
@@ -343,6 +434,9 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
                 var missing = java.util.Arrays.stream(expected).filter(clip -> !seen.contains(clip)).toList();
                 if (!missing.isEmpty()) {
                     FAULTS.add(name + "-" + shot + " 没播 " + missing);
+                }
+                if (covered > 0) {
+                    FAULTS.add(name + "-" + shot + " 有 " + covered + " 帧被界面盖住");
                 }
                 if (astray > 0) {
                     FAULTS.add(name + "-" + shot + " 有 " + astray + " 帧镜头没对准");
@@ -486,6 +580,13 @@ public final class FameVisitorsRecording implements FabricClientGameTest {
             }
             var path = directory.resolve(String.format(Locale.ROOT, "frame-%05d.png", rows.size()));
             String playing = context.computeOnClient(client -> {
+                // 抽签界面进世界后自己弹出来，会盖住整段录像。
+                if (client.gui.screen() != null) {
+                    client.gui.setScreen(null);
+                }
+                if (client.gui.screen() != null) {
+                    covered++;
+                }
                 aim(client);
                 String clips = sample(client, path, guestNetId);
                 var stand = client.level.getEntity(camera);

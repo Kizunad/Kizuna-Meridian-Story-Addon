@@ -24,6 +24,10 @@
           "name": "meridian_currency:silver_fragment"
         }
       ]
+    },
+    {
+      "rolls": 1,
+      "entries": [{"type": "minecraft:item", "name": "minecraft:bread", "functions": [{"function": "minecraft:set_count", "count": 3}]}]
     }
   ]
 }

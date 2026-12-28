@@ -1,0 +1,53 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "meridian_decor:broken_sword_lying",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:halberd_broken",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:bronze_jue",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:bronze_zun",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:bronze_ding",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:lacquer_ear_cups",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:figurine_maid",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:figurine_musician",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:figurine_dancer",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:tomb_beast",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:clay_urn_broken",
+      "required": false
+    },
+    {
+      "id": "meridian_decor:burial_chest",
+      "required": false
+    }
+  ]
+}

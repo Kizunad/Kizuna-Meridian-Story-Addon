@@ -18,6 +18,8 @@ import dev.kizuna.meridian.story.server.FameRules.Moment;
 import dev.kizuna.meridian.story.server.FameRules.Reading;
 import dev.kizuna.meridian.story.server.FameRules.Tier;
 import dev.kizuna.meridian.story.server.FameRules.Visitor;
+import dev.kizuna.meridian.story.server.GrievanceRules;
+import dev.kizuna.meridian.story.server.GrievanceRules.Ending;
 import dev.kizuna.meridian.story.server.MerchantStanding.Leaning;
 import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
@@ -56,7 +58,8 @@ import net.minecraft.world.item.ItemStack;
  * 名声招来的访客（访客调度）：名气到档、到了日子、玩家在合适的地方又不忙，就从远处走来一位访客。
  * 到了以后开口说明来意，聊天栏给几个选项；玩家应、拒、不理各有结果，办完事一律走远、没人看见才消失。
  * 0.1.1 三位：挑战者（点到为止的切磋）、慕名的行商（好价卖一卷你没学过的卷）、赏金客（先喊话，可给钱了结，
- * 不给就接进来犯的轻场打一场，打到三成血以下会退走）。规则在 {@link FameRules}；设计见会话仓
+ * 不给就接进来犯的轻场打一场，打到三成血以下会退走）。另有苦主：冲着账上某一案来讨说法，不进抽签，
+ * 赶走他会去请一位赏金客（{@link GrievanceRules}）。规则在 {@link FameRules}；设计见会话仓
  * handoff/i5-c4-c8-work/fame-visitors/DESIGN.md。
  */
 public final class FameVisits {
@@ -97,10 +100,23 @@ public final class FameVisits {
     static final int DECLINE = 1;
     static final int TEACH = 2;
     static final int PART = 3;
+    /** 苦主的几项；{@link #ACCEPT} 是赔钱，{@link #DECLINE} 是赶走。 */
+    static final int ADMIT = 4;
+    static final int GIVE_BACK = 5;
+    /** 赔一卷书的价。 */
+    static final int GRIEVANCE_COPPER = 120;
+    /** 苦主挨了打，这么久还没跑起来就让他走开。 */
+    private static final int FLED_GRACE = 40;
+    /** 私下请来的赏金客另有一套话，不提榜文。 */
+    static final String HIRED_VOICE = "hired_hunter";
+    private static final String NO_CASE = "roadside/0";
 
-    private static Predicate<ServerPlayer> bountyPosted = player -> true;
+    private static Predicate<ServerPlayer> bountyPosted = player -> false;
 
-    enum Stage { WALKING, WAITING, SPARRING, FIGHTING, AFTER }
+    enum Stage { WALKING, WAITING, SPARRING, FIGHTING, AFTER, FLED }
+
+    /** 这一趟谁来、为哪一案来；照名气抽来的没有案。 */
+    private record Call(Visitor visitor, String cause) { }
 
     private static final class Visit {
         private final Visitor visitor;
@@ -113,12 +129,24 @@ public final class FameVisits {
         private long ticket;
         private int awaySince = -1;
         private boolean pressed;
+        /** 为哪一案来的：苦主是案号，私下请来的赏金客是待来名单里的上下文，其余为空。 */
+        private final String cause;
 
-        private Visit(Visitor visitor, UUID guest, int wave, int since) {
-            this.visitor = visitor;
+        private Visit(Call call, UUID guest, int wave, int since) {
+            this.visitor = call.visitor();
+            this.cause = call.cause();
             this.guest = guest;
             this.wave = wave;
             this.since = since;
+        }
+
+        private boolean hired() {
+            return visitor == Visitor.BOUNTY_HUNTER && !cause.isEmpty();
+        }
+
+        /** 他说的话在语言文件里的那一段。 */
+        private String voice() {
+            return hired() ? HIRED_VOICE : visitor.key;
         }
     }
 
@@ -133,8 +161,8 @@ public final class FameVisits {
     }
 
     /**
-     * 传言纸、榜文那边登记「这名玩家的悬赏榜文贴出来没有」；赏金客只在贴出来以后来。
-     * 没登记时当作已贴出（0.1.1 榜文还没做，先只看品德）。
+     * 榜文那边登记「榜上贴的是不是拿这名玩家的悬赏」（{@link FameBoards#wanted}）；照榜拿人的赏金客只在贴着时来。
+     * 没登记时当作没贴。
      */
     public static void bountyNotice(Predicate<ServerPlayer> posted) {
         bountyPosted = posted;
@@ -145,11 +173,12 @@ public final class FameVisits {
      * 同一位只留最早的一条。别的仓经 {@link dev.kizuna.meridian.story.api.StoryEncounters#invite} 送。
      */
     public boolean enqueue(ServerPlayer player, String visitor, long earliest, String context) {
-        if (Visitor.of(visitor).isEmpty()) {
+        if (Visitor.of(visitor).filter(found -> !found.personal()).isEmpty() || context.startsWith(FameRules.HIRED)) {
             return false;
         }
         return store.change(player, view -> fame(view.progress(), record -> {
-            if (record.getFollowupsList().stream().anyMatch(next -> next.getVisitor().equals(visitor))) {
+            if (record.getFollowupsList().stream().anyMatch(next -> next.getVisitor().equals(visitor)
+                    && !FameRules.hired(next))) {
                 return record;
             }
             return record.toBuilder().addFollowups(FameFollowup.newBuilder().setVisitor(visitor)
@@ -164,6 +193,8 @@ public final class FameVisits {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof ServerPlayer player) {
                 spar.abort(player);
+            } else if (source.getEntity() instanceof ServerPlayer killer) {
+                slain(killer, entity.getUUID());
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -219,7 +250,7 @@ public final class FameVisits {
             return;
         }
         var view = found.get();
-        Reading reading = FameRules.reading(view.progress().getWuxia());
+        Reading reading = FameRules.reading(Hearsay.known(view));
         long online = view.facts().ticks();
         long seed = seed(player);
         FameRecord record = view.progress().getFame();
@@ -228,23 +259,27 @@ public final class FameVisits {
             store.change(player, current -> fame(current.progress(), ignored -> settled));
         }
         Visitor wanted = forced.get(player.getUUID());
-        if (wanted == null && !FameRules.due(settled, online)) {
+        Optional<Call> called = wanted != null ? Optional.of(new Call(wanted, cause(wanted, view)))
+                : called(player, view, settled, online, seed);
+        if (called.isEmpty() && !FameRules.due(settled, online)) {
             return;
         }
         if (busy(player, view)) {
-            if (wanted == null) {
+            if (called.isEmpty()) {
                 store.change(player, current -> fame(current.progress(),
                         present -> FameRules.busy(present, reading, online)));
             }
             return;
         }
-        Optional<Visitor> picked = Optional.ofNullable(wanted).or(() -> FameRules.pick(reading,
-                ripe(settled, online), moment(player), seed));
+        Optional<Call> picked = called.or(() -> FameRules.pick(reading, ripe(settled, online), moment(player), seed)
+                .map(visitor -> new Call(visitor, "")));
         if (picked.isEmpty()) {
             return;
         }
-        Visitor visitor = picked.get();
-        UUID guestId = guestId(player, settled.getWave() + 1);
+        Call call = picked.get();
+        Visitor visitor = call.visitor();
+        UUID guestId = call.cause().isEmpty() ? guestId(player, settled.getWave() + 1)
+                : guestId(player, call.cause() + "@" + online);
         var guest = HumanoidVisitors.approach(player, guestId, Component.translatable(PREFIX + visitor.key + ".name"),
                 form(visitor, reading, settled));
         if (guest.isEmpty()) {
@@ -252,13 +287,41 @@ public final class FameVisits {
             return;
         }
         FameActs.cast(guest.get(), visitor);
-        // 挑战者、赏金客会武，挨打还手；慕名的行商不会武，先求饶再跑（用户定类前按推荐）。
-        StoryReactions.assign(guest.get(), visitor == Visitor.ADMIRER ? StoryReactions.PLEADER : StoryReactions.FIGHTER,
-                "fame:" + guestId);
+        // 挑战者、赏金客会武，挨打还手；慕名的行商不会武，先求饶再跑；苦主不会武，挨打就跑。
+        StoryReactions.assign(guest.get(), switch (visitor) {
+            case ADMIRER -> StoryReactions.PLEADER;
+            case AGGRIEVED -> StoryReactions.FLEER;
+            case CHALLENGER, BOUNTY_HUNTER -> StoryReactions.FIGHTER;
+        }, "fame:" + guestId);
         forced.remove(player.getUUID());
-        visits.put(player.getUUID(), new Visit(visitor, guestId, settled.getWave() + 1, now));
-        store.change(player, current -> fame(current.progress(),
-                present -> FameRules.arrived(present, visitor, reading, online, seed)));
+        visits.put(player.getUUID(), new Visit(call, guestId, settled.getWave() + 1, now));
+        store.change(player, current -> fame(current.progress(), present -> {
+            if (visitor == Visitor.AGGRIEVED) {
+                return GrievanceRules.sent(present, online);
+            }
+            return call.cause().isEmpty() ? FameRules.arrived(present, visitor, reading, online, seed)
+                    : FameRules.hiredSent(present, call.cause(), online);
+        }));
+    }
+
+    /** 不等名气那一拨、为某一案专程来的：先是苦主，再是他请来的人；此刻的地方和时辰不合适就先不来。 */
+    private Optional<Call> called(ServerPlayer player, StoryStore.View view, FameRecord record, long online, long seed) {
+        var grievance = GrievanceRules.due(Hearsay.known(view), record, online, seed);
+        var hired = FameRules.hiredDue(record, online);
+        if (grievance.isEmpty() && hired.isEmpty()) {
+            return Optional.empty();
+        }
+        var moment = moment(player);
+        return grievance.filter(cause -> Visitor.AGGRIEVED.suits(moment))
+                .map(cause -> new Call(Visitor.AGGRIEVED, cause))
+                .or(() -> hired.filter(cause -> Visitor.BOUNTY_HUNTER.suits(moment))
+                        .map(cause -> new Call(Visitor.BOUNTY_HUNTER, cause)));
+    }
+
+    /** 点名请来的苦主为哪一案：账上还没了结的头一案，没有就当一桩没有号的。 */
+    private static String cause(Visitor wanted, StoryStore.View view) {
+        return wanted != Visitor.AGGRIEVED ? "" : GrievanceRules.open(Hearsay.known(view),
+                view.progress().getFame()).orElse(NO_CASE);
     }
 
     private static FameRecord ripe(FameRecord record, long online) {
@@ -274,8 +337,8 @@ public final class FameVisits {
     }
 
     private boolean busy(ServerPlayer player, StoryStore.View view) {
-        // 睡觉、开着界面、战斗中、有来犯在排或在场、别的仓正占着他、近处别的玩家正有访客：这一刻都不来人。
-        if (engaged(player) || view.crisis().hasPending() || StoryEncounterDesk.occupied(player)) {
+        // 睡觉、开着界面、战斗中、有来犯在排或在场、别的仓正占着他、近处别的玩家正有访客、遮着脸认不出来：这一刻都不来人。
+        if (Faces.hidden(player) || engaged(player) || view.crisis().hasPending() || StoryEncounterDesk.occupied(player)) {
             return true;
         }
         for (Visit other : visits.values()) {
@@ -285,6 +348,11 @@ public final class FameVisits {
             }
         }
         return false;
+    }
+
+    /** 这名玩家跟前此刻有没有访客（走来的路上也算）。 */
+    boolean hosting(UUID player) {
+        return visits.containsKey(player);
     }
 
     /** 手上正有事：睡觉、开着界面、刚被打过、有生物正盯着他。 */
@@ -304,14 +372,18 @@ public final class FameVisits {
             case CHALLENGER -> new HumanoidVisitors.Guest<>(EntityTypes.VILLAGER,
                     record.getChallengerRank() >= TRUE_QI_RANK ? HumanoidTier.TRUE_QI
                             : record.getChallengerRank() > 0 ? HumanoidTier.WANDERING_QI : null);
-            case ADMIRER -> new HumanoidVisitors.Guest<>(EntityTypes.VILLAGER, null);
+            case ADMIRER, AGGRIEVED -> new HumanoidVisitors.Guest<>(EntityTypes.VILLAGER, null);
             case BOUNTY_HUNTER -> new HumanoidVisitors.Guest<>(EntityTypes.VINDICATOR,
                     reading.tier() == Tier.RENOWNED ? HumanoidTier.TRUE_QI : HumanoidTier.WANDERING_QI);
         };
     }
 
     static UUID guestId(ServerPlayer player, int wave) {
-        String id = "fame/" + player.getUUID() + "/" + wave;
+        return guestId(player, String.valueOf(wave));
+    }
+
+    private static UUID guestId(ServerPlayer player, String visit) {
+        String id = "fame/" + player.getUUID() + "/" + visit;
         return UUID.nameUUIDFromBytes(id.getBytes(StandardCharsets.UTF_8));
     }
 
@@ -329,6 +401,10 @@ public final class FameVisits {
             visits.remove(player.getUUID());
             return;
         }
+        if (visit.visitor == Visitor.AGGRIEVED && visit.stage != Stage.FLED && guest.getLastHurtByMob() == player) {
+            struck(player, visit, guest, now);
+            return;
+        }
         if (guest != null && HumanoidReactions.busy(guest)
                 && (visit.stage == Stage.WALKING || visit.stage == Stage.WAITING || visit.stage == Stage.AFTER)) {
             // 走来路上、搭话时挨了打：正在还手、求饶、逃的，先由他去；收了手再接着等回话（逃走的人就此不在）。
@@ -340,6 +416,15 @@ public final class FameVisits {
             case SPARRING -> spar.step(player, guest);
             case FIGHTING -> fighting(player, visit, guest);
             case AFTER -> waiting(player, visit, guest, now);
+            case FLED -> {
+                // 逃的路归类人那边派；一直没跑起来，或跑完站住了，就让他走开。
+                if (now - visit.since >= FLED_GRACE && !HumanoidReactions.busy(guest)) {
+                    visits.remove(player.getUUID());
+                    if (!HumanoidVisitors.withdrawing(guest)) {
+                        HumanoidVisitors.withdraw(guest, player.getUUID());
+                    }
+                }
+            }
         }
     }
 
@@ -358,15 +443,29 @@ public final class FameVisits {
             return;
         }
         HumanoidApproaches.release(visit.guest);
-        FameActs.arrive(guest, visit.visitor);
+        FameActs.arrive(guest, visit.visitor, visit.hired() ? "talk" : "arrive");
+        if (visit.hired()) {
+            store.change(player, view -> fame(view.progress(), record -> FameRules.hiredCame(record, visit.cause)));
+        }
         if (visit.visitor == Visitor.BOUNTY_HUNTER) {
             // 生成那一刻他的区块不一定能按 uuid 查到人，走到跟前再学。
             FameArms.study(guest);
         }
         visit.stage = Stage.WAITING;
         visit.since = now;
-        StoryChat.narrate(player, PREFIX + visit.visitor.key + ".scene");
-        speak(guest, player, visit.visitor.key + ".greeting");
+        StoryChat.narrate(player, PREFIX + visit.voice() + ".scene");
+        // 有外号的，上门的人先叫外号；苦主只认得抢书的人，不讲这个。
+        var nickname = visit.visitor == Visitor.AGGRIEVED ? Optional.<String>empty() : StoryFabric.nicknames.of(player);
+        if (visit.visitor == Visitor.CHALLENGER && Breakthroughs.talked(player)) {
+            // 刚破了境的，后辈先提这件事。
+            HumanoidSpeech.SPOKE.invoker().spoke(guest, player,
+                    Component.translatable(PREFIX + visit.voice() + ".greeting.breakthrough"));
+            offer(player, guest, visit);
+            return;
+        }
+        HumanoidSpeech.SPOKE.invoker().spoke(guest, player, nickname
+                .map(key -> Component.translatable(PREFIX + visit.voice() + ".greeting.named", Nicknames.name(key)))
+                .orElseGet(() -> Component.translatable(PREFIX + visit.voice() + ".greeting")));
         offer(player, guest, visit);
     }
 
@@ -379,7 +478,7 @@ public final class FameVisits {
             }
             if (!visit.pressed && now - visit.since >= HUNTER_PATIENCE / 2) {
                 visit.pressed = true;
-                speak(guest, player, "bounty_hunter.press");
+                speak(guest, player, visit.voice() + ".press");
             }
         }
         boolean away = player.level() != guest.level() || player.distanceTo(guest) > AWAY;
@@ -389,7 +488,11 @@ public final class FameVisits {
             visit.awaySince = -1;
         }
         if (now - visit.since >= IGNORED_TICKS || away && now - visit.awaySince >= AWAY_TICKS) {
-            speak(guest, player, visit.visitor.key + ".ignored");
+            speak(guest, player, visit.voice() + ".ignored");
+            if (visit.visitor == Visitor.AGGRIEVED) {
+                close(player, visit, GrievanceRules.unanswered(visit.cause, seed(player)));
+                FameActs.gesture(guest, visit.visitor, "relent");
+            }
             depart(player, visit, guest);
         }
     }
@@ -398,13 +501,14 @@ public final class FameVisits {
         // 每次给出选项都换一张新票据；旧按钮按过期处理。
         visit.nonce = UUID.randomUUID().toString();
         visit.revision++;
-        String key = PREFIX + visit.visitor.key + ".";
+        String key = PREFIX + visit.voice() + ".";
         Component row = switch (visit.visitor) {
             case CHALLENGER -> visit.stage == Stage.AFTER
                     ? buttons(visit, key, new int[] {TEACH, PART}, new String[] {"teach", "part"})
                     : buttons(visit, key, new int[] {ACCEPT, DECLINE}, new String[] {"accept", "decline"});
             case ADMIRER -> admirerRow(player, guest, visit, key);
             case BOUNTY_HUNTER -> hunterRow(player, visit, key);
+            case AGGRIEVED -> aggrievedRow(player, visit, key);
         };
         player.sendSystemMessage(row);
     }
@@ -433,11 +537,12 @@ public final class FameVisits {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         visit.nonce = "";
-        String key = PREFIX + visit.visitor.key + ".";
+        String key = PREFIX + visit.voice() + ".";
         return switch (visit.visitor) {
             case CHALLENGER -> challenger(player, visit, guest, selection, key);
             case ADMIRER -> admirer(player, visit, guest, selection, key);
             case BOUNTY_HUNTER -> hunter(player, visit, guest, selection, key);
+            case AGGRIEVED -> aggrieved(player, visit, guest, selection, key);
         };
     }
 
@@ -565,7 +670,7 @@ public final class FameVisits {
     }
 
     private static void stockScroll(ServerPlayer player, Mob guest) {
-        // 带一卷本人没学过、学得了的卷：同一位访客只备一次货。
+        // 带一卷本人没学过、学得了的卷：同一位访客只备一次货。师门亲授的卷不在外面卖。
         if (!wares(guest).isEmpty()) {
             return;
         }
@@ -577,10 +682,11 @@ public final class FameVisits {
         MobInventories.open(guest).insert(new ItemStack(item));
     }
 
-    /** 拿得出手的卷：没学全、这具身体学得了的（只差前一卷的也算）；经脉没开、开不了的不算，到手是废纸。慕名行商和路过的江湖人都照它挑。 */
+    /** 拿得出手的卷：没学全、这具身体学得了的（只差前一卷的也算）；经脉没开、开不了的不算，到手是废纸；师门亲授的卷不在外面流传，也不算。慕名行商和路过的江湖人都照它挑。 */
     public static List<TechniqueScrollItem> stockable(ServerPlayer player) {
         var service = TechniqueFabric.service();
         return TechniqueScrollItems.scrolls().values().stream()
+                .filter(item -> !item.scroll().volume().getSectTaught())
                 .filter(item -> switch (service.volumeAccess(player.getUUID(), item.scroll().volume().getId())) {
                     case LEARNABLE, PREREQUISITE -> true;
                     case KNOWN, BODY, UNAVAILABLE -> false;
@@ -632,8 +738,7 @@ public final class FameVisits {
     // ---- 赏金客 ----
 
     private Component hunterRow(ServerPlayer player, Visit visit, String key) {
-        var record = store.read(player).map(view -> view.progress().getFame()).orElse(FameRecord.getDefaultInstance());
-        var price = ScenePurse.copper(FameRules.bountyCopper(record));
+        var price = hunterPrice(player, visit);
         var pay = Component.translatable(key + "pay_hint",
                 dev.kizuna.meridian.currency.CurrencyMod.catalog().format(price));
         return Component.empty()
@@ -644,20 +749,27 @@ public final class FameVisits {
                         ChatFormatting.RED, new StoryChat.Selection(visit.nonce, visit.revision, DECLINE)));
     }
 
+    /** 照榜来的按赏格要价；私下请来的按人家出的那笔要，和赏格无关。 */
+    private dev.kizuna.meridian.currency.Price hunterPrice(ServerPlayer player, Visit visit) {
+        if (visit.hired()) {
+            return ScenePurse.copper(FameRules.HIRED_LEVEL * FameRules.BOUNTY_COPPER_PER_LEVEL);
+        }
+        var record = store.read(player).map(view -> view.progress().getFame()).orElse(FameRecord.getDefaultInstance());
+        return ScenePurse.copper(FameRules.bountyCopper(record));
+    }
+
     private Optional<Component> hunter(ServerPlayer player, Visit visit, Mob guest, StoryChat.Selection selection,
                                        String key) {
         if (visit.stage != Stage.WAITING) {
             return Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
         }
         if (selection.option() == ACCEPT) {
-            var record = store.read(player).map(view -> view.progress().getFame())
-                    .orElse(FameRecord.getDefaultInstance());
             var money = CurrencyService.get(player.level().getServer());
             var operation = CurrencyService.operationId(player.getUUID(), visit.guest, ACTION, 2);
             try {
                 if (money.receipt(operation).isEmpty()) {
                     money.settle(operation, money.quote(money.player(player), money.merchant(guest),
-                            ScenePurse.copper(FameRules.bountyCopper(record))));
+                            hunterPrice(player, visit)));
                 }
             } catch (TradeRejected rejected) {
                 StoryChat.retire(player.getUUID(), selection.nonce(), StoryChat.replaced());
@@ -665,7 +777,7 @@ public final class FameVisits {
                 return Optional.of(Component.translatable(key + "unaffordable"));
             }
             store.change(player, view -> fame(view.progress(), FameRules::paidOff));
-            speak(guest, player, "bounty_hunter.paid");
+            speak(guest, player, visit.voice() + ".paid");
             FameActs.pocket(guest);
             depart(player, visit, guest);
             return Optional.of(StoryChat.accepted(player, selection, Component.translatable(key + "pay"),
@@ -679,7 +791,7 @@ public final class FameVisits {
     private void fight(ServerPlayer player, Visit visit, Mob guest) {
         // 接进来犯的轻场：只盯这名玩家，胜逃负、撤走都照来犯的规矩。接不进去（已有来犯）就照不理告辞。
         retire(player, visit, StoryChat.changed());
-        speak(guest, player, "bounty_hunter.strike");
+        speak(guest, player, visit.voice() + ".strike");
         FameActs.unsettle(guest, visit.visitor);
         if (!CrisisEncounters.challenge(player, BOUNTY_PARTY, guest)) {
             depart(player, visit, guest);
@@ -696,7 +808,7 @@ public final class FameVisits {
                 && record.getPending().getRoadRequest() == visit.ticket);
         if (guest == null || !guest.isAlive()) {
             // 打死了：赏格涨两档。来犯那边照常收场。
-            store.change(player, view -> fame(view.progress(), record -> FameRules.bountyRaised(record, true)));
+            raiseBounty(player, visit, true /* killed */);
             visits.remove(player.getUUID());
             return;
         }
@@ -709,8 +821,8 @@ public final class FameVisits {
         if (guest.getHealth() <= guest.getMaxHealth() * HUNTER_BREAKS
                 && CrisisEncounters.leaveRoad(player, visit.ticket)) {
             // 打退：他认栽退走，赏格涨一档。
-            speak(guest, player, "bounty_hunter.repelled");
-            store.change(player, view -> fame(view.progress(), record -> FameRules.bountyRaised(record, false)));
+            speak(guest, player, visit.voice() + ".repelled");
+            raiseBounty(player, visit, false /* killed */);
             visits.remove(player.getUUID());
             // 站住做完认栽退走（连退两步）再走远：先停手、关掉 AI，免得撤退路径把他拖着走。
             UUID owner = player.getUUID();
@@ -719,6 +831,126 @@ public final class FameVisits {
             HumanoidVisitors.halt(guest);
             FameActs.settle(guest, visit.visitor);
             FameActs.leave(guest, visit.visitor, true /* yielded */, mob -> HumanoidVisitors.withdraw(mob, owner));
+        }
+    }
+
+    private void raiseBounty(ServerPlayer player, Visit visit, boolean killed) {
+        // 私下请来的和榜文无关，赏格不动。
+        if (!visit.hired()) {
+            store.change(player, view -> fame(view.progress(), record -> FameRules.bountyRaised(record, killed)));
+        }
+    }
+
+    // ---- 苦主 ----
+
+    private Component aggrievedRow(ServerPlayer player, Visit visit, String key) {
+        var row = Component.empty();
+        if (FallenCultivator.holding(player, caseNumber(visit)) >= 0) {
+            row.append(option(visit, key, "give_back", Component.translatable(key + "give_back_hint"),
+                    ChatFormatting.GOLD, GIVE_BACK)).append(" ");
+        }
+        var price = dev.kizuna.meridian.currency.CurrencyMod.catalog().format(ScenePurse.copper(GRIEVANCE_COPPER));
+        return row.append(option(visit, key, "pay", Component.translatable(key + "pay_hint", price),
+                        ChatFormatting.GOLD, ACCEPT)).append(" ")
+                .append(option(visit, key, "admit", Component.translatable(key + "admit_hint"), ChatFormatting.GRAY,
+                        ADMIT)).append(" ")
+                .append(option(visit, key, "drive", Component.translatable(key + "drive_hint"), ChatFormatting.RED,
+                        DECLINE));
+    }
+
+    private static Component option(Visit visit, String key, String label, Component hint, ChatFormatting color,
+                                    int option) {
+        return StoryChat.button(key + label, hint, color,
+                new StoryChat.Selection(visit.nonce, visit.revision, option));
+    }
+
+    /** 路边那一案的场次号；不是路边的案子为 0，对不上任何一卷。 */
+    private static long caseNumber(Visit visit) {
+        String number = visit.cause.substring(visit.cause.lastIndexOf('/') + 1);
+        return number.chars().allMatch(Character::isDigit) && !number.isEmpty() ? Long.parseLong(number) : 0;
+    }
+
+    private Optional<Component> aggrieved(ServerPlayer player, Visit visit, Mob guest, StoryChat.Selection selection,
+                                          String key) {
+        return switch (selection.option()) {
+            case GIVE_BACK -> {
+                int slot = FallenCultivator.holding(player, caseNumber(visit));
+                if (slot < 0) {
+                    StoryChat.retire(player.getUUID(), selection.nonce(), StoryChat.replaced());
+                    offer(player, guest, visit);
+                    yield Optional.of(Component.translatable(key + "missing"));
+                }
+                var scroll = player.getInventory().removeItem(slot, 1);
+                MobInventories.open(guest).insert(scroll.copy());
+                yield part(player, visit, guest, selection, key, "give_back", Ending.RETURNED,
+                        () -> FameActs.take(guest, scroll));
+            }
+            case ACCEPT -> {
+                var money = CurrencyService.get(player.level().getServer());
+                var operation = CurrencyService.operationId(player.getUUID(), visit.guest, ACTION, 3);
+                try {
+                    if (money.receipt(operation).isEmpty()) {
+                        money.settle(operation, money.quote(money.player(player), money.merchant(guest),
+                                ScenePurse.copper(GRIEVANCE_COPPER)));
+                    }
+                } catch (TradeRejected rejected) {
+                    StoryChat.retire(player.getUUID(), selection.nonce(), StoryChat.replaced());
+                    offer(player, guest, visit);
+                    yield Optional.of(Component.translatable(key + "unaffordable"));
+                }
+                yield part(player, visit, guest, selection, key, "pay", Ending.PAID,
+                        () -> FameActs.take(guest, FameArms.cash()));
+            }
+            case ADMIT -> part(player, visit, guest, selection, key, "admit", Ending.ADMITTED,
+                    () -> FameActs.gesture(guest, visit.visitor, "relent"));
+            case DECLINE -> part(player, visit, guest, selection, key, "drive", Ending.DRIVEN,
+                    () -> FameActs.driven(guest));
+            default -> Optional.of(Component.translatable("screen.meridian_story.choice_unavailable"));
+        };
+    }
+
+    /** 当面了结：入账、说一句、做收场那一下再走远。 */
+    private Optional<Component> part(ServerPlayer player, Visit visit, Mob guest, StoryChat.Selection selection,
+                                     String key, String label, Ending ending, Runnable gesture) {
+        close(player, visit, ending);
+        speak(guest, player, visit.voice() + "." + ending.act);
+        gesture.run();
+        depart(player, visit, guest);
+        return Optional.of(StoryChat.accepted(player, selection, Component.translatable(key + label),
+                Component.empty()));
+    }
+
+    /** 这一案了结：划掉、入账、要请人的把人排上，都在同一次写档里。 */
+    private void close(ServerPlayer player, Visit visit, Ending ending) {
+        store.change(player, view -> {
+            long now = view.facts().ticks();
+            var progress = fame(view.progress(),
+                    record -> GrievanceRules.settle(record, visit.cause, ending, now, seed(player)));
+            return GrievanceRules.deed(visit.cause, ending)
+                    .flatMap(deed -> WuxiaRules.record(progress.getWuxia(), deed, now))
+                    .map(journey -> progress.toBuilder().setWuxia(journey).build()).orElse(progress);
+        });
+    }
+
+    /** 被找的人动手打他：路上、说话时都算，当场跑掉，照赶走算。 */
+    private void struck(ServerPlayer player, Visit visit, Mob guest, int now) {
+        retire(player, visit, StoryChat.changed());
+        visit.stage = Stage.FLED;
+        visit.since = now;
+        HumanoidApproaches.release(visit.guest);
+        FameActs.unsettle(guest, visit.visitor);
+        FameActs.drop(visit.guest);
+        speak(guest, player, visit.voice() + ".struck");
+        close(player, visit, Ending.DRIVEN);
+    }
+
+    /** 被找的人打死了他：另入一笔，家里照样请人。 */
+    private void slain(ServerPlayer killer, UUID dead) {
+        var visit = visits.get(killer.getUUID());
+        if (visit != null && visit.visitor == Visitor.AGGRIEVED && visit.guest.equals(dead)) {
+            retire(killer, visit, StoryChat.gone(name(visit)));
+            visits.remove(killer.getUUID());
+            close(killer, visit, Ending.SLAIN);
         }
     }
 
@@ -770,6 +1002,21 @@ public final class FameVisits {
     boolean dueNow(ServerPlayer player) {
         return store.change(player, view -> fame(view.progress(),
                 record -> record.toBuilder().setNextAt(Math.max(1, view.facts().ticks())).setDueSince(0).build()));
+    }
+
+    /** 测试用：当这位刚在上一拨来过。 */
+    boolean waved(ServerPlayer player, Visitor visitor) {
+        return store.change(player, view -> fame(view.progress(), record -> record.toBuilder()
+                .setWave(record.getWave() + 1).putLastWave(visitor.key, record.getWave() + 1).build()));
+    }
+
+    /** 测试和实拍用：待来名单里的人都改到此刻就能来。 */
+    boolean followupsNow(ServerPlayer player) {
+        return store.change(player, view -> fame(view.progress(), record -> {
+            var next = record.toBuilder().clearFollowups();
+            record.getFollowupsList().forEach(followup -> next.addFollowups(followup.toBuilder().setEarliest(0)));
+            return next.build();
+        }));
     }
 
     /** 测试用：当前这张选项票据上的某一项。 */
@@ -833,7 +1080,7 @@ public final class FameVisits {
                 source.sendFailure(Component.literal(player.getScoreboardName() + "：剧情记录还没接上"));
                 continue;
             }
-            Reading reading = FameRules.reading(view.get().progress().getWuxia());
+            Reading reading = FameRules.reading(Hearsay.known(view.get()));
             FameRecord record = view.get().progress().getFame();
             long now = view.get().facts().ticks();
             String line = player.getScoreboardName() + "：名气 " + reading.renown() + "（正 " + reading.good()

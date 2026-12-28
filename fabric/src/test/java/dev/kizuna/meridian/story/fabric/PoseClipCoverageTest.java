@@ -21,7 +21,8 @@ import static org.junit.Assert.assertTrue;
 /**
  * 本仓按名字调用的 NPC 动作和 PA 的剪辑表核对一遍：找不到剪辑时 PA-Mobs 只打一行 WARN，NPC 就干站着，所以缺了要在这里报红。
  *
- * <p>调用名从本仓源码里扫：经 {@link StoryPoses} 的 pose、ground、rise、seat、gesture、cue 和 {@link StoryScrolls#hand}
+ * <p>调用名从本仓源码里扫：经 {@link StoryPoses} 的 pose、ground、rise、seat、gesture、cue 、{@link StoryScrolls#hand}
+ * 和 {@link StoryHandover} 的 play、begin
  * 传进去的字符串字面量和字符串常量（三元式两边都算）。递卷时按江湖榜高手的键拼出来的名字，按 {@link WuxiaRules.Master} 逐个补上。
  * 变量传进来的名字（来客登记的动作）不在这里查，由登记方查（Contributor-NPCs 登记时就核对）。
  *
@@ -58,7 +59,7 @@ public class PoseClipCoverageTest {
             StoryPoses.HANDS_BEHIND, "calm_hands_behind");
     private static final Pattern CONSTANT = Pattern.compile("static\\s+final\\s+String\\s+(\\w+)\\s*=\\s*\"([^\"]*)\"\\s*;");
     private static final Pattern CALL = Pattern.compile(
-            "\\b(StoryPoses\\.(?:pose|ground|rise|seat|gesture|cue)|StoryScrolls\\.hand)\\s*\\(");
+            "\\b(StoryPoses\\.(?:pose|ground|rise|seat|gesture|cue)|StoryScrolls\\.hand|StoryHandover\\.(?:play|begin))\\s*\\(");
     private static final Pattern TOKEN = Pattern.compile("\"([^\"]*)\"|\\b([A-Za-z_][\\w.]*)\\b");
 
     @Test
@@ -115,6 +116,7 @@ public class PoseClipCoverageTest {
             case "StoryPoses.pose" -> args.subList(Math.min(1, args.size()), args.size());
             case "StoryPoses.seat" -> args.size() >= 4 ? List.of(args.getLast()) : List.of("StoryPoses.CAMPFIRE");
             case "StoryScrolls.hand" -> args.size() >= 4 ? List.of(args.get(3)) : List.of();
+            case "StoryHandover.begin" -> args.size() >= 3 ? List.of(args.get(2)) : List.of();
             default -> args.size() >= 2 ? List.of(args.get(1)) : List.of();
         };
         var names = new ArrayList<String>();
@@ -146,7 +148,8 @@ public class PoseClipCoverageTest {
     }
 
     private static String clip(String entry, String name) {
-        if (entry.equals("StoryPoses.gesture") || entry.equals("StoryPoses.cue") || entry.equals("StoryScrolls.hand")) {
+        if (entry.equals("StoryPoses.gesture") || entry.equals("StoryPoses.cue") || entry.equals("StoryScrolls.hand")
+                || entry.startsWith("StoryHandover.")) {
             return "gesture_" + name;
         }
         return SPECIAL.getOrDefault(name, "idle_" + name);

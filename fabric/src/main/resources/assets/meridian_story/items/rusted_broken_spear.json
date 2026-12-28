@@ -18,7 +18,7 @@
     ],
     "fallback": {
       "type": "minecraft:model",
-      "model": "meridian_story:item/rusted_broken_spear_in_hand"
+      "model": "meridian_story:item/weapon/rusted_broken_spear"
     }
   },
   "swap_animation_scale": 1.95

@@ -151,20 +151,38 @@ final class StoryNotables {
 
     /**
      * 今天在村钟边听得到的传闻：七位人物近一段日子在账本里记下的事，至多两条。
-     * 同一个世界同一天听到的是同样的话；账本里没有事就一条也没有。
+     * 同一个世界同一天听到的是同样的话；账本里没有事就一条也没有。有玩家刚破了境的，末尾多一条说他。
      */
     static List<Component> rumors(MinecraftServer server) {
         var items = new ArrayList<JianghuRumors.Item>();
         for (String character : CAST) {
             for (Event event : Notables.recent(server, key(character), JianghuRumors.FRESH_DAYS)) {
-                kind(event).ifPresent(kind -> items.add(new JianghuRumors.Item(character, kind, event.getDay())));
+                kind(event).ifPresent(kind -> items.add(new JianghuRumors.Item(character, kind, event.getDay(),
+                        kind == JianghuRumors.Kind.DEFEATED ? event.getSubject() : "")));
             }
         }
         long seed = server.overworld().getSeed();
-        return JianghuRumors.pick(items, seed, Notables.today(server)).stream()
-                .<Component>map(rumor -> Component.translatable(TEXT + "wuxia." + rumor.key(),
-                        name(rumor.item().character())))
-                .toList();
+        var lines = new ArrayList<Component>();
+        JianghuRumors.pick(items, seed, Notables.today(server)).forEach(rumor -> lines.add(told(server, rumor)));
+        Breakthroughs.rumor(server).ifPresent(lines::add);
+        return lines;
+    }
+
+    /** 一条传闻的话：赢了他的人叫得出名字就说名字，有外号的带外号；叫不出的仍说「有人」。 */
+    static Component told(MinecraftServer server, JianghuRumors.Rumor rumor) {
+        var character = name(rumor.item().character());
+        var winner = rumor.names() ? winner(server, UUID.fromString(rumor.item().other())) : Optional.<Component>empty();
+        return winner.<Component>map(who -> Component.translatable(TEXT + "wuxia." + rumor.namedKey(), character, who))
+                .orElseGet(() -> Component.translatable(TEXT + "wuxia." + rumor.key(), character));
+    }
+
+    /** 赢的那名玩家怎么称呼；不在线的只查得到本名，这个服务器没见过的为空。 */
+    private static Optional<Component> winner(MinecraftServer server, UUID id) {
+        var player = server.getPlayerList().getPlayer(id);
+        if (player != null) {
+            return Optional.of(StoryFabric.nicknames.styled(player));
+        }
+        return server.services().nameToIdCache().get(id).map(found -> Component.literal(found.name()));
     }
 
     private static Optional<JianghuRumors.Kind> kind(Event event) {
@@ -282,7 +300,11 @@ final class StoryNotables {
      */
     static void greet(ServerPlayer player, Mob actor, String character) {
         MinecraftServer server = player.level().getServer();
-        var line = manner(server, character, player.getUUID());
+        // 这几日刚破了境的，相识的人先说这个；记着仇的照旧说仇，遮着脸的认不出来。
+        var manner = manner(server, character, player.getUUID());
+        var line = Breakthroughs.talked(player) && !Faces.hidden(player)
+                && manner.filter(found -> found == Line.GRUDGE || found == Line.COLD).isEmpty()
+                ? Optional.of("breakthrough") : manner.map(found -> found.key);
         if (line.isEmpty()) {
             return;
         }
@@ -292,6 +314,6 @@ final class StoryNotables {
             return;
         }
         HumanoidSpeech.SPOKE.invoker().spoke(actor, player,
-                Component.translatable(TEXT + "notable." + character + "." + line.get().key));
+                Component.translatable(TEXT + "notable." + character + "." + line.get()));
     }
 }

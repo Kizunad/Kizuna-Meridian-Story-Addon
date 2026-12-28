@@ -1,6 +1,7 @@
 {
   "match": {},
-  "drop_chance": 0.085,
+  "drop_chance": 0,
+  "worn_drop": {"chance": 0.12, "least": 0.2, "most": 0.6},
   "wear": {"least": 0.55, "most": 0.55},
-  "looks": [{"weight": 1, "pieces": {"chest": ["minecraft:iron_chestplate"]}}]
+  "looks": [{"weight": 1, "worn": [["bs3d_gear:pi_jia_kui"], ["bs3d_gear:pi_jia_shen"], ["bs3d_gear:pi_jia_bi"], ["bs3d_gear:pi_jia_tui"]]}]
 }

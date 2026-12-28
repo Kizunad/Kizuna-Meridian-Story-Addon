@@ -79,7 +79,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:lone_star_waybill"
+        }
       },
       "description": {
         "contents": {
@@ -120,7 +123,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:road_token"
+        }
       },
       "description": {
         "contents": {
@@ -139,7 +145,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:safe_stub"
+        }
       },
       "description": {
         "contents": {
@@ -180,7 +189,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:pass_permit"
+        }
       },
       "description": {
         "contents": {
@@ -199,7 +211,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:reborn_fragment"
+        }
       },
       "description": {
         "contents": {
@@ -218,7 +233,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:reborn_impression"
+        }
       },
       "description": {
         "contents": {
@@ -237,7 +255,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:reborn_testimony"
+        }
       },
       "description": {
         "contents": {
@@ -256,7 +277,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:reborn_private_letter"
+        }
       },
       "description": {
         "contents": {
@@ -275,7 +299,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:reborn_public_letter"
+        }
       },
       "description": {
         "contents": {
@@ -338,7 +365,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:rabbit_hide"
+        "id": "minecraft:rabbit_hide",
+        "components": {
+          "minecraft:item_model": "meridian_story:market_parcel"
+        }
       },
       "description": {
         "contents": {
@@ -357,7 +387,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:side_step_notes"
+        }
       },
       "description": {
         "contents": {
@@ -376,7 +409,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:bundle"
+        "id": "minecraft:bundle",
+        "components": {
+          "minecraft:item_model": "meridian_story:old_man_bundle"
+        }
       },
       "description": {
         "contents": {
@@ -395,7 +431,10 @@
     {
       "type": "minecraft:item",
       "item": {
-        "id": "minecraft:paper"
+        "id": "minecraft:paper",
+        "components": {
+          "minecraft:item_model": "meridian_story:ring_lots"
+        }
       },
       "description": {
         "contents": {

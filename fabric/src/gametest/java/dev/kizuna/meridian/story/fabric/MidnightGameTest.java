@@ -2,6 +2,8 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.currency.CurrencyService;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.inventory.MobInventories;
+import dev.kizuna.meridian.inventory.MobInventory;
 import dev.kizuna.meridian.story.fabric.MidnightScene.MarketOutcome;
 import dev.kizuna.meridian.story.fabric.TempleMarkets.Stall;
 import dev.kizuna.meridian.story.server.RoadsideRules;
@@ -34,6 +36,8 @@ import net.minecraft.world.level.storage.TagValueOutput;
 public final class MidnightGameTest {
     private static final BlockPos REGION = new BlockPos(7856, 0, 7856);
     private static final int SPACING = 256;
+    private static final int BEASTS_LANE = 20;
+    private static final int STACK_LANE = 22;
     private static final int TIMEOUT = 600;
     private static final int AWAY = 16;
     private static final int SECOND = 20;
@@ -70,6 +74,8 @@ public final class MidnightGameTest {
                         scene.invite();
                         exercise.accept(new Run(test, owner, scene));
                     } catch (RuntimeException failure) {
+                        // 有的异常不带说明，光看类名找不到出处，堆栈留在日志里。
+                        org.slf4j.LoggerFactory.getLogger(MidnightGameTest.class).error("鬼市用例出错", failure);
                         test.fail(failure.toString());
                     } finally {
                         test.setTime(before);
@@ -113,12 +119,18 @@ public final class MidnightGameTest {
         }
     }
 
-    static boolean holds(ServerPlayer player, MidnightScene s, Stall stall, int lot) {
+    /** 摊上眼下这一件。 */
+    private static GhostGoods.Ware ware(MidnightScene s, Stall stall, int lot) {
+        return s.wares(stall).stream().filter(w -> w.lot() == lot).findFirst()
+                .orElseThrow(() -> new IllegalStateException(stall + " 没有第 " + lot + " 件"));
+    }
+
+    /** 身上有没有这件货成交后的样子：买卖标记都抹掉了的。 */
+    static boolean holds(ServerPlayer player, GhostGoods.Ware ware) {
+        var sold = GhostGoods.sold(ware);
         var bag = player.getInventory();
         for (int slot = 0; slot < bag.getContainerSize(); slot++) {
-            var stack = bag.getItem(slot);
-            if (GhostGoods.ticket(s.site).equals(GhostGoods.ticketOf(stack)) && GhostGoods.ware(stack)
-                    .filter(w -> w.stall() == stall && w.lot() == lot).isPresent()) {
+            if (ItemStack.isSameItemSameComponents(bag.getItem(slot), sold)) {
                 return true;
             }
         }
@@ -176,7 +188,8 @@ public final class MidnightGameTest {
             r.expect(!MarketSigns.rumor(p, markets, now, now - MidnightMarket.DAY), "三日内又说了一遍");
             r.expect(MarketSigns.rumor(p, markets, now, 0), "村里没人说起鬼市");
             var seen = MarketSigns.word(p, markets);
-            r.expect(seen.hearsay() == MarketSigns.Hearsay.SEEN && seen.direction().isPresent(), "有庙却没说方位");
+            r.expect(seen.hearsay() == MarketSigns.Hearsay.SEEN && seen.direction().isPresent()
+                    && seen.paces().equals(Optional.of("不足百步")), "有庙却没说方位和步数：" + seen);
             r.expect(r.owner().packets().filter(BubblePayload.class::isInstance).map(BubblePayload.class::cast)
                     .anyMatch(b -> b.entityId() == villager.getId() && b.line().equals(
                             seen.line("rumor", MarketSigns.voice(villager.getUUID(), 0)))), "传闻不是这个村民说的");
@@ -273,6 +286,7 @@ public final class MidnightGameTest {
     public void everyStoryWareHasItsOwnLine(GameTestHelper test) {
         var missing = new java.util.ArrayList<String>();
         for (var pool : java.util.List.of(java.util.Map.entry(GhostGoods.TEMPLE_WARES, GhostGoods.Kind.CURIO),
+                java.util.Map.entry(GhostGoods.TEMPLE_ARMS, GhostGoods.Kind.ARMS),
                 java.util.Map.entry(GhostGoods.TEMPLE_BOOKS, GhostGoods.Kind.WRITING),
                 java.util.Map.entry(FallenCultivator.SCROLLS, GhostGoods.Kind.SCROLL))) {
             net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(pool.getKey()).forEach(item -> {
@@ -284,6 +298,36 @@ public final class MidnightGameTest {
         }
         test.assertTrue(missing.isEmpty(), "这些货没有摆货台词，上不了摊：" + missing);
         test.succeed();
+    }
+
+    /** 别的附属的货：标签和货单里写了名字的，不管这次有没有装那个附属，中英文都要有自己的一句，且彼此不同。 */
+    @GameTest
+    public void everyBorrowedWareHasItsOwnLine(GameTestHelper test) {
+        var mod = net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer("meridian_story").orElseThrow();
+        var ids = new java.util.ArrayList<>(GhostGoods.ARMORS);
+        for (var tag : java.util.List.of("temple_arms", "temple_relics")) {
+            read(mod, "data/meridian_story/tags/item/ghost_market/" + tag + ".json").getAsJsonArray("values")
+                    .forEach(value -> ids.add(value.getAsJsonObject().get("id").getAsString()));
+        }
+        test.assertTrue(ids.size() == GhostGoods.ARMORS.size() + 20 + 12, "应有兵器 20 件、古物 12 件，现有货单：" + ids);
+        for (var name : java.util.List.of("zh_cn", "en_us")) {
+            var lang = read(mod, "assets/meridian_story/lang/" + name + ".json");
+            var said = new java.util.HashSet<String>();
+            for (var id : ids) {
+                var line = lang.get(MidnightMarket.KEY + "wares.goods." + id.replace(':', '.'));
+                test.assertTrue(line != null && line.getAsString().contains("%s"), name + " 缺摆货台词：" + id);
+                test.assertTrue(said.add(line.getAsString()), name + " 摆货台词重复：" + id);
+            }
+        }
+        test.succeed();
+    }
+
+    private static com.google.gson.JsonObject read(net.fabricmc.loader.api.ModContainer mod, String path) {
+        try (var in = java.nio.file.Files.newBufferedReader(mod.findPath(path).orElseThrow())) {
+            return com.google.gson.JsonParser.parseReader(in).getAsJsonObject();
+        } catch (java.io.IOException failure) {
+            throw new java.io.UncheckedIOException(failure);
+        }
     }
 
     // ---------- 收货人与封银包 ----------
@@ -356,6 +400,45 @@ public final class MidnightGameTest {
         });
     }
 
+    @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:midnight")
+    public void buyerTakesBeastTrophiesAtFullPrice(GameTestHelper test) {
+        run(test, BEASTS_LANE, MarketOutcome.ANY, r -> {
+            var s = r.scene();
+            var p = r.player();
+            var bag = p.getInventory();
+            bag.add(new ItemStack(Items.DIAMOND));
+            wants(r, "dark_serpent_spine", 1, GhostCounter.Want.SERPENT_SPINE, 1);
+            wants(r, "dark_serpent_scale", GhostCounter.SCALES + 2, GhostCounter.Want.SERPENT_SCALES,
+                    GhostCounter.SCALES);
+            wants(r, "white_brow_skull", 1, GhostCounter.Want.TIGER_SKULL, 1);
+            wants(r, "white_brow_pelt", 1, GhostCounter.Want.TIGER_PELT, 1);
+            s.greet(Stall.BUYER);
+            r.expect(s.act(Stall.BUYER, GhostCounter.LOOK), "收货人没翻看行囊");
+            r.expect(s.record().getSilverFragments() == GhostCounter.Want.TIGER_PELT.silver,
+                    "虎王皮没开足价，只开了 " + s.record().getSilverFragments());
+            r.expect(s.act(Stall.BUYER, GhostCounter.SELL) && s.record().getSold(), "虎王皮没卖成");
+            r.expect(r.count(beast("white_brow_pelt", 1)) == 0, "虎王皮没交出去");
+            bag.clearContent();
+            bag.add(new ItemStack(Items.AMETHYST_SHARD));
+            wants(r, "dark_serpent_scale", GhostCounter.SCALES - 1, GhostCounter.Want.AMETHYST, 1);
+            bag.clearContent();
+            wants(r, "dark_serpent_scale", GhostCounter.SCALES - 1, GhostCounter.Want.SERPENT_SCALE, 1);
+        });
+    }
+
+    /** 包里添上这几件，收货人就该挑中 want，一次收 taken 件。 */
+    private static void wants(Run r, String item, int count, GhostCounter.Want want, int taken) {
+        r.player().getInventory().add(beast(item, count));
+        var pick = GhostCounter.pick(r.player()).orElseThrow(() -> new IllegalStateException(item + " 没人收"));
+        r.expect(pick.want() == want && pick.goods().getCount() == taken,
+                "%s 该按 %s 收 %d 件，却按 %s 收 %d 件".formatted(item, want, taken, pick.want(), pick.goods().getCount()));
+    }
+
+    private static ItemStack beast(String item, int count) {
+        var id = net.minecraft.resources.Identifier.fromNamespaceAndPath("meridian_wild_beasts", item);
+        return new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).orElseThrow(), count);
+    }
+
     /** 用户 12-04：四个摊主各有自己的皮肤、闲时动作、说话手势，不借流浪商人的样子，也不互相借。 */
     @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:midnight")
     public void eachKeeperWearsOwnSkinPoseAndGesture(GameTestHelper test) {
@@ -414,8 +497,9 @@ public final class MidnightGameTest {
             r.expect(s.offer() == deal, "爽快的摊主压一成没应：" + s.offer() + " / " + deal);
             purse(p, deal);
             long before = wallet(p);
+            var ware = ware(s, Stall.WARES, lot);
             r.expect(s.act(Stall.WARES, GhostCounter.PAY), "买下不成");
-            r.expect(holds(p, s, Stall.WARES, lot), "货没到手");
+            r.expect(holds(p, ware), "货没到手");
             r.expect(before - wallet(p) == deal, "钱扣得不对：" + (before - wallet(p)) + " / " + deal);
             r.expect(s.wares(Stall.WARES).stream().noneMatch(w -> w.lot() == lot), "卖掉的货还在摊上");
             r.expect(!GhostWares.shown(level, s.site, Stall.WARES, lot), "卖掉的货还摆在柜台上");
@@ -452,13 +536,14 @@ public final class MidnightGameTest {
             r.expect(s.act(Stall.MEDICINE, GhostCounter.CUT_SMALL) && s.offer() == counter, "药婆压一成没还半成");
             r.expect(s.act(Stall.MEDICINE, GhostCounter.PUSH) && s.offer() == counter, "药婆再压又让了");
             int lot = s.lot();
+            var ware = ware(s, Stall.MEDICINE, lot);
             long before = wallet(p);
-            r.expect(s.act(Stall.MEDICINE, GhostCounter.PAY) && !holds(p, s, Stall.MEDICINE, lot)
+            r.expect(s.act(Stall.MEDICINE, GhostCounter.PAY) && !holds(p, ware)
                     && wallet(p) == before && !s.record().getBought(), "钱不够也成交了");
             r.expect(s.lot() == lot && s.wares(Stall.MEDICINE).stream().anyMatch(w -> w.lot() == lot),
                     "钱不够货就不留了");
             purse(p, counter);
-            r.expect(s.act(Stall.MEDICINE, GhostCounter.PAY) && holds(p, s, Stall.MEDICINE, lot)
+            r.expect(s.act(Stall.MEDICINE, GhostCounter.PAY) && holds(p, ware)
                     && before + counter - wallet(p) == counter, "补够钱以后没成交");
         });
     }
@@ -544,21 +629,35 @@ public final class MidnightGameTest {
             var p = r.player();
             var markets = TempleMarkets.get(p.level());
             for (var pair : java.util.List.of(java.util.Map.entry(Stall.WARES, GhostGoods.Kind.CURIO),
+                    java.util.Map.entry(Stall.WARES, GhostGoods.Kind.ARMS),
                     java.util.Map.entry(Stall.BOOKS, GhostGoods.Kind.WRITING))) {
                 var stall = pair.getKey();
                 Optional<GhostGoods.Ware> found = Optional.empty();
                 for (int night = 0; night < NIGHTS && found.isEmpty(); night++) {
                     found = s.wares(stall).stream().filter(w -> w.kind() == pair.getValue()).findFirst();
                     if (found.isEmpty()) {
+                        // 没卖掉的货会留到下一夜，摊子一满就不再抽新货；清掉旧货，才真的是抽了四十夜。
+                        clearWares(p, s, stall);
                         markets.close(p.level(), s.site, Optional.empty());
                         s.clock(s.site.dawn() + MidnightMarket.MIDNIGHT);
                         s.site = MidnightScene.open(p, markets.site(s.altar));
                         r.expect(s.site != null, "次夜没开市");
-                        StoryChat.market.invite(p, s.store.read(p).orElseThrow(), s.site);
                     }
                 }
                 var ware = found.orElseThrow(() -> new IllegalStateException(stall + " 四十夜没摆出独有货"));
-                r.expect(ware.stack().is(stall == Stall.WARES ? GhostGoods.TEMPLE_WARES : GhostGoods.TEMPLE_BOOKS)
+                // 换了夜，头一夜那案还开着、逛完还要歇七天，都会挡住新邀请；抹掉旧案，按头一回来客接。
+                s.store.change(p, view -> view.progress().toBuilder().clearMarketVisits().setMarketRestUntil(0).build());
+                s.move(s.site.yard());
+                StoryChat.market.invite(p, s.store.read(p).orElseThrow(), s.site);
+                r.expect(s.store.read(p).orElseThrow().progress()
+                        .containsMarketVisits(MidnightMarket.key(p, s.site)), stall + " 换夜以后没接待");
+                var tag = switch (ware.kind()) {
+                    case CURIO -> GhostGoods.TEMPLE_WARES;
+                    case ARMS -> GhostGoods.TEMPLE_ARMS;
+                    default -> GhostGoods.TEMPLE_BOOKS;
+                };
+                r.expect(ware.kind() != GhostGoods.Kind.ARMS || ware.stack().isDamaged(), "收来的兵器没有磨损");
+                r.expect(ware.stack().is(tag)
                         && ware.dirtyGoods() && ware.kind().tier == GhostGoods.Tier.RARE, "独有货不是标签里的稀货脏货");
                 s.greet(stall);
                 s.act(stall, GhostCounter.LOOK);
@@ -568,9 +667,56 @@ public final class MidnightGameTest {
                 r.expect(s.lot() == ware.lot() && s.act(stall, GhostCounter.ASK) && s.offer() == ware.price(),
                         stall + " 独有货问价不成");
                 purse(p, s.offer());
-                r.expect(s.act(stall, GhostCounter.PAY) && holds(p, s, stall, ware.lot()), stall + " 独有货没买到");
+                r.expect(s.act(stall, GhostCounter.PAY) && holds(p, ware), stall + " 独有货没买到");
             }
         });
+    }
+
+    /** 同种货买两回，到手的和别处来的是一组；脏的只和脏的叠。身上不留摊位、件号、价钱。 */
+    @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:midnight")
+    public void boughtGoodsStackWithTheSameGoodsFromElsewhere(GameTestHelper test) {
+        run(test, STACK_LANE, MarketOutcome.ANY, r -> {
+            var s = r.scene();
+            var p = r.player();
+            var bag = MobInventories.open(s.site.actor(p.level(), Stall.MEDICINE));
+            for (int slot = 0; slot < MobInventory.SIZE; slot++) {
+                if (GhostGoods.ware(bag.peek(slot)).isPresent()) {
+                    bag.exchange(slot, ItemStack.EMPTY);
+                }
+            }
+            for (int lot = 0; lot < 4; lot++) {
+                var apple = new ItemStack(Items.GOLDEN_APPLE);
+                GhostGoods.mark(apple, GhostGoods.ticket(s.site), Stall.MEDICINE, lot, GhostGoods.Kind.GOLDEN_APPLE,
+                        300 + lot * 10, lot < 2 ? "" : GhostGoods.DIRTY_PLAIN);
+                r.expect(bag.insert(apple) == 1, "摊主背囊放不下");
+            }
+            p.getInventory().add(new ItemStack(Items.GOLDEN_APPLE));
+            s.greet(Stall.MEDICINE);
+            for (int lot = 0; lot < 4; lot++) {
+                r.expect(s.act(Stall.MEDICINE, GhostCounter.LOOK) && s.lot() == lot, "轮到的不是第 " + lot + " 件");
+                r.expect(s.act(Stall.MEDICINE, GhostCounter.ASK), "问价不成");
+                purse(p, s.offer());
+                r.expect(s.act(Stall.MEDICINE, GhostCounter.PAY), "买下不成");
+                r.expect(s.lot() == -1 && s.wares(Stall.MEDICINE).size() == 3 - lot, "第 " + lot + " 件没成交");
+            }
+            var apples = p.getInventory().getNonEquipmentItems().stream()
+                    .filter(stack -> stack.is(Items.GOLDEN_APPLE)).toList();
+            r.expect(apples.size() == 2, "金苹果没叠成干净、脏各一组：" + apples);
+            for (var stack : apples) {
+                r.expect(stack.getCount() == (GhostGoods.tainted(stack) ? 2 : 3), "叠的数目不对：" + apples);
+                r.expect(GhostGoods.ware(stack).isEmpty() && GhostGoods.ticketOf(stack).isEmpty(), "买卖标记没抹掉");
+            }
+            r.expect(apples.stream().filter(GhostGoods::tainted).count() == 1, "脏货没留记号，或干净货带了记号");
+        });
+    }
+
+    private static void clearWares(ServerPlayer player, MidnightScene s, Stall stall) {
+        var bag = dev.kizuna.meridian.inventory.MobInventories.open(s.site.actor(player.level(), stall));
+        for (int slot = 0; slot < dev.kizuna.meridian.inventory.MobInventory.SIZE; slot++) {
+            if (GhostGoods.ware(bag.peek(slot)).filter(w -> w.stall() == stall).isPresent()) {
+                bag.exchange(slot, ItemStack.EMPTY);
+            }
+        }
     }
 
     // ---------- 黎明与动手 ----------
@@ -587,9 +733,10 @@ public final class MidnightGameTest {
             s.act(Stall.WARES, GhostCounter.LOOK);
             s.act(Stall.WARES, GhostCounter.ASK);
             int lot = s.lot();
+            var ware = ware(s, Stall.WARES, lot);
             purse(p, s.offer());
             s.clock(s.site.dawn());
-            r.expect(!s.act(Stall.WARES, GhostCounter.PAY) && !holds(p, s, Stall.WARES, lot)
+            r.expect(!s.act(Stall.WARES, GhostCounter.PAY) && !holds(p, ware)
                     && !s.record().getBought(), "黎明仍按旧报价卖货");
             TempleMarkets.get(level).tick(level);
             r.expect(!GhostWares.shown(level, s.site, Stall.WARES, lot), "散场了柜台上还摆着货");
@@ -1011,6 +1158,8 @@ public final class MidnightGameTest {
                     return Optional.of(ware.lot());
                 }
             }
+            // 没卖掉的货会留到下一夜占着摊子；清掉，才真的是看了四十夜的货。
+            clearWares(p, s, Stall.WARES);
             markets.close(p.level(), site, Optional.empty());
             s.clock(site.dawn() + MidnightMarket.MIDNIGHT);
         }
@@ -1049,7 +1198,7 @@ public final class MidnightGameTest {
             var bag = p.getInventory();
             int slot = -1;
             for (int index = 0; index < bag.getContainerSize(); index++) {
-                if (GhostGoods.ware(bag.getItem(index)).filter(w -> w.lot() == lot && w.dirtyGoods()).isPresent()) {
+                if (GhostGoods.tainted(bag.getItem(index))) {
                     slot = index;
                 }
             }

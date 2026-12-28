@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import dev.kizuna.meridian.humanoid.protocol.pb.CrisisMessages.Pending;
 import dev.kizuna.meridian.humanoid.server.CrisisRules;
@@ -21,8 +22,15 @@ public final class RoadGameTest {
     private static final int TIMEOUT = 900;
     private static final int SECOND = LoneStarRoad.SECOND;
     private static final int AWAY = 128;
-    private static final int SPACING = 112;
+    /** 路上这几条用例自己的一片地。跟着各自结构的位置加偏移的话，格子一换两条就落到同一处，别条的玩家看得见这条的落脚处。 */
+    private static final BlockPos REGION = new BlockPos(-30_000, 0, 60_000);
+    /** 每条往东、往南各走 AWAY 格，来客从 64 格外走来，隔这么远互不相见。 */
+    private static final int SPACING = 512;
+    /** 脚夫该在同一处的范围。 */
+    private static final int REACH = 56;
     private static final int REJOIN = 5;
+    /** 站在区块里靠西第几格。 */
+    private static final int STAND = 2;
     private static final int LEGACY_TICKET = 17;
 
     @GameTest
@@ -151,6 +159,12 @@ public final class RoadGameTest {
         new Journey(test, 7).footmanShies();
     }
 
+    /** 一直盯着营火、平常的远处又走不来人：等满时限以后放宽范围，脚夫从近处看不见的地方走来，不会一直不来。 */
+    @GameTest(maxTicks = 2 * TIMEOUT)
+    public void watchedCampStillGetsItsFootman(GameTestHelper test) {
+        new Journey(test, 8).footmanFindsAnotherWay();
+    }
+
     @GameTest(maxTicks = TIMEOUT)
     public void legacyWaitingTicketSurvivesRejoinAndDeliversOnce(GameTestHelper test) {
         var run = new Journey(test, 4);
@@ -200,7 +214,7 @@ public final class RoadGameTest {
         Journey(GameTestHelper test, int index) {
             this.test = test;
             id = StoryPlayer.offered(test, PhysiqueScene.LONE);
-            trail = test.absolutePos(BlockPos.ZERO).offset(AWAY + index * SPACING, 0, AWAY);
+            trail = REGION.east(index * SPACING);
             rejoin();
         }
 
@@ -245,15 +259,31 @@ public final class RoadGameTest {
 
         private StoryPlayer.Invitation invitation() {
             var guest = scene.visitor();
-            test.assertTrue(guest != null, "等待本人的脚夫");
-            test.assertTrue(guest.blockPosition().closerThan(owner.player().blockPosition(), SPACING / 2),
-                    "等待脚夫回到同一地点");
+            test.assertTrue(guest != null, "等待本人的脚夫：" + where());
+            // 还在路上的不能过去找：人一离开营地，脚夫就当你走了，掉头撤走，再也等不来。
+            test.assertTrue(HumanoidVisitors.ready(guest), "等待脚夫走到，他在 "
+                    + guest.blockPosition().toShortString() + "：" + where());
+            test.assertTrue(guest.blockPosition().closerThan(owner.player().blockPosition(), REACH),
+                    "等待脚夫回到同一地点：" + where());
             owner.player().setPos(guest.position());
             int before = owner.offers().size();
             StoryGameTest.use(owner, guest);
             var offers = owner.offers();
             test.assertTrue(offers.size() > before, "脚夫未在聊天栏给出选项");
             return offers.getLast();
+        }
+
+        /** 等不到脚夫时报出卡在哪一段。 */
+        private String where() {
+            var player = scene.player();
+            var road = road(scene);
+            var fire = BlockPos.of(road.getCamp());
+            var others = player.level().players().stream().filter(other -> other != player
+                    && other.position().distanceTo(player.position()) < SPACING / 2.0).count();
+            return "章 " + scene.state().getChapter() + "，人在 " + player.blockPosition().toShortString() + " 仰角 "
+                    + player.getXRot() + "，营火 " + (road.hasCamp() ? fire.toShortString() + " 相距 "
+                    + Math.round(Math.sqrt(fire.distSqr(player.blockPosition()))) : "没有") + "，有追兵 "
+                    + scene.record().hasPending() + "，近处别的玩家 " + others;
         }
 
         void choose(int button) {
@@ -344,6 +374,51 @@ public final class RoadGameTest {
                     .thenExecute(owner::close).thenSucceed();
         }
 
+        void footmanFindsAnotherWay() {
+            CastCheck.watch();
+            var called = new int[1];
+            var sequence = start();
+            encounter(sequence, LoneStarRoad.SCOUT);
+            sequence.thenExecute(scene::win)
+                    .thenWaitUntil(() -> test.assertTrue(scene.delivered("waybill"), "等待驿记"))
+                    .thenExecute(() -> {
+                        var player = scene.player();
+                        var level = player.level();
+                        // 只有脚下和背后（西边）两个区块在跑，离营火都不到 24 格：平常的 24–48 格走不来人，
+                        // 放宽到 8–64 格才走得来。站在区块西半边，营火在东邻，都在同一个区块里。
+                        var chunk = net.minecraft.world.level.ChunkPos.containing(trail);
+                        for (int west = 0; west <= 1; west++) {
+                            level.getChunk(chunk.x() - west, chunk.z());
+                            level.setChunkForced(chunk.x() - west, chunk.z(), true /* forced */);
+                        }
+                        player.setPos(chunk.getMinBlockX() + STAND + 0.5, player.getY(),
+                                chunk.getMinBlockZ() + 8.5);
+                        scene.camp();
+                        player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                                Vec3.atCenterOf(scene.fireSpot()));
+                        player.setYHeadRot(player.getYRot());
+                        called[0] = level.getServer().getTickCount();
+                    })
+                    .thenWaitUntil(() -> test.assertTrue(scene.visitor() != null, "盯着营火等了 "
+                            + (scene.player().level().getServer().getTickCount() - called[0]) + " 刻，脚夫一直没来："
+                            + where()))
+                    .thenExecute(() -> {
+                        int waited = scene.player().level().getServer().getTickCount() - called[0];
+                        test.assertTrue(waited >= HumanoidVisitors.ENTER_HOLD, "才 " + waited
+                                + " 刻人就来了，平常的范围也走得来，这条没测到放宽");
+                        CastCheck.spawnedUnseen(test, scene.visitor(), "借宿脚夫");
+                    })
+                    .thenWaitUntil(() -> test.assertTrue(scene.visitor() != null
+                            && HumanoidVisitors.ready(scene.visitor()), "等待脚夫走到营火边：" + where()))
+                    .thenExecute(() -> {
+                        var chunk = net.minecraft.world.level.ChunkPos.containing(trail);
+                        for (int west = 0; west <= 1; west++) {
+                            scene.player().level().setChunkForced(chunk.x() - west, chunk.z(), false /* forced */);
+                        }
+                        owner.close();
+                    }).thenSucceed();
+        }
+
         void footmanShies() {
             CastCheck.watch();
             var sequence = start();
@@ -359,7 +434,7 @@ public final class RoadGameTest {
                         scene.player().setYHeadRot(scene.player().getYRot());
                     })
                     .thenWaitUntil(() -> test.assertTrue(scene.visitor() != null
-                            && dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors.ready(scene.visitor()), "等待营地脚夫"))
+                            && HumanoidVisitors.ready(scene.visitor()), "等待营地脚夫"))
                     .thenExecute(() -> {
                         var guest = scene.visitor();
                         CastCheck.spawnedUnseen(test, guest, "借宿脚夫");

@@ -1,0 +1,37 @@
+{
+  "scope": "place",
+  "sets": "meridian_story:inn_shut",
+  "radius": 48,
+  "tone": "plain",
+  "starts": [
+    {
+      "deed": "meridian_story:road_inn.routed",
+      "after": [
+        0,
+        0
+      ]
+    },
+    {
+      "deed": "meridian_story:road_inn.freed",
+      "after": [
+        0,
+        0
+      ]
+    },
+    {
+      "deed": "meridian_story:road_inn.keeper_slain",
+      "after": [
+        0,
+        0
+      ]
+    },
+    {
+      "deed": "meridian_story:road_inn.reported",
+      "after": [
+        2,
+        2
+      ]
+    }
+  ],
+  "lasts": 5
+}

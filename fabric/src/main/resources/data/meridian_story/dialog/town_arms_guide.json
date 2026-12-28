@@ -55,7 +55,7 @@
       },
       "description": {
         "contents": {
-          "translate": "item.meridian_story.town_board",
+          "translate": "block.meridian_story.town_board",
           "extra": [
             {
               "text": "  "

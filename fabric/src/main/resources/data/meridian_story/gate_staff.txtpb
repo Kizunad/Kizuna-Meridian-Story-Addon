@@ -7,6 +7,7 @@ binding_template_groups: "human:humanoid"
 books {
   id: "meridian_story:gate_staff"
   display_name: "镇门守院棍"
+  origin: "meridian_story:village"
   held_item_rules {
     required_item_tags: "meridian:staves"
     refusals { reason: "你得握住兵器，才能出招。" translation_key: "technique.meridian_story.staff_required" }

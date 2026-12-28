@@ -388,11 +388,13 @@ final class MountainEncounters {
                 default -> "study";
             };
         } else if (kind.equals(BlackInn.KIND)) {
-            if (option == BlackInn.SLIP) {
-                suffix = "slip";
-            } else {
-                suffix = option == BlackInn.DRINK ? "drink" : "pretend";
-            }
+            suffix = switch (option) {
+                case BlackInn.SLIP -> "slip";
+                case BlackInn.DRINK -> "drink";
+                case BlackInn.HEARD -> "missing.option.heard";
+                case BlackInn.KNEW -> "missing.option.knew";
+                default -> "pretend";
+            };
         } else if (kind.equals(FathersDebt.KIND)) {
             suffix = option == 0 ? "pay" : "truth";
         } else if (kind.equals(HerbHarvest.KIND)) {

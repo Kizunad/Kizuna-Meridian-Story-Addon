@@ -1,5 +1,8 @@
 package dev.kizuna.meridian.story.server;
 
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Bequest;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Roadside;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -20,6 +23,24 @@ public final class RoadsideRulesTest {
         }
         assertTrue("好签偏离三分之二：" + good, Math.abs(good - CASES * 2 / 3) < CASES / 20);
         assertTrue(RoadsideRules.good(RoadsideRules.GOOD - 1) && !RoadsideRules.good(RoadsideRules.GOOD));
+    }
+
+    @Test
+    public void inheritanceHappensOnceInALife() {
+        // 受过功、送过佩、卖了佩、杀了老人都算了过；推辞和错过的还能再遇；别的案子不算。
+        assertFalse(RoadsideRules.inherited(Roadside.getDefaultInstance()));
+        assertFalse(RoadsideRules.inherited(ended(Bequest.newBuilder().setGate(1).setSerial(1))));
+        assertFalse(RoadsideRules.inherited(Roadside.newBuilder()
+                .putMountainHistory("x", RoadsideCase.newBuilder().setKind("other").build()).build()));
+        assertTrue(RoadsideRules.inherited(ended(Bequest.newBuilder().setCreditedQi(1))));
+        assertTrue(RoadsideRules.inherited(ended(Bequest.newBuilder().setDelivered(true))));
+        assertTrue(RoadsideRules.inherited(ended(Bequest.newBuilder().setSold(true))));
+        assertTrue(RoadsideRules.inherited(ended(Bequest.newBuilder().setElderSlain(true))));
+    }
+
+    private static Roadside ended(Bequest.Builder terms) {
+        return Roadside.newBuilder().putMountainHistory("elder",
+                RoadsideCase.newBuilder().setKind("bequest").setBequest(terms).build()).build();
     }
 
     @Test

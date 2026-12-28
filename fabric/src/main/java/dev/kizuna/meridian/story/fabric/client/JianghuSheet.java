@@ -4,6 +4,8 @@ import dev.kizuna.inventoryui.client.ClientModule;
 import dev.kizuna.inventoryui.theme.ThemeTokens;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
 import dev.kizuna.meridian.story.fabric.client.JianghuSections.Row;
+import dev.kizuna.meridian.story.server.HearsayRules;
+import dev.kizuna.meridian.story.server.OriginGoals;
 import dev.kizuna.meridian.story.server.RumorRules;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import dev.kizuna.meridian.story.server.WuxiaRules;
@@ -14,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -35,12 +38,20 @@ public final class JianghuSheet implements JianghuSections.Section {
 
     @Override
     public List<Row> rows() {
-        return rows(journey());
+        return rows(journey(), StoryBearings.current().askable(),
+                StoryGoals.current().origin().equals(OriginGoals.GRAVE_KEEPER));
     }
 
-    /** 还没定取向、账上也没有一笔时只有一行说明；定了以后整节都在轮盘上，不再摆行。 */
-    static List<Row> rows(WuxiaJourney journey) {
-        return unset(journey) ? List.of(new Row(text("sheet.unset"), ThemeTokens.MUTED_TEXT)) : List.of();
+    /**
+     * 取向没定、现在能补选时，常驻一行点得开的「去向未定」，选过才没有。还不能补选（没选出身、守墓人没祭扫过）又没有账时
+     * 只有一行说明；守墓人要祭扫过剑冢才问路线，另写一句。定了以后整节都在轮盘上，不再摆行。
+     */
+    static List<Row> rows(WuxiaJourney journey, boolean askable, boolean keeper) {
+        if (journey.getPath().isEmpty() && askable) {
+            var line = text("sheet.choose").copy().withStyle(ChatFormatting.UNDERLINE);
+            return List.of(new Row(line, ThemeTokens.ACCENT, Optional.of(StoryBearings::choosePath)));
+        }
+        return unset(journey) ? List.of(new Row(text(keeper ? "sheet.unset.keeper" : "sheet.unset"), ThemeTokens.MUTED_TEXT)) : List.of();
     }
 
     @Override
@@ -57,6 +68,8 @@ public final class JianghuSheet implements JianghuSections.Section {
 
     /** 一份江湖账摆成轮盘。数字只进悬停那几行；画面上的最近三笔不带分值。 */
     static RumorWheelComponent.View wheel(WuxiaJourney journey, long seed) {
+        // 品德是自己的底子，照全账；风评词是外人说的，没传开的坏事不在里头。
+        var heard = HearsayRules.known(journey);
         Band band = Band.of(journey.getMorality());
         var foot = Component.empty().append(text("band." + band.key));
         var hover = new ArrayList<Component>();
@@ -72,11 +85,13 @@ public final class JianghuSheet implements JianghuSections.Section {
             hover.add(text("sheet.recent"));
         }
         for (var deed : journey.getRecentList()) {
-            hover.add(text("deed." + deed.getReason(), WuxiaRules.signed(deed.getDelta())));
+            var line = text("deed." + deed.getReason(), WuxiaRules.signed(deed.getDelta()));
+            hover.add(journey.containsLedger(deed.getDeed()) && !heard.containsLedger(deed.getDeed())
+                    ? text("sheet.unknown", line) : line);
             recent.add(text("deed." + deed.getReason(), ""));
         }
-        return new RumorWheelComponent.View(RumorRules.words(journey, seed), band,
-                RumorRules.renown(journey).mixed(), foot, hover, text("sheet.recent"),
+        return new RumorWheelComponent.View(RumorRules.words(heard, seed), band,
+                RumorRules.renown(heard).mixed(), foot, hover, text("sheet.recent"),
                 recent);
     }
 
@@ -92,7 +107,11 @@ public final class JianghuSheet implements JianghuSections.Section {
     @Override
     public Runnable listen(Runnable changed) {
         listeners.add(changed);
-        return () -> listeners.remove(changed);
+        Runnable stop = StoryBearings.listen(changed);
+        return () -> {
+            listeners.remove(changed);
+            stop.run();
+        };
     }
 
     /** 每个客户端刻看一眼：江湖账和上次摆的不一样了才通知，身体别的读数变了不重摆。 */

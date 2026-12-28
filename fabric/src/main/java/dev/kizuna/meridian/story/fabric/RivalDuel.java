@@ -164,6 +164,7 @@ final class RivalDuel {
         matches.put(id, match);
         // 开场就收起等人的姿态，出招之间回到架势。
         StoryPoses.drop(rival, RivalVisit.WAIT);
+        rival.removeTag(RivalVisit.HANDS_DOWN);
         face(rival, challenger);
         raise(rival, match);
         return Optional.empty();

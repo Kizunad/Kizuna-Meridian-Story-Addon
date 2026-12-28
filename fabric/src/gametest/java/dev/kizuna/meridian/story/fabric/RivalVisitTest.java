@@ -49,7 +49,12 @@ public final class RivalVisitTest {
     private static final int GUARD_READY = 12;
     private static final int STAY_ON = 60;
     private static final int DISTANT = 100;
+    /** 打上手势标签后隔这么多刻，PA-Mobs 早该读到、开始播了。 */
+    static final int READ = 5;
+    /** 朝向和「他到守墓人」夹角的余弦下限（约 25 度）。 */
+    private static final double FACING = 0.9;
     private static final int SETTLE = 40;
+    private static final int ROOM = 2;
     private static final BlockPos HOSTLESS_FEET = new BlockPos(3, 2, 5);
 
     @GameTest(maxTicks = TIMEOUT, environment = "meridian_story_test:rival_visit")
@@ -70,6 +75,7 @@ public final class RivalVisitTest {
                     owner.choose(owner.offers().getLast(), 0);
                 })
                 .thenWaitUntil(() -> test.assertTrue(said(owner, "unarmed"), "空手应约没有提示"))
+                .thenExecuteAfter(READ, () -> acting(test, rival(owner), "认剑、约剑"))
                 .thenExecute(() -> {
                     test.assertFalse(RivalDuel.active(player.getUUID()), "空手应约却开了场");
                     player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
@@ -85,10 +91,10 @@ public final class RivalVisitTest {
                     test.assertTrue(said(owner, "ready"), "成架后没说好了");
                     move(owner, GraveSite.get(player.level()).guest().east(OUT_OF_ARENA));
                 })
-                .thenWaitUntil(() -> test.assertTrue(rival(owner) == null, "离开空坪后陈恪未走"))
+                .thenWaitUntil(() -> test.assertTrue(left(owner), "离开空坪后陈恪未走"))
                 .thenWaitUntil(() -> test.assertTrue(record(owner).hasRivalSetback(), "散场未记冷却"))
                 .thenExecuteAfter(STAY_ON, () -> {
-                    test.assertTrue(rival(owner) == null, "散场当天又来了");
+                    test.assertTrue(left(owner), "散场当天又来了");
                     test.assertFalse(record(owner).getRivalWon(), "散场被记成胜场");
                     owner.close();
                 })
@@ -199,6 +205,8 @@ public final class RivalVisitTest {
         var owner = StoryPlayer.join(test, StoryPlayer.offered(test, GraveVisits.ORIGIN));
         var player = owner.player();
         var seen = new AtomicReference<Entity>();
+        var from = new AtomicReference<Vec3>();
+        var walked = new AtomicReference<>(0.0);
         settled(test, owner)
                 .thenExecute(() -> {
                     test.assertFalse(RivalVisit.ready(player), "测试守墓人一开始就练成了");
@@ -215,6 +223,12 @@ public final class RivalVisitTest {
                     test.assertTrue(record(owner).getRivalMet(), "露面没记下见过");
                     test.assertTrue(StoryPoses.acted(seen.get()).contains(RivalVisit.TOMB_BOW), "陈恪没向碑行礼");
                 })
+                .thenExecuteAfter(READ, () -> acting(test, seen.get(), "向碑行礼"))
+                .thenWaitUntil(() -> test.assertTrue(said(owner, "first.greeting"), "陈恪没认出旧剑"))
+                .thenExecuteAfter(READ, () -> {
+                    acting(test, seen.get(), "认剑");
+                    facing(test, owner, "认剑");
+                })
                 .thenWaitUntil(() -> test.assertTrue(said(owner, "first.promise"), "陈恪没跟你约好练成再来"))
                 .thenExecute(() -> {
                     test.assertTrue(said(owner, "first.greeting") && said(owner, "first.ask"), "露面的几句话缺了");
@@ -222,16 +236,30 @@ public final class RivalVisitTest {
                             RivalVisit.ASK, RivalVisit.PROMISE)),
                             "陈恪的动作不对：" + StoryPoses.acted(seen.get()));
                 })
-                .thenWaitUntil(() -> test.assertTrue(rival(owner) == null, "约好以后陈恪没走"))
+                // 他告辞那一刻守墓人正好背对着他：也得自己走开，不许原地没了（用户 12-03，orch 12-27）。
+                .thenExecute(() -> away(owner))
+                .thenWaitUntil(() -> test.assertTrue(narrated(owner, "first.leave"), "陈恪走时没有旁白"))
                 .thenExecute(() -> {
-                    test.assertTrue(narrated(owner, "first.leave"), "陈恪走时没有旁白");
+                    from.set(seen.get().position());
+                    test.assertFalse(HumanoidVisitors.seen((ServerLevel) player.level(), seen.get().blockPosition()),
+                            "这条要在没人看着他的时候告辞才算数");
+                    test.assertTrue(rival(owner) == seen.get() && !seen.get().isRemoved(), "没人看着，陈恪原地没了");
+                    test.assertTrue(left(owner), "约好以后陈恪没走");
                     test.assertFalse(said(owner, "invite"), "露面那一次就约了剑");
+                })
+                .thenWaitUntil(() -> {
+                    test.assertFalse(seen.get().isRemoved() && walked.get() < HumanoidVisitors.GONE_WALK,
+                            "陈恪只走出 " + walked.get() + " 格就没了");
+                    walked.set(Math.max(walked.get(), seen.get().position().distanceTo(from.get())));
+                    test.assertTrue(walked.get() >= HumanoidVisitors.GONE_WALK, "陈恪只走出 " + walked.get() + " 格");
+                })
+                .thenExecute(() -> {
                     move(owner, GraveSite.get(player.level()).guest().east(DISTANT));
                 })
                 .thenExecuteAfter(SETTLE, () -> approach(owner))
                 .thenExecuteAfter(STAY_ON, () -> {
                     // 见过了、还没练成：再回冢他不再来露面。
-                    test.assertTrue(rival(owner) == null, "见过以后没练成他又来了 " + diagnose(owner));
+                    test.assertTrue(left(owner), "见过以后没练成他又来了 " + diagnose(owner));
                     test.assertTrue(owner.chat().stream().filter(message -> message.getContents()
                             instanceof TranslatableContents text && text.getKey().equals(PREFIX + "first.scene"))
                             .count() == 1, "露面演了不止一次");
@@ -287,13 +315,28 @@ public final class RivalVisitTest {
         var level = (ServerLevel) owner.player().level();
         var guest = GraveSite.get(level).guest();
         var chunk = ChunkPos.containing(guest);
-        level.setChunkForced(chunk.x(), chunk.z(), true /* forced */);
+        // 连外圈一起常驻：他告辞时要走得出去，不然走到区块边上就停住了。
+        for (int x = -ROOM; x <= ROOM; x++) {
+            for (int z = -ROOM; z <= ROOM; z++) {
+                level.setChunkForced(chunk.x() + x, chunk.z() + z, true /* forced */);
+            }
+        }
         level.getChunkAt(guest);
         move(owner, guest.east(NEAR));
         // 陈恪「本来就在」空坪上，有人看着那一格就不现身（不当面冒出来，orch 12-16 20:14）：走回冢前背对空坪。
+        away(owner);
+    }
+
+    /** 背对空坪。 */
+    private static void away(StoryPlayer owner) {
         var player = owner.player();
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
                 player.getEyePosition().add(1, 0, 0));
+    }
+
+    /** 他告辞了：已经走没影，或者正自己往外走。 */
+    static boolean left(StoryPlayer owner) {
+        return !(rival(owner) instanceof Mob rival) || HumanoidVisitors.withdrawing(rival);
     }
 
     static String diagnose(StoryPlayer owner) {
@@ -316,6 +359,22 @@ public final class RivalVisitTest {
         var swept = progress.getGrave().toBuilder().setFirstSwept(true /* firstSwept */).build();
         var next = progress.toBuilder().setGrave(swept).build();
         test.assertTrue(new StoryBodies().write(player, body, next), "首次祭扫未写入");
+    }
+
+    /** 他点名的手势 PA-Mobs 真读到、正在做（或排着）：标签没人读的话他只会站着（主线上原先就是这样）。 */
+    static void acting(GameTestHelper test, Entity actor, String what) {
+        var unread = actor.entityTags().stream().filter(tag -> tag.startsWith(StoryPoses.ACT)).toList();
+        test.assertTrue(unread.isEmpty(), what + "：手势标签没人读 " + unread);
+        test.assertTrue(actor instanceof Mob mob && dev.kizuna.playeranimation.mobs.MobIdlePoses.gesturing(mob),
+                what + "：陈恪没在做手势");
+    }
+
+    private static void facing(GameTestHelper test, StoryPlayer owner, String what) {
+        var actor = rival(owner);
+        var toward = owner.player().position().subtract(actor.position()).multiply(1, 0, 1).normalize();
+        double yaw = Math.toRadians(actor.getYRot());
+        double along = -Math.sin(yaw) * toward.x + Math.cos(yaw) * toward.z;
+        test.assertTrue(along > FACING, what + "：陈恪没朝着守墓人，朝向余弦 " + along);
     }
 
     static Entity rival(StoryPlayer owner) {

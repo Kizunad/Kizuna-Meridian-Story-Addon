@@ -20,6 +20,41 @@ message Progress {
   int64 market_rumor_at = 12;
   // 名声招来的访客：排期、冷却、赏格、人情、待来名单。
   FameRecord fame = 20;
+  // 师门：同时只在一家门下。老档为默认值，就是没有师门。
+  SectRecord sect = 23;
+}
+
+// 本人的师门记录。日子都是本人在线日序。离门以后学过的、外传过的仍留着。
+message SectRecord {
+  // 哪家师门；空串表示眼下没有师门。
+  string sect = 1;
+  int64 joined_day = 2;
+  // 上回离门是哪天；没离过不写。
+  optional int64 left_day = 3;
+  // 师父亲授的式；拜师以前自己读卷学会的不在内。
+  repeated string taught = 4;
+  // 已经练够、过了关的式（含本来就会、使一遍就过的）。
+  repeated string passed = 5;
+  // 正在学的一式和它的领悟点；空串表示没在学。
+  string lesson = 6;
+  int32 insight = 7;
+  // 正在学的这一式本来就会：对着师父使一遍就过。
+  bool lesson_known = 8;
+  // 哪一天开过新式、那天开了几式。
+  int64 lesson_day = 9;
+  int32 lessons_today = 10;
+  // 已经给过亲授抄本的卷。
+  repeated string copies = 11;
+  // 外传坐实的次数。
+  int32 leaks = 12;
+  // 停课到哪一天（那天起恢复）；0 表示没停。
+  int64 suspended_until = 13;
+  // 执事最早哪一刻（在线刻）来问；0 表示没有要问的事。
+  int64 steward_at = 14;
+  // 已经用过一次「说是丢了」。
+  bool excused = 15;
+  // 不认账，要自己回馆里和师父说清。
+  bool must_answer = 16;
 }
 
 // 出身长线：开局不久由人或物透露的一桩悬着的事。透露以前「江湖」窗的目标一节只显示出身卡上那句来历；
@@ -53,6 +88,18 @@ message FameRecord {
   int32 last_lethal_wave = 9;
   // 输给挑战者几次：他下次来强一档。
   int32 challenger_rank = 10;
+  // 苦主那几案里已经了结过的案号（roadside/<场次号>）：一案一辈子只来一次。
+  repeated string grievances = 11;
+  // 苦主最早哪一刻（在线刻）能再上门：两案之间、上回半路没来成以后都隔一阵。
+  int64 grievance_at = 12;
+  // 常用的兵器：各样出过多少招，键是兵器键；攒多了整体减半。
+  map<string, int32> arms = 13;
+  // 上回告诉本人的外号，词键；变了才再说一声。
+  string nickname = 14;
+  // 上回看见本人是哪个境界（身体快照的境界序号）；0 是还没看过。
+  int32 realm = 15;
+  // 哪一刻（在线刻）破的境；0 是没有过。
+  int64 realm_at = 16;
 }
 
 message FameFollowup {
@@ -93,6 +140,16 @@ message WuxiaJourney {
   WuxiaLadder ladder = 12;
   // 榜上高手胜后赠卷已经给过的人物键（guan_bosheng、jiang_zhaoyan、ye_tingjiang）；每人一辈子只给一次，老档补给也查这里。
   repeated string gifts = 13;
+  // 坐上榜首以后和费听潮赌剑的来往。
+  WuxiaWager wager = 14;
+}
+
+// 赌剑：剑对席位。剑只有一把，在谁手里记在世界存档，这里只记本人这一头。
+message WuxiaWager {
+  // 他当面提过一回了；提过就不再主动提。
+  bool raised = 1;
+  // 上一回赌是哪个在线日，次日起才能再赌；没赌过不写。
+  optional int64 day = 2;
 }
 
 // 每人一份江湖榜：只能约紧邻的上一席，胜了才往上记一席。
@@ -147,6 +204,16 @@ message WuxiaEntry {
   int64 at = 3;
   // 这一笔原本应计的分值；同类三日内只计一案时 delta 记 0，这里留原值备查。
   int32 nominal = 4;
+  // 哪一刻（在线刻）起外人知道；0 是当场就知道，老账都是 0。
+  int64 spread_at = 5;
+  // 没有一个活口看见：外人一直不知道。
+  bool secret = 6;
+  // 看见的人（UUID）；传开以前都死了就当没人看见。
+  repeated string witnesses = 7;
+  // 没人看见时，哪一刻尸首会被人发现；0 是不会。
+  int64 found_at = 8;
+  // 当时遮着脸：有人看见，没人认出是谁，不落到本人头上；传开前当着看见的人露了脸就划掉。
+  bool masked = 9;
 }
 
 message WuxiaMatch {
@@ -355,6 +422,8 @@ message Bequest {
   int64 successor_at = 14;
   // 弟子死后老人改托玩家「代为送还」（收场 entrusted）。
   bool proxy = 15;
+  // 玉佩送到以后，弟子下一回到洞里上香的时刻；0 是还没定。
+  int64 tribute_at = 16;
 }
 
 // 黑店一案：店址、锁定的路线、昏睡与夜访时刻、本次核到的可失栈、藏点与地窖的领取、桌位出手者和见证者。
@@ -377,4 +446,8 @@ message RoadInn {
   bool gossiped = 15;
   bool table_tipped = 16;
   repeated string fallen = 17;
+  // 开场时这家店里正陷着人（时间线 inn_taken）：酒是下了药的，柴房里一定有人。
+  bool taken = 18;
+  // 柴房的人问过那一句、玩家也答了；给他松了绑，剩下的只是道别。
+  bool asked = 19;
 }

@@ -207,7 +207,7 @@ public final class PhysiqueGameTest {
     }
 
     static GameTestSequence choose(GameTestHelper test, StoryPlayer actor, String id) {
-        // 场景测试的钱只算场景里的进出：出身进度当刻发的开局盘缠（走查 C）在这里收走，盘缠本身由 NewPlayerStartGameTest 验。
+        // 场景测试的钱只算场景里的进出：出身进度当刻发的开局盘缠（走查 C）和三份干粮在这里收走，盘缠和干粮本身由 NewPlayerStartGameTest 验。
         return chooseKeepingPurse(test, actor, id).thenExecute(() -> emptyStarterPurse(actor.player()));
     }
 
@@ -223,7 +223,7 @@ public final class PhysiqueGameTest {
             var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(
                     net.minecraft.resources.Identifier.fromNamespaceAndPath("meridian_currency", coin));
             for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-                if (inventory.getItem(slot).is(item)) {
+                if (inventory.getItem(slot).is(item) || inventory.getItem(slot).is(Items.BREAD)) {
                     inventory.setItem(slot, ItemStack.EMPTY);
                 }
             }

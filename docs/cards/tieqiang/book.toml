@@ -9,6 +9,7 @@ lore = "矛法：一部原创的长枪入门功夫，式名、卷名全部原创
 playstyle = "控距离：戳截击、扫逼退、挑打臂、回身换位"
 namespace = "meridian_story"
 book = "tieqiang"
+origin = "meridian_story:army"
 weapon_tag = "minecraft:spears"
 refusal_key = "technique.meridian_story.spear_required"
 handed_prefix = "meridian_story:changbing_"

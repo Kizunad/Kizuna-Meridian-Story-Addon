@@ -35,6 +35,7 @@ public final class StoryChat {
     static MidnightMarket market;
     static WuxiaRoad wuxia;
     static FameVisits fame;
+    static DivineGuardians guardians;
 
     private StoryChat() { }
 
@@ -92,6 +93,7 @@ public final class StoryChat {
                                 .or(() -> roadside.choose(player, selection))
                                 .or(() -> rival.choose(player, selection))
                                 .or(() -> fame.choose(player, selection))
+                                .or(() -> guardians.choose(player, selection))
                                 .or(() -> StoryEncounterDesk.choose(player, selection));
                     }
                     return result.or(() -> repeated(player, selection)).or(() -> retired(player, selection))
@@ -175,6 +177,13 @@ public final class StoryChat {
         if (!key.isEmpty()) {
             player.sendSystemMessage(Component.translatable(key).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
+    }
+
+    /** 一句旁白，后面接着补一句（没有就只说前一句）。 */
+    static void narrate(ServerPlayer player, String key, Optional<Component> more) {
+        var line = Component.translatable(key);
+        more.ifPresent(line::append);
+        player.sendSystemMessage(line.withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
     }
 
     static Component button(String label, Component cost, ChatFormatting color, Selection selection) {

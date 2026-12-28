@@ -6,6 +6,7 @@ import dev.kizuna.meridian.story.server.WuxiaRules.Band;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -41,6 +42,17 @@ public final class RumorRules {
     /** 传言纸每张说几个词。 */
     public static final int CLAIM_MIN = 2;
     public static final int CLAIM_MAX = 3;
+    /** 几张纸里有一张说真事（G-024），每件事备几种说法；分值够这么大才算一件大事。 */
+    static final int DEED_ONE_IN = 3;
+    public static final int DEED_VARIANTS = 2;
+    static final int DEED_WORTH = 8;
+    /** 说得出口的真事：缘由键。别的附属记的、没有配上说法的不提。 */
+    public static final List<String> DEEDS = List.of("fallen.rescued", "fallen.escorted", "fallen.wrested",
+            "fallen.marked", "escort_cart.returned", "debt.spared",
+            "bequest.delivered", "bequest.slain", "bequest.slain_disciple",
+            "friend.slain", "midnight.slain_keeper", "town_keeper.slain_keeper",
+            "peddler.killed", "ferry_fare.refund", "ferry_fare.keep",
+            "aggrieved.returned", "aggrieved.driven", "aggrieved.slain");
     /** 每种口吻的开头套话、添油加醋各备几句（语言键序号从 1 起）。 */
     public static final int OPENERS = 3;
     public static final int EMBELLISHMENTS = 3;
@@ -216,11 +228,16 @@ public final class RumorRules {
 
     /**
      * 一张传言纸的内容：口吻、第几句开头套话（1 起）、说的几个词键、准不准、第几句添油加醋（0 是没有）。
+     * deed 不空时这张说的是一件真事（「缘由键.第几种说法」），不说词。
      * 纸上只存这些，读的时候按读者的语言拼字。
      */
-    public record Paper(Voice voice, int opener, List<String> words, Twist twist, int embellishment) {
+    public record Paper(Voice voice, int opener, List<String> words, Twist twist, int embellishment, String deed) {
         public Paper {
             words = List.copyOf(words);
+        }
+
+        public Paper(Voice voice, int opener, List<String> words, Twist twist, int embellishment) {
+            this(voice, opener, words, twist, embellishment, "");
         }
     }
 
@@ -250,6 +267,29 @@ public final class RumorRules {
         int opener = 1 + random.nextInt(OPENERS);
         int embellishment = random.nextInt(PERCENT) < EMBELLISH_PERCENT ? 1 + random.nextInt(EMBELLISHMENTS) : 0;
         return Optional.of(new Paper(voice, opener, claim, twist, embellishment));
+    }
+
+    /** 最近一件说得出口的大事，缘由键；journey 传外人知道的那本账。 */
+    public static Optional<String> deed(WuxiaJourney journey) {
+        return journey.getLedgerMap().values().stream()
+                .filter(entry -> Math.abs(entry.getDelta()) >= DEED_WORTH && DEEDS.contains(entry.getReason()))
+                .max(Comparator.comparingLong(WuxiaEntry::getAt).thenComparing(WuxiaEntry::getReason))
+                .map(WuxiaEntry::getReason);
+    }
+
+    /** 同 {@link #compose(List, RandomGenerator)}，几张里有一张改说那件真事：照实说，不张冠李戴也不说大。 */
+    public static Optional<Paper> compose(List<Word> words, WuxiaJourney journey, RandomGenerator random) {
+        var paper = compose(words, random);
+        var deed = deed(journey);
+        if (paper.isEmpty() || deed.isEmpty() || random.nextInt(DEED_ONE_IN) != 0) {
+            return paper;
+        }
+        boolean good = journey.getLedgerMap().values().stream()
+                .anyMatch(entry -> entry.getReason().equals(deed.get()) && entry.getDelta() > 0);
+        // 受过恩的人不写坏事，对头不写好事。
+        Voice voice = voice(good, !good, random);
+        return Optional.of(new Paper(voice, paper.get().opener(), List.of(), Twist.NONE, 0,
+                deed.get() + "." + (1 + random.nextInt(DEED_VARIANTS))));
     }
 
     private static Voice voice(boolean praised, boolean blamed, RandomGenerator random) {

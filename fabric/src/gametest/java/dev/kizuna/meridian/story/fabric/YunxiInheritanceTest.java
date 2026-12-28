@@ -152,7 +152,7 @@ public final class YunxiInheritanceTest {
     }
 
     @GameTest(maxTicks = TIMEOUT)
-    public void fallenKeeperDropsOnlyTheVolumeStillCarried(GameTestHelper test) {
+    public void fallenKeeperKeepsOnlyTheVolumeStillCarried(GameTestHelper test) {
         var owner = join(test, GraveVisits.ORIGIN);
         var receiver = join(test, ORDINARY);
         var keeper = owner.player();
@@ -167,7 +167,7 @@ public final class YunxiInheritanceTest {
                         read(keeper, readUpper);
                         test.assertTrue(readUpper.isEmpty(), "上卷未读完");
                         defeatKeeper(test, keeper, other);
-                        pickUpLower(test, keeper, other);
+                        checkVolumesStay(test, keeper);
                     }
                 }).thenSucceed();
     }
@@ -190,19 +190,16 @@ public final class YunxiInheritanceTest {
         }
     }
 
-    private static void pickUpLower(GameTestHelper test, ServerPlayer keeper, ServerPlayer other) {
+    /** 没读的下卷留在身上，一卷都不落地；读过的上卷不会再冒出来。 */
+    private static void checkVolumesStay(GameTestHelper test, ServerPlayer keeper) {
         var box = keeper.getBoundingBox().inflate(DROP_RADIUS);
         var drops = keeper.level().getEntitiesOfClass(ItemEntity.class, box);
-        var lower = scroll(LOWER).getItem();
-        var upper = scroll(UPPER).getItem();
-        var books = drops.stream().filter(drop -> drop.getItem().is(lower)).toList();
-        test.assertTrue(books.size() == 1, "遗落下卷数量 " + books.size() + "，身上还有 " + count(keeper, LOWER));
-        var book = books.getFirst();
-        test.assertTrue(book.getItem().getCount() == 1, "掉落堆内有重复下卷");
-        test.assertTrue(drops.stream().noneMatch(drop -> drop.getItem().is(upper)), "已读的上卷又生成了掉落");
-        book.setNoPickUpDelay();
-        book.playerTouch(other);
-        test.assertTrue(count(other, LOWER) == 1 && book.isRemoved(), "未拾到原有的下卷实物");
+        for (String volume : List.of(UPPER, LOWER)) {
+            var item = scroll(volume).getItem();
+            test.assertTrue(drops.stream().noneMatch(drop -> drop.getItem().is(item)), "地上掉了 " + volume);
+        }
+        test.assertTrue(count(keeper, LOWER) == 1, "没读的下卷没留在身上：" + count(keeper, LOWER));
+        test.assertTrue(count(keeper, UPPER) == 0, "已读的上卷又回到身上：" + count(keeper, UPPER));
     }
 
     @GameTest

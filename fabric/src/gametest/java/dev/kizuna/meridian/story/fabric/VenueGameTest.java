@@ -1,5 +1,7 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.backpack3d.api.NpcEquipment;
+import dev.kizuna.backpack3d.item.WearableItems;
 import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import dev.kizuna.meridian.inventory.MobInventories;
@@ -119,6 +121,16 @@ public final class VenueGameTest {
         }
         StorySkins.dress(villager, "blind_seer");
         test.assertTrue(villager.entityTags().stream().filter(tag::equals).count() == 1, "重复穿，标签重复");
+        // 打中描述里称他还是称她，看穿的哪张皮肤。
+        StorySkins.dress(trader, "ye_tingjiang");
+        StorySkins.undress(crowd);
+        StorySkins.dressPasserby(crowd, "女", "老");
+        test.assertTrue(StorySkins.woman(trader) && StorySkins.woman(crowd), "叶停桨、池里的老妇没认作女子");
+        test.assertTrue(!StorySkins.woman(villager) && !StorySkins.woman(thug), "盲卜者、山贼认成了女子");
+        StorySkins.dress(trader, "emei_su_ling");
+        test.assertTrue(StorySkins.woman(trader), "峨眉苏苓没认作女子");
+        StorySkins.dress(trader, "emei_ding_yiwei");
+        test.assertTrue(!StorySkins.woman(trader), "峨眉丁一味认成了女子");
         var output = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
                 net.minecraft.util.ProblemReporter.DISCARDING, villager.registryAccess());
         villager.saveWithoutId(output);
@@ -168,10 +180,10 @@ public final class VenueGameTest {
         var chief = test.spawn(EntityTypes.WANDERING_TRADER, new BlockPos(1, 2, 1));
         chief.setNoAi(true);
         StorySkins.dress(chief, "escort_chief");
-        test.assertTrue(chief.getItemBySlot(chest).is(Items.CHAINMAIL_CHESTPLATE), "镖头没穿锁链胸甲");
-        chief.setItemSlot(chest, net.minecraft.world.item.ItemStack.EMPTY);
+        test.assertTrue(NpcEquipment.worn(chief).size() == 4, "镖头的棉甲该有四件，穿上了 " + NpcEquipment.worn(chief).size());
+        NpcEquipment.clear(chief);
         StorySkins.dress(chief, "escort_chief");
-        test.assertTrue(chief.getItemBySlot(chest).isEmpty(), "脱了以后再穿皮肤又补了胸甲");
+        test.assertTrue(NpcEquipment.worn(chief).isEmpty(), "脱了以后再穿皮肤又补了甲");
         var keeper = test.spawn(EntityTypes.VILLAGER, new BlockPos(3, 2, 1));
         keeper.setNoAi(true);
         StorySkins.dress(keeper, "inn_keeper");
@@ -179,43 +191,58 @@ public final class VenueGameTest {
                 chest, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) {
             test.assertTrue(keeper.getItemBySlot(slot).isEmpty(), "没配盔甲的掌柜穿了 " + slot);
         }
+        test.assertTrue(NpcEquipment.worn(keeper).isEmpty(), "没配盔甲的掌柜身上有 BS3D 层上的东西");
         test.succeed();
     }
 
-    /** 掉率实测的样本数：0.085 时标准差约 0.011，下面的上下限各留三个半标准差以上。 */
+    /** 掉率实测的样本数：0.08 时标准差约 0.011，下面的上下限各留三个半标准差。 */
     private static final int DROP_SAMPLES = 600;
+    /** 断气前这么多刻里挨过玩家打，和原版一样算玩家打死的。 */
+    private static final int HURT_BY_PLAYER_TICKS = 100;
 
     /**
-     * 剧情人物的甲按身份表里的低几率掉（推荐 0.085，原版生物掉装备那一档）：被玩家打死 {@value #DROP_SAMPLES} 次，
-     * 掉出胸甲的比例落在 0.045～0.13 之间。每次都是新实体重新穿一套，所以反复打能反复掉。实测比例写进日志。
+     * 剧情人物的甲按身份表里的几率掉（镖师 0.08）：被玩家打死 {@value #DROP_SAMPLES} 次，掉出甲的比例落在
+     * 0.041～0.119 之间，一次至多一件；总镖头写的是 0，一件不掉。每次都是新实体重新穿一套，所以反复打能反复掉。
+     * 实测比例写进日志。
      */
     @GameTest(maxTicks = 200)
     public void storyOutfitArmorDropsAtLowChanceWhenKilledByPlayer(GameTestHelper test) {
+        var guards = killDressed(test, "escort_guard", DROP_SAMPLES);
+        var chiefs = killDressed(test, "escort_chief", DROP_SAMPLES / 10);
+        double rate = (double) guards.stream().filter(count -> count > 0).count() / DROP_SAMPLES;
+        System.out.printf("[剧情人物掉甲实测] 镖师号衣 %.4f%n", rate);
+        test.assertTrue(guards.stream().allMatch(count -> count <= 1), "一个镖师掉了不止一件甲");
+        test.assertTrue(rate >= 0.041 && rate <= 0.119, "掉率 " + rate + " 不在 0.041～0.119（配置 0.08）");
+        test.assertTrue(chiefs.stream().allMatch(count -> count == 0), "总镖头写了不掉，却掉了甲");
+        test.succeed();
+    }
+
+    /** 一个接一个生成、穿上、由玩家打死，返回每人掉出几件 BS3D 层上的甲。 */
+    private static java.util.List<Integer> killDressed(GameTestHelper test, String character, int count) {
         var level = test.getLevel();
         var player = test.makeMockPlayer(GameType.SURVIVAL);
         var at = new BlockPos(2, 2, 2);
         var area = new net.minecraft.world.phys.AABB(test.absolutePos(at)).inflate(4);
-        int dropped = 0;
-        for (int i = 0; i < DROP_SAMPLES; i++) {
-            var chief = test.spawn(EntityTypes.WANDERING_TRADER, at);
-            chief.setNoAi(true);
-            StorySkins.dress(chief, "escort_chief");
-            test.assertTrue(chief.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST)
-                    .is(Items.CHAINMAIL_CHESTPLATE), "第 " + i + " 个镖头没穿锁链胸甲");
-            chief.hurtServer(level, level.damageSources().playerAttack(player), 1000);
-            test.assertTrue(chief.isDeadOrDying(), "第 " + i + " 个镖头没打死");
+        var dropped = new java.util.ArrayList<Integer>();
+        for (int i = 0; i < count; i++) {
+            var mob = test.spawn(EntityTypes.WANDERING_TRADER, at);
+            mob.setNoAi(true);
+            StorySkins.dress(mob, character);
+            test.assertTrue(NpcEquipment.worn(mob).size() == 4, character + " 第 " + i + " 个没穿齐四件");
+            // 不用一下上千的伤害：那会先把整套甲打碎，断气时身上已经没东西可掉。
+            mob.setLastHurtByPlayer(player, HURT_BY_PLAYER_TICKS);
+            mob.die(level.damageSources().playerAttack(player));
+            int pieces = 0;
             for (var item : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area)) {
-                if (item.getItem().is(Items.CHAINMAIL_CHESTPLATE)) {
-                    dropped++;
+                if (WearableItems.definition(item.getItem()) != null) {
+                    pieces += item.getItem().getCount();
                 }
                 item.discard();
             }
-            chief.discard();
+            dropped.add(pieces);
+            mob.discard();
         }
-        double rate = (double) dropped / DROP_SAMPLES;
-        System.out.printf("[剧情人物掉甲实测] 镖头锁链胸甲 %d/%d = %.4f%n", dropped, DROP_SAMPLES, rate);
-        test.assertTrue(rate >= 0.045 && rate <= 0.13, "掉率 " + rate + " 不在 0.045～0.13（配置 0.085）");
-        test.succeed();
+        return dropped;
     }
 
     /** 和 run 一样开场、查完；再下线、隔一会儿重登，用重登后的本人再查一遍。 */
@@ -554,8 +581,7 @@ public final class VenueGameTest {
             r.expect(MobInventories.open(chief).snapshot().stream()
                     .filter(stack -> stack.is(StoryScrolls.extraPool(StoryScrolls.ESCORT_CHIEF))).count()
                     == (more.isPresent() ? 1 : 0), "山贼头目身上的添头那一卷不对");
-            r.expect(chief.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE),
-                    "山贼头目到场没穿配给他的铁胸甲");
+            r.expect(NpcEquipment.worn(chief).size() == 4, "山贼头目到场没穿齐配给他的皮甲");
             // 会不会这一卷看境界：测试池里的卷要真炁，头目是游炁，学不了只记日志，卷照样随身、死了照样掉。
             s.strike(r.c, "bandit");
             var fighting = s.current();

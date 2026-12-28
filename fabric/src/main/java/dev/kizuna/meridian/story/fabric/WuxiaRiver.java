@@ -2,7 +2,10 @@ package dev.kizuna.meridian.story.fabric;
 
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
 import dev.kizuna.meridian.story.server.SeatRules;
+import dev.kizuna.meridian.story.server.WagerRules;
+import dev.kizuna.meridian.story.server.WuxiaRules;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
@@ -13,8 +16,10 @@ import dev.kizuna.meridian.technique.server.TechniquePractice;
 import dev.kizuna.meridian.technique.server.TechniqueService;
 import dev.kizuna.meridian.technique.server.TechniqueState;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric.DamageEvent;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -45,6 +50,11 @@ import org.slf4j.LoggerFactory;
  * 第二场里，他一式落下时被你化开——守式或原版盾接住（伤害结算里的守方事实），或错步躲开（功法服务记进你身体的有效闪避：
  * 你那一步的练招记录里记下了他）——之后一小段窗口（首测 20 刻，随他的成长分档收紧，见 {@link SeatRules}）内打中他算一着；三着为胜。他任一式打实你输。
  * 窗口以外打他，他让开，伤害不落。两场之间离场照常算退出。
+ * <p>
+ * 坐上榜首满 {@link WagerRules#SETTLED_DAYS} 个在线日、坠星还在他腰间时，他当面提一回赌剑（{@link #raise}）：剑对席位，
+ * 打到一方认输为止。不接也不催，想比了自己找他。这一场（{@link Match#wager}）不分场次、不退回起手处，他绕着走、
+ * 抢进来出式，两边都是真伤，谁先掉到 {@link WagerRules#YIELD}、或者先挨上要命的一下，谁认输；走出场子、下线算认输，被人搅了作废。
+ * 输了席位归他，从约战打起；赢了剑归本人，他往后用寻常铁剑，场边添两只灯笼（{@link RiverLanterns}）。
  */
 final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     /** 没有布局的老世界：退到村钟西南（西、南各 7 格）。钟北三面有人，西 8 是白苇馆，东南是石坪。 */
@@ -87,7 +97,33 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     /** 剑式的档案等级照陈恪（第三项 NPC 起始等级）。 */
     private static final int PRACTICE_LEVEL = 4;
 
-    private enum Step { RETREAT, ADVANCE, FORM }
+    /** 约赌的选项键。 */
+    static final String WAGER = "river_wager";
+    /** 走到这么近，他开口提赌剑。 */
+    private static final double RAISE = 6;
+    /** 赌剑时血不满这么多不开场：带着伤上来，胜负作不得数。 */
+    private static final float SOUND = 0.8F;
+    /** 赌剑时他绕着走多远、走多久、每刻走几格；抢进来每刻走几格。 */
+    private static final double PACE_DISTANCE = 3.5;
+    private static final int PACE_MIN = 10;
+    private static final int PACE_SPREAD = 16;
+    private static final double PACE_STRIDE = 0.16;
+    private static final double RUSH = 0.34;
+    /** 出完一式不退、紧跟下一式的机会。 */
+    private static final float CHAIN = 0.45F;
+    /** 让开一下以后隔这么久才能再让；让的时候横走这么多刻。 */
+    private static final int DODGE_REST = 70;
+    private static final int DODGE_TIME = 5;
+    /** 他看见坠星在你手上，多近、隔多久才看你一眼。 */
+    private static final double GLANCE = 7;
+    /** 交剑那段动作到第几刻松手（1.62 秒）。 */
+    static final int YIELD_RELEASE = 33;
+
+    private enum Step { RETREAT, PACE, ADVANCE, FORM }
+
+    /** 今天已经看过谁一眼：玩家 → 世界日。不存盘。 */
+    private final Map<UUID, Long> glanced = new HashMap<>();
+    private final StoryBodies bodies = new StoryBodies();
 
     static final class Match extends WuxiaSeat.Bout {
         private int round = SEEN;
@@ -101,13 +137,21 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         private String formCast = "";
         private int seenLanded;
         private int seenParried;
+        /** 这一场是赌剑。 */
+        private final boolean wager;
+        /** 赌剑时绕向哪一边（1 左、−1 右），每回换。 */
+        private int side = 1;
+        private int dodgeAt = NEVER;
+        private String lastForm = "";
 
-        private Match(ServerPlayer challenger, Mob master, BlockPos post) {
+        private Match(ServerPlayer challenger, Mob master, BlockPos post, boolean wager) {
             super(challenger, master, post, GROUND);
+            this.wager = wager;
+            this.step = wager ? Step.PACE : Step.RETREAT;
         }
 
         private boolean open() {
-            return round == TRUE && ticks <= openUntil;
+            return !wager && round == TRUE && ticks <= openUntil;
         }
 
         private double distance() {
@@ -178,9 +222,153 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
                 LOGGER.warn("第一席费听潮 {} 学剑时功法宿主走了", master.getUUID());
             }
         }
-        if (!master.getMainHandItem().is(Items.IRON_SWORD)) {
-            master.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        gird(master);
+    }
+
+    /** 坠星还没被人赢走就佩坠星，赢走了佩寻常铁剑；身上这把不掉落。 */
+    private static void gird(Mob master) {
+        if (StoryHandover.busy(master)) {
+            // 剑正往人手里递，整段做完再换。
+            return;
         }
+        boolean gone = StoryDivine.taken(master.level().getServer(), StoryDivine.FALLING_STAR);
+        ItemStack sword = gone ? new ItemStack(Items.IRON_SWORD) : StoryDivine.carried(StoryDivine.FALLING_STAR);
+        if (!master.getMainHandItem().is(sword.getItem())) {
+            master.setItemSlot(EquipmentSlot.MAINHAND, sword);
+        }
+        master.setDropChance(EquipmentSlot.MAINHAND, 0F);
+    }
+
+    @Override
+    void attended(ServerLevel level, Mob actor) {
+        if (!actor.getMainHandItem().isEmpty()) {
+            // 空着手是铁剑被人打掉了：掉一次，等他下回到场再佩，不当场补。
+            gird(actor);
+        }
+        var server = level.getServer();
+        if (StoryDivine.taken(server, StoryDivine.FALLING_STAR)) {
+            GROUND.center(level).ifPresent(center -> RiverLanterns.hang(level, center));
+            glance(level, actor);
+            return;
+        }
+        // 他只当着面提一回；有人正在场上比就等下一回。
+        if (matches.isEmpty()) {
+            level.players().stream().filter(player -> near(player, actor, RAISE)).findFirst()
+                    .ifPresent(player -> raise(player, actor));
+        }
+    }
+
+    private static boolean near(ServerPlayer player, Mob actor, double reach) {
+        return player.isAlive() && !player.isSpectator() && !player.isCreative()
+                && player.distanceToSqr(actor) <= reach * reach && actor.hasLineOfSight(player);
+    }
+
+    /** 坠星在你身上，你从他跟前过：他停下来看一眼，每人每个世界日一回。 */
+    private void glance(ServerLevel level, Mob actor) {
+        long today = level.getGameTime() / WuxiaRules.DAY;
+        for (var player : level.players()) {
+            if (near(player, actor, GLANCE) && StoryDivine.bears(player, StoryDivine.FALLING_STAR)
+                    && !Long.valueOf(today).equals(glanced.put(player.getUUID(), today))) {
+                RivalDuel.face(actor, player);
+                narrate(player, "river.glance");
+                return;
+            }
+        }
+    }
+
+    // ---- 赌剑：约 ----
+
+    /** 此刻能不能同他赌：坐满了日子、今天没赌过，坠星还在他那里。 */
+    private boolean stakes(ServerPlayer player, WuxiaJourney journey, long day) {
+        return WagerRules.ready(journey, day)
+                && !StoryDivine.taken(player.level().getServer(), StoryDivine.FALLING_STAR);
+    }
+
+    /** 他当面提一回：解剑、说条件、给选项。一人只提一次，提过、不够日子、他在养伤都返回假。 */
+    boolean raise(ServerPlayer player, Mob actor) {
+        var now = records.snapshot(player);
+        if (now.isEmpty() || !stakes(player, now.get().journey(), now.get().day())
+                || StoryNotables.laidUp(player, ground.master.key)
+                || !records.change(player, WagerRules::raise)) {
+            return false;
+        }
+        lay(player, actor);
+        return true;
+    }
+
+    /** 解下坠星横过来给你看清楚，说条件，列出选项。 */
+    private void lay(ServerPlayer player, Mob actor) {
+        RivalDuel.face(actor, player);
+        StoryHandover.play(actor, "fei_tingchao_lay_sword", player);
+        narrate(player, "terms.river_wager");
+        speak(actor, player, "river.wager.terms");
+        show(player, actor, List.of(WAGER));
+    }
+
+    @Override
+    void talk(ServerPlayer player, Mob actor) {
+        if (actor.level() == player.level() && near(player, actor) && !active(player.getUUID())
+                && raise(player, actor)) {
+            return;
+        }
+        super.talk(player, actor);
+    }
+
+    @Override
+    String seated(ServerPlayer player, WuxiaJourney journey) {
+        // 提过以后他不再催：你自己找来，他只问一句。
+        return seatedOptions(player, journey).isEmpty() ? "seated" : "wager.again";
+    }
+
+    @Override
+    List<String> seatedOptions(ServerPlayer player, WuxiaJourney journey) {
+        return records.snapshot(player).filter(now -> stakes(player, now.journey(), now.day())).isPresent()
+                ? List.of(WAGER) : List.of();
+    }
+
+    @Override
+    String seatedChallenge() {
+        return WAGER;
+    }
+
+    @Override
+    String seatedAgreed() {
+        return "river.wager.agreed";
+    }
+
+    @Override
+    Optional<String> openSeated(ServerPlayer player, Mob actor) {
+        return wager(player, actor);
+    }
+
+    /** 服务端复核后开赌；不受理时给回话的键尾。测试也走这里。 */
+    Optional<String> wager(ServerPlayer player, Mob actor) {
+        var now = records.snapshot(player);
+        if (now.isEmpty() || !stakes(player, now.get().journey(), now.get().day())) {
+            return Optional.of("river.wager.closed");
+        }
+        if (StoryNotables.laidUp(player, ground.master.key)) {
+            return Optional.of("river." + StoryNotables.RESTING);
+        }
+        if (!matches.isEmpty()) {
+            return Optional.of("river.busy");
+        }
+        if (player.getHealth() < player.getMaxHealth() * SOUND) {
+            return Optional.of("river.wager.wounded");
+        }
+        var post = ground.post(player.level());
+        if (post.isEmpty()) {
+            return Optional.of("river.busy");
+        }
+        var match = new Match(player, actor, post.get(), true /* wager */);
+        if (!match.inside(player)) {
+            return Optional.of("river.outside");
+        }
+        // 上一回的伤早养好了：他满血上场。
+        bodies.mend(actor, "meridian_story:river_wager");
+        gird(actor);
+        start(match, player, actor, "river.wager.begin");
+        return Optional.empty();
     }
 
     private static void learnForms(Mob master) {
@@ -198,11 +386,50 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
 
     @Override
     Match begin(ServerPlayer player, Mob actor, BlockPos post) {
-        return new Match(player, actor, post);
+        return new Match(player, actor, post, false /* wager */);
+    }
+
+    // ---- 赌剑：收场 ----
+
+    @Override
+    WuxiaJourney recorded(Match match, WuxiaJourney journey, Outcome outcome, long day) {
+        return match.wager ? WagerRules.finish(journey, outcome, day) : super.recorded(match, journey, outcome, day);
+    }
+
+    @Override
+    String closing(Match match, Outcome outcome) {
+        return match.wager ? "river.wager." + outcome.key : super.closing(match, outcome);
+    }
+
+    @Override
+    void rewarded(Match match, ServerPlayer player, Mob actor) {
+        if (!match.wager) {
+            super.rewarded(match, player, actor);
+            return;
+        }
+        // 先记账领剑，再从他手上递过来；账上已经有主（不该走到这里）就只收场。
+        var sword = StoryDivine.claim(player, StoryDivine.FALLING_STAR, StoryNotables.FEI_TINGCHAO);
+        if (sword.isEmpty()) {
+            LOGGER.warn("坠星已经有主，{} 赌赢了没有剑可给", player.getUUID());
+            return;
+        }
+        var level = player.level();
+        StoryHandover.begin(actor, player, "fei_tingchao_yield_sword", YIELD_RELEASE, taker -> {
+            taker.ifPresentOrElse(winner -> {
+                StoryScrolls.give(winner, sword.get());
+                narrate(winner, "river.wager.given");
+            }, () -> StoryHandover.lay(level, actor, sword.get(), player.getUUID()));
+        }, () -> {
+            actor.setItemSlot(EquipmentSlot.MAINHAND, StoryDivine.spare(StoryDivine.FALLING_STAR));
+            actor.setDropChance(EquipmentSlot.MAINHAND, 0F);
+        });
     }
 
     @Override
     boolean allowHit(Match match, LivingEntity target, DamageSource source) {
+        if (match.wager) {
+            return !target.getUUID().equals(match.master) || !dodges(match);
+        }
         // 打他只在第二场化开以后的窗口里落；别的时候他让开。
         if (!target.getUUID().equals(match.master) || match.open()) {
             return true;
@@ -211,8 +438,46 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         return false;
     }
 
+    /** 赌剑时他隔一阵让得开一下：不在出式的时候才让，让的那几刻横走。 */
+    private static boolean dodges(Match match) {
+        if (match.step == Step.FORM || match.ticks < match.dodgeAt + DODGE_REST) {
+            return match.ticks <= match.dodgeAt + DODGE_TIME;
+        }
+        match.dodgeAt = match.ticks;
+        match.side = -match.side;
+        match.note("让开");
+        return true;
+    }
+
+    /** 真伤已经落下：谁先掉到认输的线谁输。 */
+    private static void weigh(Match match, LivingEntity target) {
+        if (target.getHealth() > target.getMaxHealth() * WagerRules.YIELD) {
+            return;
+        }
+        concede(match, target);
+    }
+
+    private static void concede(Match match, LivingEntity target) {
+        boolean mine = target.getUUID().equals(match.master);
+        match.note(mine ? "他认输" : "本人认输");
+        match.outcome = mine ? Outcome.WON : Outcome.STRUCK;
+    }
+
+    @Override
+    void spared(Match match, LivingEntity target) {
+        // 要害先见底时全身的血还高着，等它掉到线上就永远分不出胜负：要命的一下就算输。
+        if (match.wager) {
+            concede(match, target);
+        }
+    }
+
     @Override
     void struck(Match match, DamageEvent event) {
+        if (match.wager) {
+            boolean mine = event.target().getUUID().equals(match.master);
+            match.note(mine ? "打中他" : event.input().guarded().isPresent() ? "守住" : "他打实");
+            return;
+        }
         if (event.target().getUUID().equals(match.challenger)) {
             // 他一式落下：被守式或盾接住算化开；第二场打实算输，第一场只记下。
             if (event.input().guarded().isPresent()) {
@@ -252,6 +517,10 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
 
     @Override
     void advance(Match match, ServerPlayer player, Mob mob) {
+        if (match.wager) {
+            contest(match, player, mob);
+            return;
+        }
         if (match.step == Step.FORM) {
             // 只在他一式起手到收完之间读身体：有效闪避在这一剑落空时裁定，下一次服务刻才写进身体。
             evaded(match, player);
@@ -268,7 +537,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
             case ADVANCE -> {
                 RivalDuel.face(mob, player);
                 if (horizontal(mob.position(), player.position()) > REACH + SLACK) {
-                    stride(mob, player);
+                    stride(mob, player, STRIDE);
                     return;
                 }
                 // 冷却没过就下一刻再出；出了式记下第几场第几式。
@@ -281,7 +550,80 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
                 }
             }
             case FORM -> next(match, player, mob);
+            case PACE -> throw new IllegalStateException("只有赌剑才绕着走");
         }
+    }
+
+    /** 赌剑的一刻：先看两边的血；让开时横走；绕一阵、抢进来出一式，出完或者紧跟一式，或者退开再绕。 */
+    private void contest(Match match, ServerPlayer player, Mob mob) {
+        weigh(match, mob);
+        if (match.outcome == null) {
+            weigh(match, player);
+        }
+        if (match.outcome != null) {
+            return;
+        }
+        if (match.ticks <= match.dodgeAt + DODGE_TIME) {
+            circle(match, mob, player, RUSH);
+            return;
+        }
+        switch (match.step) {
+            case PACE -> {
+                circle(match, mob, player, PACE_STRIDE);
+                if (match.ticks >= match.stepAt) {
+                    match.step = Step.ADVANCE;
+                }
+            }
+            case ADVANCE -> {
+                if (horizontal(mob.position(), player.position()) > REACH + SLACK) {
+                    stride(mob, player, RUSH);
+                    return;
+                }
+                String form = follow(match, mob);
+                cast(mob, form).ifPresent(castId -> {
+                    match.formCast = castId;
+                    match.lastForm = form;
+                    match.note("出" + form.substring(form.indexOf(':') + 1));
+                    match.step = Step.FORM;
+                    match.stepAt = match.ticks + FORM_TIME;
+                });
+            }
+            case FORM -> {
+                if (match.ticks < match.stepAt) {
+                    return;
+                }
+                boolean chain = mob.getRandom().nextFloat() < CHAIN;
+                match.side = mob.getRandom().nextBoolean() ? 1 : -1;
+                match.step = chain ? Step.ADVANCE : Step.PACE;
+                match.stepAt = match.ticks + PACE_MIN + mob.getRandom().nextInt(PACE_SPREAD);
+            }
+            case RETREAT -> throw new IllegalStateException("赌剑不退回起手处");
+        }
+    }
+
+    /** 下一式：不连着用同一式。 */
+    private static String follow(Match match, Mob mob) {
+        if (match.lastForm.isEmpty()) {
+            return mob.getRandom().nextBoolean() ? THRUST : LIFT;
+        }
+        return match.lastForm.equals(THRUST) ? LIFT : THRUST;
+    }
+
+    /** 绕着本人横走一步，同时把远近慢慢收放到 {@link #PACE_DISTANCE}；出了场子就换一边。 */
+    private static void circle(Match match, Mob mob, ServerPlayer player, double step) {
+        var out = mob.position().subtract(player.position()).multiply(1, 0, 1);
+        if (out.lengthSqr() < 1.0E-4) {
+            return;
+        }
+        var away = out.normalize();
+        double gap = Math.clamp(PACE_DISTANCE - out.length(), -step, step);
+        var at = mob.position().add(away.cross(new Vec3(0, match.side, 0)).scale(step)).add(away.scale(gap));
+        if (!match.inside(BlockPos.containing(at)) || !mob.level().noCollision(mob, mob.getBoundingBox().move(at.subtract(mob.position())))) {
+            match.side = -match.side;
+            return;
+        }
+        mob.teleportTo(at.x, mob.getY(), at.z);
+        RivalDuel.face(mob, player);
     }
 
     private void next(Match match, ServerPlayer player, Mob mob) {
@@ -345,7 +687,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
                 continue;
             }
             var at = from.add(direction.normalize().scale(match.distance()));
-            if (inside(match, at)) {
+            if (match.inside(BlockPos.containing(at.x, from.y, at.z))) {
                 mob.teleportTo(at.x, from.y, at.z);
                 RivalDuel.face(mob, player);
                 return;
@@ -355,17 +697,11 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         RivalDuel.face(mob, player);
     }
 
-    private static boolean inside(Match match, Vec3 at) {
-        double dx = at.x - (match.post.getX() + 0.5);
-        double dz = at.z - (match.post.getZ() + 0.5);
-        return dx * dx + dz * dz <= (double) ARENA * ARENA;
-    }
-
-    /** 上前一步：朝本人走 {@link #STRIDE} 格，不越过够得着的地方。 */
-    private static void stride(Mob mob, ServerPlayer player) {
+    /** 上前一步：朝本人走 pace 格，不越过够得着的地方。 */
+    private static void stride(Mob mob, ServerPlayer player, double pace) {
         var toward = player.position().subtract(mob.position()).multiply(1, 0, 1);
         double gap = toward.length();
-        double step = Math.min(STRIDE, gap - REACH);
+        double step = Math.min(pace, gap - REACH);
         if (step <= 0) {
             return;
         }

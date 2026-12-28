@@ -20,7 +20,7 @@ import net.minecraft.gametest.framework.GameTestSequence;
 /** 品德账和时间线的接头：入账的抄一笔、没分的不抄、认得出对谁、老账只抄一回。 */
 public final class StoryTimelineGameTest {
     private static final int LIMIT = 1200;
-    private static final int TALES = 30;
+    private static final int TALES = 37;
     private static final String KEEPER = "town_keeper.slain_keeper";
 
     private static GameTestSequence ready(GameTestHelper test, StoryPlayer person) {

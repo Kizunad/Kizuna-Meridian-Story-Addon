@@ -448,6 +448,26 @@ public final class FreshGroundTest {
         }).thenSucceed();
     }
 
+    /** 二十块里才有一块合适的地方：看过 32 块以后有一块就定，不为凑够十六块越找越远。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void rareGoodGroundIsTakenBeforeTheRingDrifts(GameTestHelper test) {
+        var level = test.getLevel().getServer().overworld();
+        var center = far(test, 10);
+        var counter = new int[1];
+        var scout = new FreshGround.Scout<BlockPos>(new FreshGround.Rings(center, 64, 192, 16), center.asLong(),
+                FreshGroundTest::square, candidate -> ++counter[0] % 20 == 0 ? Optional.of(candidate) : Optional.empty(),
+                candidate -> 100, 3, 32);
+        var found = new BlockPos[1];
+        test.startSequence().thenWaitUntil(() -> {
+            scout.step(level).ifPresent(pos -> found[0] = pos);
+            test.assertTrue(found[0] != null, "还没选定，看了 " + scout.surveyed() + " 块");
+        }).thenExecute(() -> {
+            test.assertTrue(scout.surveyed() <= 48, "看了 " + scout.surveyed() + " 块才定");
+            double away = Math.hypot(found[0].getX() - center.getX(), found[0].getZ() - center.getZ());
+            test.assertTrue(away <= 400, "定在 " + away + " 格外");
+        }).thenSucceed();
+    }
+
     /** 同一点位连续作废两次以后，选址圈往外推一圈。 */
     @GameTest(maxTicks = TIMEOUT)
     public void repeatedVoidsPushTheRingOutward(GameTestHelper test) {

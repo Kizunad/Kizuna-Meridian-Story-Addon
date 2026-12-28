@@ -6,6 +6,7 @@ lore = "镖局护镖用的刀法：刀背拍、刀面推，把围上来的人逼
 playstyle = "护人：把人推开、推远，不追"
 namespace = "meridian_story"
 book = "escort_saber"
+origin = "meridian_story:escort"
 weapon_tag = "meridian:sabers"
 weapon_items = ["meridian_story:notched_blood_saber", "meridian_story:wooden_training_saber", "meridian_story:broad_tipped_steel_saber"]
 refusal_key = "technique.meridian_story.saber_required"

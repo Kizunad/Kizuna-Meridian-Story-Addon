@@ -266,11 +266,14 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
 
         boolean inside(Entity entity) {
-            var feet = entity.blockPosition();
+            return entity.level().dimension() == Level.OVERWORLD && inside(entity.blockPosition());
+        }
+
+        /** 脚踩在这一格算不算还在场子里；席主自己挪步也按这一条，不然踩着边会被当成离了场。 */
+        boolean inside(BlockPos feet) {
             long dx = (long) feet.getX() - post.getX();
             long dz = (long) feet.getZ() - post.getZ();
-            return entity.level().dimension() == Level.OVERWORLD
-                    && dx * dx + dz * dz <= (long) arena * arena && Math.abs(feet.getY() - post.getY()) <= elevation;
+            return dx * dx + dz * dz <= (long) arena * arena && Math.abs(feet.getY() - post.getY()) <= elevation;
         }
 
         boolean pair(Entity target, Entity attacker) {
@@ -337,7 +340,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             if (!(entity instanceof Mob actor) || !actor.entityTags().contains(ground.tag)) {
                 return InteractionResult.PASS;
             }
-            if (user instanceof ServerPlayer player && hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown()) {
+            if (user instanceof ServerPlayer player && hand == InteractionHand.MAIN_HAND && !offered(player, actor)
+                    && player.isShiftKeyDown()) {
                 talk(player, actor);
             }
             return InteractionResult.SUCCESS;
@@ -367,6 +371,9 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     /** 两人之间的这一下已经由服务端结算：判一着、接住或打实。 */
     abstract void struck(M match, DamageEvent event);
 
+    /** 这一下本来要命，被拦了下来；伤害观察已经先判过这一击。 */
+    void spared(M match, LivingEntity target) { }
+
     /** 逐刻推进：已核过人在场、他在场，刻数已加一。 */
     abstract void advance(M match, ServerPlayer player, Mob actor);
 
@@ -376,6 +383,30 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     /** 胜了他：他说完认输的话以后，给往上一席的方向。 */
     void won(ServerPlayer player, Mob actor) {
         records.read(player).ifPresent(journey -> WuxiaRoad.ahead(player, journey));
+    }
+
+    /** 他在场、没在比试时，每次巡看调一遍：手里的家伙、场地跟着世界上的事变的，在这里补。 */
+    void attended(ServerLevel level, Mob actor) { }
+
+    /** 这一场怎么写进本人的席次；默认胜了占他这一席。 */
+    WuxiaJourney recorded(M match, WuxiaJourney journey, Outcome outcome, long day) {
+        return WuxiaRules.finish(journey, ground.master, outcome, day);
+    }
+
+    /** 收场时他说的那一句。 */
+    String closing(M match, Outcome outcome) {
+        return part + ".bout." + outcome.key;
+    }
+
+    /** 胜了他以后给什么：默认赠卷，再指往上一席。 */
+    void rewarded(M match, ServerPlayer player, Mob actor) {
+        WuxiaGifts.bestow(records, player, actor, ground.master);
+        won(player, actor);
+    }
+
+    /** 已坐上这一席或更高的人来交谈时，他先说哪一句（键尾）。 */
+    String seated(ServerPlayer player, WuxiaJourney journey) {
+        return "seated";
     }
 
     /** 已坐上这一席或更高的人来交谈时，除了说不必再比，还能办的事（选项键）。 */
@@ -388,6 +419,51 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         return Optional.empty();
     }
 
+    /** 不论坐没坐到这一席都能同他办的事（拜师、学剑）：选项键。他此刻在比试时不问。 */
+    List<String> houseOptions(ServerPlayer player) {
+        return List.of();
+    }
+
+    /** 这一项归不归师门那边管。 */
+    boolean houses(String option) {
+        return false;
+    }
+
+    /** 点了 {@link #houseOptions} 里的一项；认不得返回假。所选已经回显过。 */
+    boolean housePick(ServerPlayer player, Mob actor, String option) {
+        return false;
+    }
+
+    /** 自家弟子来说话：约不了的缘由不必每回都说，直接给能办的事。 */
+    boolean familiar(ServerPlayer player) {
+        return false;
+    }
+
+    /** 手里拿着东西右键他：递的是他认的东西就由他接过去，返回真。 */
+    boolean offered(ServerPlayer player, Mob actor) {
+        return false;
+    }
+
+    /** 他此刻正忙着别的（教人练剑）：不在岗位上比划新学的式。 */
+    boolean occupied(Mob actor) {
+        return false;
+    }
+
+    /** {@link #seatedOptions} 里点了就开场的那一项；没有时为空串。 */
+    String seatedChallenge() {
+        return "";
+    }
+
+    /** 应下 {@link #seatedChallenge} 时回话的键尾。 */
+    String seatedAgreed() {
+        return part + ".agreed";
+    }
+
+    /** 点了 {@link #seatedChallenge}：服务端复核后开场；不受理时给回话的键尾。 */
+    Optional<String> openSeated(ServerPlayer player, Mob actor) {
+        return Optional.of(part + ".busy");
+    }
+
     // ---- 查询 ----
 
     String challenge() {
@@ -396,6 +472,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
 
     boolean active(UUID challenger) {
         return matches.containsKey(challenger);
+    }
+
+    /** 他正离岗去办自己的事（白苇馆挂名牌），一会儿自己回来：不拉回岗位，也不接话、不开场。 */
+    boolean away(Mob actor) {
+        return false;
     }
 
     boolean engaged(UUID master) {
@@ -470,12 +551,16 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
                 StoryReactions.assign(present.get(), reaction(), ground.tag, post.get());
             }
             // 挨了打正在还手、退走、往回走的，先由他去，不送回岗位。
-            if (!engaged(present.get().getUUID()) && !HumanoidReactions.busy(present.get())) {
+            if (!engaged(present.get().getUUID()) && !away(present.get())
+                    && !HumanoidReactions.busy(present.get())) {
+                attended(level, present.get());
                 if (!post.get().closerToCenterThan(present.get().position(), STRAY)) {
                     hold(present.get(), post.get());
                 }
                 // 新近学成或升了一式的，有人走近时在岗位上比划一遍。
-                StoryPractice.show(present.get(), ground.master.key);
+                if (!occupied(present.get())) {
+                    StoryPractice.show(present.get(), ground.master.key);
+                }
             }
             return;
         }
@@ -510,19 +595,25 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             return;
         }
         var journey = snapshot.get().journey();
+        if (away(actor)) {
+            speak(actor, player, part + ".away");
+            return;
+        }
         RivalDuel.face(actor, player);
         if (journey.getPath().isEmpty() || !journey.getIntroduced()) {
             speak(actor, player, part + ".stranger");
             return;
         }
         StoryNotables.greet(player, actor, ground.master.key);
+        var house = engaged(actor.getUUID()) ? List.<String>of() : houseOptions(player);
         int seat = journey.getSeat();
         if (seat != WuxiaRules.UNRANKED && seat <= ground.master.seat) {
-            speak(actor, player, part + ".seated");
+            speak(actor, player, part + "." + seated(player, journey));
             var options = new java.util.ArrayList<>(seatedOptions(player, journey));
             if (WuxiaGifts.owed(player, journey, ground.master)) {
                 options.add(WuxiaGifts.ASK);
             }
+            options.addAll(house);
             if (!options.isEmpty()) {
                 show(player, actor, options);
             }
@@ -530,16 +621,25 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         var refusal = refusal(player, actor, snapshot.get());
         if (refusal.isPresent()) {
-            speak(actor, player, "refuse." + refusal.get());
-            StoryNotables.waitOut(player, actor, ground.master.key, refusal.get());
+            if (house.isEmpty() || !familiar(player)) {
+                speak(actor, player, "refuse." + refusal.get());
+                StoryNotables.waitOut(player, actor, ground.master.key, refusal.get());
+            } else {
+                speak(actor, player, part + ".familiar");
+            }
+            if (!house.isEmpty()) {
+                show(player, actor, house);
+            }
             return;
         }
         speak(actor, player, part + ".terms");
         narrate(player, "terms." + part);
-        show(player, actor, List.of(challenge()));
+        var options = new java.util.ArrayList<>(List.of(challenge()));
+        options.addAll(house);
+        show(player, actor, options);
     }
 
-    private void show(ServerPlayer player, Mob actor, List<String> options) {
+    void show(ServerPlayer player, Mob actor, List<String> options) {
         String nonce = offers.put(player, actor.getStringUUID(), actor.getDisplayName(),
                 new Offer(actor.getUUID(), List.copyOf(options)));
         var line = Component.empty();
@@ -565,7 +665,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             // 他在养伤：不开场，也不占这名玩家今天的那一场。
             return Optional.of(part + "." + StoryNotables.RESTING);
         }
-        if (active(player.getUUID()) || engaged(actor.getUUID()) || !matches.isEmpty()) {
+        if (active(player.getUUID()) || engaged(actor.getUUID()) || away(actor) || !matches.isEmpty()) {
             return Optional.of(part + ".busy");
         }
         return Optional.empty();
@@ -579,6 +679,10 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         var offer = round.offer();
         if (click.option() == StoryChat.LATER) {
+            if (player.level().getEntity(offer.actor()) instanceof Mob actor) {
+                // 他正做给你看的（横剑）也收了。
+                StoryHandover.cut(actor, player);
+            }
             return Optional.of(StoryChat.accepted(player, click, WuxiaRoad.text("later"),
                     WuxiaRoad.text("reply.later")));
         }
@@ -614,17 +718,25 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             WuxiaGifts.bestow(records, player, actor, ground.master);
             return Optional.of(echoed);
         }
-        if (!option.equals(challenge())) {
+        if (!option.equals(challenge()) && !engaged(actor.getUUID()) && houses(option)) {
+            // 先回显所选，再由他开口。
+            var echoed = StoryChat.accepted(player, click, label, Component.empty());
+            housePick(player, actor, option);
+            return Optional.of(echoed);
+        }
+        boolean seated = option.equals(seatedChallenge());
+        if (!seated && !option.equals(challenge())) {
             return seatedPick(player, actor, option)
                     .map(reply -> StoryChat.accepted(player, click, label, reply))
                     .or(() -> Optional.of(Component.translatable("screen.meridian_story.choice_unavailable")));
         }
-        var refusal = open(player, actor);
+        var refusal = seated ? openSeated(player, actor) : open(player, actor);
         if (refusal.isPresent()) {
             StoryNotables.waitOut(player, actor, ground.master.key, refusal.get());
             return Optional.of(WuxiaRoad.text("refuse." + refusal.get()));
         }
-        return Optional.of(StoryChat.accepted(player, click, label, WuxiaRoad.text(part + ".agreed")));
+        return Optional.of(StoryChat.accepted(player, click, label,
+                WuxiaRoad.text(seated ? seatedAgreed() : part + ".agreed")));
     }
 
     /** 服务端复核后开场；不受理时给回话的键尾。测试和调试也走这里。 */
@@ -645,11 +757,17 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         if (!match.inside(player)) {
             return Optional.of(part + ".outside");
         }
-        matches.put(match.challenger, match);
-        hold(actor, post.get());
-        RivalDuel.face(actor, player);
-        speak(actor, player, part + ".bout.begin");
+        start(match, player, actor, part + ".bout.begin");
         return Optional.empty();
+    }
+
+    /** 复核都过了：场次记上，他站回岗位、面向本人，说开场那一句。 */
+    void start(M match, ServerPlayer player, Mob actor, String line) {
+        matches.put(match.challenger, match);
+        StoryHandover.cut(actor);
+        hold(actor, match.post);
+        RivalDuel.face(actor, player);
+        speak(actor, player, line);
     }
 
     static boolean near(ServerPlayer player, Mob actor) {
@@ -683,6 +801,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         var match = found.get();
         if (!match.pair(event.target(), event.attacker())) {
+            match.note("场外来的一下 " + event.source().type().msgId());
             match.outcome = Outcome.INTERRUPTED;
             match.meddler = StoryNotables.meddler(event.attacker());
             return;
@@ -698,7 +817,8 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
 
     @Override
     public void spared(Hit hit) {
-        // 致命一击被拦下时伤害观察已经先判过这一击。
+        involving(hit.target()).filter(match -> match.outcome == null)
+                .ifPresent(match -> spared(match, hit.target()));
     }
 
     private void step(M match) {
@@ -713,6 +833,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
             return;
         }
         if (master.isEmpty() || !match.inside(master.get())) {
+            match.note(master.map(mob -> "他出了场子 " + mob.blockPosition()).orElse("他不在了"));
             settle(match, player, Outcome.INTERRUPTED);
             return;
         }
@@ -741,8 +862,7 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         match.note(outcome.key);
         trails.put(match.challenger, match.trail.toString());
         if (player != null) {
-            records.change(player, (journey, day) -> Optional.of(WuxiaRules.finish(journey, ground.master,
-                    outcome, day)));
+            records.change(player, (journey, day) -> Optional.of(recorded(match, journey, outcome, day)));
         }
         var master = match.mob();
         StoryNotables.settled(match.server, ground.master.key, match.challenger, outcome, master);
@@ -754,10 +874,9 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         if (player == null || !player.isAlive() || master.isEmpty()) {
             return;
         }
-        speak(master.get(), player, part + ".bout." + outcome.key);
+        speak(master.get(), player, closing(match, outcome));
         if (outcome == Outcome.WON) {
-            WuxiaGifts.bestow(records, player, master.get(), ground.master);
-            won(player, master.get());
+            rewarded(match, player, master.get());
         }
     }
 

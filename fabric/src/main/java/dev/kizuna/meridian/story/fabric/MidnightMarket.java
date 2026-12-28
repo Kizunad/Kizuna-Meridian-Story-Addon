@@ -215,7 +215,9 @@ final class MidnightMarket {
             return;
         }
         long now = view.facts().ticks();
-        if (MarketSigns.rumor(player, markets, now, view.progress().getMarketRumorAt())) {
+        // 路上的事还没了结时不传：近旁那个村民可能正在逃命，叫住他说话他就跑不到了。
+        if (!view.progress().getRoadside().hasCurrent()
+                && MarketSigns.rumor(player, markets, now, view.progress().getMarketRumorAt())) {
             store.change(player, v -> v.progress().toBuilder().setMarketRumorAt(now).build());
         }
         signs.peddler(player, markets);

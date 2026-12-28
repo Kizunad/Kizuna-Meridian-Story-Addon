@@ -4,12 +4,15 @@ import dev.kizuna.meridian.humanoid.fabric.CrisisEncounters;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
 import dev.kizuna.meridian.origin.fabric.OriginNetworking;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.LineState;
+import dev.kizuna.meridian.story.server.OriginGoals;
 import dev.kizuna.meridian.story.server.StoryProgress;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.GameTestSequence;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.gossip.GossipType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
@@ -60,6 +63,32 @@ public final class RebornGameTest {
                             "没用下拨副印补上自证");
                     scene.owner.close();
                 }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = TIMEOUT)
+    public void openingSaysHowLongUntilTheFeudArrives(GameTestHelper test) {
+        var scene = new Case(test);
+        scene.start().thenExecute(() -> {
+            var line = scene.owner.chat().stream().filter(message -> message.getContents()
+                    instanceof TranslatableContents words && words.getKey().equals("story.meridian_story.reborn.roll"))
+                    .findFirst().orElseThrow();
+            var wait = line.getSiblings().stream().map(Component::getContents)
+                    .filter(TranslatableContents.class::isInstance).map(TranslatableContents.class::cast)
+                    .filter(words -> words.getKey().equals("story.meridian_story.feud.wait")).findFirst();
+            test.assertTrue(wait.isPresent(), "开局没说仇家还要多久：" + line);
+            // 出身数据写的是 6 到 10 天，字只备到九；刚开局不会比最早那天还少。
+            var number = ((Component) wait.get().getArgs()[0]).getContents();
+            var key = ((TranslatableContents) number).getKey();
+            int days = Integer.parseInt(key.substring(key.lastIndexOf('.') + 1));
+            test.assertTrue(days >= 5 && days <= 9, "天数不对：" + days);
+            test.assertTrue(((TranslatableContents) FeudWait.say(30_000).getContents()).getKey()
+                    .equals("story.meridian_story.feud.near"), "快到了还说好几天");
+        }).thenWaitUntil(() -> test.assertTrue(scene.owner.packets()
+                .filter(OriginGoalNotices.Goals.class::isInstance).map(OriginGoalNotices.Goals.class::cast)
+                .reduce((before, after) -> after)
+                .filter(goals -> goals.opening().equals(java.util.List.of(OriginGoals.BREATHE))).isPresent(),
+                "江湖页没有重生的起步"))
+                .thenExecute(() -> scene.owner.close()).thenSucceed();
     }
 
     @GameTest(maxTicks = TIMEOUT)

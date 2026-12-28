@@ -131,15 +131,23 @@ final class GraveItems {
         @Override
         public InteractionResult use(Level level, Player reader, InteractionHand hand) {
             if (reader instanceof ServerPlayer player) {
-                player.sendSystemMessage(directions(GraveSite.get(player.level())));
+                player.sendSystemMessage(directions(GraveSite.get(player.level()), player));
             }
             return InteractionResult.SUCCESS;
         }
     }
 
-    static Component directions(GraveSite site) {
-        return site.anchor().<Component>map(p -> Component.translatable("story.meridian_story.tomb.directions",
-                p.getX(), p.getY(), p.getZ())).orElseGet(() -> Component.translatable(
-                        "story.meridian_story.tomb.wait"));
+    /** 冢址定死就指得出来，不等盖完；人在主世界时多说一句方向步数。 */
+    static Component directions(GraveSite site, ServerPlayer reader) {
+        var stone = site.located();
+        if (stone.isEmpty()) {
+            return Component.translatable("story.meridian_story.tomb.wait");
+        }
+        var at = stone.get();
+        if (reader.level().dimension() != Level.OVERWORLD) {
+            return Component.translatable("story.meridian_story.tomb.directions", at.getX(), at.getY(), at.getZ());
+        }
+        return Component.translatable("story.meridian_story.tomb.directions.way", at.getX(), at.getY(), at.getZ(),
+                JianghuBearings.way(reader.blockPosition(), at));
     }
 }

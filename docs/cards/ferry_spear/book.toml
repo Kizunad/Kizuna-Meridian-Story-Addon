@@ -7,6 +7,7 @@ sound = { volume = 0.7, pitch = 1, jitter = 0.05 }
 lore = "渡舷枪：渡口船户护船的一路枪，式名、卷名全部原创（不得用金庸古龙的招式名，也不要用现实枪法名）。枪意：窄舷上打高低——沉胯点膝、挑开盾牌、拔身锁喉；下卷撤步回马、贴地扫踝、竖篙过顶绕劈。"
 namespace = "meridian_story"
 book = "ferry_spear"
+origin = "meridian_story:river"
 weapon_tag = "minecraft:spears"
 refusal_key = "technique.meridian_story.spear_required"
 handed_prefix = "meridian_story:changbing_"

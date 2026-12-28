@@ -8,6 +8,7 @@ lore = "刀法：一部原创的单刀功夫，式名、卷名全部原创（不
 playstyle = "站定破盾：砍臂砍胫，破了盾再重砍"
 namespace = "meridian_story"
 book = "saber"
+origin = "meridian_story:army"
 weapon_tag = "meridian:sabers"
 weapon_items = ["meridian_story:notched_blood_saber", "meridian_story:wooden_training_saber", "meridian_story:broad_tipped_steel_saber"]
 refusal_key = "technique.meridian_story.saber_required"

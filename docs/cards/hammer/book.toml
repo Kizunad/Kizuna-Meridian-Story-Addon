@@ -8,6 +8,7 @@ lore = "锤法：一部原创的重锤功夫，式名、卷名全部原创（不
 playstyle = "砸开架势：先截、钩近，撞开砸倒"
 namespace = "meridian_story"
 book = "hammer"
+origin = "meridian_story:army"
 weapon_tag = "meridian:hammers"
 # 原版重锤；交易池的锤做好后进同一个标签（BOOKS-50-SCHEDULE 末节）。
 weapon_items = ["minecraft:mace"]

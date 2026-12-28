@@ -68,8 +68,66 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
         }
     }
 
-    WuxiaHall(WuxiaRecord records) {
+    final SectHouse house;
+
+    WuxiaHall(WuxiaRecord records, SectRecords sect) {
         super(records, GROUND, "hall");
+        house = new SectHouse(sect, this);
+    }
+
+    // ---- 师门 ----
+
+    @Override
+    void register() {
+        super.register();
+        house.register();
+    }
+
+    @Override
+    void leave(ServerPlayer player) {
+        super.leave(player);
+        house.leave(player);
+    }
+
+    @Override
+    List<String> houseOptions(ServerPlayer player) {
+        return house.options(player);
+    }
+
+    @Override
+    boolean houses(String option) {
+        return SectHouse.OPTIONS.contains(option);
+    }
+
+    @Override
+    boolean housePick(ServerPlayer player, Mob actor, String option) {
+        house.pick(player, actor, option);
+        return true;
+    }
+
+    @Override
+    boolean familiar(ServerPlayer player) {
+        return house.member(player);
+    }
+
+    @Override
+    boolean offered(ServerPlayer player, Mob actor) {
+        return house.present(player, actor);
+    }
+
+    @Override
+    boolean occupied(Mob actor) {
+        return house.teaching(actor.getUUID());
+    }
+
+    @Override
+    boolean away(Mob actor) {
+        return house.plates.away();
+    }
+
+    @Override
+    public boolean protects(Hit hit) {
+        return super.protects(hit) || house.protects(hit.target(), hit.attacker());
     }
 
     // ---- 场地（WuxiaRoad、清江渡和测试用） ----
@@ -114,6 +172,8 @@ final class WuxiaHall extends WuxiaSeat<WuxiaHall.Match> {
 
     @Override
     Match begin(ServerPlayer player, Mob actor, BlockPos post) {
+        // 有人约比试：正在上的课先散，散场再接着教。
+        house.dismiss(player.level().getServer());
         return new Match(player, actor, post);
     }
 

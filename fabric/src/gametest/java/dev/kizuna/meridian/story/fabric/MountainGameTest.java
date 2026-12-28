@@ -350,7 +350,7 @@ public final class MountainGameTest {
             var c = r.enter(HerbHarvest.KIND);
             test.assertTrue(c.getPlant() == ledge.flower().asLong() && c.getSite() == ledge.foot().asLong(),
                     "开场的花或崖脚不是标记格");
-            test.assertTrue(level.getBlockState(ledge.flower()).is(net.minecraft.world.level.block.Blocks.WITHER_ROSE),
+            test.assertTrue(CliffFlower.is(level.getBlockState(ledge.flower())),
                     "崖顶没开出并蒂玫瑰");
             expectAt(test, r.scene.actor(c.getActor()), ledge.partner(), HerbLedge.PARTNER_YAW, "采药人");
             expectAt(test, r.scene.actor(c.getBuyer()), ledge.buyer(), HerbLedge.BUYER_YAW, "买家");

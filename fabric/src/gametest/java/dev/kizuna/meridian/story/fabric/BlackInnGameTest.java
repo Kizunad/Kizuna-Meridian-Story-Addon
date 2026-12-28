@@ -762,8 +762,8 @@ public final class BlackInnGameTest {
 
     // ---- 小工具 ----
 
-    private static GameTestSequence ready(GameTestHelper test, StoryPlayer owner, int lane, InnScene[] scene,
-                                          StoryPlayer... others) {
+    static GameTestSequence ready(GameTestHelper test, StoryPlayer owner, int lane, InnScene[] scene,
+                                  StoryPlayer... others) {
         return ready(test, owner, lane, RoadInns.GREY, scene, others);
     }
 
@@ -793,7 +793,7 @@ public final class BlackInnGameTest {
                 mob -> mob.entityTags().contains(VISITOR));
     }
 
-    private static void night(GameTestHelper test, InnScene s, int roll) {
+    static void night(GameTestHelper test, InnScene s, int roll) {
         test.assertTrue(s.meet(), "没有开场：" + s.why());
         s.roll(roll);
         test.assertTrue(s.choose(BlackInn.PRETEND), "装醉没受理");
@@ -802,7 +802,7 @@ public final class BlackInnGameTest {
         test.assertTrue(s.current().getStage().equals(BlackInn.KNIFE), "深夜没有持刀人");
     }
 
-    private static void guard(GameTestHelper test, Runnable work) {
+    static void guard(GameTestHelper test, Runnable work) {
         try {
             work.run();
         } catch (RuntimeException error) {
@@ -810,7 +810,7 @@ public final class BlackInnGameTest {
         }
     }
 
-    private static void carry(ServerPlayer player, ItemStack... stacks) {
+    static void carry(ServerPlayer player, ItemStack... stacks) {
         var inventory = player.getInventory();
         inventory.clearContent();
         for (int slot = 0; slot < stacks.length; slot++) {

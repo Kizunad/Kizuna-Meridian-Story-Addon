@@ -182,6 +182,8 @@ final class JianghuLayout extends SavedData {
     private final List<Post> posts;
     private Optional<QingjiangFerry.Site> ferry;
     private CompletableFuture<JianghuPlan.Result> planning;
+    /** 清江渡对岸线前问别的附属占了哪些地；登记的一方可能要现算，放后台。 */
+    private CompletableFuture<List<BoundingBox>> asking;
     private long retryAt;
     private final Map<Integer, JianghuBuild> builders = new HashMap<>();
     private final Map<Integer, CompletableFuture<JianghuBuild>> preparing = new HashMap<>();
@@ -302,8 +304,20 @@ final class JianghuLayout extends SavedData {
         if (ferry.isEmpty() || !unvetted.isEmpty() || !QingjiangFerry.loadedAround(level, ferry.get(), SETTLE_REACH)) {
             return Optional.empty();
         }
+        if (asking == null) {
+            asking = CompletableFuture.supplyAsync(() -> JianghuSitesReader.taken(level));
+        }
+        if (!asking.isDone()) {
+            return Optional.empty();
+        }
+        var taken = asking.join();
+        asking = null;
         var planned = ferry.get();
-        var settled = QingjiangFerry.settle(level, planned, SETTLE_REACH);
+        var settled = QingjiangFerry.settle(level, planned, SETTLE_REACH, site -> {
+            var bounds = site.bounds();
+            var centre = bounds.getCenter();
+            return !JianghuPlan.taken(taken, centre.getX(), centre.getZ(), Math.max(bounds.getXSpan(), bounds.getZSpan()) / 2);
+        });
         if (settled.isEmpty()) {
             LOGGER.warn("江湖布局：清江渡预定处 {} 四周 {} 格内没对上岸线，照原处放", planned.origin().toShortString(),
                     SETTLE_REACH);

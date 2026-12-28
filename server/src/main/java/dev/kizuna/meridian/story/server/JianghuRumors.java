@@ -47,8 +47,11 @@ public final class JianghuRumors {
         }
     }
 
-    /** 账本里的一件事：哪位人物（人物键）、哪一类、哪一日。 */
-    public record Item(String character, Kind kind, long day) {
+    /** 账本里的一件事：哪位人物（人物键）、哪一类、哪一日、另一头是谁（玩家 UUID，和玩家无关的为空串）。 */
+    public record Item(String character, Kind kind, long day, String other) {
+        public Item(String character, Kind kind, long day) {
+            this(character, kind, day, "");
+        }
     }
 
     /** 挑中的一条传闻：说的是哪件事，用第几种说法（从 1 起）。 */
@@ -56,6 +59,15 @@ public final class JianghuRumors {
         /** 语言文件里这条说法的键尾。 */
         public String key() {
             return "rumor." + item.kind().key + "." + variant;
+        }
+
+        /** 点得出名的说法的键尾：只有赢了他的那一类点名（G-029），输了的留面子，动手伤人、搅场的不点。 */
+        public String namedKey() {
+            return "rumor." + item.kind().key + ".named." + variant;
+        }
+
+        public boolean names() {
+            return item.kind() == Kind.DEFEATED && !item.other().isEmpty();
         }
     }
 

@@ -56,10 +56,15 @@ final class FameArms {
     }
 
     static void showCash(Mob hunter) {
+        hold(hunter, cash());
+    }
+
+    /** 手里那串铜钱。 */
+    static ItemStack cash() {
         var cash = new ItemStack(BuiltInRegistries.ITEM.getValue(CASH));
         // 掂钱时手在下巴前下方：换个小一号的手持摆法，免得挡脸。
         cash.set(DataComponents.ITEM_MODEL, CASH_IN_HAND);
-        hold(hunter, cash);
+        return cash;
     }
 
     private static void hold(Mob hunter, ItemStack prop) {

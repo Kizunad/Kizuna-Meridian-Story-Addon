@@ -34,7 +34,7 @@ public final class FameActsGameTest {
         for (String clip : FameActs.clips()) {
             test.assertTrue(MobClipIndex.has(clip), "PA 索引里没有 " + clip);
         }
-        test.assertTrue(FameActs.clips().size() == 24, "剪辑不是 24 段：" + FameActs.clips().size());
+        test.assertTrue(FameActs.clips().size() == 32, "剪辑不是 32 段：" + FameActs.clips().size());
         test.succeed();
     }
 

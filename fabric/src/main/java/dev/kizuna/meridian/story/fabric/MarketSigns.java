@@ -179,16 +179,29 @@ final class MarketSigns {
 
     /** 寻常村民、货郎才传闻：剧情人物（算命人、摊主、路人）也是村民或流浪商人的身子，不能替人说这句、也不能被转过身去。 */
     private static boolean ordinary(Mob mob) {
-        return !mob.entityTags().contains(VISITOR) && !mob.entityTags().contains(StoryPoses.PLAYER_SKELETON);
+        return !cast(mob);
     }
+
+    /** 剧情人物：请来的来客，或穿专属皮肤的。 */
+    static boolean cast(Mob mob) {
+        return mob.entityTags().contains(VISITOR) || mob.entityTags().contains(StoryPoses.PLAYER_SKELETON);
+    }
+
+    /** 等庙建成最多等多久（刻）。 */
+    static final int TEMPLE_WAIT = 60 * 20;
+    /** 谁从哪一刻起在等庙建成。 */
+    private static final Map<UUID, Long> AWAITING = new HashMap<>();
 
     enum Hearsay { UNSEEN, SEEN, BARRED }
 
-    record Word(Hearsay hearsay, Optional<String> direction) {
+    /** @param paces 庙离这儿大约多少步；说不出方位时为空 */
+    record Word(Hearsay hearsay, Optional<String> direction, Optional<String> paces) {
         Component line(String speaker, int voice) {
             String key = PREFIX + speaker + "." + hearsay.name().toLowerCase(java.util.Locale.ROOT) + "." + (voice + 1);
-            return direction.<Component>map(d -> Component.translatable(key,
+            var line = direction.map(d -> Component.translatable(key,
                     Component.translatable(PREFIX + "rumor.dir." + d))).orElseGet(() -> Component.translatable(key));
+            paces.ifPresent(far -> line.append(Component.translatable(PREFIX + "rumor.paces", far)));
+            return line;
         }
     }
 
@@ -197,12 +210,13 @@ final class MarketSigns {
         var feet = player.blockPosition();
         var site = markets.nearby(feet).map(markets::site);
         if (site.isEmpty()) {
-            return new Word(Hearsay.UNSEEN, Optional.empty());
+            return new Word(Hearsay.UNSEEN, Optional.empty(), Optional.empty());
         }
         if (site.get().banned().contains(player.getUUID())) {
-            return new Word(Hearsay.BARRED, Optional.empty());
+            return new Word(Hearsay.BARRED, Optional.empty(), Optional.empty());
         }
-        return new Word(Hearsay.SEEN, Optional.of(direction(feet, site.get().yard())));
+        return new Word(Hearsay.SEEN, Optional.of(direction(feet, site.get().yard())),
+                Optional.of(JianghuPlan.paces(feet, site.get().yard())));
     }
 
     /** 八方位：北是 -Z，东是 +X。 */
@@ -237,10 +251,27 @@ final class MarketSigns {
         }
         var villager = teller.get();
         var word = word(player, markets);
+        if (word.hearsay() == Hearsay.UNSEEN && awaitTemple(player)) {
+            return false;
+        }
         int voice = voice(villager.getUUID(), 0);
         say(villager, player, word.line("rumor", voice));
         act(villager, player, VILLAGER_OPENINGS.get(voice), villagerPoint(word.hearsay()),
                 yard(player, markets, word).map(yard -> yard.subtract(villager.position())));
+        return true;
+    }
+
+    /**
+     * 附近还没有庙，传闻就说不出往哪边：先在视距外的新地上起一座，建成了再说；等过 {@link #TEMPLE_WAIT} 还没成
+     * （四周没有合适的新地）就照旧说那句不带方位的。返回还要不要等。
+     */
+    private static boolean awaitTemple(ServerPlayer player) {
+        long now = player.level().getGameTime();
+        long since = AWAITING.computeIfAbsent(player.getUUID(), id -> now);
+        if (now - since >= TEMPLE_WAIT) {
+            return false;
+        }
+        FateSites.placeTemple(player);
         return true;
     }
 
@@ -268,6 +299,7 @@ final class MarketSigns {
 
     void forget(UUID player) {
         peddlers.remove(player);
+        AWAITING.remove(player);
     }
 
     private static Optional<Vec3> yard(ServerPlayer player, TempleMarkets markets, Word word) {

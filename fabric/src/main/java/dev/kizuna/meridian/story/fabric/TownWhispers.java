@@ -149,10 +149,10 @@ final class TownWhispers {
     Optional<Scene> tick(ServerPlayer player, SplittableRandom random) {
         var level = player.level();
         if (level.dimension() != Level.OVERWORLD || player.isSpectator() || !player.isAlive()
-                || scene(player).isPresent() || !level.isVillage(player.blockPosition())) {
+                || Faces.hidden(player) || scene(player).isPresent() || !level.isVillage(player.blockPosition())) {
             return Optional.empty();
         }
-        var journey = store.read(player).map(view -> view.progress().getWuxia());
+        var journey = store.read(player).map(Hearsay::known);
         if (journey.isEmpty()) {
             return Optional.empty();
         }

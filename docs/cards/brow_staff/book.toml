@@ -6,6 +6,7 @@ lore = "乡里庄户看家防贼的朴实棍路，不图伤人性命，只求打
 playstyle = "两头打：前梢压头，扫腰推开，后把截身后"
 namespace = "meridian_story"
 book = "brow_staff"
+origin = "meridian_story:village"
 weapon_tag = "meridian:staves"
 weapon_items = ["meridian_story:white_wax_staff"]
 refusal_key = "technique.meridian_story.staff_required"

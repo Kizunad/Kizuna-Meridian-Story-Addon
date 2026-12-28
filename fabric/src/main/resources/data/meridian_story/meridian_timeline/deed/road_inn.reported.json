@@ -1,0 +1,10 @@
+{
+  "kind": "save",
+  "weight": 2,
+  "tell": "timeline.meridian_story.deed.road_inn.reported",
+  "spreads": [
+    3,
+    4
+  ],
+  "within": 1024
+}

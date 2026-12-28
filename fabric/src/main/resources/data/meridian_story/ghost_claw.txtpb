@@ -7,6 +7,7 @@ binding_template_groups: "human:humanoid"
 books {
   id: "meridian_story:ghost_claw"
   display_name: "窃抄残爪页"
+  origin: "meridian_story:ghost_market"
   arm_rules {
     ignore_held_items: true
     require_grounded: false

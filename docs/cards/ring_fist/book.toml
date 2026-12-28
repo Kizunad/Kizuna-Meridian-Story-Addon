@@ -7,6 +7,7 @@ lore = "擂台上的拳：先打肚子让人弯腰，再打下巴，再一记横
 playstyle = "上下打一串：捣腹乱呼吸，呼吸乱了冲颌，摆拳截人"
 namespace = "meridian_story"
 book = "ring_fist"
+origin = "meridian_story:village"
 arm_rules = { require_grounded = false, base_damage = 4 }
 humanoid = [
   { species = "minecraft:pillager", tier = "wandering_qi", volume = "ring_one", chance = 0.05 },

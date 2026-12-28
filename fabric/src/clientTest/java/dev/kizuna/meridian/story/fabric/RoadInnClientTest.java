@@ -85,6 +85,11 @@ public final class RoadInnClientTest implements ClientModInitializer {
     /** -PstoryInnFilm=props：村外木擂（七个人在场）和后院车辙外的藏货处。 */
     private static final boolean PROPS_FILM = "props".equals(System.getProperty("meridian.story.inn.film"));
     private static final int PROPS = 2;
+    /** -PstoryInnFilm=asked、shut：客栈后事的两段短片（{@link InnNewsFilm}）。 */
+    private static final boolean NEWS_FILM = java.util.List.of(InnNewsFilm.ASKED, InnNewsFilm.SHUT)
+            .contains(System.getProperty("meridian.story.inn.film"));
+    private static final String KNOCKED = "story.meridian_story.road_inn.shut.";
+    private InnNewsFilm news;
     private VenueScene ring;
     private static final int BOUND_FRAMES = 40;
     private static final int LOOSE_FRAMES = 90;
@@ -101,6 +106,9 @@ public final class RoadInnClientTest implements ClientModInitializer {
         if (SCENE.equals(System.getProperty("meridian.story.scene"))) {
             choices.listen();
             ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+                if (news != null && mentions(message, KNOCKED)) {
+                    news.knocked();
+                }
                 if (!overlay && message.getSiblings().stream().anyMatch(part ->
                         part.getStyle().getClickEvent() instanceof ClickEvent.Custom click && ACTION.equals(click.id()))) {
                     offer = message;
@@ -131,6 +139,10 @@ public final class RoadInnClientTest implements ClientModInitializer {
             }
             if (CAPTIVE_FILM && stage != Stage.START && stage != Stage.ENTER) {
                 captive(client, server, id);
+                return;
+            }
+            if (NEWS_FILM && stage != Stage.START && stage != Stage.ENTER) {
+                news(client, server, id);
                 return;
             }
             switch (stage) {
@@ -300,6 +312,37 @@ public final class RoadInnClientTest implements ClientModInitializer {
         ring.open(VillageRing.KIND);
         player.setGameMode(GameType.SPECTATOR);
         return InnFilm.ring(ring.center);
+    }
+
+    /** 每刻走一步戏；开拍以后把镜头按戏里给的位置摆好，截完一张接着截下一张。 */
+    private void news(Minecraft client, net.minecraft.server.MinecraftServer server, java.util.UUID id) {
+        if (client.gui.screen() != null) {
+            if (!(client.gui.screen() instanceof LevelLoadingScreen)) {
+                client.gui.setScreen(null);
+            }
+            return;
+        }
+        if (news == null) {
+            news = new InnNewsFilm(scene, System.getProperty("meridian.story.inn.film"));
+        }
+        server.submit(() -> {
+            var player = server.getPlayerList().getPlayer(id);
+            news.tick(player);
+            if (!news.feet().equals(Vec3.ZERO)) {
+                look(player, news.feet(), news.target());
+                player.setOnGround(true /* onGround */);
+            }
+        }).join();
+        if (news.done()) {
+            finish(client, null);
+        } else if (news.rolling()) {
+            capture(client, String.format("road-inn-news-%04d-t%d", frame++, client.level.getGameTime()), Stage.BARE);
+        }
+    }
+
+    private static boolean mentions(Component message, String prefix) {
+        return message.getContents() instanceof TranslatableContents key && key.getKey().startsWith(prefix)
+                || message.getSiblings().stream().anyMatch(part -> mentions(part, prefix));
     }
 
     /** 先掀桌进「放人」那一支，站到柴房门口拍循环，再搭话松绑，接着拍挣开和走掉。 */

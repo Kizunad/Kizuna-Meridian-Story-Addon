@@ -181,7 +181,7 @@ public final class StoryNotablesGameTest {
             for (TranslatableContents rumor : rumors) {
                 String[] parts = rumor.getKey().substring((TEXT + "wuxia.rumor.").length()).split("\\.");
                 var kind = JianghuRumors.Kind.valueOf(parts[0].toUpperCase(java.util.Locale.ROOT));
-                int variant = Integer.parseInt(parts[1]);
+                int variant = Integer.parseInt(parts[parts.length - 1]);
                 v.expect(variant >= 1 && variant <= kind.variants, "这一类事没有第 " + variant + " 种说法 " + rumor.getKey());
                 var who = StoryNotables.CAST.stream()
                         .filter(character -> StoryNotables.name(character).equals(rumor.getArgs()[0])).findFirst();
@@ -260,5 +260,36 @@ public final class StoryNotablesGameTest {
         var definition = service.registry().find(reference).orElseThrow();
         var progress = TechniqueState.read(service.observe(mob.getUUID()).orElseThrow().body());
         return TechniquePractice.standing(progress, definition).orElseThrow().multiplier();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void theBellNamesTheWinner(GameTestHelper test) {
+        // 只核一句话怎么说，不往账本里记败场：全世界共用一本账，记了席主就去养伤，别的用例约不到人。
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        FameVisitsGameTest.ready(test, person, 19).thenExecute(() -> {
+            var server = test.getLevel().getServer();
+            var player = person.player();
+            String fei = Master.FEI_TINGCHAO.key;
+            var won = told(server, fei, JianghuRumors.Kind.DEFEATED, player.getStringUUID());
+            test.assertTrue(won.getKey().equals(TEXT + "wuxia.rumor.defeated.named.1"), "赢了却没点名 " + won.getKey());
+            test.assertTrue(won.getArgs()[1].equals(player.getName()), "点的不是赢家的名字 " + won.getArgs()[1]);
+            // 有了外号，点名时带上外号。
+            test.assertTrue(FameVisitsGameTest.deeds(player, 50, 20, 20, 20), "账没写进去");
+            String nickname = StoryFabric.nicknames.of(player).orElseThrow();
+            test.assertTrue(told(server, fei, JianghuRumors.Kind.DEFEATED, player.getStringUUID()).getArgs()[1]
+                    .toString().contains(Nicknames.KEY + nickname), "点名没带外号");
+            // 输给席主的、动手伤人的不点名；这个服务器没见过的人仍说「有人」。
+            for (var kind : java.util.List.of(JianghuRumors.Kind.PREVAILED, JianghuRumors.Kind.SLAIN)) {
+                test.assertFalse(told(server, fei, kind, player.getStringUUID()).getKey().contains("named"),
+                        kind + " 也点了名");
+            }
+            FameVisitsGameTest.leave(test, person);
+        }).thenSucceed();
+    }
+
+    private static TranslatableContents told(net.minecraft.server.MinecraftServer server, String master,
+                                             JianghuRumors.Kind kind, String other) {
+        var rumor = new JianghuRumors.Rumor(new JianghuRumors.Item(master, kind, 1, other), 1);
+        return (TranslatableContents) StoryNotables.told(server, rumor).getContents();
     }
 }

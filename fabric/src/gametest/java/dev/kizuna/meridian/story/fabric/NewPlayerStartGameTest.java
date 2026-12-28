@@ -19,6 +19,8 @@ import net.minecraft.world.item.Item;
 public final class NewPlayerStartGameTest {
     private static final int LIMIT = 600;
     private static final int SILVER_FRAGMENT = 100;
+    /** 每个出身开局带三份干粮（走查 12-25：孤星饿到 0）。 */
+    private static final int RATIONS = 3;
 
     @GameTest(maxTicks = LIMIT)
     public void ordinaryStartsWithAHundredAndTwentyCoins(GameTestHelper test) {
@@ -43,10 +45,13 @@ public final class NewPlayerStartGameTest {
             var inventory = player.getInventory();
             int value = inventory.countItem(item("copper_cash")) + SILVER_FRAGMENT * inventory.countItem(item("silver_fragment"));
             test.assertTrue(value == expected, origin + " 开局盘缠 " + value + " 文，应为 " + expected);
+            int food = inventory.countItem(net.minecraft.world.item.Items.BREAD);
+            test.assertTrue(food == RATIONS, origin + " 开局干粮 " + food + " 份，应为 " + RATIONS);
             var lines = HumanRevivalLines.candidates(player);
             String path = Identifier.parse(origin).getPath();
             for (String other : List.of("grave_keeper", "lone_star")) {
-                boolean has = lines.contains("story.meridian_story.revival.weak." + other + ".1");
+                // 看第二句：守墓人头一句说的是旧剑，剑还没到手就不出（GraveGameTest 核那一句）。
+                boolean has = lines.contains("story.meridian_story.revival.weak." + other + ".2");
                 test.assertTrue(has == other.equals(path), origin + " 的复活句候选里 " + other + " 的专属句" + (has ? "多了" : "少了"));
             }
             person.close();

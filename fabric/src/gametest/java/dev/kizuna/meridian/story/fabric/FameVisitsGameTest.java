@@ -5,6 +5,8 @@ import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidApproaches;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaEntry;
 import dev.kizuna.meridian.story.server.FameRules.Visitor;
+import dev.kizuna.meridian.story.server.SectRules;
+import dev.kizuna.meridian.story.server.WuxiaRules;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -40,7 +42,7 @@ public final class FameVisitsGameTest {
         return StoryChat.fame;
     }
 
-    private static GameTestSequence ready(GameTestHelper test, StoryPlayer person, int lane) {
+    static GameTestSequence ready(GameTestHelper test, StoryPlayer person, int lane) {
         return PhysiqueGameTest.choose(test, person, PhysiqueScene.ORDINARY)
                 .thenWaitUntil(() -> test.assertTrue(StoryChat.wuxia.records.read(person.player()).isPresent(),
                         "等待剧情进度"))
@@ -62,7 +64,7 @@ public final class FameVisitsGameTest {
                 }));
     }
 
-    private static boolean deeds(ServerPlayer player, int morality, int... deltas) {
+    static boolean deeds(ServerPlayer player, int morality, int... deltas) {
         return StoryChat.wuxia.records.change(player, (journey, day) -> {
             var builder = journey.toBuilder().setMorality(morality);
             for (int i = 0; i < deltas.length; i++) {
@@ -431,6 +433,51 @@ public final class FameVisitsGameTest {
                 }).thenSucceed();
     }
 
+    /** 师门亲授的卷不在外面卖：行商的货里挑不出苇间三卷。 */
+    @GameTest(maxTicks = LIMIT)
+    public void admirerNeverCarriesSectTaughtVolumes(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        test.startSequence().thenWaitUntil(() -> {
+            // 身体载好以前什么都学不了，货单是空的，等它有货再看。
+            var goods = FameVisits.stockable(person.player());
+            test.assertTrue(!goods.isEmpty(), "行商没货可挑");
+            test.assertTrue(goods.stream().noneMatch(item ->
+                    SectHouse.VOLUMES.contains(item.scroll().volume().getId())), "行商还带着师门亲授的卷");
+        }).thenExecute(person::close).thenSucceed();
+    }
+
+    /** 外传以后：到了日子执事从远处走来，问一句给三个回法；认下就停课，他走远，不再来第二回。 */
+    @GameTest(maxTicks = LIMIT)
+    public void stewardWalksUpAsksOnceAndSuspendsLessons(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        ready(test, person, STEWARD_LANE)
+                .thenExecute(() -> {
+                    var sect = StoryChat.wuxia.sect;
+                    test.assertTrue(sect.change(person.player(), (record, now) -> Optional.of(record.toBuilder()
+                            .setSect(SectRules.BAIWEI).setStewardAt(1).build())), "没排上执事");
+                })
+                .thenWaitUntil(() -> test.assertTrue(StoryChat.wuxia.steward.waiting(person.player().getUUID())
+                        .isPresent(), "执事没走到"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    var offer = person.offers(WuxiaRoad.ACTION).getLast();
+                    test.assertTrue(offer.buttons().size() == SectRules.Answer.values().length, "没给三个回法");
+                    var steward = (Mob) player.level().getEntity(StoryChat.wuxia.steward.waiting(player.getUUID())
+                            .orElseThrow());
+                    person.choose(offer, SectRules.Answer.ADMIT.ordinal());
+                    test.assertTrue(!steward.getOffhandItem().isEmpty() && !steward.getMainHandItem().isEmpty(),
+                            "记账时手里没有册子和笔");
+                    var now = StoryChat.wuxia.sect.read(player).orElseThrow();
+                    test.assertTrue(now.record().getLeaks() == 1 && now.record().getStewardAt() == 0
+                            && now.record().getSuspendedUntil() == now.day() + SectRules.SUSPENSION_DAYS,
+                            "认下以后没停课：" + now.record());
+                    test.assertTrue(StoryChat.wuxia.steward.waiting(player.getUUID()).isEmpty(), "答完他没告辞");
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    private static final int STEWARD_LANE = 40;
+
     private static int scrolls(ServerPlayer player) {
         int count = 0;
         for (var stack : player.getInventory().getNonEquipmentItems()) {
@@ -505,6 +552,177 @@ public final class FameVisitsGameTest {
                 .thenExecute(() -> leave(test, person)).thenSucceed();
     }
 
+    /** 榜文和赏金客对得上：偏邪只有告诫，不来人；邪极贴了悬赏，照榜来的才肯来。 */
+    @GameTest(maxTicks = LIMIT)
+    public void bountyHunterComesOnlyWhenTheBoardSaysBounty(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        ready(test, person, 22)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(deeds(player, -40, -10, -10, -10, -10, -10, -10, -10, -10, -10), "账没写进去");
+                    test.assertTrue(StoryFabric.boards.notice(player).orElseThrow().kind()
+                            == dev.kizuna.meridian.story.server.BoardRules.Kind.WARNING, "偏邪贴的不是告诫");
+                    test.assertFalse(StoryFabric.boards.wanted(player), "告诫算成了悬赏");
+                    // 头一拨先记成挑战者来过：眼下这一拨只剩赏金客可抽。
+                    test.assertTrue(fame().waved(player, Visitor.CHALLENGER), "记录没写进去");
+                    fame().dueNow(player);
+                })
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(fame().guest(player).isEmpty(), "榜上只是告诫，却来了人");
+                    test.assertTrue(deeds(player, -70, -10, -10, -10, -10, -10, -10, -10, -10, -10), "账没写进去");
+                    test.assertTrue(StoryFabric.boards.wanted(player), "邪极没贴悬赏");
+                    fame().dueNow(player);
+                })
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "贴了悬赏，赏金客没来"))
+                .thenExecute(() -> {
+                    test.assertTrue(guest(test, person.player()).getMainHandItem().is(TownSabers.STEEL_SABER),
+                            "来的不是赏金客");
+                    guest(test, person.player()).discard();
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    // ---- 苦主 ----
+
+    /** 账上添一案抢书：roadside/{@code number}，十个在线日以前的事。 */
+    private static void robbed(GameTestHelper test, ServerPlayer player, int number) {
+        // 这一案按早就传开的算：头一遍写进去会按没有旁人判成没人知道，再写一遍盖掉。
+        StoryChat.wuxia.records.change(player, (journey, day) -> Optional.of(journey.toBuilder()
+                .putLedger("roadside/" + number + "/wrested", WuxiaEntry.newBuilder().setDelta(-10)
+                        .setReason("fallen.wrested").build()).build()));
+        test.assertTrue(StoryChat.wuxia.records.change(player, (journey, day) -> Optional.of(journey.toBuilder()
+                .putLedger("roadside/" + number + "/wrested", WuxiaEntry.newBuilder().setDelta(-10).setNominal(-10)
+                        .setReason("fallen.wrested").setAt(-10 * WuxiaRules.DAY).build()).build())), "案子没写进去");
+        // 住处就在脚下：苦主只到住处和城镇来。
+        player.setRespawnPosition(new ServerPlayer.RespawnConfig(net.minecraft.world.level.storage.LevelData.RespawnData
+                .of(player.level().dimension(), player.blockPosition(), 0, 0), true /* forced */), false /* message */);
+    }
+
+    private static boolean booked(ServerPlayer player, String act) {
+        return StoryChat.wuxia.records.read(player).orElseThrow().getLedgerMap()
+                .containsKey("aggrieved/roadside/7/" + act);
+    }
+
+    private static boolean hired(ServerPlayer player) {
+        return fame().record(player).orElseThrow().getFollowupsList().stream()
+                .anyMatch(next -> next.getContext().equals("hired/roadside/7"));
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void aggrievedTakesBackTheVeryScrollAndNeverReturns(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var left = new java.util.concurrent.atomic.AtomicReference<Mob>();
+        ready(test, person, 14)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    var stolen = dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase.newBuilder()
+                            .setNumber(7).setScroll("meridian_villager:outer_scroll").build();
+                    var item = dev.kizuna.meridian.technique.fabric.TechniqueScrollItems.scrolls().values().stream()
+                            .findFirst().orElseThrow();
+                    var scroll = new ItemStack(item);
+                    scroll.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                            FallenCultivator.identity(player, stolen));
+                    // 旁边放一卷同样的、不是那一案的：不能拿错。
+                    player.getInventory().add(new ItemStack(item));
+                    player.getInventory().add(scroll);
+                    robbed(test, player, 7);
+                })
+                // 不点名、不到期：账上有这一案，他自己就来。
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "苦主没上门"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    left.set(guest(test, player));
+                    test.assertTrue("fame_aggrieved".equals(left.get().getAttached(StorySkins.SKIN)), "来的不是苦主");
+                    int before = scrolls(player);
+                    click(test, player, FameVisits.GIVE_BACK);
+                    test.assertTrue(scrolls(player) == before - 1 && FallenCultivator.holding(player, 7) < 0,
+                            "还的不是那一卷");
+                    test.assertTrue(booked(player, "returned") && !hired(player), "还了书没入账，或还去请人");
+                    test.assertTrue(fame().record(player).orElseThrow().getGrievancesList().contains("roadside/7"),
+                            "这一案没划掉");
+                })
+                .thenWaitUntil(() -> test.assertTrue(left.get().getMainHandItem().has(
+                        net.minecraft.core.component.DataComponents.CUSTOM_DATA), "接过来的书没到他手上"))
+                .thenWaitUntil(() -> test.assertTrue(left.get().getMainHandItem().isEmpty(), "书没揣进怀里"))
+                .thenWaitUntil(() -> test.assertTrue(HumanoidVisitors.withdrawing(left.get()) || left.get().isRemoved(),
+                        "了结以后没走"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(dev.kizuna.meridian.story.server.GrievanceRules.open(
+                            StoryChat.wuxia.records.read(player).orElseThrow(), fame().record(player).orElseThrow())
+                            .isEmpty(), "了结过的案子还会再来");
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void drivenAggrievedHiresAHunterWhoComesWithoutANotice(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        var brother = new java.util.concurrent.atomic.AtomicReference<Mob>();
+        ready(test, person, 15)
+                .thenExecute(() -> robbed(test, person.player(), 7))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "苦主没上门"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    brother.set(guest(test, player));
+                    test.assertTrue(FallenCultivator.holding(player, 7) < 0, "身上不该有那卷书");
+                    click(test, player, FameVisits.DECLINE);
+                    test.assertTrue(booked(player, "driven") && hired(player), "赶走了没入账，或没去请人");
+                    test.assertTrue(StoryFabric.boards.notice(player).isEmpty(), "对照不成立：已经有榜文了");
+                })
+                .thenWaitUntil(() -> test.assertTrue(HumanoidVisitors.withdrawing(brother.get())
+                        || brother.get().isRemoved(), "赶走以后没走"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    brother.get().discard();
+                    // 赏金客只在路上来：撤掉住处，把他的日子提前。
+                    player.setRespawnPosition(null, false /* message */);
+                    test.assertTrue(fame().followupsNow(player), "日子没提前");
+                })
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "他请的人没来"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(guest(test, player).getMainHandItem().is(TownSabers.STEEL_SABER), "来的不是赏金客");
+                    test.assertTrue(!hired(player), "人到了还挂在名单上");
+                })
+                .thenIdle(FameActs.POSTER_SHOW + 10)
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(guest(test, player).getOffhandItem().isEmpty(), "没有榜文，他却亮了榜");
+                    guest(test, player).discard();
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void struckAggrievedRunsAndKillingHimIsBooked(GameTestHelper test) {
+        var person = StoryPlayer.join(test, StoryPlayer.offered(test, PhysiqueScene.ORDINARY));
+        ready(test, person, 16)
+                .thenExecute(() -> robbed(test, person.player(), 7))
+                .thenWaitUntil(() -> test.assertTrue(waiting(person.player()).get(), "苦主没上门"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    var brother = guest(test, player);
+                    brother.hurtServer(test.getLevel(), player.damageSources().playerAttack(player), 0.5F);
+                })
+                .thenWaitUntil(() -> test.assertTrue(fame().stage(person.player())
+                        .filter(FameVisits.Stage.FLED::equals).isPresent(), "挨了打没跑"))
+                .thenExecute(() -> {
+                    var player = person.player();
+                    test.assertTrue(booked(player, "driven") && hired(player), "打跑了没照赶走算");
+                    test.assertTrue(fame().selection(player, FameVisits.ACCEPT).isEmpty(), "跑了还能点选项");
+                    var brother = guest(test, player);
+                    brother.invulnerableTime = 0;
+                    brother.die(player.damageSources().playerAttack(player));
+                    test.assertTrue(booked(player, "slain"), "打死他没入账");
+                    test.assertTrue(fame().guest(player).isEmpty(), "人死了还占着来客位");
+                    test.assertTrue(fame().record(player).orElseThrow().getFollowupsList().size() == 1, "请了不止一位");
+                    leave(test, person);
+                }).thenSucceed();
+    }
+
     // ---- 逐人：远处走来、挨打照人物反应（任务书 V012-G 三）；切磋里的那一下归切磋，这里是没应战时 ----
 
     @GameTest(maxTicks = LIMIT)
@@ -551,7 +769,7 @@ public final class FameVisitsGameTest {
                 });
     }
 
-    private static void leave(GameTestHelper test, StoryPlayer person) {
+    static void leave(GameTestHelper test, StoryPlayer person) {
         // 放掉本用例加的强制加载票，再让玩家下线。
         for (long[] chunk : FORCED.getOrDefault(person.player().getUUID(), java.util.List.of())) {
             test.getLevel().setChunkForced((int) chunk[0], (int) chunk[1], false /* forced */);

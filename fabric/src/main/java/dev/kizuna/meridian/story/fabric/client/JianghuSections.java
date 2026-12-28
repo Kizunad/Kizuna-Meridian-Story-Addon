@@ -17,8 +17,12 @@ public final class JianghuSections {
 
     private JianghuSections() { }
 
-    /** 一行字和它的颜色；颜色写界面框架的主题令牌（{@code ThemeTokens}），随主题换。 */
-    public record Row(Component text, String token) { }
+    /** 一行字和它的颜色；颜色写界面框架的主题令牌（{@code ThemeTokens}），随主题换。press 有值时这一行点得动。 */
+    public record Row(Component text, String token, Optional<Runnable> press) {
+        public Row(Component text, String token) {
+            this(text, token, Optional.empty());
+        }
+    }
 
     public interface Section {
         /** 现在要摆的几行，从上到下。 */

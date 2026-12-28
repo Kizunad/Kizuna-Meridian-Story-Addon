@@ -103,7 +103,7 @@ public final class GraveTerrainRecording implements FabricClientGameTest {
         return "种子 " + seed + "\n出生点 " + spawn.toShortString() + "\n碑心 " + stone.toShortString()
                 + "\n距出生点 " + (int) Math.sqrt(stone.distSqr(spawn)) + " 格\n碑心群系 " + biome
                 + "\n碑心周围 ±" + RELIEF + " 格地表高差 " + (high - low) + "（y " + low + "–" + high + "）"
-                + "\n路引 " + GraveItems.directions(site).getString() + "\n";
+                + "\n路引 " + GraveItems.directions(site, server.getPlayerList().getPlayers().getFirst()).getString() + "\n";
     }
 
     private static void shoot(ClientGameTestContext context, TestSingleplayerContext world) {

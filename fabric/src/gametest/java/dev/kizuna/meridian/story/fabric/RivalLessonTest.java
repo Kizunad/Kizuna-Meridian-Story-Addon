@@ -67,7 +67,12 @@ public final class RivalLessonTest {
                     test.assertTrue(forms(again.player()).containsAll(RivalLessons.FORMS), "续传没学齐三式");
                     finished(test, again);
                 })
-                .thenWaitUntil(() -> test.assertTrue(RivalVisitTest.rival(relogged.get()) == null, "授齐后陈恪未走"))
+                .thenExecuteAfter(RivalVisitTest.READ, () -> {
+                    // 口授那段动作做完才走，不当刻送走。
+                    test.assertTrue(RivalVisitTest.rival(relogged.get()) != null, "口授的动作没做就走了");
+                    RivalVisitTest.acting(test, RivalVisitTest.rival(relogged.get()), "口授");
+                })
+                .thenWaitUntil(() -> test.assertTrue(RivalVisitTest.left(relogged.get()), "授齐后陈恪未走"))
                 .thenExecute(() -> {
                     var grave = RivalVisitTest.record(relogged.get());
                     test.assertTrue(grave.getRivalWon(), "授齐后胜场丢了");
@@ -94,7 +99,7 @@ public final class RivalLessonTest {
                     test.assertTrue(RivalVisitTest.narrated(owner, "taught"), "学成没有灰字");
                     finished(test, owner);
                 })
-                .thenWaitUntil(() -> test.assertTrue(RivalVisitTest.rival(owner) == null, "授齐后陈恪未走"))
+                .thenWaitUntil(() -> test.assertTrue(RivalVisitTest.left(owner), "授齐后陈恪未走"))
                 .thenExecute(owner::close)
                 .thenSucceed();
     }
@@ -163,7 +168,7 @@ public final class RivalLessonTest {
                 .thenExecute(() -> RivalVisitTest.approach(relogged.get()))
                 .thenExecuteAfter(STAY_ON, () -> {
                     TechniqueFabric.service().removeKnownChangedListener(counter);
-                    test.assertTrue(RivalVisitTest.rival(relogged.get()) == null, "授齐重登后他又来了");
+                    test.assertTrue(RivalVisitTest.left(relogged.get()), "授齐重登后他又来了");
                     test.assertTrue(changes.get() == RivalLessons.FORMS.size(), "重登后又学了 " + changes.get());
                     relogged.get().close();
                 })

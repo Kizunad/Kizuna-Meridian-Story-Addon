@@ -7,6 +7,7 @@ lore = "白苇馆试掌的正派功夫：贴住了才吐暗劲，专伤肺腑不
 playstyle = "按部位分路：俯仰定胸还是腹，内伤走哪一路，叠深了震心"
 namespace = "meridian_story"
 book = "through_palm"
+origin = "meridian_story:baiwei"
 arm_rules = { require_grounded = false, base_damage = 4 }
 # 学卷：下卷要先会上卷，同档把上卷列在前面；不学就不掉。
 humanoid = [

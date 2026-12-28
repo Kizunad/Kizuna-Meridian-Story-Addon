@@ -1,5 +1,7 @@
 package dev.kizuna.meridian.story.server;
 
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.Roadside;
+import dev.kizuna.meridian.story.protocol.pb.StoryMessages.RoadsideCase;
 import java.util.SplittableRandom;
 
 /** 路上事件的开场签与好坏签；同一种子总得同一结果，重进与重点都不重抽。 */
@@ -38,6 +40,17 @@ public final class RoadsideRules {
     /** 坏签夺卷后，门人在三至五个在线日后上路。 */
     public static long inquiryDelay(int roll, long day) {
         return (INQUIRY_MIN_DAYS + Math.floorMod(roll, INQUIRY_SPAN_DAYS)) * day;
+    }
+
+    /**
+     * 洞中传功这一案了过没有：受过功、送过佩、卖了佩或杀了老人，一辈子就这一回，往后不再开；
+     * 推辞、错过、夺包没走成的仍可再遇。老档从收场的旧案里照样认得出来。
+     */
+    public static boolean inherited(Roadside road) {
+        return road.getMountainHistoryMap().values().stream().filter(RoadsideCase::hasBequest)
+                .map(RoadsideCase::getBequest)
+                .anyMatch(terms -> terms.getDue() > 0 || terms.getCreditedQi() > 0 || terms.getDelivered()
+                        || terms.getSold() || terms.getElderSlain());
     }
 
     private static int draw(long seed) {

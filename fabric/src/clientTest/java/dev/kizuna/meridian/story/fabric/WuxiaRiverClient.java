@@ -55,9 +55,9 @@ public final class WuxiaRiverClient implements ClientModInitializer {
     /** 练武场放在钟西边这么远，不压钟边三人。 */
     private static final int RIVER_WEST = 130;
     /** 超平坦地面在 y −61（草皮），模板地面那一层是第 3 层：脚下第 4 层对齐 y −60。 */
-    private static final int RIVER_FLOOR = -64;
+    static final int RIVER_FLOOR = -64;
     /** 模板占地中心、地面那一层（无旋转）：和江湖布局给的 anchor 同一格，场面在它上面四层。 */
-    private static final BlockPos ANCHOR = new BlockPos(56, 3, 50);
+    static final BlockPos ANCHOR = new BlockPos(56, 3, 50);
     private static final Identifier TEMPLATE = Identifier.parse("meridian_story:jianghu/river_training");
     private static final int VIEW_BACK = 3;
     private static final String STEP = "meridian_story:side_step";
@@ -292,7 +292,7 @@ public final class WuxiaRiverClient implements ClientModInitializer {
         return true;
     }
 
-    private static void place(ServerLevel level, BlockPos origin) {
+    static void place(ServerLevel level, BlockPos origin) {
         var template = level.getStructureManager().get(TEMPLATE).orElseThrow();
         var size = template.getSize();
         for (int x = 0; x < size.getX(); x += 16) {

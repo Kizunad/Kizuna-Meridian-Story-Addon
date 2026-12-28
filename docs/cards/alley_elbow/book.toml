@@ -7,6 +7,7 @@ lore = "镖师人人都熟的看家短打：车旁挤满人抡不开臂，靠横
 playstyle = "人堆里短打：肘开两人、短拳截人、上勾打头"
 namespace = "meridian_story"
 book = "alley_elbow"
+origin = "meridian_story:escort"
 arm_rules = { require_grounded = false, base_damage = 4 }
 humanoid = [
   { species = "minecraft:pillager", tier = "wandering_qi", volume = "alley_one", chance = 0.04 },

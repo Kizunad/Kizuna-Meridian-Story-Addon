@@ -61,15 +61,21 @@ dependencies {
     // 有分的事抄一笔进时间线的事迹账，在线刻也由剧情接给它。
     compileOnly files(kizunaWorkspace.artifact('timeline', 'fabric', false),
             kizunaWorkspace.artifact('timeline', 'server', false), kizunaWorkspace.artifact('timeline', 'shared', false))
+    // 坠星、流火两把神兵：物品和身上的编号组件在铸造附属。
+    compileOnly files(kizunaWorkspace.artifact('forge', '', false))
     // 陈恪的玩家骨架经 PA 的字节入口登记，只编译它的公开入口与实体动画协议。
     compileOnly files(kizunaWorkspace.artifact('players-animation', '', false))
     // 杀货郎记品德：认货郎走千里腿的公开入口。
     compileOnly files(kizunaWorkspace.artifact('peddler-legwork', 'fabric', false))
+    // 最近的村子保证有拳师：木人桩方块和拳师职业在拳师仓。
+    compileOnly files(kizunaWorkspace.artifact('villager-fist', 'fabric', false))
     // 「江湖」窗读 Meridian UI 收着的本人身体快照；只在客户端读取，不进服务端依赖。
     compileOnly files(kizunaWorkspace.artifact('ui', 'client', false))
     // E 背包里的「江湖」窗走界面框架的模块入口；出身目标的横幅借功法库的共用横幅（上面已编译功法库 fabric）。
     compileOnly files(kizunaWorkspace.artifact('inventory-ui', '', false))
     compileOnly libs.owo
+    // 剧情人物身上的背包、挂件和甲：人形渲染器加 BS3D 客户端给的那一层；只在客户端加载。
+    compileOnly files(kizunaWorkspace.artifact('bs3d', 'client', false))
     testImplementation libs.junit4
     // 剧情调用的动作名逐个对 PA 的剪辑表（PoseClipCoverageTest）：查表走 PA-Mobs 的公开入口，表在 PA 的 JAR 里。
     testImplementation files(kizunaWorkspace.artifact('players-animation-mobs', '', false),
@@ -331,6 +337,9 @@ loom {
             runDir 'build/clienttest'
             vmArg "-Dmeridian.story.scene=${providers.gradleProperty('storyScene').getOrElse('dialogue')}"
             vmArg "-Dmeridian.story.shots=${clientShots}"
+            if (providers.gradleProperty('storyScene').getOrElse('') == 'npc-worn-times') {
+                vmArg '-XX:FlightRecorderOptions=stackdepth=128' // 缺省 64 层会截掉最外面的调用者
+            }
             if (providers.gradleProperty('storyFramesDir').isPresent()) {
                 vmArg "-Dmeridian.story.frames=${providers.gradleProperty('storyFramesDir').get()}"
             }
@@ -339,7 +348,7 @@ loom {
             // 黑店取景用哪一栋（a/b/c，缺省灰模）和开场抓多少帧：-PstoryInn=a -PstoryInnFrames=16
             vmArg "-Dmeridian.story.inn=${providers.gradleProperty('storyInn').getOrElse('')}"
             vmArg "-Dmeridian.story.inn.frames=${providers.gradleProperty('storyInnFrames').getOrElse('0')}"
-            // 三座客栈的看样片：-PstoryInnFilm=true -PstoryFramesDir=<目录>；柴房旅人松绑：-PstoryInnFilm=captive -PstoryInn=a；木擂和藏货处：-PstoryInnFilm=props
+            // 三座客栈的看样片：-PstoryInnFilm=true -PstoryFramesDir=<目录>；柴房旅人松绑：-PstoryInnFilm=captive -PstoryInn=a；木擂和藏货处：-PstoryInnFilm=props；柴房问话、关店拍门：-PstoryInnFilm=asked / shut
             vmArg "-Dmeridian.story.inn.film=${providers.gradleProperty('storyInnFilm').getOrElse('false')}"
             vmArg "-Dmeridian.story.camera=${providers.gradleProperty('storyCamera').getOrElse('third')}"
             // 功法书逐式实拍（BookFormsRecording）：拍摄单由 scripts/book_forms.py 出，-PstoryForms=<绝对路径>
@@ -351,11 +360,13 @@ loom {
             vmArg "-Dmeridian.story.buildgen.label=${providers.gradleProperty('storyBuildgenLabel').getOrElse('run')}"
             def recorded = ['yunxi-anim', 'weijian-anim', 'npc-poses', 'npc-skins', 'npc-skins2', 'weapon-reach', 'grave-terrain', 'leitai-terrain',
                             'fight-vfx', 'jianghu-sites', 'grave-friend', 'fresh-ground', 'grave-scabbard', 'buildgen', 'rumor-papers', 'ghost-books',
-                            'book-forms', 'market-signs', 'ghost-market', 'fame-board', 'town-whispers',
-                            'seer-actions', 'seer-seat', 'scabbard-swords',
-                            'fame-visitors', 'npc-react', 'npc-react-zhou', 'stance', 'npc-swing', 'zhenqi-chains',
+                            'book-forms', 'market-signs', 'ghost-market', 'ghost-goods', 'fame-board', 'town-whispers',
+                            'seer-actions', 'seer-seat', 'scabbard-swords', 'ghost-arms', 'fame-visitors', 'npc-react',
+                            'npc-react-zhou', 'stance', 'npc-swing', 'zhenqi-chains', 'npc-worn', 'npc-worn-times',
+                            'npc-outfits', 'fame-aggrieved',
                             'grave-friend-slain', 'ghost-market-successor', 'npc-acts-baiwei', 'npc-acts-renown', 'npc-acts-baiwei2',
-                            'npc-acts-arena']
+                            'npc-acts-arena', 'first-hour', 'chenke-intro', 'sect', 'sect-hands', 'goods-models',
+                            'wuxia-wager']
             if (providers.gradleProperty('storyScene').getOrElse('') in recorded) {
                 // 逐刻录制和真实地形实拍由客户端 GameTest 驱动：前者渲染和读回期间两端不自行走时，后者要自己新建世界。
                 vmArg '-Dfabric.client.gametest'
@@ -412,6 +423,10 @@ tasks.register('prepareClientTestWorld', Sync) {
     outputs.upToDateWhen { false }
 }
 afterEvaluate {
+    // 同一趟里先跑 GameTest 再实拍时，等世界存完再拷。
+    tasks.named('prepareClientTestWorld') {
+        mustRunAfter tasks.named('runGametest')
+    }
     tasks.named('runClientTest') {
         dependsOn tasks.named('prepareClientTestWorld')
         def report = layout.buildDirectory.file('clienttest-results.txt')
@@ -425,12 +440,19 @@ afterEvaluate {
             if (providers.gradleProperty('storyScene').getOrElse('') in
                     ['seller', 'stalls', 'frantic', 'debt', 'herb', 'escort_cart', 'village_ring', 'midnight', 'bequest',
                      'grave-terrain', 'wuxia', 'road_inn', 'jianghu_window', 'wuxia_ferry', 'wuxia_hall', 'wuxia_terrace',
-                     'wuxia_river', 'fresh-ground', 'buildgen']) {
+                     'wuxia_river', 'fresh-ground', 'buildgen', 'chenke-intro']) {
                 options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
             }
             if (providers.gradleProperty('storyScene').getOrElse('') in ['leitai-terrain', 'jianghu-sites']) {
                 // 村子四边的候选地、清江渡码头四周一圈都要载入才量得到：视距放到 10 个区块。
                 options.get().asFile.append('guiScale:2\nrenderDistance:10\nsimulationDistance:5\n')
+            }
+            if (providers.gradleProperty('storyScene').getOrElse('') in ['sect', 'sect-hands']) {
+                // 逐刻录像：进世界自动弹出的选出身界面会挡住画面。
+                options.get().asFile.append('guiScale:2\nrenderDistance:5\nsimulationDistance:5\n')
+                def origin = layout.buildDirectory.file('clienttest/config/meridian-origin.toml').get().asFile
+                origin.parentFile.mkdirs()
+                origin.text = 'selection = false\noffer_count = 3\ndisabled = []\n'
             }
             if (providers.gradleProperty('storyScene').getOrElse('') == 'origin_goals') {
                 // 三个正式剧情出身一起上卡，看名字下面的目标行；之后选平常出身，在聊天里点取向。
@@ -440,6 +462,15 @@ afterEvaluate {
                 origin.text = '''selection = true
 offer_count = 3
 disabled = ["meridian_humanoid:reborn", "meridian_story_test:witness"]
+'''
+            }
+            if (providers.gradleProperty('storyScene').getOrElse('') == 'first-hour') {
+                // 开局实拍：平常出身一定在签里。
+                def origin = layout.buildDirectory.file('clienttest/config/meridian-origin.toml').get().asFile
+                origin.parentFile.mkdirs()
+                origin.text = '''selection = true
+offer_count = 4
+disabled = ["meridian_story_test:witness"]
 '''
             }
             if (providers.gradleProperty('storyScene').getOrElse('') == 'physique') {

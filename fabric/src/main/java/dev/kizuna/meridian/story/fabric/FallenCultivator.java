@@ -646,6 +646,18 @@ final class FallenCultivator {
         return false;
     }
 
+    /** 本人身上第 number 场那卷原书在哪一格；没带着是 -1。 */
+    static int holding(ServerPlayer player, long number) {
+        var sought = RoadsideCase.newBuilder().setNumber(number).build();
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if (original(player, sought, inventory.getItem(slot))) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
     static ItemStack original(ServerPlayer player, RoadsideCase current) {
         var stack = new ItemStack(BuiltInRegistries.ITEM.getValue(Identifier.parse(current.getScroll())));
         stack.set(DataComponents.CUSTOM_DATA, identity(player, current));

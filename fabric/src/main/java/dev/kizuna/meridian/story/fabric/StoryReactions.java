@@ -30,6 +30,11 @@ final class StoryReactions {
     /** 主线上的前辈（周前辈）：还手，三成血以下逃，收手后走回原处；被玩家打死就永不再来（用户 12-18）。 */
     static final String ELDER = "meridian_story:elder";
 
+    /** 占着山寨的人：还手，不逃（打到认输的线由 DivineGuardians 收手），近处有人动手他也过来管；一日后回原处。 */
+    static final String CHAMPION = "meridian_story:champion";
+    /** 独自练功的人（寒玉洞）：同上，只是不管旁人的架，自己挨了打才动手。 */
+    static final String RECLUSE = "meridian_story:recluse";
+
     private static final int DAY = 24000;
 
     private StoryReactions() { }
@@ -37,6 +42,8 @@ final class StoryReactions {
     static void register() {
         HumanoidReactions.define(FIGHTER, new Profile(Kind.FIGHT, null, 0, 0.3F, false));
         HumanoidReactions.define(WARDEN, new Profile(Kind.FIGHT, null, DAY, 0.3F, true));
+        HumanoidReactions.define(CHAMPION, new Profile(Kind.FIGHT, null, DAY, 0, true));
+        HumanoidReactions.define(RECLUSE, new Profile(Kind.FIGHT, null, DAY, 0, false));
         HumanoidReactions.define(FLEER, new Profile(Kind.FLEE, null, 0, 0, false));
         HumanoidReactions.define(SHY, new Profile(Kind.FLEE, null, 2400, 0, false));
         HumanoidReactions.define(PLEADER, new Profile(Kind.PLEAD_THEN_FLEE, null, 0, 0, false));

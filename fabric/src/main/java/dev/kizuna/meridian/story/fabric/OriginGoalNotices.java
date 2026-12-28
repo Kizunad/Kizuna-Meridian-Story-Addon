@@ -56,7 +56,7 @@ public final class OriginGoalNotices {
         var last = Optional.ofNullable(sent.get(id));
         var after = standing.get();
         // StoryFabric 每秒才调一次，这里每次都重算起步。
-        var opening = OriginOpenings.open(player, after.origin());
+        var opening = OriginOpenings.open(player, view);
         var now = new Last(after, opening);
         if (last.filter(now::equals).isPresent()) {
             return;

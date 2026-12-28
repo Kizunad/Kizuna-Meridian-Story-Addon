@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.UUIDUtil;
@@ -67,8 +66,14 @@ final class GraveSite extends SavedData {
     /** 开局一块候选等区块最多等这么多刻，过了换下一块。 */
     private static final int OPENING_TIMEOUT = 600;
     static final String KEY = "grave";
-    // 一轮比较的候选块数。每块连坡脚压在 3×3 个区块上，一轮最多加载 144 个区块。
+    // 每量这么多块候选，选址圈往外推半圈、削填上限放宽一档。每块连坡脚压在 3×3 个区块上。
     private static final int ROUND = 16;
+    /** 近处量到这么多块合适的就从里面挑整地最少的。 */
+    private static final int PICK = 3;
+    /** 看过这么多块候选以后，有一块合适的就定，不再为了更平整的地越找越远。 */
+    private static final int PATIENCE = 32;
+    /** 守墓人在线时每秒续一次，断了这么多刻就停。 */
+    private static final int WANTED = 40;
     private static final int[] LIMITS = {EmbeddedTemplate.GRADE_LIMIT, 12, 16, 20};
     private static final int CHUNK = 16;
     // 占地在 3×3 区块里的西北留边：东西 (48 - 41) / 2，南北 (48 - 36) / 2。坡脚和外圈水检都不出这九块。
@@ -106,6 +111,7 @@ final class GraveSite extends SavedData {
     private int waitedTurn;
     private int workedTicks;
     private FreshGround.Scout<Plot> scout;
+    private long wantedUntil = Long.MIN_VALUE;
     private int roundDelay = FIRST_ROUND_DELAY;
     private long nextTick;
 
@@ -198,6 +204,17 @@ final class GraveSite extends SavedData {
         return base.filter(ignored -> complete).map(pos -> pos.offset(version == LEGACY ? LEGACY_STONE : STONE));
     }
 
+    /** 冢址已经定死（动了土，不会再作废重选）时碑的位置，不必等盖完；给路引和「江湖」窗指路用。 */
+    Optional<BlockPos> located() {
+        return base.filter(ignored -> started || complete)
+                .map(pos -> pos.offset(version == LEGACY ? LEGACY_STONE : STONE));
+    }
+
+    /** 有守墓人在线：接下来 {@link #WANTED} 刻里每刻推一步选址和施工。 */
+    void want(ServerLevel level) {
+        wantedUntil = level.getGameTime() + WANTED;
+    }
+
     BlockPos guest() {
         return base.orElseThrow().offset(version == LEGACY ? LEGACY_GUEST : GUEST);
     }
@@ -241,7 +258,7 @@ final class GraveSite extends SavedData {
         actor = Optional.empty();
         setDirty();
         level.getChunkAt(guest());
-        visit.ifPresent(guest -> HumanoidVisitors.depart(level, guest));
+        visit.ifPresent(guest -> RivalVisit.dismiss(level, guest));
     }
 
     void advance(ServerLevel level) {
@@ -281,8 +298,8 @@ final class GraveSite extends SavedData {
 
     private void scout(ServerLevel level, Ring ring, long tick) {
         // 一刻推一步：候选先查是不是新地（不生成区块），是了才申请加载票，等区块在后台备好再量。
-        // 一轮取改动最少的一块；平整又没有植被的地当场就定。真实地形上 41×36 的山体难得一块全在 8 格削填内：
-        // 量得越多放宽一档，先挑平缓的，实在没有再认陡些的。附近都是生成过的地就往外推。
+        // 近处取改动最少的一块；平整又没有植被的地当场就定。真实地形上 41×36 的山体难得一块全在 8 格削填内：
+        // 量得越多放宽一档，先挑平缓的，实在没有再认陡些的。附近都是生成过的地就往外推，推远以后有一块合适的就定。
         scoutedTicks++;
         if (scout == null) {
             var rings = ring.rings(FreshGround.get(level).voided(key));
@@ -294,7 +311,7 @@ final class GraveSite extends SavedData {
                         var corner = Ring.corner(candidate);
                         return shape(level).survey(level, corner.getX(), corner.getZ(), limit) instanceof Plot plot
                                 ? Optional.of(plot) : Optional.empty();
-                    }, Plot::earthwork, ROUND);
+                    }, Plot::earthwork, PICK, PATIENCE);
         }
         var found = scout.step(level);
         if (found.isPresent()) {
@@ -330,6 +347,10 @@ final class GraveSite extends SavedData {
             var site = level.getDataStorage().get(TYPE);
             if (site != null) {
                 site.stepOpening(level);
+                // 选址、施工都是每刻一小步的活，不能跟着每秒一次的剧情推进走（12-25 走查：919 步拖了十五分钟）。
+                if (level.getGameTime() <= site.wantedUntil) {
+                    site.advance(level);
+                }
             }
         });
     }

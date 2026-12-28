@@ -70,11 +70,13 @@ final class LastRequest {
     private final Set<UUID> receiving = new HashSet<>();
     private final Set<UUID> failed = new HashSet<>();
     final BequestPromise promise;
+    final CaveTribute tribute;
 
     LastRequest(MountainEncounters events, StoryStore store) {
         this.events = events;
         this.store = store;
         promise = new BequestPromise(store);
+        tribute = new CaveTribute(store);
     }
 
     static Component text(String suffix, Object... args) {
@@ -83,6 +85,7 @@ final class LastRequest {
 
     void register() {
         promise.register();
+        tribute.register();
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents.ENTITY_LOAD.register((actor, level) -> {
             if (actor.entityTags().contains(TAG)) {
                 MountainRetreats.get(level).loaded(level, actor.getUUID());
@@ -299,6 +302,10 @@ final class LastRequest {
                 < view.progress().getRoadside().getRestByKindOrDefault(KIND, 0L)) {
             return false;
         }
+        if (RoadsideRules.inherited(view.progress().getRoadside())) {
+            // 传功的老人一辈子只遇一回：了过这一案的人再进洞，榻上空着。
+            return false;
+        }
         var retreats = MountainRetreats.get(level);
         var feet = player.blockPosition();
         var nearby = retreats.nearby(feet);
@@ -358,6 +365,8 @@ final class LastRequest {
             return false;
         }
         host.addTag(TAG);
+        // 别人那一案留在榻上的灵牌先收起来，等榻空了再摆回去。
+        CaveTribute.clear(level, site);
         if (site.legacy()) {
             host.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
                     net.minecraft.world.phys.Vec3.atCenterOf(site.mouth().above()));

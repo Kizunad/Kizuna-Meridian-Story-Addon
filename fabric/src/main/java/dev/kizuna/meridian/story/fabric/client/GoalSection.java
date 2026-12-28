@@ -1,6 +1,7 @@
 package dev.kizuna.meridian.story.fabric.client;
 
 import dev.kizuna.inventoryui.theme.ThemeTokens;
+import dev.kizuna.meridian.story.fabric.JianghuBearings.Bearings;
 import dev.kizuna.meridian.story.fabric.OriginGoalNotices.Goals;
 import dev.kizuna.meridian.story.fabric.client.JianghuSections.Row;
 import dev.kizuna.meridian.story.server.OriginGoals;
@@ -17,14 +18,17 @@ import net.minecraft.network.chat.Component;
 final class GoalSection implements JianghuSections.Section {
     /** 在品德那一节（{@link JianghuSections#SHEET_ORDER}）上面：先看这一生要去做什么。 */
     static final int ORDER = 20;
+    private static final String VILLAGE = "story.meridian_story.bearings.village";
+    private static final String TOMB = "story.meridian_story.bearings.tomb";
+    private static final String ARMS = "story.meridian_story.bearings.arms.";
     private static final String DONE_MARK = "✔ ";
 
     @Override
     public List<Row> rows() {
-        return rows(StoryGoals.current());
+        return rows(StoryGoals.current(), StoryBearings.current());
     }
 
-    static List<Row> rows(Goals goals) {
+    static List<Row> rows(Goals goals, Bearings bearings) {
         var rows = new ArrayList<Row>();
         if (!goals.present()) {
             return rows;
@@ -45,6 +49,15 @@ final class GoalSection implements JianghuSections.Section {
             rows.add(new Row(Component.translatable(OriginGoals.openingKey(goals.origin(), step)),
                     ThemeTokens.ACCENT));
         }
+        if (goals.opening().contains(OriginGoals.FIST) && !bearings.village().isEmpty()) {
+            rows.add(new Row(Component.translatable(VILLAGE, bearings.village()), ThemeTokens.MUTED_TEXT));
+        }
+        bearings.tomb().ifPresent(way -> rows.add(way.isEmpty()
+                ? new Row(Component.translatable(TOMB + ".unsettled"), ThemeTokens.MUTED_TEXT)
+                : new Row(Component.translatable(TOMB, way), ThemeTokens.ACCENT)));
+        for (String arm : bearings.arms()) {
+            rows.add(new Row(Component.translatable(ARMS + arm.substring(arm.indexOf(':') + 1)), ThemeTokens.MUTED_TEXT));
+        }
         return rows;
     }
 
@@ -57,6 +70,11 @@ final class GoalSection implements JianghuSections.Section {
 
     @Override
     public Runnable listen(Runnable changed) {
-        return StoryGoals.listen(goals -> changed.run());
+        Runnable goals = StoryGoals.listen(now -> changed.run());
+        Runnable bearings = StoryBearings.listen(changed);
+        return () -> {
+            goals.run();
+            bearings.run();
+        };
     }
 }

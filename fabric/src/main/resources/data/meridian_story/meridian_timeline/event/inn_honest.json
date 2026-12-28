@@ -1,0 +1,37 @@
+{
+  "scope": "place",
+  "sets": "meridian_story:inn_honest",
+  "radius": 48,
+  "tone": "kind",
+  "starts": [
+    {
+      "deed": "meridian_story:road_inn.routed",
+      "after": [
+        5,
+        5
+      ]
+    },
+    {
+      "deed": "meridian_story:road_inn.freed",
+      "after": [
+        5,
+        5
+      ]
+    },
+    {
+      "deed": "meridian_story:road_inn.keeper_slain",
+      "after": [
+        5,
+        5
+      ]
+    },
+    {
+      "deed": "meridian_story:road_inn.reported",
+      "after": [
+        7,
+        7
+      ]
+    }
+  ],
+  "lasts": 1000
+}

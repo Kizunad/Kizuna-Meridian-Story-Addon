@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.attachment.v1.AttachmentSyncPredicate;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 
 /**
@@ -32,8 +33,12 @@ public final class StorySkins {
             "frantic_disciple", "village_disciple", "cart_owner", "inn_traveler", "inn_guest",
             // 村外擂七个角色
             "ring_patron", "ring_house", "ring_bettor", "ring_white", "ring_second", "ring_third", "ring_master",
-            // 名声旺了找上门的三位访客
-            "fame_challenger", "fame_admirer", "fame_bounty_hunter");
+            // 名声旺了找上门的三位访客，和来讨说法的苦主
+            "fame_challenger", "fame_admirer", "fame_bounty_hunter", "fame_aggrieved",
+            // 白苇馆来问话的执事
+            "baiwei_steward",
+            // 占着地方的两位：山寨大头目、寒玉洞练功的人
+            "fort_chief", "ice_sitter");
     /** 各门各派的人物：分档的一档一张，有名有姓的一人一张。只画了第一层，外层留给行头。 */
     public static final List<String> SECTS = List.of(
             // 各派分档：弟子、长老、掌门，教众到教主，别派，联军，白棚大夫
@@ -177,6 +182,33 @@ public final class StorySkins {
     /** 池里这张的性别（男/女）。 */
     public static String sexOf(String skin) {
         return POOL_TAGS.get(skin)[0];
+    }
+
+    /** 有名有姓的人物里的女子；剧情文字里都写作「她」。 */
+    private static final java.util.Set<String> CAST_WOMEN =
+            java.util.Set.of("ye_tingjiang", "jiang_zhaoyan", "ghost_herbwife",
+                    // 各门各派，按人物设定；设定没写明男女的（祁小寒、阿滑、闻豆、小瓮）不列
+                    "emei_disciple", "emei_elder", "emei_master", "emei_jing_heng", "emei_su_ling",
+                    "emei_ye_qingyuan", "emei_xiao_xing", "wudang_cheng_yanqiu", "wudang_luo_xiaoman",
+                    "kunlun_master", "kunlun_alimu", "mojiao_left_guardian", "mojiao_cen_po", "mojiao_a_zhu",
+                    "yakou_wan_sao", "duzhai_lan_sanniang", "firetemple_a_da", "ganshi_liao_jiuniang",
+                    "zhangyin_jiang_po", "zhangyin_bai_zhu", "zhangyin_du_ruo", "gaibang_ya_sao",
+                    "tiebei_qiu_daniang", "tiebei_xiao_doubao", "duanshi_yin_suge", "duanshi_yu_niangzi",
+                    "banyue_he_caiwei", "banyue_meng_xiaokai", "longshang_mao_qiniang",
+                    "longshang_tian_xiaosui", "longshang_erwa_niang", "fuzhou_man_sanjiang", "fuzhou_shuiwa_nai",
+                    "fuzhou_lu_si", "wenjia_wen_xian", "wenjia_qiqiao_po");
+
+    /** 这个人是不是女子：看他穿的哪张皮肤，来客看登记的身份；没穿专属皮肤的认不出，算不是。 */
+    public static boolean woman(LivingEntity entity) {
+        String skin = entity.getAttached(SKIN);
+        if (skin == null) {
+            return false;
+        }
+        if (POOL_TAGS.containsKey(skin)) {
+            return sexOf(skin).equals("女");
+        }
+        return CAST_WOMEN.contains(skin) || StoryCast.walkOns().stream()
+                .anyMatch(guest -> guest.skin().equals(skin) && guest.sex().equals("女"));
     }
 
     /** 池里这张的年纪（少/壮/老）。 */

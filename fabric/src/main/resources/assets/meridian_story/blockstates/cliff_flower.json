@@ -1,0 +1,21 @@
+{
+ "variants": {
+  "": [
+   {
+    "model": "meridian_story:block/cliff_flower"
+   },
+   {
+    "model": "meridian_story:block/cliff_flower",
+    "y": 90
+   },
+   {
+    "model": "meridian_story:block/cliff_flower",
+    "y": 180
+   },
+   {
+    "model": "meridian_story:block/cliff_flower",
+    "y": 270
+   }
+  ]
+ }
+}

@@ -323,6 +323,12 @@ public final class GraveScabbard {
         return WornAccessories.slots(player).stream().filter(slot -> slot.type().equals(TYPE)).findFirst();
     }
 
+    /** 养父的旧剑（没断的）在鞘里、手上或物品栏里。 */
+    static boolean carriesSword(ServerPlayer player) {
+        return scabbard(player).filter(slot -> slot.stack().is(GraveItems.SWORD)).isPresent()
+                || player.getInventory().contains(stack -> stack.is(GraveItems.SWORD));
+    }
+
     /** 玩家本人的旧剑：鞘里、手上或物品栏里第一把；剩不到两成时周前辈提醒。 */
     static boolean cracked(ServerPlayer player, String serial) {
         var rules = GraveScabbardRules.configured();

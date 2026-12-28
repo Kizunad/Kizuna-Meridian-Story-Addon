@@ -78,7 +78,7 @@ public final class WuxiaRiverGameTest {
                 });
     }
 
-    private static GameTestSequence arrive(Visit v, int lane) {
+    static GameTestSequence arrive(Visit v, int lane) {
         // 钟西南那一片落在测试场景之外的区块里，假玩家不带实体更新的票：测试里把练武场连同四周一圈区块强制载入，
         // 他退步、上前都不出载入的区块；测完不卸。
         return v.arrive(LANE + lane).thenExecute(() -> {
@@ -94,25 +94,25 @@ public final class WuxiaRiverGameTest {
     }
 
     /** 测试里的练武场：钟西南，和老世界的退法同一处。 */
-    private static BlockPos center(Visit v) {
+    static BlockPos center(Visit v) {
         return v.scene.village.bell().relative(Direction.WEST, WuxiaRiver.FALLBACK)
                 .relative(Direction.SOUTH, WuxiaRiver.FALLBACK);
     }
 
     /** 测完先请他走、隔两刻本人再下线，不让他带着没收完的一式留在强制载入的区块里。 */
-    private static void dismiss(Visit v) {
+    static void dismiss(Visit v) {
         master(v).ifPresent(mob -> HumanoidVisitors.depart(v.person.player().level(), mob.getUUID()));
     }
 
-    private static Optional<Mob> master(Visit v) {
+    static Optional<Mob> master(Visit v) {
         return WuxiaRiver.GROUND.actor(v.person.player().level());
     }
 
-    private static Mob fei(Visit v) {
+    static Mob fei(Visit v) {
         return master(v).orElseThrow();
     }
 
-    private static void talk(Visit v) {
+    static void talk(Visit v) {
         var actor = fei(v);
         var player = v.person.player();
         v.scene.move(actor.blockPosition().east());
@@ -126,7 +126,7 @@ public final class WuxiaRiverGameTest {
         v.person.player().lookAt(Anchor.EYES, fei(v).getEyePosition());
     }
 
-    private static void hit(Visit v) {
+    static void hit(Visit v) {
         face(v);
         v.person.player().attack(fei(v));
     }
@@ -152,16 +152,16 @@ public final class WuxiaRiverGameTest {
         v.person.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
     }
 
-    private static Optional<String> lastMatch(Visit v) {
+    static Optional<String> lastMatch(Visit v) {
         return Optional.ofNullable(v.journey().getMatchesMap().get(Master.FEI_TINGCHAO.key))
                 .map(WuxiaMatch::getOutcome);
     }
 
-    private static List<Integer> climbs(WuxiaJourney journey) {
+    static List<Integer> climbs(WuxiaJourney journey) {
         return journey.getLadder().getClimbsList().stream().map(WuxiaClimb::getSeat).toList();
     }
 
-    private static String trail(Visit v) {
+    static String trail(Visit v) {
         return StoryChat.wuxia.river.trail(v.id).orElse("");
     }
 
@@ -180,8 +180,8 @@ public final class WuxiaRiverGameTest {
         }).thenWaitUntil(BackgroundWait.until(v.test, () -> v.expect(master(v).isPresent(),
                         "走近练武场他没到场")))
                 .thenExecute(() -> {
-                    v.expect(fei(v) instanceof RivalSwordsman && fei(v).getMainHandItem().is(Items.IRON_SWORD),
-                            "到场的不是持剑的玩家体型来客");
+                    v.expect(fei(v) instanceof RivalSwordsman && fei(v).getMainHandItem().is(StoryDivine.carried(StoryDivine.FALLING_STAR).getItem()),
+                            "到场的不是佩着坠星的玩家体型来客");
                     talk(v);
                     v.expect(WuxiaHallGameTest.spoke(v, fei(v), "river.terms").isPresent()
                             && replied(v.person, "terms.river"), "约他时没说两场的规矩");

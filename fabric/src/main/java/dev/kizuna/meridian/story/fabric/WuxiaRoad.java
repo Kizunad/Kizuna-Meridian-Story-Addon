@@ -25,6 +25,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -48,6 +49,11 @@ final class WuxiaRoad {
     static final Identifier ACTION = Identifier.parse("meridian_story:wuxia");
     static final String PREFIX = "story.meridian_story.wuxia.";
     static final String NODE = "jianghu";
+    /** 抽签界面最多等去向这么久（刻）：只管那边何时弹出，去向的按钮过后照样能点。 */
+    private static final int ASKING = 600;
+    /** 「去向未定」连点时，隔这么久才重新列一遍。 */
+    static final int ASK_AGAIN = 20;
+    private static final String PATH_QUESTION = "path";
     private static final String CHALLENGE = "challenge";
     private static final String FERRY_CHALLENGE = "ferry_challenge";
     private static final String ASK = "ask_ferry";
@@ -60,6 +66,8 @@ final class WuxiaRoad {
     // 选完出身卡、等身体和剧情进度读得到再问取向的人。
     /** 等着问取向的人和开场那一句旁白的键：选出身时是 ask.path.origin，守墓人首次祭扫后离冢时是 ask.path.grave。 */
     private final Map<UUID, String> pendingPath = new HashMap<>();
+    /** 不在钟前那一问最近一次列出来的时刻。 */
+    private final Map<UUID, Long> asked = new HashMap<>();
     /** 敲了钟、叫来的人还在路上的玩家 → 那口钟；人到齐了替他接着开场，他走开或下线就作罢。 */
     private final Map<UUID, BlockPos> calling = new HashMap<>();
     private static final int SECOND = 20;
@@ -68,6 +76,9 @@ final class WuxiaRoad {
     final WuxiaFerryVisits visits;
     final WuxiaFerryBout ferryBouts;
     final WuxiaHall hall;
+    /** 白苇馆的师门记录；指点后辈那一处教出去一式时问 {@link SectRecords#passedOn}。 */
+    final SectRecords sect;
+    final SectSteward steward;
     final WuxiaTerrace terrace;
     final WuxiaRiver river;
 
@@ -80,7 +91,7 @@ final class WuxiaRoad {
     private record Offer(Page page, WuxiaVillage village, Contact contact, Path path, List<String> options) {
         /** 同一件事只留一轮：当事人各算各的，取向和资质不管在哪问都是同一问。 */
         String speaker() {
-            return page == Page.TALK ? village.identity(contact).toString() : "path";
+            return page == Page.TALK ? village.identity(contact).toString() : PATH_QUESTION;
         }
 
         Component name() {
@@ -93,7 +104,9 @@ final class WuxiaRoad {
         bouts = new WuxiaBout(records);
         visits = new WuxiaFerryVisits(records);
         ferryBouts = new WuxiaFerryBout(records, visits);
-        hall = new WuxiaHall(records);
+        sect = new SectRecords(store);
+        hall = new WuxiaHall(records, sect);
+        steward = new SectSteward(sect);
         terrace = new WuxiaTerrace(records);
         river = new WuxiaRiver(records);
     }
@@ -104,6 +117,7 @@ final class WuxiaRoad {
         visits.register(ferryBouts);
         ferryBouts.register();
         hall.register();
+        steward.register();
         terrace.register();
         river.register();
         QingjiangFerry.registerCommand();
@@ -172,10 +186,12 @@ final class WuxiaRoad {
         pendingPath.remove(player.getUUID());
         calling.remove(player.getUUID());
         offers.leave(player);
+        asked.remove(player.getUUID());
         bouts.leave(player);
         ferryBouts.leave(player);
         visits.leave(player);
         hall.leave(player);
+        steward.leave(player);
         terrace.leave(player);
         river.leave(player);
     }
@@ -377,9 +393,11 @@ final class WuxiaRoad {
         boolean decided = WuxiaRules.decided(journey, WuxiaRules.FERRY_FARE);
         boolean spoke = false;
         if (decided) {
-            int morality = journey.getMorality();
+            // 他们说的是听来的你：没传开的坏事不在里头。
+            int morality = records.known(player).orElse(journey).getMorality();
             var band = Component.translatable(PREFIX + "band." + Band.of(morality).key);
-            speak(actor, player, Component.translatable(PREFIX + "clue." + contact.key, player.getName(),
+            speak(actor, player, Component.translatable(PREFIX + "clue." + contact.key,
+                    StoryFabric.nicknames.styled(player),
                     signed(morality), band));
             spoke = true;
         }
@@ -495,6 +513,49 @@ final class WuxiaRoad {
         offerPath(player);
     }
 
+    /**
+     * 眼下能不能在「江湖」窗里点开补选：出身已选、取向还没定。守墓人要等首次祭扫过（那之前不问，用户 12-04 勾定）。
+     */
+    boolean askable(ServerPlayer player) {
+        if (!available(player)) {
+            return false;
+        }
+        var origin = Origins.chosen(player);
+        if (origin.isEmpty()) {
+            return false;
+        }
+        return records.unsettled(player, origin.get().id().toString().equals(GraveVisits.ORIGIN));
+    }
+
+    /** 在「江湖」窗里点了「去向未定」：重新列一遍三种取向，先前没点的那一排照样能点。连点时一秒只列一遍，免得刷满聊天栏。 */
+    void askAgain(ServerPlayer player) {
+        boolean justListed = offers.current(player, PATH_QUESTION)
+                .filter(offer -> offer.page() == Page.PATH && offer.village() == null).isPresent()
+                && sinceAsked(player) < ASK_AGAIN;
+        if (justListed) {
+            openChoices(player);
+        } else if (askable(player)) {
+            ask(player, "ask.path.again");
+        }
+    }
+
+    /**
+     * 刚选完出身的那一问还没了结：等着问、列着没点，或选了取向正挑资质。选定、改日再谈、下线，或列出来满三十秒，都算了结；
+     * 三十秒只管别的界面还等不等，按钮过后照样能点。
+     * 别的整屏界面（抽签）等它了结再弹。
+     */
+    boolean asking(ServerPlayer player) {
+        if (pendingPath.containsKey(player.getUUID())) {
+            return true;
+        }
+        return offers.current(player, PATH_QUESTION).filter(offer -> offer.village() == null).isPresent()
+                && sinceAsked(player) < ASKING;
+    }
+
+    private long sinceAsked(ServerPlayer player) {
+        return player.level().getGameTime() - asked.getOrDefault(player.getUUID(), Long.MIN_VALUE / 2);
+    }
+
     private void offerPath(ServerPlayer player) {
         // 选卡那一刻身体和剧情进度可能还读不到，读到以前每秒再试一次。
         var snapshot = records.snapshot(player);
@@ -507,6 +568,22 @@ final class WuxiaRoad {
         }
         narrate(player, prompt);
         show(player, new Offer(Page.PATH, null, null, null, pathKeys()));
+        asked.put(player.getUUID(), player.level().getGameTime());
+        // 选项在聊天里，要打开聊天框才点得着：替他打开。
+        openChoices(player);
+    }
+
+    private static void openChoices(ServerPlayer player) {
+        if (ServerPlayNetworking.canSend(player, JianghuBearings.OPEN_CHOICES)) {
+            ServerPlayNetworking.send(player, new JianghuBearings.OpenChoices());
+        }
+    }
+
+    /** 不在钟前那一问答完了：替他打开的聊天框让客户端合上。 */
+    private static void closeChoices(ServerPlayer player) {
+        if (ServerPlayNetworking.canSend(player, JianghuBearings.CLOSE_CHOICES)) {
+            ServerPlayNetworking.send(player, new JianghuBearings.CloseChoices());
+        }
     }
 
     private static List<String> pathKeys() {
@@ -571,7 +648,7 @@ final class WuxiaRoad {
         if (round == null) {
             // 白苇馆关泊声、石坪姜照砚给的邀请各有一张。
             return hall.choose(player, click).or(() -> terrace.choose(player, click))
-                    .or(() -> river.choose(player, click));
+                    .or(() -> river.choose(player, click)).or(() -> steward.choose(player, click));
         }
         var offer = round.offer();
         var level = player.level();
@@ -611,6 +688,9 @@ final class WuxiaRoad {
             return Optional.of(StoryChat.unavailable());
         }
         if (option == StoryChat.LATER) {
+            if (!atBell) {
+                closeChoices(player);
+            }
             return Optional.of(StoryChat.accepted(player, click, text("later"), text("reply.later")));
         }
         String picked = offer.options().get(option);
@@ -620,6 +700,7 @@ final class WuxiaRoad {
             narrate(player, "ask.aptitude", text("path." + path.key));
             var aptitudes = WuxiaRules.APTITUDES.stream().map(String::valueOf).toList();
             show(player, new Offer(Page.APTITUDE, offer.village(), null, path, aptitudes));
+            asked.put(player.getUUID(), player.level().getGameTime());
             return Optional.of(StoryChat.accepted(player, click, label, Component.empty()));
         }
         int aptitude = Integer.parseInt(picked);
@@ -630,6 +711,8 @@ final class WuxiaRoad {
         if (atBell) {
             offer.village().actor(level, path.first).ifPresent(actor ->
                     speak(actor, player, Component.translatable(PREFIX + "invite." + path.key)));
+        } else {
+            closeChoices(player);
         }
         narrate(player, "seek." + path.key);
         return Optional.of(StoryChat.accepted(player, click, label,

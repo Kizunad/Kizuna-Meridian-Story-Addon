@@ -1,4 +1,5 @@
 {
   "kind": "kill",
-  "weight": 3
+  "weight": 3,
+  "covert": true
 }

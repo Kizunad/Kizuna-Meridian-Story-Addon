@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.human.fabric.HumanRevivalLines;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.fabric.StoryRaidFixture;
@@ -139,6 +140,40 @@ public final class GraveGameTest {
         test.assertTrue(!new PhysiqueScene(revived).body().getVitality().getDead(), "重生后的权威身体仍是死态");
     }
 
+    /** 选了守墓人：冢址一定就告诉他在哪边，只说一回；「江湖」窗同时写上；复活提旧剑的那句只在剑在身上时才有。 */
+    @GameTest(maxTicks = TIMEOUT)
+    public void keeperIsToldWhereTheTombLies(GameTestHelper test) {
+        var owner = keeper(test);
+        var player = owner.player();
+        selected(test, owner).thenWaitUntil(() -> test.assertTrue(told(owner) == 1, "没告诉剑冢在哪边"))
+                .thenExecute(() -> test.assertTrue(GraveSite.get(player.level()).located().isPresent(), "没定址就先说了"))
+                .thenWaitUntil(() -> {
+                    var way = JianghuBearings.way(player.blockPosition(),
+                            GraveSite.get(player.level()).located().orElseThrow());
+                    test.assertTrue(owner.packets().filter(JianghuBearings.Bearings.class::isInstance)
+                            .map(JianghuBearings.Bearings.class::cast).reduce((before, after) -> after)
+                            .flatMap(JianghuBearings.Bearings::tomb).filter(way::equals).isPresent(), "窗里没写 " + way);
+                    test.assertTrue(record(owner).getDelivered() == GraveItems.GIFTS.size(), "等待遗物交付");
+                })
+                .thenExecute(() -> {
+                    var line = "story.meridian_story.revival.weak.grave_keeper.1";
+                    test.assertTrue(HumanRevivalLines.candidates(player).contains(line), "剑在身上却抽不到旧剑那句");
+                    player.getInventory().clearOrCountMatchingItems(stack -> stack.is(GraveItems.SWORD), -1,
+                            player.inventoryMenu.getCraftSlots());
+                    var without = HumanRevivalLines.candidates(player);
+                    test.assertTrue(!without.contains(line), "剑不在身上还会说旧剑坠手");
+                    test.assertTrue(without.contains("story.meridian_story.revival.weak.grave_keeper.2"), "别的两句也没了");
+                }).thenExecuteAfter(SETTLE, () -> {
+                    test.assertTrue(told(owner) == 1, "剑冢在哪边说了不止一回");
+                    owner.close();
+                }).thenSucceed();
+    }
+
+    private static long told(StoryPlayer owner) {
+        return owner.chat().stream().filter(line -> line.getContents() instanceof TranslatableContents text
+                && text.getKey().equals(GraveVisits.LOCATED)).count();
+    }
+
     @GameTest(maxTicks = TIMEOUT)
     public void twoKeepersReceiveOnlyTheirOwnInheritance(GameTestHelper test) {
         var a = keeper(test);
@@ -152,8 +187,9 @@ public final class GraveGameTest {
                     .filter(stack -> stack.is(GraveItems.SWORD)).findFirst().orElseThrow();
             for (var owner : List.of(a, b)) {
                 GraveItems.GUIDE.use(owner.player().level(), owner.player(), InteractionHand.MAIN_HAND);
-                var directions = Component.translatable("story.meridian_story.tomb.directions",
-                        stone.getX(), stone.getY(), stone.getZ());
+                var directions = Component.translatable("story.meridian_story.tomb.directions.way",
+                        stone.getX(), stone.getY(), stone.getZ(),
+                        JianghuBearings.way(owner.player().blockPosition(), stone));
                 test.assertTrue(owner.chat().contains(directions), "路引未指向同一登记碑心");
             }
             var iron = new ItemStack(Items.IRON_SWORD);

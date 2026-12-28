@@ -224,8 +224,13 @@ final class FameBoards {
 
     /** 眼下贴着的、关于这个人的榜文；没有名气就没有。 */
     Optional<Notice> notice(ServerPlayer player) {
-        return store.read(player).map(view -> RumorRules.renown(view.progress().getWuxia()))
+        return store.read(player).map(view -> RumorRules.renown(Hearsay.known(view)))
                 .flatMap(renown -> BoardRules.notice(renown, RumorPapers.seed(player.getUUID())));
+    }
+
+    /** 榜上贴的是不是拿他的悬赏：赏金客照这个来，和本人翻开看到的是同一张。 */
+    boolean wanted(ServerPlayer player) {
+        return notice(player).filter(notice -> notice.kind() == Kind.BOUNTY).isPresent();
     }
 
     /** 本人右键看到的那一页。 */
@@ -239,7 +244,7 @@ final class FameBoards {
         var said = notice.get().kind() == Kind.DISPUTED || words.size() == 1 ? words
                 : List.of(Component.translatable(KEY + "words", words.toArray()));
         var args = new ArrayList<Object>();
-        args.add(player.getName());
+        args.add(StoryFabric.nicknames.styled(player));
         args.addAll(said);
         return Component.translatable(KEY + notice.get().kind().key + "." + notice.get().variant(), args.toArray());
     }

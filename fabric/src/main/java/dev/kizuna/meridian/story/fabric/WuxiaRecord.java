@@ -24,6 +24,17 @@ final class WuxiaRecord {
         return store.read(player).map(view -> WuxiaRules.ladder(view.progress().getWuxia()));
     }
 
+    /** 取向还没定。keeper 是守墓人：首次祭扫过才算到了该问的时候。进度读不到时答否。 */
+    boolean unsettled(ServerPlayer player, boolean keeper) {
+        return store.read(player).filter(view -> view.progress().getWuxia().getPath().isEmpty()
+                && (!keeper || view.progress().getGrave().getFirstSwept())).isPresent();
+    }
+
+    /** 外人眼里的江湖进度：没传开的坏事不在里头。 */
+    Optional<WuxiaJourney> known(ServerPlayer player) {
+        return store.read(player).map(Hearsay::known);
+    }
+
     /** 身体里存着的原样进度，不经折算：测试据此核席次存档真的写进了存档。 */
     Optional<WuxiaJourney> stored(ServerPlayer player) {
         return store.read(player).map(view -> view.progress().getWuxia());

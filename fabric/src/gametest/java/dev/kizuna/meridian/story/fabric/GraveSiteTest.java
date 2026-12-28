@@ -9,7 +9,6 @@ import java.util.Optional;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -47,6 +46,9 @@ public final class GraveSiteTest {
         var stone = new BlockPos[1];
         test.startSequence().thenWaitUntil(() -> {
             site.advance(level, ring);
+            // 动了土就指得出来，不等盖完。
+            test.assertTrue(site.located().isPresent() == (site.started() || site.anchor().isPresent()),
+                    "冢址定死与否和指不指得出来对不上 " + site);
             site.anchor().ifPresent(pos -> stone[0] = pos);
             test.assertTrue(stone[0] != null, "丘陵林地没有建成祖冢");
         }).thenExecute(() -> {
@@ -61,9 +63,7 @@ public final class GraveSiteTest {
             test.assertTrue(sign instanceof net.minecraft.world.level.block.entity.SignBlockEntity board
                     && board.getFrontText().getMessage(1, false).getString().equals("无名剑冢"),
                     "告示牌没有落上原字 " + sign);
-            var directions = Component.translatable("story.meridian_story.tomb.directions",
-                    stone[0].getX(), stone[0].getY(), stone[0].getZ());
-            test.assertTrue(GraveItems.directions(site).equals(directions), "路引没有报出冢址");
+            test.assertTrue(site.located().equals(Optional.of(stone[0])), "建成以后指的位置变了 " + site.located());
         }).thenSucceed();
     }
 

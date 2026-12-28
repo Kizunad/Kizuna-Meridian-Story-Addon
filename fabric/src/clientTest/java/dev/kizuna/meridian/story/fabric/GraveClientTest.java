@@ -272,8 +272,8 @@ public final class GraveClientTest implements ClientModInitializer {
         }
         var server = client.getSingleplayerServer();
         var stone = server.submit(() -> GraveSite.get(server.overworld()).anchor().orElseThrow()).join();
-        var expected = Component.translatable("story.meridian_story.tomb.directions",
-                stone.getX(), stone.getY(), stone.getZ());
+        var expected = Component.translatable("story.meridian_story.tomb.directions.way",
+                stone.getX(), stone.getY(), stone.getZ(), JianghuBearings.way(client.player.blockPosition(), stone));
         if (choices.received(expected) && ++wait >= SETTLE) {
             capture(client);
         }
