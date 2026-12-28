@@ -63,6 +63,21 @@ final class StoryPractice {
                 .findFirst();
     }
 
+    /** 这具身体此刻使这一式有多快（功法起手用的同一个倍率）；眼下使不出、读不到身体时按原速。 */
+    static double tempo(Mob actor, String formId) {
+        var service = TechniqueFabric.service();
+        var definition = service.registry().findLatest(formId);
+        var observed = service.observe(actor.getUUID());
+        if (definition.isEmpty() || observed.isEmpty()) {
+            return TechniqueTempo.UNHINDERED;
+        }
+        HandSide side = actor.getMainArm() == HumanoidArm.LEFT ? HandSide.LEFT : HandSide.RIGHT;
+        var bound = TechniqueBinder.bind(observed.get().body(), definition.get(), Hand.MAIN_HAND, side);
+        return bound.hasBinding()
+                ? TechniqueTempo.multiplier(observed.get().body(), bound.getBinding().getSlotsList())
+                : TechniqueTempo.UNHINDERED;
+    }
+
     /** 这具身体此刻比划这一式播什么；式没有自己的剪辑、动作库里没有这一段、身体眼下使不出这一式，都为空。 */
     static Optional<Clip> clip(Mob actor, String formId) {
         var service = TechniqueFabric.service();

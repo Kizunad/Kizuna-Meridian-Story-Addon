@@ -1,10 +1,18 @@
 package dev.kizuna.meridian.story.fabric;
 
 import com.mojang.serialization.Codec;
+import dev.kizuna.meridian.human.server.HumanTechniqueAnimations.GuardMotion;
+import dev.kizuna.meridian.human.server.HumanTechniqueAnimations.GuardStyle;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidBrain;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidDuties;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidRestrictions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidSpeech;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidTempo;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
+import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.meridian.technique.server.TechniqueState;
 import dev.kizuna.meridian.vanilla.fabric.LethalHitVeto;
 import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import dev.kizuna.playeranimation.mobs.MobClipIndex;
@@ -28,13 +36,18 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -75,7 +88,20 @@ public final class DivineGuardians implements LethalHitVeto {
     private static final double REACH = 5;
     /** 单挑走出这么远算不打了。 */
     private static final double WALK_OFF = 24;
+    /** 单挑时、练功的人还手时，隔这么久逼上来出一下，按他主手那条手臂此刻的快慢算。 */
     private static final int ENGAGE = 20;
+    /** 逼上来的这一下，够不着就再追这么久。 */
+    private static final int CHASE = 12;
+    /** 挨了一下以后这么久之内再来的一下算紧跟着，格得开；格过一下要缓 {@link #ENGAGE} 刻，按他主手那条手臂此刻的快慢算。 */
+    private static final int PRESSED = 30;
+    /** 正出着一式、又没人抢攻时，要还的一下最多等这么久；再久就弃了那一式。 */
+    private static final int PATIENCE = 30;
+    /** 隔着这么远以内，他跨一两步就到。 */
+    private static final double STRIDE = 3;
+    /** 对手的受击间隔还剩这么多刻以上时，再打一下几乎不掉血（原版的一半）。 */
+    private static final int STAGGER = 10;
+    /** 来客公用的那一下固定这么轻（困难难度放大以后）；他们自己出手，空着手也比这重。 */
+    private static final float GRAZE = 3;
     /** 认输那段动作到第几刻松手（2.02 秒）；应战那段多长（2 秒），做完才动手。 */
     static final int YIELD_RELEASE = 41;
     static final int ACCEPT = 40;
@@ -117,6 +143,18 @@ public final class DivineGuardians implements LethalHitVeto {
     private final PendingChoices<UUID> offers = new PendingChoices<UUID>().followSpeakers();
     /** 头目 → 和他的这场单挑。 */
     private final Map<UUID, Duel> duels = new HashMap<>();
+    /** 练功的人 → 正和他动手的玩家、从哪一刻起。 */
+    private final Map<UUID, Duel> pressing = new HashMap<>();
+    /** 要还的一下 → 追到哪一刻为止。 */
+    private final Map<UUID, Long> closing = new HashMap<>();
+    /** 要还的一下 → 从哪一刻起欠着。 */
+    private final Map<UUID, Long> owed = new HashMap<>();
+    /** 正由 {@link #close} 落这一下。 */
+    private boolean landing;
+    /** 上一下挨实是哪一刻；格过以后清掉，再挨一下才重新算。 */
+    private final Map<UUID, Long> stung = new HashMap<>();
+    /** 格过一下以后，哪一刻才格得了下一下。 */
+    private final Map<UUID, Long> guardAt = new HashMap<>();
     /** 这一刻挨过打、要看血的：人 → 打他的玩家。 */
     private final Map<UUID, UUID> struck = new HashMap<>();
     private final Map<String, Noise> noises = new HashMap<>();
@@ -129,6 +167,8 @@ public final class DivineGuardians implements LethalHitVeto {
     static DivineGuardians register() {
         instance = new DivineGuardians();
         LethalHitVeto.register(instance);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+                !instance.grazes(source, amount) && !instance.parries(entity, source));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) ->
                 instance.hurt(entity, source.getEntity()));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, base, taken, blocked) -> {
@@ -160,6 +200,11 @@ public final class DivineGuardians implements LethalHitVeto {
     private void reset() {
         offers.clear();
         duels.clear();
+        pressing.clear();
+        closing.clear();
+        owed.clear();
+        stung.clear();
+        guardAt.clear();
         struck.clear();
         noises.clear();
         rising.clear();
@@ -208,6 +253,8 @@ public final class DivineGuardians implements LethalHitVeto {
         arrived.filter(mob -> kind == Kind.FORT_CHIEF && winner(level, site).isPresent() && !StoryHandover.busy(mob)
                 && !mob.getMainHandItem().is(TownSabers.STEEL_SABER))
                 .ifPresent(mob -> wield(mob, StoryDivine.spare(StoryDivine.FLOWING_EMBER)));
+        // 守着地方的人不掂量打不打得过：一比兵器吃亏就想撤，撤的时候连手都不还。输过以后才随他走开。
+        arrived.ifPresent(mob -> HumanoidDuties.standGround(mob, winner(level, site).isEmpty()));
         return arrived.map(mob -> mob);
     }
 
@@ -376,6 +423,10 @@ public final class DivineGuardians implements LethalHitVeto {
         if (target instanceof Mob mob && attacker instanceof ServerPlayer player
                 && (is(mob, Kind.FORT_CHIEF) || is(mob, Kind.ICE_SITTER))) {
             struck.put(mob.getUUID(), player.getUUID());
+            stung.put(mob.getUUID(), mob.level().getGameTime());
+            if (is(mob, Kind.ICE_SITTER) && winner((ServerLevel) mob.level(), site(mob)).isEmpty()) {
+                pressing.putIfAbsent(mob.getUUID(), new Duel(player.getUUID(), mob.level().getGameTime()));
+            }
             // 他还在应战你就动了手：不等了。
             long now = mob.level().getGameTime();
             if (dueling(mob, player) && duels.get(mob.getUUID()).from() > now) {
@@ -383,6 +434,145 @@ public final class DivineGuardians implements LethalHitVeto {
                 StoryHandover.cut(mob);
             }
         }
+    }
+
+    /**
+     * 刚挨了一下，紧跟着正面再来的一下他格开，随即还一手。绕到背后、隔远了射、他手臂还没缓过来，都格不了：
+     * 站着抢攻占不到便宜，会走位的照样打得着。
+     */
+    private boolean parries(LivingEntity target, DamageSource source) {
+        if (!(target instanceof Mob mob) || !(is(mob, Kind.FORT_CHIEF) || is(mob, Kind.ICE_SITTER))
+                || !(source.getEntity() instanceof ServerPlayer player) || source.getDirectEntity() != player
+                || !(mob.level() instanceof ServerLevel level) || winner(level, site(mob)).isPresent()
+                || !(dueling(mob, player) || HumanoidReactions.busy(mob))) {
+            return false;
+        }
+        long now = level.getGameTime();
+        Long last = stung.get(mob.getUUID());
+        var toward = player.position().subtract(mob.position());
+        if (last == null || now - last > PRESSED || now < guardAt.getOrDefault(mob.getUUID(), now)
+                || mob.getViewVector(1).dot(toward) <= 0) {
+            return false;
+        }
+        stung.remove(mob.getUUID());
+        guardAt.put(mob.getUUID(), now + HumanoidTempo.attackInterval(mob, ENGAGE));
+        owe(mob);
+        boolean armed = !mob.getMainHandItem().isEmpty();
+        // 人人共用的格挡受击：持兵器的横兵器架，空手的抱架。
+        MobAnimationServer.play(mob, (armed ? GuardStyle.WEAPON : GuardStyle.ARMS).clip(GuardMotion.HIT));
+        level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), armed ? SoundEvents.SHIELD_BLOCK.value()
+                : SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.NEUTRAL, 0.8F, 1);
+        return true;
+    }
+
+    /**
+     * 人形反应隔几刻就替来客碰对手一下，轻得几乎不掉血，却占着对手的受击间隔，他们自己照兵器出的那一下总也落不下去。
+     * 单挑时、练功的人还手时由 {@link #close} 一下一下出，公用的那一下不算。
+     */
+    private boolean grazes(DamageSource source, float amount) {
+        return amount <= GRAZE && source.is(DamageTypes.MOB_ATTACK) && source.getEntity() instanceof Mob mob
+                && source.getDirectEntity() == mob && !landing
+                && (duels.containsKey(mob.getUUID()) || pressing.containsKey(mob.getUUID()));
+    }
+
+    private void owe(Mob mob) {
+        long now = mob.level().getGameTime();
+        closing.put(mob.getUUID(), now + CHASE);
+        owed.putIfAbsent(mob.getUUID(), now);
+    }
+
+    private void paid(Mob mob) {
+        closing.remove(mob.getUUID());
+        owed.remove(mob.getUUID());
+    }
+
+    /** 逼上去还一下：够得着就出手，够不着接着追，追过了时候就算了。 */
+    private void close(Mob mob, ServerPlayer player) {
+        Long until = closing.get(mob.getUUID());
+        if (until == null) {
+            return;
+        }
+        if (mob.level().getGameTime() > until) {
+            paid(mob);
+            return;
+        }
+        if (!mob.isWithinMeleeAttackRange(player) || !mob.hasLineOfSight(player)) {
+            HumanoidVisitors.engage(mob, player);
+            stride(mob, player);
+            return;
+        }
+        // 对手刚挨过一下，紧跟着的这一下几乎不算数：等这一息过去再落。
+        if (player.invulnerableTime > STAGGER) {
+            return;
+        }
+        // 正出着一式、又没人抢攻：让他把那一式出完，这一下留着，不算追过了时候。
+        if (HumanoidRestrictions.locked(mob) || (casting(mob).isPresent() && !hurried(mob))) {
+            closing.put(mob.getUUID(), mob.level().getGameTime() + CHASE);
+            return;
+        }
+        // 被人贴身抢攻，或者那一式拖得太久：弃了起手，先还这一下。
+        casting(mob).ifPresent(cast -> TechniqueFabric.service().interceptCast(mob.getUUID(), cast));
+        mob.setNoAi(false /* noAi */);
+        mob.setTarget(player);
+        landing = true;
+        try {
+            strike(mob, player);
+        } finally {
+            landing = false;
+        }
+        mob.swing(InteractionHand.MAIN_HAND);
+        paid(mob);
+    }
+
+    /**
+     * 只差一两步就够得着时自己跨上去：人形大脑想撤的时候寻路会被它改走，光靠追永远差那么一点。快慢照他自己的腿脚；
+     * 被制住、脚不沾地、正出着一式又没人抢攻时不跨。
+     */
+    private void stride(Mob mob, ServerPlayer player) {
+        var toward = player.position().subtract(mob.position()).horizontal();
+        if (toward.length() > STRIDE || Math.abs(player.getY() - mob.getY()) > 1 || !mob.onGround()
+                || !mob.hasLineOfSight(player) || HumanoidRestrictions.locked(mob)
+                || (casting(mob).isPresent() && !hurried(mob))) {
+            return;
+        }
+        var pace = toward.normalize().scale(mob.getAttributeValue(Attributes.MOVEMENT_SPEED));
+        mob.setDeltaMovement(pace.x, mob.getDeltaMovement().y, pace.z);
+    }
+
+    /**
+     * 来客公用的那一下不论拿什么兵器都一样轻；他们照手里的兵器和自己的臂力打。人形大脑想撤的时候不让近身手落下去
+     * （腿法缓不过来、两臂没了力气都会想撤），守着地方的人贴着身照样转过来还这一下。
+     */
+    private static void strike(Mob mob, ServerPlayer player) {
+        var level = (ServerLevel) mob.level();
+        if (HumanoidBrain.blocksMelee(mob)) {
+            RivalDuel.face(mob, player);
+            player.hurtServer(level, level.damageSources().mobAttack(mob),
+                    (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        } else {
+            mob.doHurtTarget(level, player);
+        }
+    }
+
+    /** 他这会儿不等那一式出完：刚挨了打或刚格过一下，或者这一下已经欠得太久。 */
+    private boolean hurried(Mob mob) {
+        long now = mob.level().getGameTime();
+        Long last = stung.get(mob.getUUID());
+        return last != null && now - last <= PRESSED || now < guardAt.getOrDefault(mob.getUUID(), now)
+                || now - owed.getOrDefault(mob.getUUID(), now) >= PATIENCE;
+    }
+
+    /** 他正出着的那一式这一次的编号。 */
+    private static Optional<String> casting(Mob mob) {
+        return TechniqueFabric.service().observe(mob.getUUID()).map(seen -> TechniqueState.read(seen.body()))
+                .filter(progress -> progress.hasActiveCast())
+                .map(progress -> progress.getActiveCast().getRequest().getCastId());
+    }
+
+    private void calm(Mob mob) {
+        paid(mob);
+        stung.remove(mob.getUUID());
+        guardAt.remove(mob.getUUID());
     }
 
     private void tick(MinecraftServer server) {
@@ -406,6 +596,11 @@ public final class DivineGuardians implements LethalHitVeto {
                     step(server, chief, duel.getValue());
                 }
             }
+            for (var fight : List.copyOf(pressing.entrySet())) {
+                if (level.getEntity(fight.getKey()) instanceof Mob mob) {
+                    press(server, mob, fight.getValue());
+                }
+            }
         }
         yielding.clear();
         spared.clear();
@@ -415,12 +610,31 @@ public final class DivineGuardians implements LethalHitVeto {
         return spared.contains(entity.getUUID()) || entity.getHealth() <= entity.getMaxHealth() * YIELD;
     }
 
+    /** 练功的人挨了打：人形反应替他认准了人，这里按手臂的快慢一下一下逼上去，不光等原版近战。 */
+    private void press(MinecraftServer server, Mob mob, Duel fight) {
+        var player = server.getPlayerList().getPlayer(fight.player());
+        long fought = mob.level().getGameTime() - fight.from();
+        boolean over = player == null || !player.isAlive() || player.level() != mob.level()
+                || player.distanceTo(mob) > WALK_OFF || !mob.isAlive();
+        // 头一下打上来时反应还没立起来，隔一回再看他还打不打。
+        if (over || (fought >= ENGAGE && !HumanoidReactions.busy(mob))) {
+            pressing.remove(mob.getUUID());
+            calm(mob);
+            return;
+        }
+        if (fought >= ENGAGE && fought % HumanoidTempo.attackInterval(mob, ENGAGE) == 0) {
+            owe(mob);
+        }
+        close(mob, player);
+    }
+
     private void step(MinecraftServer server, Mob chief, Duel duel) {
         var player = server.getPlayerList().getPlayer(duel.player());
         boolean gone = player == null || !player.isAlive() || player.level() != chief.level()
                 || player.distanceTo(chief) > WALK_OFF;
         if (gone || !chief.isAlive() || low(player)) {
             duels.remove(chief.getUUID());
+            calm(chief);
             StoryHandover.cut(chief);
             HumanoidVisitors.restrain(chief);
             chief.setPose(Pose.STANDING);
@@ -430,8 +644,11 @@ public final class DivineGuardians implements LethalHitVeto {
             return;
         }
         long fought = chief.level().getGameTime() - duel.from();
-        if (fought >= 0 && fought % ENGAGE == 0) {
-            HumanoidVisitors.engage(chief, player);
+        if (fought >= 0 && fought % HumanoidTempo.attackInterval(chief, ENGAGE) == 0) {
+            owe(chief);
+        }
+        if (fought >= 0) {
+            close(chief, player);
         }
     }
 
@@ -442,7 +659,10 @@ public final class DivineGuardians implements LethalHitVeto {
         beaten.sites.put(site, player.getStringUUID());
         beaten.setDirty();
         duels.remove(mob.getUUID());
+        pressing.remove(mob.getUUID());
+        calm(mob);
         yielding.add(mob.getUUID());
+        HumanoidDuties.standGround(mob, false /* enabled */);
         HumanoidReactions.forget(mob);
         HumanoidVisitors.restrain(mob);
         mob.setPose(Pose.STANDING);

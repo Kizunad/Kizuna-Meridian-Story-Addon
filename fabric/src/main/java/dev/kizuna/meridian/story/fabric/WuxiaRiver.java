@@ -1,5 +1,6 @@
 package dev.kizuna.meridian.story.fabric;
 
+import dev.kizuna.meridian.humanoid.fabric.HumanoidTempo;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.humanoid.server.HumanoidTier;
 import dev.kizuna.meridian.story.protocol.pb.StoryMessages.WuxiaJourney;
@@ -11,29 +12,40 @@ import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastPractice;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.CastRequest;
+import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueFailure;
 import dev.kizuna.meridian.technique.protocol.pb.TechniqueMessages.TechniqueReference;
 import dev.kizuna.meridian.technique.server.TechniquePractice;
 import dev.kizuna.meridian.technique.server.TechniqueService;
 import dev.kizuna.meridian.technique.server.TechniqueState;
 import dev.kizuna.meridian.vanilla.fabric.VanillaDamageFabric.DamageEvent;
+import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,7 +65,7 @@ import org.slf4j.LoggerFactory;
  * <p>
  * 坐上榜首满 {@link WagerRules#SETTLED_DAYS} 个在线日、坠星还在他腰间时，他当面提一回赌剑（{@link #raise}）：剑对席位，
  * 打到一方认输为止。不接也不催，想比了自己找他。这一场（{@link Match#wager}）不分场次、不退回起手处，他绕着走、
- * 抢进来出式，两边都是真伤，谁先掉到 {@link WagerRules#YIELD}、或者先挨上要命的一下，谁认输；走出场子、下线算认输，被人搅了作废。
+ * 抢进来出式；挨了一剑，紧跟着的一剑就照寻隙剑谱的错步让开，从侧面还一式、再跟一记平砍（{@link #slip}），还空了就露着。两边都是真伤，谁先掉到 {@link WagerRules#YIELD}、或者先挨上要命的一下，谁认输；走出场子、下线算认输，被人搅了作废。
  * 输了席位归他，从约战打起；赢了剑归本人，他往后用寻常铁剑，场边添两只灯笼（{@link RiverLanterns}）。
  */
 final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
@@ -75,6 +87,8 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     static final double TRUE_DISTANCE = 6;
     /** 贴到这么近才出式（两路剑式都够得着）。 */
     static final double REACH = 1.8;
+    /** 赌剑里撤步回撩要贴到这么近才出：他先退八分再撩，剑只够 1.8 格，贴到一格还会差一线。 */
+    private static final double LIFT_REACH = 0.8;
     /** 贴近时差这么一点就算到了（浮点误差下停在够得着的边上，不再挪零点几毫米）。 */
     private static final double SLACK = 0.05;
     /** 上前时每刻走这么远。 */
@@ -111,15 +125,38 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     private static final double RUSH = 0.34;
     /** 出完一式不退、紧跟下一式的机会。 */
     private static final float CHAIN = 0.45F;
-    /** 让开一下以后隔这么久才能再让；让的时候横走这么多刻。 */
-    private static final int DODGE_REST = 70;
-    private static final int DODGE_TIME = 5;
+    /** 挨了这么多下，紧跟着再来的一剑就让开；两下隔得比 {@link #PRESSED} 久的不算连着。 */
+    private static final int PRESS = 1;
+    /** 还手落了空，人收不回来：接下来这么多下他让不开。躲过他那一剑，就是你的空当。 */
+    private static final int EXPOSED = 2;
+    /** 错步还的一式出手以后隔这么久再跟一记平砍；这么久之内贴不上去就算了。两样都按他手脚此刻的快慢算。 */
+    private static final int FOLLOW = 11;
+    /** 刚挨过一下的人这么多刻里再挨几乎不掉血（原版的受击间隔）：跟的那一记等它过去再落。 */
+    private static final int HURT_GAP = 11;
+    private static final int FOLLOW_CHASE = 6;
+    private static final int PRESSED = 30;
+    /** 让的时候横跨这么多刻；跨完以后最多再追这么多刻，还够不着就不还这一剑了。两样都按他腿脚此刻的快慢算。 */
+    private static final int SLIP_TIME = 5;
+    private static final int SLIP_CHASE = 10;
+    /** 一式被身体回绝（没力气、伤了）以后，这么久不再指望它。 */
+    private static final int SPENT = 100;
+    /** 两式都使不出时，错步以后只还一记平砍；隔这么久才有下一记，按他手臂此刻的快慢算。 */
+    private static final int CUT_TIME = 24;
+    /** 平砍要贴到多近：寻常近战两人中心隔一格四左右就够不着了。 */
+    private static final double CUT_REACH = 1.1;
+    /** 空手的攻击力（和玩家的底数一样），剑的加成叠在上面。 */
+    private static final double BARE_HAND = 1;
+    /** 错步避锋：让开用的就是剑谱里这一步，不经施放，只借它的腿脚快慢和剪辑。 */
+    private static final String STEP_FORM = "meridian_story:side_step";
+    private static final String STEP_CLIP = "xunxi_side_step_";
+    private static final SoundEvent STEP_SOUND = SoundEvent.createVariableRangeEvent(
+            Identifier.parse("meridian_story:technique.side_step"));
     /** 他看见坠星在你手上，多近、隔多久才看你一眼。 */
     private static final double GLANCE = 7;
     /** 交剑那段动作到第几刻松手（1.62 秒）。 */
     static final int YIELD_RELEASE = 33;
 
-    private enum Step { RETREAT, PACE, ADVANCE, FORM }
+    private enum Step { RETREAT, PACE, ADVANCE, SLIP, FORM }
 
     /** 今天已经看过谁一眼：玩家 → 世界日。不存盘。 */
     private final Map<UUID, Long> glanced = new HashMap<>();
@@ -141,8 +178,28 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         private final boolean wager;
         /** 赌剑时绕向哪一边（1 左、−1 右），每回换。 */
         private int side = 1;
-        private int dodgeAt = NEVER;
+        /** 连着挨了几下、上一下在第几刻。 */
+        private int pressed;
+        private int hitAt = NEVER;
+        /** 还手落空以后还有几下让不开；这一剑的还手打实了没有。 */
+        private int exposed;
+        private int landedAt = NEVER;
+        /** 眼下这一段出手是平砍：砍完收剑时照样让得开；出剑式时不行。 */
+        private boolean cutting;
+        /** 错步还的一式之后，跟的那一记平砍从第几刻起出；不跟为 {@link #NEVER}。 */
+        private int followAt = NEVER;
+        /** 侧着身：到这一刻为止打他都落空。只从错步起、到还手那一剑的起手过完。 */
+        private int slipUntil = NEVER;
+        /** 横跨到第几刻为止、眼下在播的错步剪辑。 */
+        private int strideUntil = NEVER;
+        private String slipClip = "";
         private String lastForm = "";
+        /** 上一回出式被身体回绝的由头，同一个由头只记一次。 */
+        private String refusal = "";
+        /** 被身体回绝的式，到第几刻为止不再指望。 */
+        private final Map<String, Integer> spent = new HashMap<>();
+        /** 下一记平砍最早在第几刻。 */
+        private int cutAt = NEVER;
 
         private Match(ServerPlayer challenger, Mob master, BlockPos post, boolean wager) {
             super(challenger, master, post, GROUND);
@@ -177,6 +234,12 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     boolean window(UUID challenger) {
         var match = matches.get(challenger);
         return match != null && match.open();
+    }
+
+    /** 赌剑时他正错步让开、还没还手。测试按这个躲。 */
+    boolean slipping(UUID challenger) {
+        var match = matches.get(challenger);
+        return match != null && match.step == Step.SLIP;
     }
 
     /** 他正上前、还没出式。测试按这个先起架。 */
@@ -428,7 +491,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     @Override
     boolean allowHit(Match match, LivingEntity target, DamageSource source) {
         if (match.wager) {
-            return !target.getUUID().equals(match.master) || !dodges(match);
+            return !target.getUUID().equals(match.master) || !slips(match);
         }
         // 打他只在第二场化开以后的窗口里落；别的时候他让开。
         if (!target.getUUID().equals(match.master) || match.open()) {
@@ -438,15 +501,53 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         return false;
     }
 
-    /** 赌剑时他隔一阵让得开一下：不在出式的时候才让，让的那几刻横走。 */
-    private static boolean dodges(Match match) {
-        if (match.step == Step.FORM || match.ticks < match.dodgeAt + DODGE_REST) {
-            return match.ticks <= match.dodgeAt + DODGE_TIME;
+    /**
+     * 赌剑时这一剑他让不让得开。寻常的一剑照挨，出式出到一半挨了照样断；挨了 {@link #PRESS} 下，紧跟着再来的一剑，
+     * 只要他还得了手（有一式缓过来了，或者还能平砍）就错步让开。还不了手、或者刚还空了一剑时他只能硬接，那是你抢攻的空当。
+     */
+    private static boolean slips(Match match) {
+        if (match.ticks <= match.slipUntil) {
+            return true;
         }
-        match.dodgeAt = match.ticks;
-        match.side = -match.side;
-        match.note("让开");
+        var mob = match.mob();
+        if ((match.step == Step.FORM && !match.cutting) || match.pressed < PRESS || !pressed(match) || match.exposed > 0 || mob.isEmpty()
+                || (ready(match, mob.get()).isEmpty() && !cuts(match))) {
+            return false;
+        }
+        slip(match, mob.get());
         return true;
+    }
+
+    private static boolean pressed(Match match) {
+        return match.ticks - match.hitAt <= PRESSED;
+    }
+
+    /** 错步让开：横跨一步，接着从侧面还一式。腿脚慢了，跨得久、追得久，动作也跟着慢。 */
+    private static void slip(Match match, Mob mob) {
+        double tempo = StoryPractice.tempo(mob, STEP_FORM);
+        match.side = -match.side;
+        match.pressed = 0;
+        match.landedAt = NEVER;
+        match.step = Step.SLIP;
+        match.strideUntil = match.ticks + slowed(SLIP_TIME, tempo);
+        match.slipUntil = match.strideUntil + slowed(SLIP_CHASE, tempo);
+        match.note("错步让开");
+        match.slipClip = STEP_CLIP + (match.side > 0 ? "left" : "right")
+                + (mob.getMainArm() == HumanoidArm.LEFT ? "_off" : "");
+        MobAnimationServer.playFrom(mob, match.slipClip, mob.level().getGameTime(), (float) tempo);
+        mob.level().playSound(null, mob.getX(), mob.getY(), mob.getZ(), STEP_SOUND, SoundSource.NEUTRAL, 0.7F, 1);
+    }
+
+    private static int slowed(int ticks, double tempo) {
+        return (int) Math.ceil(ticks / tempo);
+    }
+
+    /** 收掉错步的剪辑：他接着出式，或者这一场收了。 */
+    private static void straighten(Match match, Mob mob) {
+        if (!match.slipClip.isEmpty()) {
+            MobAnimationServer.stop(mob, match.slipClip);
+            match.slipClip = "";
+        }
     }
 
     /** 真伤已经落下：谁先掉到认输的线谁输。 */
@@ -475,7 +576,17 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     void struck(Match match, DamageEvent event) {
         if (match.wager) {
             boolean mine = event.target().getUUID().equals(match.master);
-            match.note(mine ? "打中他" : event.input().guarded().isPresent() ? "守住" : "他打实");
+            match.note((mine ? "打中他" : event.input().guarded().isPresent() ? "守住" : "他打实")
+                    + String.format(Locale.ROOT, "(%.2f→%.2f，血%.1f)", event.input().rawDamage(),
+                    event.input().damageAfterEffects(), event.target().getHealth()));
+            if (!mine) {
+                match.landedAt = match.ticks;
+            }
+            if (mine) {
+                match.exposed = Math.max(0, match.exposed - 1);
+                match.pressed = pressed(match) ? match.pressed + 1 : 1;
+                match.hitAt = match.ticks;
+            }
             return;
         }
         if (event.target().getUUID().equals(match.challenger)) {
@@ -537,11 +648,11 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
             case ADVANCE -> {
                 RivalDuel.face(mob, player);
                 if (horizontal(mob.position(), player.position()) > REACH + SLACK) {
-                    stride(mob, player, STRIDE);
+                    stride(mob, player, STRIDE, REACH);
                     return;
                 }
                 // 冷却没过就下一刻再出；出了式记下第几场第几式。
-                var cast = cast(mob, FORMS.get(match.form));
+                var cast = cast(match, mob, FORMS.get(match.form));
                 if (cast.isPresent()) {
                     match.formCast = cast.get();
                     match.note("第" + match.round + "场第" + (match.form + 1) + "式");
@@ -550,7 +661,7 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
                 }
             }
             case FORM -> next(match, player, mob);
-            case PACE -> throw new IllegalStateException("只有赌剑才绕着走");
+            case PACE, SLIP -> throw new IllegalStateException("只有赌剑才绕着走、让开");
         }
     }
 
@@ -563,33 +674,61 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         if (match.outcome != null) {
             return;
         }
-        if (match.ticks <= match.dodgeAt + DODGE_TIME) {
-            circle(match, mob, player, RUSH);
-            return;
-        }
+        double legs = StoryPractice.tempo(mob, STEP_FORM);
         switch (match.step) {
             case PACE -> {
-                circle(match, mob, player, PACE_STRIDE);
+                circle(match, mob, player, PACE_DISTANCE, PACE_STRIDE * legs);
                 if (match.ticks >= match.stepAt) {
                     match.step = Step.ADVANCE;
                 }
             }
             case ADVANCE -> {
-                if (horizontal(mob.position(), player.position()) > REACH + SLACK) {
-                    stride(mob, player, RUSH);
+                if (pressed(match)) {
+                    // 正挨着打，起手只会被打断：接着走，等让得开的那一剑。
+                    match.step = Step.PACE;
+                    match.stepAt = match.ticks + PACE_MIN;
                     return;
                 }
-                String form = follow(match, mob);
-                cast(mob, form).ifPresent(castId -> {
-                    match.formCast = castId;
-                    match.lastForm = form;
-                    match.note("出" + form.substring(form.indexOf(':') + 1));
-                    match.step = Step.FORM;
-                    match.stepAt = match.ticks + FORM_TIME;
+                if (closing(match, mob, player, RUSH * legs)) {
+                    return;
+                }
+                if (spent(match, THRUST) && spent(match, LIFT) && cuts(match)) {
+                    cut(match, mob, player);
+                    return;
+                }
+                strike(match, mob).ifPresent(form -> match.followAt = NEVER);
+            }
+            case SLIP -> {
+                if (match.ticks <= match.strideUntil) {
+                    circle(match, mob, player, REACH, RUSH * legs);
+                    return;
+                }
+                if (match.ticks > match.slipUntil) {
+                    // 你退开了，或者身体不肯：这一剑不还了。
+                    straighten(match, mob);
+                    match.exposed = EXPOSED;
+                    match.step = Step.PACE;
+                    match.stepAt = match.ticks + PACE_MIN;
+                    return;
+                }
+                if (closing(match, mob, player, RUSH * legs)) {
+                    return;
+                }
+                if (onlyCuts(match, mob)) {
+                    straighten(match, mob);
+                    cut(match, mob, player);
+                    return;
+                }
+                strike(match, mob).ifPresent(form -> {
+                    straighten(match, mob);
+                    // 人还侧着，这一剑的起手里打他照样落空；起手过完就打得着了。
+                    match.slipUntil = match.ticks + warmup(mob, form) + 1;
+                    match.followAt = match.ticks + warmup(mob, form)
+                            + slowed(FOLLOW, StoryPractice.tempo(mob, form));
                 });
             }
             case FORM -> {
-                if (match.ticks < match.stepAt) {
+                if (follows(match, mob, player, RUSH * legs) || match.ticks < match.stepAt) {
                     return;
                 }
                 boolean chain = mob.getRandom().nextFloat() < CHAIN;
@@ -601,22 +740,115 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         }
     }
 
-    /** 下一式：不连着用同一式。 */
-    private static String follow(Match match, Mob mob) {
-        if (match.lastForm.isEmpty()) {
-            return mob.getRandom().nextBoolean() ? THRUST : LIFT;
+    /** 赌剑里出一式，出了返回是哪一式；都没缓过来、身体不肯都算没出。 */
+    private static Optional<String> strike(Match match, Mob mob) {
+        var form = ready(match, mob);
+        var cast = form.flatMap(id -> cast(match, mob, id));
+        if (cast.isEmpty()) {
+            return Optional.empty();
         }
-        return match.lastForm.equals(THRUST) ? LIFT : THRUST;
+        match.formCast = cast.get();
+        match.lastForm = form.get();
+        match.note("出" + form.get().substring(form.get().indexOf(':') + 1));
+        match.step = Step.FORM;
+        match.cutting = false;
+        match.stepAt = match.ticks + FORM_TIME;
+        return form;
     }
 
-    /** 绕着本人横走一步，同时把远近慢慢收放到 {@link #PACE_DISTANCE}；出了场子就换一边。 */
-    private static void circle(Match match, Mob mob, ServerPlayer player, double step) {
+    /** 错步还的那一式打实了，再贴上去跟一记平砍；落空就不跟了，人也露着。还在跟返回真。 */
+    private static boolean follows(Match match, Mob mob, ServerPlayer player, double pace) {
+        if (match.followAt == NEVER || match.ticks < match.followAt) {
+            return match.followAt != NEVER;
+        }
+        if (match.landedAt == NEVER) {
+            match.followAt = NEVER;
+            match.exposed = EXPOSED;
+            match.note("还空了");
+            return false;
+        }
+        if (match.ticks < match.landedAt + HURT_GAP) {
+            return true;
+        }
+        if (horizontal(mob.position(), player.position()) <= CUT_REACH + SLACK) {
+            cut(match, mob, player);
+            return true;
+        }
+        if (match.ticks > Math.max(match.followAt, match.landedAt + HURT_GAP) + slowed(FOLLOW_CHASE, StoryPractice.tempo(mob, STEP_FORM))) {
+            match.followAt = NEVER;
+            return false;
+        }
+        stride(mob, player, pace, CUT_REACH);
+        return true;
+    }
+
+    private static boolean spent(Match match, String form) {
+        return match.ticks < match.spent.getOrDefault(form, NEVER);
+    }
+
+    /** 平砍缓过来了。 */
+    private static boolean cuts(Match match) {
+        return match.ticks >= match.cutAt;
+    }
+
+    /** 眼下只能平砍：两式都没缓过来，或者都被身体回绝了。 */
+    private static boolean onlyCuts(Match match, Mob mob) {
+        return cuts(match) && ready(match, mob).isEmpty();
+    }
+
+    /** 两式都使不出，或者一式打实了再跟一记，只平砍一剑：和寻常持剑的人一样挥，伤害、快慢都由手臂此刻的肌肉定。 */
+    private static void cut(Match match, Mob mob, ServerPlayer player) {
+        RivalDuel.face(mob, player);
+        match.note("平砍");
+        match.slipUntil = NEVER;
+        match.followAt = NEVER;
+        match.formCast = "";
+        match.step = Step.FORM;
+        match.cutting = true;
+        match.stepAt = match.ticks + HumanoidTempo.attackInterval(mob, CUT_TIME);
+        match.cutAt = match.stepAt;
+        mob.swing(InteractionHand.MAIN_HAND);
+        if (mob.isWithinMeleeAttackRange(player) && mob.hasLineOfSight(player)) {
+            // 他是村民的身子，没有攻击力这项属性，doHurtTarget 用不了：照手里这把剑自己的攻击力算。
+            double edge = mob.getMainHandItem()
+                    .getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY)
+                    .compute(Attributes.ATTACK_DAMAGE, BARE_HAND, EquipmentSlot.MAINHAND);
+            player.hurtServer(player.level(), player.damageSources().mobAttack(mob), (float) edge);
+        }
+    }
+
+    /** 眼下缓过来了的一式：先挑和上一式不同的，头一式随他。 */
+    private static Optional<String> ready(Match match, Mob mob) {
+        var observed = TechniqueFabric.service().observe(mob.getUUID());
+        if (observed.isEmpty()) {
+            return Optional.empty();
+        }
+        var body = observed.get().body();
+        var cooldowns = TechniqueState.read(body).getCooldownsMap();
+        if (match.lastForm.isEmpty()) {
+            // 头一式先定下来：上前要按这一式走多近，不能每刻换主意。
+            match.lastForm = mob.getRandom().nextBoolean() ? THRUST : LIFT;
+        }
+        String first = match.lastForm.equals(THRUST) ? LIFT : THRUST;
+        return List.of(first, first.equals(THRUST) ? LIFT : THRUST).stream()
+                .filter(form -> !spent(match, form)
+                        && cooldowns.getOrDefault(form, 0L) <= body.settledAt().elapsedMillis()).findFirst();
+    }
+
+    /** 这一式的起手有几刻：功法按他手臂此刻的快慢起手，这里照同一个倍率。 */
+    private static int warmup(Mob mob, String form) {
+        long millis = TechniqueFabric.service().registry().findLatest(form).orElseThrow().getPhases().getWarmupMillis();
+        return slowed((int) Math.ceilDiv(millis, 1000 / SECOND), StoryPractice.tempo(mob, form));
+    }
+
+    /** 绕着本人横走一步，同时把远近慢慢收放到 distance；出了场子就换一边。 */
+    private static void circle(Match match, Mob mob, ServerPlayer player, double distance, double step) {
         var out = mob.position().subtract(player.position()).multiply(1, 0, 1);
         if (out.lengthSqr() < 1.0E-4) {
             return;
         }
         var away = out.normalize();
-        double gap = Math.clamp(PACE_DISTANCE - out.length(), -step, step);
+        double gap = Math.clamp(distance - out.length(), -step, step);
         var at = mob.position().add(away.cross(new Vec3(0, match.side, 0)).scale(step)).add(away.scale(gap));
         if (!match.inside(BlockPos.containing(at)) || !mob.level().noCollision(mob, mob.getBoundingBox().move(at.subtract(mob.position())))) {
             match.side = -match.side;
@@ -698,10 +930,10 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
     }
 
     /** 上前一步：朝本人走 pace 格，不越过够得着的地方。 */
-    private static void stride(Mob mob, ServerPlayer player, double pace) {
+    private static void stride(Mob mob, ServerPlayer player, double pace, double reach) {
         var toward = player.position().subtract(mob.position()).multiply(1, 0, 1);
         double gap = toward.length();
-        double step = Math.min(pace, gap - REACH);
+        double step = Math.min(pace, gap - reach);
         if (step <= 0) {
             return;
         }
@@ -710,19 +942,35 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
         RivalDuel.face(mob, player);
     }
 
+    /** 赌剑里上前，走到下一式够得着的地方；还没到返回真。 */
+    private static boolean closing(Match match, Mob mob, ServerPlayer player, double pace) {
+        double reach = REACH;
+        if (onlyCuts(match, mob)) {
+            reach = CUT_REACH;
+        } else if (ready(match, mob).filter(LIFT::equals).isPresent()) {
+            reach = LIFT_REACH;
+        }
+        if (horizontal(mob.position(), player.position()) <= reach + SLACK) {
+            return false;
+        }
+        stride(mob, player, pace, reach);
+        return true;
+    }
+
     private static double horizontal(Vec3 a, Vec3 b) {
         return Math.hypot(a.x - b.x, a.z - b.z);
     }
 
     @Override
     void ended(Match match, Mob actor) {
+        straighten(match, actor);
         if (!match.formCast.isEmpty()) {
             TechniqueFabric.service().interruptWarmup(actor.getUUID(), match.formCast);
         }
     }
 
     /** 正式施放一式：受理了返回施放号（冷却没过、身体不肯都算没出）。 */
-    private static Optional<String> cast(Mob mob, String technique) {
+    private static Optional<String> cast(Match match, Mob mob, String technique) {
         var service = TechniqueFabric.service();
         var observed = service.observe(mob.getUUID());
         if (observed.isEmpty()) {
@@ -733,6 +981,21 @@ final class WuxiaRiver extends WuxiaSeat<WuxiaRiver.Match> {
                 .setTechnique(TechniqueReference.newBuilder().setId(technique).setVersion(1))
                 .setCastId(UUID.randomUUID().toString())
                 .build();
-        return service.cast(mob.getUUID(), request).hasBinding() ? Optional.of(request.getCastId()) : Optional.empty();
+        var outcome = service.cast(mob.getUUID(), request);
+        if (outcome.hasBinding()) {
+            match.refusal = "";
+            return Optional.of(request.getCastId());
+        }
+        if (match.wager && outcome.getFailure() != TechniqueFailure.STAGGERED
+                && outcome.getFailure() != TechniqueFailure.COOLING_DOWN
+                && outcome.getFailure() != TechniqueFailure.ALREADY_CASTING) {
+            match.spent.put(technique, match.ticks + SPENT);
+        }
+        String refusal = outcome.getReason().toString();
+        if (!refusal.equals(match.refusal)) {
+            match.refusal = refusal;
+            match.note("出不了" + technique.substring(technique.indexOf(':') + 1) + " " + refusal);
+        }
+        return Optional.empty();
     }
 }

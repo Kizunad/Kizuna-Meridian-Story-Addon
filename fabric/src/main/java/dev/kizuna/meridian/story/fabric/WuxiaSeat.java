@@ -786,6 +786,11 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
     }
 
     private boolean allow(LivingEntity target, DamageSource source, float amount) {
+        // 场上两人的剑带不到钟边看热闹的人：伤了他们，他们要还手，这一场就被自己搅了。
+        if (target instanceof Mob mob && source.getEntity() != null && WuxiaVillage.seat(mob).isPresent()
+                && involving(target).isEmpty() && involving(source.getEntity()).isPresent()) {
+            return false;
+        }
         var found = involving(target);
         if (found.isEmpty() || found.get().outcome != null || !found.get().pair(target, source.getEntity())) {
             return true;
@@ -801,7 +806,9 @@ abstract class WuxiaSeat<M extends WuxiaSeat.Bout> implements LethalHitVeto {
         }
         var match = found.get();
         if (!match.pair(event.target(), event.attacker())) {
-            match.note("场外来的一下 " + event.source().type().msgId());
+            match.note("场外来的一下 " + event.source().type().msgId() + "，"
+                    + (event.attacker() == null ? "没有人" : event.attacker().getName().getString()) + " 打 "
+                    + event.target().getName().getString());
             match.outcome = Outcome.INTERRUPTED;
             match.meddler = StoryNotables.meddler(event.attacker());
             return;

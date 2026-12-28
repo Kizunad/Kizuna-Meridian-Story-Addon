@@ -9,6 +9,7 @@ import dev.kizuna.meridian.forge.divine.DivineArm;
 import dev.kizuna.meridian.story.fabric.WuxiaGameTest.Visit;
 import dev.kizuna.meridian.story.server.WagerRules;
 import dev.kizuna.meridian.story.server.WuxiaRules;
+import dev.kizuna.meridian.story.server.WuxiaRules.Contact;
 import dev.kizuna.meridian.story.server.WuxiaRules.Master;
 import dev.kizuna.meridian.story.server.WuxiaRules.Outcome;
 import dev.kizuna.meridian.story.server.WuxiaRules.Path;
@@ -114,12 +115,19 @@ public final class WuxiaWagerGameTest {
     }
 
     private static void close(GameTestSequence sequence, Visit v) {
+        close(sequence, v, List.of());
+    }
+
+    /** 收干净场子再判 faults：没过的用例不收尾，人和剑留在场上会连累后面的用例。 */
+    private static void close(GameTestSequence sequence, Visit v, List<String> faults) {
         sequence.thenExecute(() -> {
             var level = v.person.player().level();
+            v.person.player().getInventory().clearContent();
             StoryDivine.forget(level.getServer(), StoryDivine.FALLING_STAR);
             RiverLanterns.clear(level);
             WuxiaRiverGameTest.dismiss(v);
-        }).thenExecuteAfter(2, v.person::close).thenSucceed();
+        }).thenExecuteAfter(2, v.person::close)
+                .thenExecute(() -> v.expect(faults.isEmpty(), String.join("；", faults))).thenSucceed();
     }
 
     @GameTest(maxTicks = LIMIT, environment = ENVIRONMENT + "decline")
@@ -184,6 +192,138 @@ public final class WuxiaWagerGameTest {
                 });
     }
 
+    /** 三场里他至少赢这么多场、每场至少打中这么多下（orch 12-28）。 */
+    private static final int BOUTS = 3;
+    private static final int HIS_WINS = 2;
+    private static final int HIS_HITS = 4;
+    /** 出剑够得着的远近；离得更远就跟上去。 */
+    private static final double SWORD_REACH = 2.6;
+    /** 会躲的人退开这么远。 */
+    private static final int BACK_OFF = 5;
+
+    /** 无甲、拿钻石剑的人，伤不补。 */
+    private static void bare(Visit v) {
+        var player = v.person.player();
+        new StoryBodies().mend(player, "meridian_story_test:mend");
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+    }
+
+    /** 从他身边往场地中心那一侧走 blocks 格：总贴同一边的话两人会一路漂到钟边，横扫带到看热闹的人，这一场就被搅了。 */
+    private static net.minecraft.core.BlockPos inward(Visit v, int blocks) {
+        var at = fei(v).blockPosition();
+        var in = WuxiaRiverGameTest.center(v).subtract(at);
+        return Math.abs(in.getX()) > Math.abs(in.getZ()) ? at.east(in.getX() > 0 ? blocks : -blocks)
+                : at.south(in.getZ() > 0 ? blocks : -blocks);
+    }
+
+    /** 冷却一满就砍，他走开就跟上去。 */
+    private static void press(Visit v) {
+        var player = v.person.player();
+        if (player.distanceTo(fei(v)) > SWORD_REACH) {
+            v.scene.move(inward(v, 1));
+        }
+        player.doTick();
+        if (player.getAttackStrengthScale(0) >= 1) {
+            // 这处场子挨着钟边看热闹的人，横扫会带到他们、把这一场搅了：离地的一剑只劈他一个。
+            player.setOnGround(false /* onGround */);
+            WuxiaRiverGameTest.hit(v);
+        }
+    }
+
+    private static int count(String trail, String what) {
+        return trail.split(what, -1).length - 1;
+    }
+
+    /** 昨天那一场翻篇：榜首还是本人、坐满了日子、剑还在他腰上，场子上重新开一场。 */
+    private static void rematch(Visit v) {
+        var player = v.person.player();
+        // 上一场赢到手的那把先收走，不然账会跟着剑记回他名下。
+        player.getInventory().clearContent();
+        StoryDivine.forget(player.level().getServer(), StoryDivine.FALLING_STAR);
+        StoryChat.wuxia.records.change(player, (journey, day) -> {
+            var rested = journey.toBuilder().setWager(journey.getWager().toBuilder().setDay(day - 1)).build();
+            return Optional.of(rested.getSeat() == WuxiaRules.FIRST_SEAT ? rested
+                    : WuxiaRules.finish(rested, Master.FEI_TINGCHAO, Outcome.WON, day - WagerRules.SETTLED_DAYS));
+        });
+        bare(v);
+        v.scene.move(WuxiaRiverGameTest.center(v).east(2));
+        var refusal = StoryChat.wuxia.river.wager(player, fei(v));
+        v.expect(refusal.isEmpty(), "再赌没开成 " + refusal);
+    }
+
+    @GameTest(maxTicks = 3 * LONG, environment = ENVIRONMENT + "press")
+    public void standingAndSwingingLosesTheSword(GameTestHelper test) {
+        // 站在跟前、冷却一满就砍、一步不躲的人：连打三场，他至少赢两场，每一场都打中好几下。
+        var v = new Visit(test);
+        var ends = new java.util.ArrayList<String>();
+        var faults = new java.util.ArrayList<String>();
+        var sequence = accepted(v, 5).thenExecute(() -> {
+            StoryNotables.overlookRest(v.id);
+            bare(v);
+        });
+        for (int bout = 1; bout <= BOUTS; bout++) {
+            int nth = bout;
+            sequence = (bout == 1 ? sequence : sequence.thenExecuteAfter(ATTENDED * 2, () -> rematch(v)))
+                    .thenWaitUntil(() -> {
+                        if (StoryChat.wuxia.river.active(v.id)) {
+                            press(v);
+                        }
+                        v.expect(!StoryChat.wuxia.river.active(v.id), "没分出胜负：血 " + fei(v).getHealth() + "，"
+                                + trail(v));
+                    }).thenExecute(() -> {
+                        String trail = trail(v);
+                        ends.add(trail.contains("本人认输") ? "他赢" : trail.contains("他认输") ? "本人赢" : "没分胜负");
+                        // 剑赢走过一回，出世就记在他名下了，别的用例不再查。
+                        emerged |= trail.contains("他认输");
+                        if (ends.getLast().equals("没分胜负")) {
+                            faults.add("第" + nth + "场没分胜负，最后打本人的是 "
+                                    + v.person.player().getLastHurtByMob() + "：" + trail);
+                        }
+                        System.out.println("[赌剑] 本人剩 " + v.person.player().getHealth());
+                        System.out.println("[赌剑] 第" + nth + "场 " + ends.getLast() + "，他打实 " + count(trail, "他打实")
+                                + "，打中他 " + count(trail, "打中他") + "，他剩 " + fei(v).getHealth() + "/"
+                                + fei(v).getMaxHealth() + "：" + trail);
+                        if (count(trail, "他打实") < HIS_HITS) {
+                            faults.add("第" + nth + "场他只打中 " + count(trail, "他打实") + " 下：" + trail);
+                        }
+                    });
+        }
+        // 等交剑那段递完，剑才收得回来。
+        close(sequence.thenIdle(ATTENDED * 2).thenExecute(() -> {
+            StoryNotables.regardRest(v.id);
+            if (ends.stream().filter("他赢"::equals).count() < HIS_WINS) {
+                faults.add("站着硬砍也赢得走剑 " + ends);
+            }
+        }), v, faults);
+    }
+
+    @GameTest(maxTicks = 2 * LONG, environment = ENVIRONMENT + "evade")
+    public void steppingBackFromTheRiposteStillWins(GameTestHelper test) {
+        // 他一错步、一出式就退开，等这一剑过去再上去砍：不补血，照样赢得了。
+        var v = new Visit(test);
+        var faults = new java.util.ArrayList<String>();
+        close(accepted(v, 6).thenExecute(() -> bare(v)).thenWaitUntil(() -> {
+            if (StoryChat.wuxia.river.active(v.id)) {
+                if (StoryChat.wuxia.river.slipping(v.id) || StoryChat.wuxia.river.casting(v.id).isPresent()) {
+                    // 往场地中心那一边退，不出场子。
+                    if (v.person.player().distanceTo(fei(v)) < BACK_OFF - 1) {
+                        v.scene.move(inward(v, BACK_OFF));
+                    }
+                    v.person.player().doTick();
+                } else {
+                    press(v);
+                }
+            }
+            v.expect(!StoryChat.wuxia.river.active(v.id), "没分出胜负：血 " + fei(v).getHealth() + "，" + trail(v));
+        }).thenExecute(() -> {
+            System.out.println("[赌剑] 会躲的，本人剩 " + v.person.player().getHealth() + "：" + trail(v));
+            emerged |= trail(v).contains("他认输");
+            if (!trail(v).contains("他认输")) {
+                faults.add("会躲也赢不了 " + trail(v));
+            }
+        }).thenIdle(ATTENDED * 2), v, faults);
+    }
+
     /** 他不在了（本来打不死，管理员清掉也算），走开几步背过身，等他再到场。 */
     private static GameTestSequence replaced(GameTestSequence sequence, Visit v) {
         return sequence.thenExecute(() -> {
@@ -196,7 +336,7 @@ public final class WuxiaWagerGameTest {
                 "他没再到场")));
     }
 
-    @GameTest(maxTicks = LONG, environment = ENVIRONMENT + "once")
+    @GameTest(maxTicks = 2 * LONG, environment = ENVIRONMENT + "once")
     public void neverASecondStarInTheWorld(GameTestHelper test) {
         // 能多出一把的路子依次走一遍，每刻数一回：断手后他在场时一直补佩、存盘重载、人没了再到场、断着手打完、
         // 递到一半重载、剑归了人再到场。
@@ -220,7 +360,7 @@ public final class WuxiaWagerGameTest {
                 && HandBreaks.census(level, star()) == 1, "剑归了人，数目不是一把 " + HandBreaks.census(level, star()))), v);
     }
 
-    @GameTest(maxTicks = LIMIT, environment = ENVIRONMENT + "win")
+    @GameTest(maxTicks = LONG, environment = ENVIRONMENT + "win")
     public void winningTakesTheSwordOnce(GameTestHelper test) {
         // 真打：每刻贴上去砍他，自己的血随时补满。他掉到认输的线收场，坠星带着编号到手，他换铁剑，场边立起两盏歪灯，
         // 过三天扶正；这一把再也领不出第二回，时间线记下出世。
@@ -327,6 +467,13 @@ public final class WuxiaWagerGameTest {
         var v = new Visit(test);
         close(accepted(v, 4).thenExecute(() -> {
             var level = v.person.player().level();
+            // 场上两人的剑带不到钟边看热闹的人。
+            var witness = v.scene.actor(Contact.WITNESS);
+            float whole = witness.getHealth();
+            witness.hurtServer(level, level.damageSources().mobAttack(fei(v)), 4);
+            witness.hurtServer(level, level.damageSources().playerAttack(v.person.player()), 4);
+            v.expect(witness.getHealth() == whole, "场上的剑伤到了看热闹的人 " + witness.getHealth() + "/" + whole);
+            v.expect(StoryChat.wuxia.river.active(v.id), "剑带到看热闹的人，这一场就停了");
             var husk = EntityTypes.HUSK.create(level, EntitySpawnReason.EVENT);
             husk.snapTo(fei(v).position());
             level.addFreshEntity(husk);

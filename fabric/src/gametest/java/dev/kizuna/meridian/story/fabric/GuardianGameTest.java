@@ -3,9 +3,12 @@ package dev.kizuna.meridian.story.fabric;
 import static dev.kizuna.meridian.story.fabric.WuxiaWagerGameTest.gestures;
 
 import dev.kizuna.meridian.forge.divine.DivineArm;
+import dev.kizuna.meridian.humanoid.fabric.HumanoidBrain;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidReactions;
 import dev.kizuna.meridian.humanoid.fabric.HumanoidVisitors;
 import dev.kizuna.meridian.story.api.StoryGuardians;
+import dev.kizuna.meridian.technique.fabric.TechniqueFabric;
+import dev.kizuna.meridian.technique.server.TechniqueState;
 import dev.kizuna.playeranimation.mobs.MobAnimationServer;
 import dev.kizuna.playeranimation.mobs.MobClipIndex;
 import java.util.List;
@@ -252,11 +255,13 @@ public final class GuardianGameTest {
         return s.test.getLevel().getEntitiesOfClass(ItemEntity.class, s.mob.getBoundingBox().inflate(2));
     }
 
-    @GameTest(maxTicks = LIMIT)
+    @GameTest(maxTicks = 2 * LIMIT)
     public void losingTheDuelLeavesYouStanding(GameTestHelper test) {
         var s = new Scene(test);
         // 诊断：开打以后他挨着了几下、够得着几刻、看得见几刻。
-        int[] seen = new int[4];
+        int[] seen = new int[6];
+        var forms = new java.util.TreeMap<String, Integer>();
+        float[] last = {s.player().getHealth()};
         s.close(s.place("fort_chief", false /* ember */).thenExecute(() -> test.assertTrue(
                 StoryChat.guardians.challenge(s.player(), s.mob)
                         && gestures(s.mob).equals(List.of(ACCEPT)), "约单挑没开打，或者没应战 " + gestures(s.mob)))
@@ -264,14 +269,21 @@ public final class GuardianGameTest {
                         !gestures(s.mob).contains(ACCEPT), "应战做完了还停在末帧"))
                 .thenWaitUntil(() -> {
                     seen[0]++;
-                    seen[1] += s.player().hurtTime == s.player().hurtDuration && s.player().hurtTime > 0 ? 1 : 0;
+                    seen[1] += last[0] - s.player().getHealth() >= TELLING ? 1 : 0;
+                    last[0] = s.player().getHealth();
                     seen[2] += s.mob.isWithinMeleeAttackRange(s.player()) ? 1 : 0;
                     seen[3] += s.mob.hasLineOfSight(s.player()) ? 1 : 0;
+                    seen[4] += HumanoidBrain.blocksMelee(s.mob) ? 1 : 0;
+                    seen[5] += casting(s.mob) ? 1 : 0;
+                    forms.merge(form(s.mob), 1, Integer::sum);
                     test.assertTrue(!StoryGuardians.dueling(s.mob), "站着挨打没分出胜负：血 " + s.player().getHealth()
-                            + "/" + s.player().getMaxHealth() + " 刻、挨打、够得着、看得见 " + java.util.Arrays.toString(seen)
-                            + " 玩家在 " + s.player().position() + " " + state(s));
+                            + "/" + s.player().getMaxHealth() + " 刻、挨打、够得着、看得见、腾不出手、正出功法 "
+                            + java.util.Arrays.toString(seen) + " 玩家在 " + s.player().position() + " " + state(s));
                 })
                 .thenExecute(() -> {
+                    System.out.println("[守兵器] 站着不还手，输在第 " + seen[0] + " 刻，挨了 " + seen[1] + " 下，腾不出手、正出功法 "
+                            + seen[4] + "、" + seen[5] + " 刻，各式刻数 " + forms + "，本人血 "
+                            + s.player().getHealth());
                     // 血掉到线上，或者挨了要命的一下被拦住：后一种全身的血可以还高着。
                     test.assertTrue(s.player().isAlive() && s.player().getHealth() < s.player().getMaxHealth(),
                             "人死了，或者没挨打就收了 " + s.player().getHealth());
@@ -369,6 +381,85 @@ public final class GuardianGameTest {
             }
             test.assertTrue(HumanoidReactions.busy(s.mob), "坐着挨了打没反应");
         }).thenExecuteAfter(SPARE, () -> test.assertFalse(playing(s.mob, SIT), "挨了打还坐着打")));
+    }
+
+    /** 他至少要打中这么多下。 */
+    private static final int HIS_HITS = 4;
+    /** 掉血不到这么多的不算打中：流血、受击间隔里蹭到的一下都会让血少一点点。 */
+    private static final float TELLING = 0.1F;
+
+    /** 无甲、拿钻石剑、伤不补，贴着他冷却一满就砍，数挨了几下；他打够了数或者分出了胜负就停。 */
+    private static GameTestSequence press(GameTestSequence sequence, Scene s, String who) {
+        var level = s.test.getLevel();
+        float[] last = new float[1];
+        // 打中几下、本人砍几下；诊断：他腾不出手的刻数、本人还在受击间隔里的刻数、一共几刻、他正出功法的刻数、他够不着的刻数、他被制住的刻数。
+        int[] hits = new int[8];
+        var forms = new java.util.TreeMap<String, Integer>();
+        return sequence.thenExecute(() -> {
+            new StoryBodies().mend(s.player(), "meridian_story_test:mend");
+            s.player().setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+            last[0] = s.player().getHealth();
+        }).thenWaitUntil(() -> {
+            if (s.player().getHealth() < last[0]) {
+                hits[0] += last[0] - s.player().getHealth() >= TELLING ? 1 : 0;
+                System.out.println("[守兵器] " + who + "算数的第 " + hits[0] + " 下，本人血 " + last[0] + "→" + s.player().getHealth()
+                        + "，他血 " + s.mob.getHealth() + "，本人已砍 " + hits[1]);
+            }
+            last[0] = s.player().getHealth();
+            hits[2] += HumanoidBrain.blocksMelee(s.mob) ? 1 : 0;
+            hits[3] += s.player().invulnerableTime > 10 ? 1 : 0;
+            hits[4]++;
+            hits[5] += casting(s.mob) ? 1 : 0;
+            hits[6] += s.mob.isWithinMeleeAttackRange(s.player()) ? 0 : 1;
+            hits[7] += dev.kizuna.meridian.humanoid.fabric.HumanoidRestrictions.locked(s.mob) ? 1 : 0;
+            forms.merge(form(s.mob), 1, Integer::sum);
+            boolean over = StoryGuardians.winner(level, s.site).isPresent();
+            if (!over && hits[0] < HIS_HITS) {
+                if (s.player().distanceTo(s.mob) > 2.6) {
+                    s.beside();
+                }
+                s.player().doTick();
+                s.player().lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,
+                        s.mob.getEyePosition());
+                if (s.player().getAttackStrengthScale(0) >= 1) {
+                    s.player().attack(s.mob);
+                    hits[1]++;
+                }
+            }
+            s.test.assertTrue(over || hits[0] >= HIS_HITS, who + "只打中 " + hits[0] + " 下，本人砍了 " + hits[1]
+                    + " 下，本人血 " + s.player().getHealth() + " " + state(s));
+        }).thenExecute(() -> {
+            System.out.println("[守兵器] " + who + "打中 " + hits[0] + " 下，本人砍了 " + hits[1] + " 下，他剩 "
+                    + s.mob.getHealth() + "/" + s.mob.getMaxHealth() + "，腾不出手、受击间隔、一共几刻、正出功法、够不着、被制住 " + hits[2] + "、"
+                    + hits[3] + "、" + hits[4] + "、" + hits[5] + "、" + hits[6] + "、" + hits[7]
+                    + "，各式刻数 " + forms);
+            s.test.assertTrue(hits[0] >= HIS_HITS, "站着硬砍，" + who + "只打中 " + hits[0] + " 下就输了");
+        });
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void chiefLandsBlowsOnAStandingSwordsman(GameTestHelper test) {
+        var s = new Scene(test);
+        s.close(press(s.place("fort_chief", false /* ember */).thenExecute(() -> test.assertTrue(
+                StoryChat.guardians.challenge(s.player(), s.mob), "约单挑没开打")), s, "大头目"));
+    }
+
+    @GameTest(maxTicks = LIMIT)
+    public void hermitLandsBlowsOnAStandingSwordsman(GameTestHelper test) {
+        var s = new Scene(test);
+        s.close(press(s.place("ice_sitter", false /* ember */), s, "练功的人"));
+    }
+
+    /** 他此刻正出着一式。 */
+    private static boolean casting(Mob mob) {
+        return !form(mob).isEmpty();
+    }
+
+    /** 他此刻正出着的一式；没有为空串。 */
+    private static String form(Mob mob) {
+        return TechniqueFabric.service().observe(mob.getUUID()).map(seen -> TechniqueState.read(seen.body()))
+                .filter(progress -> progress.hasActiveCast())
+                .map(progress -> progress.getActiveCast().getRequest().getTechnique().getId()).orElse("");
     }
 
     /** 出错时说清他当时的样子。 */
