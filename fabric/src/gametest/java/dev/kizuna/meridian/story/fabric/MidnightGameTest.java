@@ -16,6 +16,7 @@ import java.util.function.Consumer;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
@@ -27,6 +28,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.TagValueInput;
@@ -130,11 +132,18 @@ public final class MidnightGameTest {
         var sold = GhostGoods.sold(ware);
         var bag = player.getInventory();
         for (int slot = 0; slot < bag.getContainerSize(); slot++) {
-            if (ItemStack.isSameItemSameComponents(bag.getItem(slot), sold)) {
+            if (ItemStack.isSameItemSameComponents(unnumbered(bag.getItem(slot)), sold)) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** 穿戴的东西一进玩家的包，背包仓就给它写一个独一份的编号；比对时去掉，其余组件照样要一模一样。 */
+    private static ItemStack unnumbered(ItemStack stack) {
+        var plain = stack.copy();
+        CustomData.update(DataComponents.CUSTOM_DATA, plain, tag -> tag.remove("bs3d_wearable"));
+        return plain;
     }
 
     // ---------- 指路：灯、钟、传闻、货郎（新玩家走查 K11） ----------
