@@ -43,7 +43,8 @@ import static org.apache.commons.lang3.Validate.isTrue;
  * 副手一遍，透腑四掌空手只拍一遍；只拍其中几段加 {@code -PstoryTakes=段名,段名}。
  * 身前身后各站一个挨打的卫道士；守院四棍有一下往右拨，第二个靶子改站身体右侧，机位都放左边免得被它挡住。每一刻从持兵器那一侧、斜前方两个机位各重画一帧，存到
  * {@code ../zhenqi-chain-frames/<段>/<side|front>-0000.png}；守院四棍、崩岳四锤另拍主手、副手两段第一人称，
- * 透腑四掌另拍一段（eyes-0000.png），看自己眼里兵器握得对不对、挡不挡画面。frames.tsv 记每帧的世界刻、离起手的刻数、
+ * 透腑四掌另拍一段（eyes-0000.png），看自己眼里兵器握得对不对、挡不挡画面。
+ * 没有连招会用到的四件剧情兵器（木背练刀、养父的旧剑、断裂的旧剑、剑鞘）只站着拿，左右手各拍几帧（段名 {@code hold_} 开头）。frames.tsv 记每帧的世界刻、离起手的刻数、
  * PA 正在播的剪辑和两个靶子的血、位置。卫道士靶子关了 AI，谁也推不动；看击退的段（段名带 {@code -push}）换成推得动的牛。
  * 播的不是该播的剪辑（主手版或 _off 版）、或者没起手，记下来最后一起报。
  */
@@ -65,6 +66,18 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             // 守院四棍：第二个靶子站身体右侧，末段走火行。
             return new Take(name, GATE, "gate_zhenqi_chain", clip, GATE_TICKS, STAFF, hand, REACH, true /* flank */,
                     QiAttribute.FIRE, eyes);
+        }
+
+        static Take hold(String item, InteractionHand hand) {
+            // 只站着拿、不出招：没有连招和剪辑，两个靶子挪远，免得挡住兵器。
+            String side = hand == InteractionHand.OFF_HAND ? "_off" : "";
+            return new Take("hold_" + item + side, List.of(), "" /* chain */, "" /* clip */, 0 /* ticks */,
+                    NAMESPACE + item, hand, ASIDE);
+        }
+
+        boolean still() {
+            // 没有连招就是只站着拿的段。
+            return chain.isEmpty();
         }
 
         static Take palm(String name, boolean eyes) {
@@ -94,6 +107,8 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     private static final int WEST = 90;
     private static final int NORTH = 180;
     private static final double REACH = 1.6;
+    /** 只站着拿兵器的段里，靶子离人多远。 */
+    private static final double ASIDE = 6;
     private static final int LEAD = 6;
     private static final int TAIL = 12;
     private static final int SETTLE = 24;
@@ -107,6 +122,11 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
     private static final Camera RIGHT_FRONT = new Camera(3.9, GROUND_Y + 1.7, 3.1, 127, 10);
     private static final Camera LEFT_SIDE = new Camera(0.9, EYE_Y, -4.0, 0, 3);
     private static final Camera LEFT_FRONT = new Camera(3.9, GROUND_Y + 1.7, -2.1, 53, 10);
+    /** 只站着拿兵器的段，机位拉近，看得清握法。 */
+    private static final Camera RIGHT_SIDE_NEAR = new Camera(0.7, GROUND_Y + 1.1, 3.1, 180, 2);
+    private static final Camera RIGHT_FRONT_NEAR = new Camera(2.5, GROUND_Y + 1.4, 2.15, 129.5F, 10);
+    private static final Camera LEFT_SIDE_NEAR = new Camera(0.7, GROUND_Y + 1.1, -2.1, 0, 2);
+    private static final Camera LEFT_FRONT_NEAR = new Camera(2.5, GROUND_Y + 1.4, -1.15, 50.5F, 10);
     private static final List<String> WEIJIAN = List.of("weijian_upper", "weijian_middle", "weijian_zhenqi");
     private static final List<String> SABER = List.of("saber_upper", "saber_lower", "saber_zhenqi");
     private static final List<String> FERRY = List.of("ferry_upper", "ferry_lower", "ferry_zhenqi");
@@ -156,7 +176,15 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
             Take.hammer("hammer_zhenqi_chain-eyes", "hammer_zhenqi_chain", InteractionHand.MAIN_HAND,
                     true /* eyes */),
             Take.hammer("hammer_zhenqi_chain_off-eyes", "hammer_zhenqi_chain_off", InteractionHand.OFF_HAND,
-                    true /* eyes */));
+                    true /* eyes */),
+            Take.hold("wooden_training_saber", InteractionHand.MAIN_HAND),
+            Take.hold("wooden_training_saber", InteractionHand.OFF_HAND),
+            Take.hold("grave_sword", InteractionHand.MAIN_HAND),
+            Take.hold("grave_sword", InteractionHand.OFF_HAND),
+            Take.hold("broken_grave_sword", InteractionHand.MAIN_HAND),
+            Take.hold("broken_grave_sword", InteractionHand.OFF_HAND),
+            Take.hold("grave_scabbard", InteractionHand.MAIN_HAND),
+            Take.hold("grave_scabbard", InteractionHand.OFF_HAND));
     private static volatile Camera camera;
     private final List<String> problems = new ArrayList<>();
     private Mob front;
@@ -261,7 +289,7 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
                 rear.discard();
             }
             boolean push = take.name().endsWith(PUSH);
-            front = target(player.level(), push, START_X + REACH, LANE_Z, WEST);
+            front = target(player.level(), push, START_X + (take.still() ? ASIDE : REACH), LANE_Z, WEST);
             // 人朝东，右侧是南（+Z）；右侧的靶子面朝北对着人。
             rear = take.flank() ? target(player.level(), push, START_X, LANE_Z + take.rear(), NORTH)
                     : target(player.level(), push, START_X - take.rear(), LANE_Z, EAST);
@@ -296,10 +324,16 @@ public final class ZhenqiChainRecording implements FabricClientGameTest {
         place(context, host, take);
         boolean left = take.flank() || take.hand() == InteractionHand.OFF_HAND;
         List<Camera> views = take.eyes() ? List.of()
+                : take.still() ? (left ? List.of(LEFT_SIDE_NEAR, LEFT_FRONT_NEAR)
+                        : List.of(RIGHT_SIDE_NEAR, RIGHT_FRONT_NEAR))
                 : left ? List.of(LEFT_SIDE, LEFT_FRONT) : List.of(RIGHT_SIDE, RIGHT_FRONT);
         context.waitTicks(SETTLE);
         var reel = new Reel(context, host, take.name(), views);
         reel.advance(LEAD);
+        if (take.still()) {
+            reel.finish();
+            return;
+        }
         if (!cast(host, take)) {
             reel.finish();
             return;
